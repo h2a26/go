@@ -1,0 +1,42 @@
+# 2026/12/04 07:14:46.694362 [TestPingReplayNeverMovesBackwards] [rapid] draw n: 8
+# 2026/12/04 07:14:46.694378 [TestPingReplayNeverMovesBackwards] [rapid] draw order: []int{3, 4, 8, 5, 6, 2, 7, 1}
+# 2026/12/04 07:14:46.694383 [TestPingReplayNeverMovesBackwards] [rapid] draw dups: []int{8, 8, 5, 5}
+# 2026/12/04 07:14:46.697506 [TestPingReplayNeverMovesBackwards] ended at seq 5 cell t-bf9d4299-e39e-48dd-9800-5d7c95c71579, want 8
+# 
+v0.4.8#13572704549596286041
+0x6de6d30af9dec
+0xd4bd5d6985465
+0x7
+0x1db0ff9e5a0d8f
+0x2
+0x17b87d55fdb8da
+0x2
+0x4fea51f11e276
+0x6
+0x5
+0x1e76717a7b80b0
+0x1
+0x86d948da3eb38
+0x1
+0xbd62df9f39bae
+0x0
+0x1510aeae024a83
+0x0
+0x13052847f12c69
+0xee652e6b85446
+0x1911eb00728dbc
+0xc3d291242a0a0
+0x7
+0x75ea9bbd20a25
+0x19cbb16be812e3
+0x17a99a258697c5
+0x7
+0x12e08a5b34e3c3
+0x15b859a788e353
+0x1527e9ade72f1c
+0x4
+0x9ab7bd87858a5
+0x9988b578fd4d7
+0x8769fabc8f5b9
+0x4
+0x14729942eb3d6

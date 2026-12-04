@@ -1,0 +1,174 @@
+// Trip API: the booking path (create, assign, arrive, start, complete, cancel) and reads.
+// Source of truth: docs/04-tsd/trip.md §2.
+syntax = "proto3";
+
+package rh.trip.v1;
+
+import "rh/common/v1/geo.proto";
+
+service TripService {
+  // Idempotent by request_id.
+  rpc CreateTrip(CreateTripRequest) returns (CreateTripResponse);
+  // Geofence check against the driver's last position.
+  rpc MarkArrived(MarkArrivedRequest) returns (MarkArrivedResponse);
+  rpc StartTrip(StartTripRequest) returns (StartTripResponse);
+  // Returns within 5 s with the final or the pending fare.
+  rpc CompleteTrip(CompleteTripRequest) returns (CompleteTripResponse);
+  rpc CancelTrip(CancelTripRequest) returns (CancelTripResponse);
+  // What a rider cancel would cost now, without cancelling (rider app's confirm dialog).
+  rpc CancelPreview(CancelPreviewRequest) returns (CancelPreviewResponse);
+  rpc GetTrip(GetTripRequest) returns (GetTripResponse);
+  // Authoritative driver assignment, called by dispatch when a driver accepts (trip TSD §5.1).
+  // Idempotent: a retry for the same driver and search round succeeds again.
+  rpc AssignDriver(AssignDriverRequest) returns (AssignDriverResponse);
+  // The driver's current trip, for state recovery (location TSD §5.5).
+  rpc GetActiveAssignment(GetActiveAssignmentRequest) returns (GetActiveAssignmentResponse);
+  // The user's current trip, as rider or as driver: the device gateway's Sync() (gateway TSD §3.6).
+  rpc GetActiveTrip(GetActiveTripRequest) returns (GetActiveTripResponse);
+}
+
+message CreateTripRequest {
+  string request_id = 1;
+  string rider_id = 2;
+  string quote_id = 3;
+  string payment_method_id = 4;
+  string note = 5;
+  // The offer's signed_quote from pricing.CreateQuotes. Optional: trip verifies it itself
+  // when pricing is unavailable (trip TSD §6).
+  bytes signed_quote = 6;
+}
+
+message CreateTripResponse {
+  string trip_id = 1;
+  string state = 2;
+  // Human-facing 8-character trip code.
+  string code = 3;
+}
+
+message MarkArrivedRequest {
+  string trip_id = 1;
+  string driver_id = 2;
+}
+
+message MarkArrivedResponse {}
+
+message StartTripRequest {
+  string trip_id = 1;
+  string driver_id = 2;
+  string pin = 3;
+}
+
+message StartTripResponse {}
+
+message CompleteTripRequest {
+  string trip_id = 1;
+  string driver_id = 2;
+  // Last location seq the driver sent, so the fare waits for every point.
+  uint64 final_seq = 3;
+  rh.common.v1.LatLng final_point = 4;
+}
+
+message CompleteTripResponse {
+  int64 fare_sen = 1;
+  // True when the fare is still being finalised (COMPLETED_PENDING_FARE).
+  bool pending = 2;
+}
+
+message CancelTripRequest {
+  string trip_id = 1;
+  // RIDER, DRIVER, OPS or SYSTEM.
+  string actor = 2;
+  // Free text, except NO_SHOW from a driver after the no-show wait (TRP-BR-06).
+  string reason = 3;
+  // The rider or driver cancelling; empty for OPS and SYSTEM.
+  string user_id = 4;
+}
+
+message CancelTripResponse {
+  int64 fee_sen = 1;
+}
+
+message CancelPreviewRequest {
+  string trip_id = 1;
+  string rider_id = 2;
+}
+
+message CancelPreviewResponse {
+  // 0 when the cancel would be free (TRP-BR-01, 02, 04).
+  int64 fee_sen = 1;
+  // When the free window ends (TRP-BR-02); 0 when it does not apply or has passed.
+  int64 free_until_ms = 2;
+}
+
+// Payload of a `TripUpdated` envelope on device.outbound.v1.
+message TripUpdated {
+  string trip_id = 1;
+  // SEARCHING, DRIVER_ASSIGNED, DRIVER_ARRIVED, ON_TRIP, COMPLETED_PENDING_FARE, COMPLETED, CANCELLED, NO_DRIVER.
+  string state = 2;
+  string driver_id = 3;
+  uint64 version = 4;
+}
+
+message GetTripRequest {
+  string trip_id = 1;
+}
+
+message GetTripResponse {
+  Trip trip = 1;
+}
+
+message Trip {
+  string trip_id = 1;
+  string code = 2;
+  string rider_id = 3;
+  string driver_id = 4;
+  string vehicle_id = 5;
+  // trip_state: SEARCHING, DRIVER_ASSIGNED, DRIVER_ARRIVED, ON_TRIP, COMPLETED_PENDING_FARE,
+  // COMPLETED, NO_DRIVER_FOUND, NO_SHOW, CANCELLED_BY_RIDER, CANCELLED_BY_OPS.
+  string state = 6;
+  uint64 version = 7;
+  int32 search_round = 8;
+  string city = 9;
+  string tier = 10;
+  rh.common.v1.LatLng pickup = 11;
+  rh.common.v1.LatLng dropoff = 12;
+  int64 upfront_fare_sen = 13;
+  int64 final_fare_sen = 14;
+  string payment_method = 15;
+  repeated string review_flags = 16;
+  int64 cancel_fee_sen = 17;
+  string cancel_actor = 18;
+  string cancel_reason = 19;
+  int64 created_at_ms = 20;
+  int64 updated_at_ms = 21;
+}
+
+message AssignDriverRequest {
+  string trip_id = 1;
+  int32 search_round = 2;
+  string offer_id = 3;
+  string driver_id = 4;
+  string vehicle_id = 5;
+}
+
+message AssignDriverResponse {
+  uint64 version = 1;
+}
+
+message GetActiveAssignmentRequest {
+  string driver_id = 1;
+}
+
+message GetActiveTripRequest {
+  string user_id = 1;
+}
+
+message GetActiveTripResponse {
+  // Unset when the user has no active trip.
+  Trip trip = 1;
+}
+
+message GetActiveAssignmentResponse {
+  // Empty when the driver has no active trip.
+  string trip_id = 1;
+}

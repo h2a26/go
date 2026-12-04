@@ -1,0 +1,209 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"google.golang.org/grpc"
+
+	"github.com/h2a26/go/gen/openapi/driverapi"
+	devicev1 "github.com/h2a26/go/gen/rh/device/v1"
+	dispatchv1 "github.com/h2a26/go/gen/rh/dispatch/v1"
+	supplyv1 "github.com/h2a26/go/gen/rh/driversupply/v1"
+	identityv1 "github.com/h2a26/go/gen/rh/identity/v1"
+	pricingv1 "github.com/h2a26/go/gen/rh/pricing/v1"
+	"github.com/h2a26/go/internal/bffkit"
+)
+
+// headerAuth applies the dev_ok policy like TokenAuth: the token is "<driver>[,unconfirmed][,city]".
+type headerAuth struct{}
+
+func (headerAuth) Authenticate(r *http.Request, pol bffkit.Policy) (*bffkit.Principal, error) {
+	parts := strings.Split(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "), ",")
+	p := &bffkit.Principal{UserID: parts[0], Role: bffkit.RoleDriver, DevOK: true, DeviceID: "dev1"}
+	for _, x := range parts[1:] {
+		if x == "unconfirmed" {
+			p.DevOK = false
+		} else {
+			p.City = x
+		}
+	}
+	if !p.DevOK && !pol.AllowUnconfirmedDevice {
+		return nil, bffkit.NewProblem(bffkit.IdentityDomain, 403, "DEVICE_NOT_CONFIRMED", "")
+	}
+	return p, nil
+}
+
+type fakeDispatch struct {
+	dispatchv1.DispatchServiceClient
+	accept   *dispatchv1.AcceptOfferRequest
+	deadline time.Duration
+}
+
+func (f *fakeDispatch) AcceptOffer(ctx context.Context, r *dispatchv1.AcceptOfferRequest, _ ...grpc.CallOption) (*dispatchv1.AcceptOfferResponse, error) {
+	f.accept = r
+	d, _ := ctx.Deadline()
+	f.deadline = time.Until(d)
+	return &dispatchv1.AcceptOfferResponse{TripId: "t1"}, nil
+}
+
+func (f *fakeDispatch) GetActiveOffer(context.Context, *dispatchv1.GetActiveOfferRequest, ...grpc.CallOption) (*dispatchv1.GetActiveOfferResponse, error) {
+	return &dispatchv1.GetActiveOfferResponse{RemainingMs: 9000, State: "DELIVERED", Offer: &devicev1.OfferCreated{OfferId: "o1", TripId: "t1",
+		PickupLatE7: 31390000, PickupLngE7: 1016869000, EstEarningsSen: 1500, CountdownS: 15, Tier: "car", SurgeMultiplier: 1}}, nil
+}
+
+type fakeSupply struct {
+	supplyv1.DriverSupplyServiceClient
+	online, driverReads int
+}
+
+func (f *fakeSupply) GetDriver(_ context.Context, r *supplyv1.GetDriverRequest, _ ...grpc.CallOption) (*supplyv1.GetDriverResponse, error) {
+	f.driverReads++
+	return &supplyv1.GetDriverResponse{Driver: &supplyv1.Driver{DriverId: r.GetDriverId(), Status: "ACTIVE", City: "PEN"}}, nil
+}
+
+func (f *fakeSupply) GoOnline(context.Context, *supplyv1.GoOnlineRequest, ...grpc.CallOption) (*supplyv1.GoOnlineResponse, error) {
+	f.online++
+	return &supplyv1.GoOnlineResponse{Status: "ONLINE"}, nil
+}
+
+type fakePricing struct {
+	pricingv1.PricingServiceClient
+	city string
+}
+
+func (f *fakePricing) GetSurgeMap(_ context.Context, r *pricingv1.GetSurgeMapRequest, _ ...grpc.CallOption) (*pricingv1.GetSurgeMapResponse, error) {
+	f.city = r.GetCity()
+	return &pricingv1.GetSurgeMapResponse{Version: "v1", Cells: []*pricingv1.SurgeCell{{Cell: "8765", Multiplier: 1.4}}}, nil
+}
+
+type fakeIdentity struct {
+	identityv1.IdentityServiceClient
+	start   *identityv1.StartOtpRequest
+	refresh *identityv1.RefreshRequest
+}
+
+func (f *fakeIdentity) StartOtp(_ context.Context, r *identityv1.StartOtpRequest, _ ...grpc.CallOption) (*identityv1.StartOtpResponse, error) {
+	f.start = r
+	return &identityv1.StartOtpResponse{ChallengeId: "c1"}, nil
+}
+
+func (f *fakeIdentity) Refresh(_ context.Context, r *identityv1.RefreshRequest, _ ...grpc.CallOption) (*identityv1.RefreshResponse, error) {
+	f.refresh = r
+	return &identityv1.RefreshResponse{Session: &identityv1.Session{UserId: "d1"}}, nil
+}
+
+type env struct {
+	h        http.Handler
+	identity *fakeIdentity
+	dispatch *fakeDispatch
+	supply   *fakeSupply
+	pricing  *fakePricing
+}
+
+func newEnv(t *testing.T) *env {
+	t.Helper()
+	spec, err := driverapi.GetSwagger()
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := &env{dispatch: &fakeDispatch{}, supply: &fakeSupply{}, pricing: &fakePricing{}, identity: &fakeIdentity{}}
+	kit := bffkit.New(bffkit.Config{Name: "driver-bff", Spec: spec, Routes: Routes(), Auth: headerAuth{}})
+	e.h = Handler(kit, New(Clients{Dispatch: e.dispatch, Supply: e.supply, Pricing: e.pricing, Identity: e.identity}, bffkit.DevAttestor{}))
+	return e
+}
+
+func (e *env) do(t *testing.T, method, path, token, body string) (*http.Response, map[string]any) {
+	t.Helper()
+	var rd io.Reader
+	if body != "" {
+		rd = strings.NewReader(body)
+	}
+	r := httptest.NewRequest(method, path, rd)
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("Idempotency-Key", "key-0000001")
+	r.Header.Set("Authorization", "Bearer "+token)
+	w := httptest.NewRecorder()
+	e.h.ServeHTTP(w, r)
+	var m map[string]any
+	_ = json.NewDecoder(w.Result().Body).Decode(&m)
+	return w.Result(), m
+}
+
+func TestEveryOperationHasAPolicy(t *testing.T) {
+	spec, _ := driverapi.GetSwagger()
+	if bad := bffkit.CheckRoutes(spec, Routes()); len(bad) > 0 {
+		t.Fatal(bad)
+	}
+}
+
+func TestUnconfirmedDeviceOnlyManagesTheAccount(t *testing.T) {
+	e := newEnv(t)
+	if res, m := e.do(t, "GET", "/v1/me", "d1,unconfirmed", ""); res.StatusCode != 200 || m["driver_id"] != "d1" {
+		t.Fatalf("me: %d %v", res.StatusCode, m)
+	}
+	res, m := e.do(t, "POST", "/v1/online", "d1,unconfirmed", `{"vehicle_id":"22222222-2222-2222-2222-222222222222"}`)
+	if res.StatusCode != 403 || m["type"] != "https://errors.identity.rh/DEVICE_NOT_CONFIRMED" || e.supply.online != 0 {
+		t.Fatalf("online before liveness: %d %v", res.StatusCode, m)
+	}
+	if res, _ := e.do(t, "POST", "/v1/online", "d1", `{"vehicle_id":"22222222-2222-2222-2222-222222222222"}`); res.StatusCode != 200 {
+		t.Fatalf("online: %d", res.StatusCode)
+	}
+}
+
+func TestAcceptOfferIsTheDriversWithinTheCountdown(t *testing.T) {
+	e := newEnv(t)
+	res, m := e.do(t, "POST", "/v1/offers/33333333-3333-3333-3333-333333333333/accept", "d1", "")
+	if res.StatusCode != 200 || m["trip_id"] != "t1" {
+		t.Fatalf("%d %v", res.StatusCode, m)
+	}
+	a := e.dispatch.accept
+	if a.GetDriverId() != "d1" || a.GetRequestId() != "key-0000001" || a.GetOfferId() != "33333333-3333-3333-3333-333333333333" {
+		t.Fatalf("accept %v", a)
+	}
+	if e.dispatch.deadline <= 0 || e.dispatch.deadline > 1500*time.Millisecond {
+		t.Fatalf("deadline %v", e.dispatch.deadline)
+	}
+}
+
+func TestActiveOfferShowsAreasInDegrees(t *testing.T) {
+	e := newEnv(t)
+	_, m := e.do(t, "GET", "/v1/offers/active", "d1", "")
+	o := m["offer"].(map[string]any)
+	if o["pickup_area"].(map[string]any)["lat"] != 3.139 || o["est_earnings_minor"] != 1500.0 || m["remaining_ms"] != 9000.0 {
+		t.Fatalf("%v", m)
+	}
+}
+
+func TestSurgeMapForTheDriversCity(t *testing.T) {
+	e := newEnv(t)
+	if _, m := e.do(t, "GET", "/v1/surge-map?tier=car", "d1,KUL", ""); e.pricing.city != "KUL" || e.supply.driverReads != 0 || m["version"] != "v1" {
+		t.Fatalf("token city: %s %v", e.pricing.city, m)
+	}
+	if e.do(t, "GET", "/v1/surge-map?tier=car", "d1", ""); e.pricing.city != "PEN" || e.supply.driverReads != 1 {
+		t.Fatalf("profile city: %s", e.pricing.city)
+	}
+}
+
+func TestAttestationVerdictReachesIdentity(t *testing.T) {
+	e := newEnv(t)
+	e.do(t, "POST", "/v1/auth/otp", "", `{"phone":"+60123456789","device_id":"dev1","attestation":"dev-passed"}`)
+	if e.identity.start.GetAttestation() != "PASSED" || e.identity.start.GetRole() != "DRIVER" {
+		t.Fatalf("start %v", e.identity.start)
+	}
+	e.do(t, "POST", "/v1/auth/otp", "", `{"phone":"+60123456789","device_id":"dev1","attestation":"forged"}`)
+	if e.identity.start.GetAttestation() != "UNKNOWN" {
+		t.Fatalf("unverifiable token: %v", e.identity.start)
+	}
+	// A refresh without a new attestation keeps the device's last verdict.
+	e.do(t, "POST", "/v1/auth/refresh", "", `{"refresh_token":"r","device_id":"dev1"}`)
+	if e.identity.refresh.GetAttestation() != "" || e.identity.refresh.GetRequestId() != "key-0000001" {
+		t.Fatalf("refresh %v", e.identity.refresh)
+	}
+}

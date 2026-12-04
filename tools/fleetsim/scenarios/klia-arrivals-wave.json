@@ -1,0 +1,11 @@
+{
+  "name": "klia-arrivals-wave", "stage": "y3", "start_hour": 21, "minutes": 40,
+  "_note": "Zone and holding area are approximate placeholders; replace with the concession's geofences (REG-14).",
+  "events": [
+    { "kind": "burst", "from_min": 0, "to_min": 20, "centre": { "lat": 2.7456, "lon": 101.7072 }, "radius_m": 300, "count": 600 },
+    { "kind": "airport_queue", "from_min": 0, "to_min": 40,
+      "centre": { "lat": 2.7456, "lon": 101.7072 }, "radius_m": 800,
+      "hold_centre": { "lat": 2.7590, "lon": 101.7072 }, "hold_radius_m": 400,
+      "drivers": 250, "inflow_per_min": 8, "step_out_per_hour": 0.5, "short_trip_share": 0.05 }
+  ]
+}

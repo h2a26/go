@@ -1,0 +1,34 @@
+package api
+
+import (
+	"time"
+
+	"github.com/h2a26/go/internal/bffkit"
+)
+
+// Routes is rider-bff's policy table (BFF TSD §2.1, §3): every route must be listed.
+func Routes() bffkit.Routes {
+	otp := bffkit.Policy{Public: true, Mutating: true, Class: "otp", RateKey: bffkit.PhoneRateKey}
+	return bffkit.Routes{
+		"POST /v1/auth/otp":       otp,
+		"POST /v1/auth/verify":    {Public: true, Mutating: true, Class: "otp"},
+		"POST /v1/auth/refresh":   {Public: true, Mutating: true},
+		"POST /v1/auth/logout":    {Mutating: true},
+		"GET /v1/nearby-vehicles": {Public: true},
+		// The 300 ms p99 (NFR §2) is the route's SLO; the deadline is only the cut-off past which
+		// the answer is no use, so it sits above it rather than failing the slowest 1%.
+		"POST /v1/quotes":                       {Mutating: true, Class: "quotes", Deadline: 800 * time.Millisecond},
+		"POST /v1/trips":                        {Mutating: true, Class: "book", Deadline: 3 * time.Second},
+		"GET /v1/trips/active":                  {},
+		"GET /v1/trips/{tripId}":                {},
+		"GET /v1/trips/{tripId}/cancel-preview": {},
+		"POST /v1/trips/{tripId}/cancel":        {Mutating: true},
+		"GET /v1/trips/{tripId}/payment":        {},
+		"GET /v1/payment-methods":               {},
+		"POST /v1/payment-methods/setup":        {Mutating: true},
+		"POST /v1/payment-methods/confirm":      {Mutating: true},
+		"DELETE /v1/payment-methods/{methodId}": {Mutating: true},
+		"GET /v1/outstanding":                   {},
+		"POST /v1/outstanding/pay":              {Mutating: true, Deadline: 10 * time.Second},
+	}
+}

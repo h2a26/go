@@ -1,0 +1,150 @@
+package postings
+
+import (
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"pgregory.net/rapid"
+
+	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
+	pricingv1 "github.com/h2a26/go/gen/rh/pricing/v1"
+	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
+	"github.com/h2a26/go/internal/apperr"
+)
+
+// fare draws a breakdown the way pricing builds one: driver lines mirror the rider's.
+func fare(t *rapid.T) *pricingv1.FareBreakdown {
+	n := func(name string, hi int64) int64 { return rapid.Int64Range(0, hi).Draw(t, name) }
+	r := &pricingv1.FareLines{BaseMinor: n("base", 500), DistanceMinor: n("dist", 5000), TimeMinor: n("time", 2000),
+		MinimumAdjustmentMinor: n("min", 300), SurgeMinor: n("surge", 3000), BookingFeeMinor: n("book", 200),
+		TollsMinor: n("tolls", 1500), SurchargesMinor: n("sur", 500), WaitingMinor: n("wait", 600),
+		RoundingMinor: rapid.Int64Range(-4, 5).Draw(t, "round"), CarriedMinor: n("carried", 500)}
+	surged := r.BaseMinor + r.DistanceMinor + r.TimeMinor + r.MinimumAdjustmentMinor + r.SurgeMinor
+	r.PromoMinor = rapid.Int64Range(0, surged).Draw(t, "promo")
+	d := &pricingv1.DriverLines{FareMinor: surged, TollsMinor: r.TollsMinor, WaitingMinor: r.WaitingMinor,
+		TopupMinor: n("topup", 300), CommissionMinor: (surged*2000 + 5000) / 10000}
+	total := surged + r.BookingFeeMinor + r.TollsMinor + r.SurchargesMinor + r.WaitingMinor - r.PromoMinor + r.RoundingMinor + r.CarriedMinor
+	return &pricingv1.FareBreakdown{Rider: r, Driver: d, RiderTotalMinor: total, TopupMinor: d.TopupMinor,
+		DriverNetMinor: d.FareMinor + d.TollsMinor + d.WaitingMinor + d.TopupMinor - d.CommissionMinor}
+}
+
+func netOf(j Journal) (net int64) {
+	for _, e := range j.Earnings {
+		if !Memo(e.Kind) {
+			net += e.Amount
+		}
+	}
+	return net
+}
+
+// balanceOf is an account's change on its normal side.
+func balanceOf(j Journal, account string) (bal int64) {
+	a, _ := Describe(account)
+	for _, l := range j.Lines {
+		if l.Account == account {
+			if l.Side == a.NormalSide {
+				bal += l.Amount
+			} else {
+				bal -= l.Amount
+			}
+		}
+	}
+	return bal
+}
+
+// TestCompletionBalancesAndPaysTheDriverTheirNet is the ADR-0012 property for completions:
+// every pricing-shaped fare posts a balanced journal; a cashless rider owes the total less
+// carried fees; the driver's earnings are pricing's driver net (plus cash rounding, which
+// they keep); and for cash the payable less the receivable is net minus what they collected.
+func TestCompletionBalancesAndPaysTheDriverTheirNet(t *testing.T) {
+	rapid.Check(t, func(t *rapid.T) {
+		bd := fare(t)
+		cash := rapid.Bool().Draw(t, "cash")
+		e := &tripv1.FareFinalized{TripId: uuid.NewString(), RiderId: uuid.NewString(), DriverId: uuid.NewString(),
+			Breakdown: bd, PaymentMethod: map[bool]string{true: "CASH", false: uuid.NewString()}[cash], AtMs: 1_764_900_000_000}
+		j, err := Completion(e)
+		if err != nil {
+			t.Fatal(err)
+		}
+		collected := bd.RiderTotalMinor - bd.Rider.CarriedMinor
+		payable := balanceOf(j, DriverPayable(e.DriverId)) - balanceOf(j, DriverCommissionReceivable(e.DriverId))
+		if cash {
+			if netOf(j) != bd.DriverNetMinor+bd.Rider.RoundingMinor || payable != netOf(j)-collected {
+				t.Fatalf("cash: net %d payable %d, pricing net %d", netOf(j), payable, bd.DriverNetMinor)
+			}
+			return
+		}
+		if balanceOf(j, RiderReceivable(e.RiderId)) != collected || netOf(j) != bd.DriverNetMinor || payable != bd.DriverNetMinor {
+			t.Fatalf("cashless: receivable %d net %d payable %d, pricing net %d", balanceOf(j, RiderReceivable(e.RiderId)),
+				netOf(j), payable, bd.DriverNetMinor)
+		}
+	})
+}
+
+func TestCompletionRejectsAnUnmirroredBreakdown(t *testing.T) {
+	bd := &pricingv1.FareBreakdown{Rider: &pricingv1.FareLines{BaseMinor: 1800}, RiderTotalMinor: 1800,
+		Driver: &pricingv1.DriverLines{FareMinor: 1700, CommissionMinor: 340}}
+	_, err := Completion(&tripv1.FareFinalized{TripId: uuid.NewString(), RiderId: uuid.NewString(), DriverId: uuid.NewString(),
+		Breakdown: bd, PaymentMethod: "pm-1"})
+	if apperr.KindOf(err) != apperr.Invalid || apperr.ReasonOf(err) != ReasonUnbalanced {
+		t.Fatalf("got %v", err)
+	}
+}
+
+func TestCancellation(t *testing.T) {
+	e := &tripv1.TripCancelled{TripId: uuid.NewString(), RiderId: uuid.NewString(), DriverId: uuid.NewString(),
+		FeeSen: 500, FeeCommissionMinor: 100, FeePayer: "RIDER"}
+	j, ok, err := Cancellation(e)
+	if err != nil || !ok || j.Ref != "trip:"+e.TripId+":cancel-fee" ||
+		balanceOf(j, RiderReceivable(e.RiderId)) != 500 || balanceOf(j, DriverPayable(e.DriverId)) != 400 || netOf(j) != 400 {
+		t.Fatalf("%v %v %+v", ok, err, j)
+	}
+	e.FeePayer = "PLATFORM"
+	if j, ok, err = Cancellation(e); err != nil || !ok || j.Ref != "trip:"+e.TripId+":compensation" ||
+		balanceOf(j, DriverPayable(e.DriverId)) != 500 {
+		t.Fatalf("compensation %v %v %+v", ok, err, j)
+	}
+	e.FeeSen = 0
+	if _, ok, err = Cancellation(e); ok || err != nil {
+		t.Fatalf("free cancel posted: %v", err)
+	}
+}
+
+func TestCaptureSettlesEachAllocatedTrip(t *testing.T) {
+	a, b := uuid.NewString(), uuid.NewString()
+	e := &paymentsv1.ChargeCaptured{ChargeId: uuid.NewString(), RiderId: uuid.NewString(), Psp: "devpsp", AmountMinor: 2300,
+		Allocations: []*paymentsv1.Allocation{{TripId: a, AmountMinor: 1800}, {TripId: b, AmountMinor: 500}}}
+	j, err := Capture(e)
+	if err != nil || balanceOf(j, RiderReceivable(e.RiderId)) != -2300 || balanceOf(j, PSPClearing("devpsp")) != 2300 || len(j.Lines) != 3 {
+		t.Fatalf("%v %+v", err, j)
+	}
+	e.Allocations[1].AmountMinor = 400
+	if _, err := Capture(e); apperr.ReasonOf(err) != ReasonUnbalanced {
+		t.Fatalf("over-captured allocation: %v", err)
+	}
+}
+
+func TestDescribe(t *testing.T) {
+	for code, ok := range map[string]bool{"rider_receivable:" + uuid.NewString(): true, "driver_payable:x": false,
+		"revenue:commission": true, "revenue:": false, "psp_clearing:devpsp": true, "bank:1": false} {
+		if _, err := Describe(code); (err == nil) != ok {
+			t.Errorf("%s: %v", code, err)
+		}
+	}
+}
+
+func TestBusinessDateIsMalaysian(t *testing.T) {
+	// 2026-12-04 17:30 UTC is 01:30 on the 5th in Kuala Lumpur.
+	if d := BusinessDate(mustTime("2026-12-04T17:30:00Z")); d != "2026-12-05" {
+		t.Fatal(d)
+	}
+}
+
+func mustTime(s string) time.Time {
+	t, err := time.Parse(time.RFC3339, s)
+	if err != nil {
+		panic(err)
+	}
+	return t
+}

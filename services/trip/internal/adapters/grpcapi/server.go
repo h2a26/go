@@ -1,0 +1,161 @@
+// Package grpcapi serves rh.trip.v1.TripService: it validates and translates requests,
+// calls the app, and maps the result. Errors are apperr values; grpcx turns them into
+// status codes with ErrorInfo reasons.
+package grpcapi
+
+import (
+	"context"
+
+	"github.com/google/uuid"
+
+	commonv1 "github.com/h2a26/go/gen/rh/common/v1"
+	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
+	"github.com/h2a26/go/internal/apperr"
+	"github.com/h2a26/go/services/trip/internal/app"
+	"github.com/h2a26/go/services/trip/internal/domain"
+)
+
+// Server implements tripv1.TripServiceServer.
+type Server struct {
+	tripv1.UnimplementedTripServiceServer
+	App *app.Service
+}
+
+// ids checks that every named value is a UUID (the database columns are uuid).
+func ids(kv ...string) error {
+	for i := 0; i < len(kv); i += 2 {
+		if _, err := uuid.Parse(kv[i+1]); err != nil {
+			return apperr.New(apperr.Invalid, "", kv[i]+" must be a UUID")
+		}
+	}
+	return nil
+}
+
+func (s *Server) CreateTrip(ctx context.Context, r *tripv1.CreateTripRequest) (*tripv1.CreateTripResponse, error) {
+	if err := ids("rider_id", r.GetRiderId()); err != nil {
+		return nil, err
+	}
+	t, err := s.App.CreateTrip(ctx, app.CreateTrip{RequestID: r.GetRequestId(), RiderID: r.GetRiderId(),
+		QuoteID: r.GetQuoteId(), PaymentMethod: r.GetPaymentMethodId(), Note: r.GetNote(), SignedQuote: r.GetSignedQuote()})
+	if err != nil {
+		return nil, err
+	}
+	return &tripv1.CreateTripResponse{TripId: t.ID, State: string(t.State), Code: t.Code}, nil
+}
+
+func (s *Server) AssignDriver(ctx context.Context, r *tripv1.AssignDriverRequest) (*tripv1.AssignDriverResponse, error) {
+	if err := ids("trip_id", r.GetTripId(), "driver_id", r.GetDriverId(), "vehicle_id", r.GetVehicleId()); err != nil {
+		return nil, err
+	}
+	t, err := s.App.AssignDriver(ctx, r.GetTripId(), int(r.GetSearchRound()), r.GetOfferId(), r.GetDriverId(), r.GetVehicleId())
+	if err != nil {
+		return nil, err
+	}
+	return &tripv1.AssignDriverResponse{Version: uint64(t.Version)}, nil
+}
+
+func (s *Server) MarkArrived(ctx context.Context, r *tripv1.MarkArrivedRequest) (*tripv1.MarkArrivedResponse, error) {
+	if err := ids("trip_id", r.GetTripId(), "driver_id", r.GetDriverId()); err != nil {
+		return nil, err
+	}
+	if _, err := s.App.MarkArrived(ctx, r.GetTripId(), r.GetDriverId()); err != nil {
+		return nil, err
+	}
+	return &tripv1.MarkArrivedResponse{}, nil
+}
+
+func (s *Server) StartTrip(ctx context.Context, r *tripv1.StartTripRequest) (*tripv1.StartTripResponse, error) {
+	if err := ids("trip_id", r.GetTripId(), "driver_id", r.GetDriverId()); err != nil {
+		return nil, err
+	}
+	if _, err := s.App.StartTrip(ctx, r.GetTripId(), r.GetDriverId()); err != nil {
+		return nil, err
+	}
+	return &tripv1.StartTripResponse{}, nil
+}
+
+func (s *Server) CompleteTrip(ctx context.Context, r *tripv1.CompleteTripRequest) (*tripv1.CompleteTripResponse, error) {
+	if err := ids("trip_id", r.GetTripId(), "driver_id", r.GetDriverId()); err != nil {
+		return nil, err
+	}
+	p := r.GetFinalPoint()
+	t, err := s.App.CompleteTrip(ctx, r.GetTripId(), r.GetDriverId(), int64(r.GetFinalSeq()),
+		domain.LatLng{LatE7: p.GetLatE7(), LngE7: p.GetLngE7()})
+	if err != nil {
+		return nil, err
+	}
+	if t.State == domain.Completed {
+		return &tripv1.CompleteTripResponse{FareSen: t.FinalFareSen}, nil
+	}
+	return &tripv1.CompleteTripResponse{FareSen: t.Quote.FareSen, Pending: true}, nil
+}
+
+func (s *Server) CancelTrip(ctx context.Context, r *tripv1.CancelTripRequest) (*tripv1.CancelTripResponse, error) {
+	if err := ids("trip_id", r.GetTripId()); err != nil {
+		return nil, err
+	}
+	t, err := s.App.CancelTrip(ctx, r.GetTripId(), r.GetActor(), r.GetUserId(), r.GetReason())
+	if err != nil {
+		return nil, err
+	}
+	return &tripv1.CancelTripResponse{FeeSen: t.CancelFeeSen}, nil
+}
+
+func (s *Server) CancelPreview(ctx context.Context, r *tripv1.CancelPreviewRequest) (*tripv1.CancelPreviewResponse, error) {
+	if err := ids("trip_id", r.GetTripId(), "rider_id", r.GetRiderId()); err != nil {
+		return nil, err
+	}
+	fee, until, err := s.App.CancelPreview(ctx, r.GetTripId(), r.GetRiderId())
+	if err != nil {
+		return nil, err
+	}
+	resp := &tripv1.CancelPreviewResponse{FeeSen: fee}
+	if !until.IsZero() {
+		resp.FreeUntilMs = until.UnixMilli()
+	}
+	return resp, nil
+}
+
+func (s *Server) GetTrip(ctx context.Context, r *tripv1.GetTripRequest) (*tripv1.GetTripResponse, error) {
+	if err := ids("trip_id", r.GetTripId()); err != nil {
+		return nil, err
+	}
+	t, err := s.App.GetTrip(ctx, r.GetTripId())
+	if err != nil {
+		return nil, err
+	}
+	return &tripv1.GetTripResponse{Trip: View(t)}, nil
+}
+
+func (s *Server) GetActiveAssignment(ctx context.Context, r *tripv1.GetActiveAssignmentRequest) (*tripv1.GetActiveAssignmentResponse, error) {
+	if err := ids("driver_id", r.GetDriverId()); err != nil {
+		return nil, err
+	}
+	id, err := s.App.GetActiveAssignment(ctx, r.GetDriverId())
+	if err != nil {
+		return nil, err
+	}
+	return &tripv1.GetActiveAssignmentResponse{TripId: id}, nil
+}
+
+func (s *Server) GetActiveTrip(ctx context.Context, r *tripv1.GetActiveTripRequest) (*tripv1.GetActiveTripResponse, error) {
+	if err := ids("user_id", r.GetUserId()); err != nil {
+		return nil, err
+	}
+	t, err := s.App.GetActiveTrip(ctx, r.GetUserId())
+	if err != nil || t == nil {
+		return &tripv1.GetActiveTripResponse{}, err
+	}
+	return &tripv1.GetActiveTripResponse{Trip: View(t)}, nil
+}
+
+// View maps a trip to its API shape.
+func View(t *domain.Trip) *tripv1.Trip {
+	ll := func(p domain.LatLng) *commonv1.LatLng { return &commonv1.LatLng{LatE7: p.LatE7, LngE7: p.LngE7} }
+	return &tripv1.Trip{TripId: t.ID, Code: t.Code, RiderId: t.RiderID, DriverId: t.DriverID, VehicleId: t.VehicleID,
+		State: string(t.State), Version: uint64(t.Version), SearchRound: int32(t.SearchRound), City: t.Quote.City,
+		Tier: t.Quote.Tier, Pickup: ll(t.Quote.Pickup), Dropoff: ll(t.Quote.Dropoff), UpfrontFareSen: t.Quote.FareSen,
+		FinalFareSen: t.FinalFareSen, PaymentMethod: t.PaymentMethod, ReviewFlags: t.ReviewFlags,
+		CancelFeeSen: t.CancelFeeSen, CancelActor: t.CancelActor, CancelReason: t.CancelReason,
+		CreatedAtMs: t.CreatedAt.UnixMilli(), UpdatedAtMs: t.UpdatedAt.UnixMilli()}
+}

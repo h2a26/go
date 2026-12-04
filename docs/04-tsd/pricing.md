@@ -1,0 +1,348 @@
+# TSD — Pricing (`pricing`)
+
+| | |
+|---|---|
+| Status | Draft — built locally (§12) |
+| FSD | [Pricing](../03-fsd/02-pricing.md), [Trip lifecycle](../03-fsd/01-trip-lifecycle.md) (fees), [Rider](../03-fsd/05-rider.md) (promos) |
+| ADRs | 0002, 0004, 0007 |
+| Stores | `valkey-geo` (quotes, surge, demand counters); Aurora `platform`, schema `pricing` (rules, tolls, promos) |
+
+## 1. Responsibilities
+**Does:** quotes for every tier (upfront fare or range, pickup ETA, trip ETA), quote signing and single-use claim,
+surge per H3 res-7 cell and tier, toll charges, airport and zone surcharges, promos and promo budgets, final fare
+calculation, fee schedules (cancellation, no-show, waiting), driver top-up calculation.
+**Does not:** route or match traces (maps), count supply (location's supply sampler), store trips or final fares
+(trip), move money (payments, ledger).
+
+`FinalizeFare` is a **pure calculation**: same inputs and parameter version → same output, always. That is what makes
+NFR §3 invariant 5 testable.
+
+## 2. API (`rh.pricing.v1.PricingService`, gRPC)
+
+| RPC | Caller | Notes |
+|---|---|---|
+| `CreateQuotes(rider_id, session_id, pickup, pickup_point_id?, dropoff, tiers[], promo_code?)` | rider-bff | One route, one matrix call, all tiers (§5.1); p99 < 200 ms inside pricing. Returns one `QuoteOffer{quote, signed_quote}` per tier; a code that does not apply prices every tier without it and sets `promo_rejected_reason` |
+| `ClaimQuote(quote_id, request_id, rider_id, signed_quote?)` | trip (CreateTrip) | Verifies the quote and reserves its promo (§5.3); idempotent by `request_id`. Returns the signed quote. Single use is enforced by trip (`trip_quotes`). `signed_quote` is the client's copy, used when the stored one is gone (§6) |
+| `GetQuoteKeys(include_retired)` | trip, ops-bff (disputes) | Ed25519 public keys by `kid`: active ones for booking, all historical ones for audit |
+| `RequoteForChange(trip_id, quote_snapshot, from_point, new_dropoff, stops[])` | trip (TRP-FR-06) | New quote from the current position; carries the original surge (PRC-BR-07) |
+| `FinalizeFare(quote_snapshot, actuals, billable_waiting_s, changes[], params_version?)` | trip finaliser | Pure; §5.5. Trip applies its own grace (TRP-P-04) before passing waiting time. `params_version` set only when replaying a dispute |
+| `GetFeeSchedule(city, tier)` | trip | Cancellation, no-show and waiting fees; cached by trip per parameter version |
+| `GetSurgeMap(city, tier)` | driver-bff (DRV-FR-12) | Res-7 cells with multiplier ≥ 1.1; edge-cached 30 s |
+| `CheckPromo(rider_id, code, city)` | rider-bff | Eligibility check when a rider types a code |
+| Admin: `ProposeParams`, `ApprovePromoCampaign`, `SetEmergencyCap(city, on)` | ops-bff | Four-eyes per OPS-BR-01. Turning the emergency cap **on** needs one approver (it only lowers prices and is time-critical); turning it **off** needs four-eyes |
+
+`ErrorInfo.reason`: `NO_ROUTE`, `OUT_OF_SERVICE_AREA`, `RESTRICTED_PICKUP`, `QUOTE_EXPIRED`, `QUOTE_INVALID`,
+`QUOTE_RIDER_MISMATCH`, `PROMO_INVALID`, `PROMO_NO_LONGER_VALID`, `PROMO_BUDGET_EXHAUSTED`.
+
+### Key messages (abridged)
+```protobuf
+message Quote {
+  string quote_id = 1;  string kid = 2;          // signing key id
+  string rider_id = 3;  string city = 4;  string tier = 5;
+  LatLng pickup = 6;    LatLng dropoff = 7;  string pickup_point_id = 8;
+  RouteSummary route = 9;                        // distance_m, duration_s, polyline, toll plazas on route
+  int32 pickup_eta_s = 10;
+  FareLines fare = 11;                           // base, distance, time, surge, booking fee, tolls, surcharges, promo
+  int64 total_minor = 12;                        // rider total (RM 0.10 rounded)
+  int64 total_low_minor = 13;  int64 total_high_minor = 14;  bool is_range = 15;  // PRC-FR-04
+  double surge_multiplier = 16;  string surge_version = 17;
+  string params_version = 18;  string tile_version = 19;  string speed_version = 20;  string eta_model_version = 21;
+  string promo_campaign_id = 22;  int64 promo_discount_minor = 23;
+  int64 created_at_ms = 24;  int64 expires_at_ms = 25;   // epoch ms: deterministic bytes for the signature
+  repeated CarriedItem carried = 26;             // earlier cash cancellation fees collected on this trip (PAY-BR-13)
+  int64 carried_minor = 27;                      // included in total_minor, never surged, discounted or commissioned
+  int32 dispatch_region_id = 28;                 // dispatch partition for the pickup (trip copies it to the job)
+  bool no_supply = 29;                           // no driver of this tier nearby: "no cars nearby", still bookable
+  PromoTerms promo = 30;                         // the campaign's terms, so FinalizeFare recomputes without a lookup
+}
+message CarriedItem { string from_trip_id = 1; string kind = 2; int64 amount_minor = 3; }
+message SignedQuote { bytes quote = 1; bytes signature = 2; }   // Ed25519 over the serialised Quote bytes
+
+message Actuals {
+  int32 matched_distance_m = 1;  int32 matched_duration_s = 2;  double match_confidence = 3;
+  repeated TollCrossing tolls = 4;  string tile_version = 5;
+}
+message FareBreakdown { FareLines rider = 1; DriverLines driver = 2; int64 rider_total_minor = 3;
+  int64 driver_net_minor = 4; int64 topup_minor = 5; repeated string flags = 6; string params_version = 7; }
+```
+The signature covers the exact bytes stored in `trips.quote_snapshot`, so trip and auditors verify what was shown.
+
+## 3. Data model
+
+### Postgres (schema `pricing`, Aurora `platform`)
+```sql
+-- fare rules, fees, surge curve and caps are internal/params sets (conventions §7):
+-- PRC-P-01..17 per city/tier/zone, versioned, four-eyes.
+
+CREATE TABLE quote_signing_keys (kid text PRIMARY KEY, public_key bytea NOT NULL, state text NOT NULL,
+  activated_at timestamptz NOT NULL, retired_at timestamptz);   -- public keys kept forever for audit
+
+CREATE TABLE toll_rates (                         -- PRC-FR-06; plaza geometry is owned by maps
+  id uuid PRIMARY KEY, system text NOT NULL,      -- 'OPEN' (flat at plaza) | 'CLOSED' (entry/exit pair)
+  entry_plaza_id text NOT NULL, exit_plaza_id text, vehicle_class smallint NOT NULL,
+  amount_minor bigint NOT NULL, valid_from timestamptz NOT NULL, valid_to timestamptz,
+  source text NOT NULL                            -- e.g. concessionaire notice reference
+);
+CREATE UNIQUE INDEX toll_rates_key ON toll_rates (entry_plaza_id, coalesce(exit_plaza_id,''), vehicle_class, valid_from);
+
+CREATE TABLE promo_campaigns (
+  id uuid PRIMARY KEY, code text UNIQUE, kind text NOT NULL,      -- 'PERCENT' | 'FIXED'
+  value int NOT NULL, cap_minor bigint, eligibility jsonb NOT NULL, -- segment, city, tier, window, first_trip
+  uses_per_rider int NOT NULL DEFAULT 1, budget_minor bigint NOT NULL, spent_minor bigint NOT NULL DEFAULT 0,
+  state text NOT NULL, starts_at timestamptz NOT NULL, ends_at timestamptz NOT NULL,
+  approved_by text, created_by text NOT NULL
+);
+
+CREATE TABLE promo_redemptions (                  -- one row per claimed quote that carries a promo
+  quote_id text PRIMARY KEY, request_id text NOT NULL, trip_id uuid,   -- trip_id filled from TripRequested
+  campaign_id uuid NOT NULL, rider_id uuid NOT NULL,
+  device_id text, payment_fingerprint text, discount_minor bigint NOT NULL,
+  state text NOT NULL,                            -- 'RESERVED' | 'CONSUMED' | 'RELEASED'
+  over_budget boolean NOT NULL DEFAULT false, created_at timestamptz NOT NULL
+);
+CREATE INDEX promo_redemptions_rider ON promo_redemptions (campaign_id, rider_id) WHERE state <> 'RELEASED';
+-- plus outbox, processed_events (conventions §4)
+```
+Promo budget is in Postgres, not Valkey: a budget is money and must not be lost on a cache failover.
+
+### Valkey keys (`valkey-geo`)
+
+| Key | Type | Content / TTL |
+|---|---|---|
+| `q:{quote_id}` | String | `SignedQuote` bytes · `PRC-P-01` + 1 min |
+| `qs:{rider_id}` | String | last quote session (cell7, ts) — dedupes demand · 5 min |
+| `dem7:{cell7}:{minute}` | Hash | `book:{tier}` booking counters, `nodrv:{tier}` unmet demand · 30 min |
+| `dem7h:{cell7}:{minute}` | HyperLogLog | distinct riders who quoted · 30 min |
+| `dem7:{cell7}:seen:{event_id}` | String | consumer de-duplication of a counted event · 30 min |
+| `prq:{trip_id}` | String | `cell7|tier` of a booking, so `NoDriverFound` (which has no pickup) counts in the right cell · 30 min |
+| `sup7:{cell7}:{minute}` | Hash | read only: available drivers per tier, written by location's supply sampler |
+| `surge:{city}:{tier}` | Hash | `cell7 → multiplier×10` plus fields `_ver` and `_at` (ms) · no TTL, rewritten every interval |
+| `ecap:{city}` | String | present = city emergency cap on (`PRC-P-08`) |
+| `lease:{pricing:surge:<city>}` | String | leader lease for the surge computation (`valkeyx.Periodic`) · 15 s, renewed every 5 s |
+| `carry:{rider_id}` | String | carried items from `RiderOutstandingChanged` (protobuf) · no TTL; deleted when the list is empty |
+
+## 4. Events
+
+| Produces | Topic | Notes |
+|---|---|---|
+| `SurgeUpdated(city, tier, version, changed cells)` | `pricing.surge.updated.v1` | Direct produce after each interval (not outbox; Valkey is the source) |
+| `PromoRedeemed`, `PromoConsumed`, `PromoReleased` | `pricing.promo.lifecycle.v1` (new) | Outbox, keyed by campaign; finance read model and lake. `PromoRedeemed.over_budget` marks degraded-path overruns |
+| `ParamsActivated` | `platform.params.activated.v1` | Fare rules, fees, surge curve |
+
+| Consumes | Group | Effect |
+|---|---|---|
+| `trip.trip.lifecycle.v1` `TripRequested` | `prc-demand` | `HINCRBY dem7:{cell7}:{min} book:{tier} 1` |
+| `trip.trip.lifecycle.v1` `TripRequested` | `prc-promo` | Attach `trip_id` to the reservation, or create it if the booking used local quote verification (§5.3) |
+| `trip.trip.lifecycle.v1` `FareFinalized`, `TripCancelled` | `prc-promo` | `RESERVED → CONSUMED` or `RELEASED` |
+| `safety.case.lifecycle.v1` `RiskFlagged{BLOCK_PROMO}` | `prc-promo` | Rider, device or payment fingerprint excluded from promos until cleared (SAF-BR-05) |
+| `dispatch.offer.lifecycle.v1` `NoDriverFound` | `prc-demand` | Counted as unmet demand (weight `PRC-P-14`) |
+| `payment.account.status.v1` `RiderOutstandingChanged` | `prc-carry` | Replace `carry:{rider_id}` with the current carried items |
+
+Pricing does **not** consume raw pings. Supply comes from location's sampler (`sup7:*`, location TSD §5.7).
+
+## 5. Key algorithms
+
+### 5.1 CreateQuotes (latency path)
+```mermaid
+flowchart LR
+  A["Validate area and pickup<br/>maps.LookupZones"] --> B{"in parallel"}
+  B --> R["maps.Route<br/>pickup to dropoff"]
+  B --> N["location.NearbySupply<br/>then maps.Matrix to pickup"]
+  B --> S["surge from in-memory map<br/>refreshed by SurgeUpdated"]
+  B --> P["promo eligibility<br/>cached campaigns + redemptions"]
+  R & N & S & P --> F["fare per tier<br/>pure function"]
+  F --> G["sign each quote Ed25519"] --> W["pipeline SET q:id"] --> D["demand HLL add"]
+```
+- Deadlines: zones 20 ms, route 120 ms, supply + matrix 120 ms; total budget inside pricing 200 ms p99.
+- **One route for all car tiers** (same costing); a motorcycle tier, if launched (REG-07), adds one route call.
+- Pickup ETA per tier = min corrected matrix ETA among that tier's nearest candidates; no supply → tier shown as
+  "no cars nearby" (still bookable; dispatch keeps searching per TRP-P-06).
+- **Range quotes (PRC-FR-04):** when `maps.Route` returns ETA `confidence < PRC-P-15` or a degraded (haversine) result,
+  compute the fare at `eta_p50` and `eta_p90`; `total_minor` = high bound, `is_range=true`.
+- Zone surcharges (airport, special zones) from `maps.LookupZones` result + `PRC-P-09`; restricted pickup → `RESTRICTED_PICKUP`
+  with the nearest allowed pickup point (RID-FR-12).
+- Fare arithmetic in `int64` sen through `internal/money`; rider total rounded to RM 0.10 at the end only (PRC-BR-12).
+- **Carried fees (PAY-BR-13):** read `carry:{rider_id}` (one `GET`, in the parallel step) and add the items as a
+  separate "previous cancellation fee" line on every tier, after rounding (fees are already whole RM 0.10 amounts).
+  If Valkey is unavailable, quote without them; they stay open and are collected on a later trip.
+
+### 5.2 Quote signing and keys
+- Ed25519 private keys are generated offline, envelope-encrypted with KMS, decrypted into memory at pod start.
+  Each quote carries `kid`. Keys rotate monthly; the old key stops **signing** at rotation but stays in the booking key
+  set for 24 h (> quote TTL). Public keys are never deleted (`quote_signing_keys`), so a stored snapshot can be verified
+  in a dispute years later.
+- `GetQuoteKeys` serves active public keys; trip caches them and also ships them in its config as a fallback, so it can
+  verify quotes even when pricing is down (trip TSD §6).
+
+### 5.3 ClaimQuote — single use and promo budget
+```sql
+-- after verifying signature, expiry and rider_id; quotes without a promo return here (no DB work)
+BEGIN;
+SELECT budget_minor, spent_minor, state, starts_at, ends_at, uses_per_rider
+  FROM promo_campaigns WHERE id = $campaign FOR UPDATE;      -- serialises claims on one campaign
+SELECT state, trip_id FROM promo_redemptions WHERE quote_id = $quote;
+                                                 -- RESERVED/CONSUMED → idempotent retry: return, change nothing
+-- not running → PROMO_NO_LONGER_VALID
+SELECT count(*) FROM promo_redemptions
+ WHERE campaign_id = $campaign AND rider_id = $rider AND state <> 'RELEASED'; -- ≥ uses_per_rider → PROMO_NO_LONGER_VALID
+-- spent + discount > budget → PROMO_BUDGET_EXHAUSTED (the degraded path reserves anyway, over_budget = true)
+UPDATE promo_campaigns SET spent_minor = spent_minor + $discount WHERE id = $campaign;
+INSERT INTO promo_redemptions (...) VALUES (..., 'RESERVED')
+  ON CONFLICT (quote_id) DO UPDATE SET state = 'RESERVED', ...;  -- a RELEASED row is reserved again
+INSERT INTO outbox ... PromoRedeemed;
+COMMIT;
+```
+- The `FOR UPDATE` takes the campaign row lock first, so claims on one campaign run one at a time and every check
+  that follows sees every earlier claim (READ COMMITTED takes a new snapshot per statement). ~50 claims/s is far below
+  what one hot row can take. `pgdb.InTx` retries serialisation failures and deadlocks.
+- On `PROMO_*` errors trip returns them to the app, which re-quotes; the rider never pays a price they did not see
+  (RID-BR-04).
+- **Orphaned reservations:** trip calls `ClaimQuote` before its own transaction. If that transaction fails (for example
+  `ACTIVE_TRIP_EXISTS`) and is never retried, the reservation has no `trip_id`. A sweeper releases reservations still
+  without `trip_id` after 15 min and gives the amount back to the budget. A retry with the same `request_id` reuses
+  the reservation.
+- Device, phone and payment-method abuse limits (PRC-BR-11) are checked in the same transaction against
+  `promo_redemptions` columns.
+- **Degraded path:** if `ClaimQuote` is unavailable, trip verifies the signature locally and books. The `prc-promo`
+  consumer then inserts the redemption from `TripRequested` (idempotent on `quote_id`) **even if the budget is
+  exceeded**, setting `over_budget=true`. Honouring the shown price wins over the budget cap; overruns are reported
+  to finance. Single use is always enforced by trip's `trip_quotes` table (trip TSD §3), in both paths.
+- `FareFinalized` → `CONSUMED` with the final discount; `TripCancelled` → `RELEASED` and `spent_minor` decremented.
+
+### 5.4 Surge (PRC-BR-06..08)
+Runs every `PRC-P-05` on one elected instance per city (`valkeyx.Periodic`, lease `lease:{pricing:surge:<city>}`);
+~600 res-7 cells per large city × tiers, so one instance per city is ample. Each round is a root span `job
+pricing:surge:<city>`, so `SurgeUpdated` carries a `traceparent` like request-driven events.
+1. For each cell and tier over the last `PRC-P-06`:
+   `demand = book(tier) + PRC-P-13 × distinct_quoting_riders + PRC-P-14 × no_driver_found`;
+   `supply = mean(available drivers in sup7 samples)` over the minutes in which the sampler wrote any cell of the
+   city (a minute with no sample anywhere is a sampler gap, not zero supply; no sample in the whole window → the
+   round is skipped and the map left as it is); both smoothed with the 6 neighbours (k=1 ring, weight 0.5).
+2. `ratio = demand / max(supply, 1)` → target multiplier from the piecewise-linear **surge curve** (parameter set).
+3. Round to 0.1; limit change to ±0.2 per interval; floor 1.0; cap `PRC-P-07`; if the city emergency cap is on, cap
+   `PRC-P-08` immediately (no smoothing on the way down).
+4. Write `surge:{city}:{tier}` in one `MULTI` with a new `_ver`; produce `SurgeUpdated` with changed cells.
+- Quoting pods keep the surge map in memory and re-read it when `_ver` changes, checked every second (one `HGET` per
+  city and tier). This replaces consuming `SurgeUpdated`: it is as fresh, needs no consumer group per pod and cannot
+  miss an update. `SurgeUpdated` remains for driver-bff and the lake. A quote records the `surge_version` it used.
+- If the leader dies, the lock expires in 30 s; multipliers stay at their last value (stale surge is safe: frozen in
+  quotes, bounded by caps). If no update for 5 min, quoting decays multipliers toward 1.0 by 0.2 per minute.
+
+### 5.5 FinalizeFare (PRC-BR-01..05, 09, 12)
+Pure function in `internal/domain/fare`, inputs: signed snapshot, `Actuals`, waiting seconds, accepted changes, and the
+parameter version recorded in the quote.
+
+| Step | Rule |
+|---|---|
+| 1. Low confidence | `match_confidence < PRC-P-17` or no actuals → use the upfront fare (high bound for a range), skip steps 3–4 and the top-up, flag `LOW_MATCH_CONFIDENCE` (PRC-BR-04) |
+| 2. Base | Upfront fare from the snapshot (`total_minor` lines) |
+| 3. Range | Range quote → recompute on actuals, clamp to `[low, high]` (PRC-FR-04) |
+| 4. Short trip | `matched_distance < 0.7 × quoted` → recompute on actuals, upfront fare is the ceiling (PRC-BR-03) |
+| 5. Changes | Each confirmed destination change replaces the fare from the change point with its re-quote (PRC-BR-02a) |
+| 6. Tolls | Charge rider for crossings that are on the planned route or a confirmed change; others go to the driver line as not reimbursed and flag `UNPLANNED_TOLL` (PRC-BR-09) |
+| 7. Waiting | `billable_waiting_s / 60 × PRC-P-11` (grace already removed by trip), from the snapshot's parameter version (PRC-BR-10) |
+| 8. Driver top-up | If `matched_duration > PRC-P-12 × quoted` and `matched_distance ≤ PRC-P-16 × quoted` (no unexplained deviation): `topup = (matched_min − quoted_min) × per_min` (PRC-BR-05; see note) |
+| 9. Promo | Discount from the reservation, recomputed if the fare fell (percent promos) and never above the reserved amount |
+| 9a. Carried fees | Copied unchanged from the snapshot's `carried` items; not affected by any step above |
+| 10. Round | Rider total to RM 0.10; driver lines and commission in sen |
+
+Top-up note: as in the FSD worked example (34 − 20 = 14 min), the **whole excess over the quoted duration** is paid
+once the ratio is crossed. The ratio is a trigger, not a deductible. The top-up goes to the driver lines only; the
+rider total is unchanged.
+
+Output lines map 1:1 to ledger posting templates (payments-ledger TSD §5.6), so the ledger never re-derives prices.
+
+### 5.6 Fee schedules
+`GetFeeSchedule` returns `PRC-P-10/11` plus commission rate for the city and tier at the **current** parameter version
+with that version ID; trip stores the version used in the cancellation decision.
+
+## 6. Failure modes and degradation
+
+| Failure | Behaviour |
+|---|---|
+| maps routing down | `maps.Route` returns its haversine fallback flagged degraded → range quotes, "estimated" label (F8) |
+| maps matrix or location down | Pickup ETA from city speed factor × straight-line distance to the nearest sampled supply; still quotes (built: quotes without a pickup ETA) |
+| `valkey-geo` shard failover | Quote write retried once; if it fails, quote is still returned (signed) and `ClaimQuote` falls back to verifying the signature without the stored copy |
+| Surge leader lost | Lock expires in 30 s; stale surge then decay after 5 min (§5.4) |
+| Postgres `platform` failover | Quotes continue (rules cached in memory); `ClaimQuote` with a promo returns `UNAVAILABLE` → trip uses the degraded path (§5.3) |
+| pricing fully down | Trip books from signed quotes (local verification); finaliser retries and then uses its sweeper fallback (TRP-BR-10) |
+
+## 7. SLOs, capacity and scaling
+- `CreateQuotes` p99 < 200 ms inside pricing (NFR §2 quote p99 300 ms end to end); `ClaimQuote` p99 < 30 ms;
+  `FinalizeFare` p99 < 10 ms (no I/O except cached tolls).
+- Peak ~500 quote requests/s × 3 tiers → ~1.5k signatures/s (Ed25519 ≈ 20 µs each) — negligible CPU.
+- Valkey: ~2k writes/s (quotes, HLL, counters). Postgres: ~50 claims/s at peak, a few with promos.
+- 3 pods min, HPA to 15 on CPU; stateless except the per-city surge leader.
+
+## 8. Configuration (parameters owned)
+`PRC-P-01..17` via `internal/params`. The surge curve and fare rules are one parameter set per city and tier, so a fare
+change and its surge curve activate together. Toll rates are data with `valid_from`, loaded by ops with four-eyes.
+
+## 9. Observability
+`rh_pricing_quote_latency_seconds`, `rh_pricing_quote_range_ratio`, `rh_pricing_surge_multiplier{city,tier}` (histogram
+over cells), `rh_pricing_surge_compute_age_seconds`, `rh_pricing_promo_spend_minor{campaign}`,
+`rh_pricing_promo_over_budget_total`, `rh_pricing_final_vs_quote_ratio`, `rh_pricing_topup_minor_total`,
+`rh_pricing_flag_total{flag}`.
+Alerts: surge age > 3 intervals; range-quote ratio > 20% for 10 min (routing or ETA trouble); final/quote ratio p95
+drifting > 5% week on week (quote model biased); promo spend > 90% of budget.
+
+## 10. Security and privacy
+- Ed25519 private keys never leave pod memory; KMS decrypt is allowed only for the `pricing` service role.
+- Only rider-bff calls `CreateQuotes`; only trip calls `ClaimQuote`, `RequoteForChange` and `FinalizeFare` (Istio
+  authorization by SPIFFE ID). Admin RPCs only from ops-bff with the staff identity in metadata, audited.
+- Quotes contain pickup/dropoff (P1); Valkey copies expire with the quote; logs carry `quote_id` only.
+
+## 11. Testing
+- `SYNTHETIC` tier (production probes, [observability](../05-cross-cutting/observability.md) §8): its own fixed fare
+  table, never surged, never promo-eligible, hidden from `CreateQuotes` for non-test riders.
+- **Golden fare tests:** a table of quote snapshots + actuals + expected breakdowns, including the FSD §5 worked
+  example; any change to fare code must keep goldens or bump the parameter version.
+- Property tests: final rider total ≤ upfront total (high bound for ranges) unless there is a rider change, waiting
+  fee or rider-requested toll route (PRC-BR-02); rounding never moves the total by more than RM 0.05; and the
+  ledger identity `(rider_total − carried_fees) + promo + top-up = driver_net + commission + booking_fee + surcharges + rounding`
+  always holds (payments-ledger TSD §5.6).
+- Replay test: re-running `FinalizeFare` on a month of stored snapshots and actuals reproduces stored fares exactly.
+- Concurrency: 200 parallel `ClaimQuote` on one promo with budget for 50 → exactly 50 reserved.
+- Surge simulation: synthetic demand/supply traces; verify smoothing, caps, emergency cap and decay.
+
+## 12. Implementation status
+Built in `services/pricing` (`pricing serve | migrate | seed-promo`; gRPC `:9500`, admin `:9501`):
+- **API:** `CreateQuotes`, `ClaimQuote`, `GetQuoteKeys`, `FinalizeFare`, `GetFeeSchedule`, `GetSurgeMap`,
+  `CheckPromo`. Contracts in `rh.pricing.v1` (`pricing.proto`, `events.proto`); trip's `FareFinalized` event and
+  `CreateTripRequest.signed_quote` were added for it.
+- **Domain:** the `KUL-2026-12-01` parameter set (FSD values), fare lines in sen with rounding at the end, range
+  quotes, `FinalizeFare` steps 1–4 and 6–10 (a range's top-up is measured against its p90 duration), surge demand,
+  smoothing, curve, step, caps and decay, promo eligibility. Golden tests include the FSD worked example; rapid
+  properties check the final ≤ upfront rule, rounding ≤ RM 0.05 and the ledger identity.
+- **Quotes:** Ed25519 signing over deterministic proto bytes, `kid` = `q-` + 12 hex of the key's SHA-256. The key comes
+  from `PRICING_SIGNING_SEED` locally (KMS later); its public key is registered in `quote_signing_keys` at start.
+  Trip trusts `GetQuoteKeys` plus `TRIP_QUOTE_KEYS`, and verifies locally when pricing is unavailable.
+- **Promos:** §5.3 as written, the `prc-promo` consumer (attach, degraded reserve over budget, consume, release) and
+  the 15-min orphan sweeper (`pgdb.Periodic`). The campaign cache is reloaded every 30 s and on an unknown code at
+  most every 2 s, so a new campaign applies at once. Quotes may still show a promo whose budget ran out in the last
+  30 s; the claim refuses it with `PROMO_BUDGET_EXHAUSTED`.
+- **Surge:** the per-city leader (`PRICING_SURGE_EVERY`, 60 s), `prc-demand` counting `TripRequested` and
+  `NoDriverFound`, distinct quoting riders in `dem7h`, `SurgeUpdated`; emergency cap is read from `ecap:{city}`.
+- **Maps stand-in:** `devmaps` (no maps service yet): a KUL service area of 55 km, a KLIA zone with its surcharge,
+  road distance = 1.35 × straight line at 25 km/h, p90 = 1.4 × p50, dispatch region by res-5 cell. It has no toll
+  plazas, so toll lines are only exercised by tests.
+- **Local:** `make run-pricing`, `make migrate-pricing`; `pricing seed-promo -code X -kind PERCENT|FIXED -value N`
+  creates an active campaign (`ENV=local` only). Trip uses pricing when `TRIP_PRICING_ADDR` is set and the old
+  stand-in otherwise.
+
+Deviations from the sections above: pods poll the surge map's `_ver` instead of consuming `SurgeUpdated` (§5.4);
+timestamps in `Quote` are epoch ms; the leader lease key is `lease:{pricing:surge:<city>}`; `qs:{rider_id}` is not used
+(the HyperLogLog already de-duplicates riders).
+
+Not built yet: `RequoteForChange` and destination changes in `FinalizeFare` (step 5), the admin RPCs (parameter sets
+are code; the emergency cap is `SET ecap:{city} 1`), carried fees (`prc-carry`, `carry:{rider_id}`), risk flags
+(`BLOCK_PROMO`) and the device/payment abuse limits (PRC-BR-11), `first_trip` eligibility, the `SYNTHETIC` tier,
+`RESTRICTED_PICKUP`, the straight-line pickup ETA when location is down, trip's fare finaliser (so `FareFinalized` has
+no producer and promos are only consumed in tests), and authorisation by SPIFFE ID. The latency SLOs (§7) are not
+measured; locally a `ClaimQuote` with a promo takes ~5 ms and `CreateTrip` around it ~12 ms.
+
+## 13. Open questions
+1. Real surge curve, demand weights (`PRC-P-13`, `PRC-P-14`) and caps — needs a dispatch/pricing simulation with demand data.
+2. Toll data source and update process (open vs. closed systems, RFID/TNG classes) [PRC open question 4].
+3. Whether SST lines apply to booking fee or commission [REG-09] — adds lines to `FareLines` and posting templates.
+4. Show the multiplier or a "fares are higher" banner (PRC-BR-07) — product decision; both supported.

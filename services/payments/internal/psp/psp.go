@@ -1,0 +1,57 @@
+// Package psp is the payment provider port (payments-ledger TSD §2.3), cut to what the
+// core money path uses: hosted card setup, authorise, capture, void and merchant-initiated
+// charges. Every mutating call carries an idempotency key; a declined payment is a Result
+// with OK false, and an error means the outcome is unknown and the call may be retried
+// with the same key.
+package psp
+
+import (
+	"context"
+	"time"
+)
+
+// Caps are what a method kind supports; rules check these, never method names.
+type Caps struct {
+	PreAuth   bool `json:"supports_preauth"`
+	Recurring bool `json:"supports_recurring"`
+	Refund    bool `json:"supports_refund"`
+}
+
+// Setup is a hosted card-entry session.
+type Setup struct {
+	ID        string
+	URL       string
+	ExpiresAt time.Time
+}
+
+// Card is what the PSP returns once a card is saved: a token, never the number.
+type Card struct {
+	Token             string
+	Brand, Last4      string
+	ExpMonth, ExpYear int
+	Fingerprint       string
+}
+
+// Result is a payment call's outcome.
+type Result struct {
+	OK bool
+	// Ref is the PSP's reference: the hold for Authorise, the payment otherwise.
+	Ref string
+	// Code is the decline reason when OK is false.
+	Code      string
+	ExpiresAt time.Time // a hold's expiry
+}
+
+// PSP is a payment provider.
+type PSP interface {
+	Name() string
+	Caps(kind string) Caps
+	CreateSetup(ctx context.Context, ownerID string) (Setup, error)
+	// SetupResult returns the saved card; done is false while the rider has not finished.
+	SetupResult(ctx context.Context, sessionID string) (card Card, done bool, err error)
+	Authorise(ctx context.Context, token string, amount int64, key string) (Result, error)
+	// Capture takes amount (at most the hold) from a hold and releases the rest.
+	Capture(ctx context.Context, holdRef string, amount int64, key string) (Result, error)
+	Void(ctx context.Context, holdRef, key string) error
+	ChargeMIT(ctx context.Context, token string, amount int64, key string) (Result, error)
+}

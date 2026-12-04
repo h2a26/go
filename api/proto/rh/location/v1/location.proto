@@ -1,0 +1,146 @@
+// Location query API, served by the location-query deployment (location TSD §2).
+// Positions are P1 personal data: only dispatch, pricing, trip and ops-bff may call it
+// (TSD §10); GetViewport alone returns jittered, anonymous markers for rider-bff.
+syntax = "proto3";
+
+package rh.location.v1;
+
+import "rh/common/v1/geo.proto";
+
+service LocationService {
+  // Available drivers nearest a point, for dispatch (TSD §5.2).
+  rpc Nearby(NearbyRequest) returns (NearbyResponse);
+  // The nearest available drivers per tier, for pricing's pickup ETA. No driver IDs.
+  rpc NearbySupply(NearbySupplyRequest) returns (NearbySupplyResponse);
+  // A driver's latest indexed position.
+  rpc GetPosition(GetPositionRequest) returns (GetPositionResponse);
+  // A trip's recorded trace, waiting up to wait_ms for until_seq (TSD §5.3).
+  rpc GetTrace(GetTraceRequest) returns (GetTraceResponse);
+  // Jittered vehicle markers around an H3 res-8 cell, for the rider home screen (TSD §5.6).
+  rpc GetViewport(GetViewportRequest) returns (GetViewportResponse);
+}
+
+message NearbyRequest {
+  rh.common.v1.LatLng point = 1;
+  // car, car_plus or car_xl (driverstate.Tiers).
+  string tier = 2;
+  // 1..100; default 20 (DSP-P-01).
+  int32 limit = 3;
+  // Oldest ping accepted, 1..60000; default 15000.
+  int32 max_age_ms = 4;
+  // Straight-line cap, 100..20000; default 6000 (DSP-P-03).
+  int32 max_radius_m = 5;
+  // Only drivers who accept cash (DSP-BR-08).
+  bool cash_only = 6;
+}
+
+message NearbyDriver {
+  string driver_id = 1;
+  rh.common.v1.LatLng position = 2;
+  // Straight line (haversine), metres.
+  int32 distance_m = 3;
+  uint32 heading_deg = 4;
+  int64 age_ms = 5;
+  // Pass to driverstate.CAS{Ver} when offering, so a driver who changed since is skipped.
+  int64 state_ver = 6;
+  uint32 tier_mask = 7;
+  bool cash_ok = 8;
+  // When the driver's state last changed (became available), epoch ms; 0 if unknown.
+  // Dispatch's idle bonus (DSP-BR-02).
+  int64 state_since_ms = 9;
+}
+
+message NearbyResponse {
+  // Nearest first, at most limit.
+  repeated NearbyDriver drivers = 1;
+  // The k of the last ring read, for tuning.
+  int32 rings = 2;
+}
+
+message NearbySupplyRequest {
+  rh.common.v1.LatLng point = 1;
+  // Empty means every tier.
+  repeated string tiers = 2;
+  // Per tier, 1..20; default 5.
+  int32 per_tier = 3;
+  // Default 6000.
+  int32 max_radius_m = 4;
+}
+
+message SupplyCandidate {
+  rh.common.v1.LatLng position = 1;
+  int32 distance_m = 2;
+  int64 age_ms = 3;
+}
+
+message TierSupply {
+  string tier = 1;
+  // Nearest first.
+  repeated SupplyCandidate candidates = 2;
+}
+
+message NearbySupplyResponse {
+  repeated TierSupply tiers = 1;
+}
+
+message GetPositionRequest {
+  string driver_id = 1;
+}
+
+message GetPositionResponse {
+  rh.common.v1.LatLng position = 1;
+  uint32 accuracy_m = 2;
+  uint32 heading_deg = 3;
+  uint32 speed_dmps = 4;
+  // Gateway receive time of the ping, epoch ms.
+  int64 at_ms = 5;
+  uint64 seq = 6;
+}
+
+message GetTraceRequest {
+  string trip_id = 1;
+  // Wait until a point with this seq or later is recorded (TripCompleted.final_seq); 0 = do not wait.
+  uint64 until_seq = 2;
+  // 0..5000.
+  int32 wait_ms = 3;
+}
+
+message TracePoint {
+  uint64 seq = 1;
+  rh.common.v1.LatLng position = 2;
+  // Device time of the point, epoch ms (gateway time when the device gave none).
+  int64 at_ms = 3;
+  uint32 accuracy_m = 4;
+}
+
+message GetTraceResponse {
+  // Sorted by seq, duplicates removed.
+  repeated TracePoint points = 1;
+  // The highest seq recorded.
+  uint64 high_seq = 2;
+  // high_seq reached until_seq; false means the wait timed out and the trace may be short.
+  bool complete = 3;
+}
+
+message GetViewportRequest {
+  // H3 resolution-8 cell, hex string.
+  string h3_res8 = 1;
+  string tier = 2;
+}
+
+message VehicleMarker {
+  // Jittered by up to 50 m.
+  rh.common.v1.LatLng position = 1;
+  // Quantised to 8 directions.
+  uint32 heading_deg = 2;
+}
+
+// Stored as-is in vp8:{cell}:{tier} for 3 s.
+message Viewport {
+  repeated VehicleMarker vehicles = 1;
+  int64 built_at_ms = 2;
+}
+
+message GetViewportResponse {
+  Viewport viewport = 1;
+}

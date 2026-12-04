@@ -1,0 +1,115 @@
+// Package events turns trip and payment events into journals (payments-ledger TSD §4):
+// group led-trip posts completions and cancellation fees, led-pay posts captures. Posting
+// is idempotent by external_ref, so redelivery is harmless; an event no template can post
+// (unbalanced, malformed) is an apperr.Invalid and goes straight to the DLQ.
+package events
+
+import (
+	"context"
+	"log/slog"
+	"time"
+
+	"github.com/twmb/franz-go/pkg/kgo"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric"
+	"google.golang.org/protobuf/proto"
+
+	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
+	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
+	"github.com/h2a26/go/internal/apperr"
+	"github.com/h2a26/go/internal/kafkax"
+	"github.com/h2a26/go/internal/obs"
+	"github.com/h2a26/go/services/ledger/internal/postings"
+	"github.com/h2a26/go/services/ledger/internal/store"
+)
+
+// Topics the ledger consumes.
+const (
+	TopicTripLifecycle   = "trip.trip.lifecycle.v1"
+	TopicChargeLifecycle = "payment.charge.lifecycle.v1"
+)
+
+var (
+	fareFinalized  = name(&tripv1.FareFinalized{})
+	tripCancelled  = name(&tripv1.TripCancelled{})
+	chargeCaptured = name(&paymentsv1.ChargeCaptured{})
+)
+
+func name(m proto.Message) string { return string(m.ProtoReflect().Descriptor().FullName()) }
+
+// Poster is the posting engine.
+type Poster interface {
+	Post(ctx context.Context, j postings.Journal) (store.Posted, error)
+}
+
+func decode(r *kgo.Record, m proto.Message) error {
+	if err := proto.Unmarshal(r.Value, m); err != nil {
+		return apperr.Wrap(apperr.Invalid, "", err)
+	}
+	return nil
+}
+
+var lag, _ = otel.Meter("github.com/h2a26/go/services/ledger").Float64Histogram("rh_ledger_posting_lag_seconds",
+	metric.WithUnit("s"), metric.WithDescription("From the event's time to its journal posted"),
+	metric.WithExplicitBucketBoundaries(0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 300))
+
+func post(ctx context.Context, p Poster, j postings.Journal, attrs ...any) error {
+	res, err := p.Post(ctx, j)
+	if err != nil {
+		return err
+	}
+	if !res.Replay {
+		lag.Record(ctx, time.Since(j.OccurredAt).Seconds(), metric.WithAttributes(attribute.String("type", j.Type)))
+	}
+	slog.InfoContext(ctx, "journal posted", append(attrs, "external_ref", j.Ref, "type", j.Type, "txn_id", res.TxnID,
+		"replay", res.Replay, "lines", len(j.Lines))...)
+	return nil
+}
+
+// Trip handles trip.trip.lifecycle.v1 for group led-trip.
+func Trip(p Poster) kafkax.Handler {
+	return func(ctx context.Context, r *kgo.Record) error {
+		switch kafkax.Header(r, kafkax.HeaderType) {
+		case fareFinalized:
+			var e tripv1.FareFinalized
+			if err := decode(r, &e); err != nil {
+				return err
+			}
+			j, err := postings.Completion(&e)
+			if err != nil {
+				return err
+			}
+			return post(ctx, p, j, obs.TripID(e.GetTripId()), obs.DriverID(e.GetDriverId()))
+		case tripCancelled:
+			var e tripv1.TripCancelled
+			if err := decode(r, &e); err != nil {
+				return err
+			}
+			j, ok, err := postings.Cancellation(&e)
+			if err != nil || !ok {
+				return err
+			}
+			return post(ctx, p, j, obs.TripID(e.GetTripId()), obs.DriverID(e.GetDriverId()))
+		}
+		return nil
+	}
+}
+
+// Payments handles payment.charge.lifecycle.v1 for group led-pay.
+func Payments(p Poster) kafkax.Handler {
+	return func(ctx context.Context, r *kgo.Record) error {
+		if kafkax.Header(r, kafkax.HeaderType) != chargeCaptured {
+			return nil
+		}
+		var e paymentsv1.ChargeCaptured
+		if err := decode(r, &e); err != nil {
+			return err
+		}
+		j, err := postings.Capture(&e)
+		if err != nil {
+			return err
+		}
+		return post(ctx, p, j, obs.TripID(e.GetTripId()), obs.PaymentID(e.GetChargeId()))
+	}
+}

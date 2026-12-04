@@ -1,0 +1,230 @@
+# TSD — Trust & Safety (`trust-safety`)
+
+| | |
+|---|---|
+| Status | Draft — 24/7 safety staffing model open (SAF open question 1) |
+| FSD | [Safety and trust](../03-fsd/07-safety.md), [Dispatch](../03-fsd/03-dispatch.md) (blocks), [Driver](../03-fsd/06-driver.md) (suspensions), [Payments](../03-fsd/04-payments.md) (holds, refund abuse) |
+| ADRs | 0002 D5, 0003, 0013 |
+| Stores | Aurora `platform`, schema `safety`; `valkey-edge` (share links, block cache); Kafka consumers; lake (batch fraud jobs) |
+
+## 1. Responsibilities
+**Does:** SOS; safety and fraud cases with priorities and SLA timers; the data behind the live P1 view; share-trip
+links; ride check (unexpected stop, route deviation); post-trip safety reports; lost items; mutual blocks; risk
+decisions (`CheckRisk`); fraud signals (spoofing, collusion, promo and refund abuse, card testing); risk actions
+(suspend, lock, hold payouts, block promos) sent as events; police data-request log.
+**Does not:** suspend drivers itself (driver-supply applies `RiskFlagged`), revoke sessions itself beyond calling
+identity, move money (payments applies holds), send SMS, push or email (notification). Its only direct output to
+apps is the in-app ride-check `Notice` on `device.outbound.v1`.
+
+## 2. API (`rh.safety.v1.SafetyService`, gRPC)
+
+| RPC | Caller | Notes |
+|---|---|---|
+| `RaiseSos(trip_id, user_id, role, point)` | rider-bff, driver-bff | Never rate-limited; P1 case in one transaction (§5.1) |
+| `CreateShareLink(trip_id, user_id)` / `ResolveShareLink(token)` | rider-bff | Public page data: first name, plate, live point, ETA (SAF-FR-04) |
+| `RespondRideCheck(check_id, user_id, answer)` | BFFs | `OK` / `NEED_HELP` (SAF-FR-05) |
+| `ReportIssue(trip_id, reporter, category, text)` | BFFs | Serious categories → priority case (SAF-FR-07) |
+| `ReportLostItem(trip_id, rider_id, description)` | rider-bff | SAF-FR-09 |
+| `Block(rider_id, driver_id, source)` / `GetBlocks(rider_id)` | rider-bff / dispatch | Mutual block list (DSP-BR-06, SAF-FR-08); dispatch calls it on every matching round (p99 < 10 ms from `blk:`) and keeps its copy only as a fallback (§5.5) |
+| `CheckRisk(subject, context)` | driver-supply (`GO_ONLINE`), payments (`ADD_CARD`, `REFUND`) | `ALLOW` / `STEP_UP` / `DENY` + reasons; p99 < 30 ms, local data only. Pricing does not call it: promo blocks reach pricing as `RiskFlagged{BLOCK_PROMO}` |
+| Case management: `ListCases`, `GetCase`, `AssignCase`, `AckCase`, `AddNote`, `ResolveCase`, `TakeAction` | ops-bff | Safety agent role; every action audited |
+| `RecordDataRequest(authority, reference, scope, approver)` | ops-bff | SAF-BR-11 disclosure log |
+
+## 3. Data model
+
+```sql
+CREATE TABLE cases (
+  id uuid PRIMARY KEY, kind text NOT NULL,      -- SOS | RIDE_CHECK | SAFETY_REPORT | LOST_ITEM | FRAUD | QUALITY_REVIEW | APPEAL_REVIEW
+  priority smallint NOT NULL,                   -- 1 (P1) .. 4
+  state text NOT NULL,                          -- OPEN | ACKED | IN_PROGRESS | WAITING | RESOLVED
+  trip_id uuid, subject_rider_id uuid, subject_driver_id uuid,
+  sla_ack_by timestamptz, sla_resolve_by timestamptz, assignee text,
+  opened_at timestamptz NOT NULL, acked_at timestamptz, resolved_at timestamptz, resolution_code text
+);
+CREATE INDEX cases_queue ON cases (priority, opened_at) WHERE state <> 'RESOLVED';
+CREATE UNIQUE INDEX one_open_sos_per_trip ON cases (trip_id) WHERE kind = 'SOS' AND state <> 'RESOLVED';
+
+CREATE TABLE case_events (case_id uuid NOT NULL, seq int NOT NULL, type text NOT NULL, actor text NOT NULL,
+  payload jsonb, at timestamptz NOT NULL, PRIMARY KEY (case_id, seq));     -- append-only timeline
+
+CREATE TABLE blocks (rider_id uuid NOT NULL, driver_id uuid NOT NULL, source text NOT NULL,  -- LOW_RATING | RIDER | SAFETY
+  created_at timestamptz NOT NULL, PRIMARY KEY (rider_id, driver_id));
+
+CREATE TABLE risk_flags (
+  id uuid PRIMARY KEY, subject_type text NOT NULL, subject_id text NOT NULL,   -- DRIVER | RIDER | DEVICE | PAYMENT_FINGERPRINT
+  flag text NOT NULL, severity smallint NOT NULL, source text NOT NULL, case_id uuid,
+  action text, expires_at timestamptz, cleared_by text, created_at timestamptz NOT NULL
+);
+CREATE INDEX risk_flags_subject ON risk_flags (subject_type, subject_id) WHERE cleared_by IS NULL;
+
+CREATE TABLE share_links (token_hash bytea PRIMARY KEY, trip_id uuid NOT NULL, owner_user_id uuid NOT NULL,
+  expires_at timestamptz, revoked_at timestamptz, created_at timestamptz NOT NULL);
+  -- source of truth; `share:` in valkey-edge is a cache. expires_at is set to trip end + SAF-P-02 when the trip ends
+
+CREATE TABLE ride_checks (id uuid PRIMARY KEY, trip_id uuid NOT NULL, kind text NOT NULL,  -- LONG_STOP | ROUTE_DEVIATION
+  detected_at timestamptz NOT NULL, rider_answer text, driver_answer text, escalated_case_id uuid);
+
+CREATE TABLE data_requests (id uuid PRIMARY KEY, authority text NOT NULL, reference text NOT NULL, scope jsonb NOT NULL,
+  approved_by text NOT NULL, disclosed_at timestamptz, created_at timestamptz NOT NULL);
+-- plus outbox, processed_events
+```
+
+`valkey-edge`: `share:{token_hash}` → `trip_id`, owner, expiry (read-through cache of `share_links`);
+`blk:{rider_id}` → set of blocked driver IDs (read-through cache for `GetBlocks`; deleted when a block is added);
+`cellspd:{h3_res9}` → recent average speed of all drivers in the cell (§5.3, TTL 2 min).
+
+## 4. Events
+
+| Produces (outbox) | Topic | Consumers |
+|---|---|---|
+| `SosRaised`, `CaseOpened`, `CaseResolved`, `RideCheckEscalated` | `safety.case.lifecycle.v1` | notification (SOS contacts), lake |
+| `RiskFlagged{subject, flag, action}` with `action ∈ SUSPEND_DRIVER, LOCK_RIDER, HOLD_PAYOUT, BLOCK_PROMO, NONE` | `safety.case.lifecycle.v1` | driver-supply (suspend), payments (payout hold), pricing (promo block), lake |
+| `RideCheckPrompted` as `Notice` to both parties | `device.outbound.v1` | push-router |
+| `RideTripStarted{driver_id, trip_id, polyline}`, `RideTripEnded{driver_id, trip_id}` | `safety.ridecheck.trips.v1` (internal, key `driver_id`, same partition count as the ping topic) | `ts-ridecheck` only (§5.3) |
+
+| Consumes | Group | Use |
+|---|---|---|
+| `location.driver.ping.v1` | `ts-integrity` | Mock-location flag, impossible speed or teleport (SAF-BR-01/02) |
+| `trip.trip.lifecycle.v1` `TripStarted`, `TripCompleted`, `TripCancelled` | `ts-trip-router` | Fetch the planned polyline (`trip.GetTrip`), re-key by driver to `safety.ridecheck.trips.v1` |
+| `location.driver.ping.v1` + `safety.ridecheck.trips.v1` (co-partitioned) | `ts-ridecheck` | Ride check (§5.3); cell speeds |
+| `trip.trip.lifecycle.v1` `TripRated` (1 star) | `ts-blocks` | Mutual block (DSP-BR-06) |
+| `trip.trip.lifecycle.v1` `TripCompleted` with flags (`LOW_MATCH_CONFIDENCE`, `UNPLANNED_TOLL`) | `ts-trip` | Detour and end-far-from-destination patterns (SAF-BR-07) |
+| `supply.driver.status.v1` `DriverQualityFlagged`, `DriverSuspended{reason=SELFIE_MISMATCH}` | `ts-supply` | `QUALITY_REVIEW` case; `FRAUD` case for a selfie mismatch (SAF-BR-04) |
+| `payment.charge.lifecycle.v1` `Refunded`, `ChargebackOpened` | `ts-pay` | Refund and chargeback abuse signals |
+| `identity.account.lifecycle.v1` `AccountCreated` (device, phone prefix) | `ts-identity` | Accounts per device and per number range (SAF-BR-05) |
+| `safety.sos.fallback.v1` | `ts-sos-import` | On recovery, turn fallback SOS records into cases (deduplicated on the trip) |
+
+Rider locks are applied by calling `identity.RevokeSessions(user, reason=SUSPENDED, lock=true)` directly
+(trust-safety is an allowed caller, identity TSD §10); everything else is applied by the owning service from
+`RiskFlagged`. That keeps a single direction: trust-safety never calls driver-supply or payments synchronously,
+while driver-supply and payments may call `CheckRisk` (no sync cycle, context map rule 1).
+
+## 5. Key algorithms
+
+### 5.1 SOS (SAF-FR-03, SAF-BR-08..10)
+```mermaid
+sequenceDiagram
+  autonumber
+  participant APP as Rider or driver app
+  participant BFF as rider-bff or driver-bff
+  participant TS as trust-safety
+  participant K as Kafka
+  participant NOT as notification
+  participant OPS as Safety agent via ops-bff
+  APP->>APP: show Call 999 at once (local, no network needed)
+  APP->>BFF: POST /trips/{id}/sos (point)
+  BFF->>TS: RaiseSos
+  Note over TS: one transaction - P1 case, share link row, outbox SosRaised, and RiskFlagged for the driver when a rider raised it
+  TS-->>APP: case id, share link
+  TS->>K: SosRaised
+  K->>NOT: SMS share link to emergency contacts
+  TS->>OPS: page on-call queue, ack SLA SAF-P-05
+  OPS->>TS: AckCase, live view - trip and location.GetPosition every 3 s
+  OPS->>NOT: StartCall dial-out to the user, or call 999 for them
+```
+- The app retries `RaiseSos` until acknowledged (idempotent on trip: `one_open_sos_per_trip`); if the network is down,
+  an SMS fallback to a safety short code is shown.
+- Ack not within `SAF-P-05` → escalate to the safety lead and the incident pager; the case view shows a running timer.
+- **SAF-BR-10:** an SOS raised by the rider counts as an allegation against the driver until the agent classifies it,
+  so the driver gets `RiskFlagged{SUSPEND_DRIVER, reason=SOS_PENDING_REVIEW}` at once: no new trips. If the agent finds
+  no allegation (for example a road accident or a medical emergency), they clear the flag and the driver is reactivated
+  automatically. The active trip is never cut off automatically — the agent decides. An SOS raised by the driver does
+  not flag the driver.
+- Paging uses the on-call tool's API from trust-safety; the BFF fallback topic is paged by notification
+  (`ntf-sos-fallback`), so paging still works when trust-safety is down.
+
+### 5.2 Share links (SAF-FR-04)
+128-bit random token, stored only as a hash in `share_links`; page served by rider-bff `/s/{token}` with
+`Cache-Control: no-store` and a per-token rate limit; shows first name, plate,
+vehicle, live point (refresh every 5 s) and ETA; no phone numbers. Expires `SAF-P-02` after trip end; revocable by the
+rider.
+
+### 5.3 Ride check (SAF-FR-05)
+- **Joining pings and trips.** Pings are keyed by `driver_id`, trip events by `trip_id`, so they cannot be joined
+  directly. `ts-trip-router` reads trip events, fetches the planned polyline from `trip.GetTrip` (quote snapshot, or
+  the latest re-quote after a destination change) and re-publishes start and end keyed by `driver_id` to
+  `safety.ridecheck.trips.v1`. That topic has the same partition count as the ping topic, and `ts-ridecheck` is
+  assigned the same partition numbers of both, so each instance holds the trip state for exactly the drivers whose
+  pings it reads. State: polyline and last points, for drivers on a trip only.
+- **Cell speeds.** Every instance also sums the speeds of all pings it reads per H3 res-9 cell and every 10 s adds
+  its sum and count to `cellspd:{cell}` (`HINCRBYFLOAT`, one hash per minute bucket). Each instance sees a hash-sample
+  of drivers, and adding sums and counts merges them into an average for the whole cell. maps' live traffic (traffic-builder stage 2) can replace this later.
+- **Route deviation:** distance from the polyline > `SAF-P-04` for 2 consecutive minutes.
+- **Long stop:** speed < 3 km/h for > `SAF-P-03`, unless the cell is jammed (`cellspd` below 10 km/h).
+- On detection: `ride_checks` row, `RideCheckPrompted` to both apps ("Are you OK?"); no answer from either within
+  60 s, or `NEED_HELP` → P1 or P2 case (P1 if `NEED_HELP` or both silent at night).
+- Per trip at most one prompt per kind per 10 min to avoid alarm fatigue.
+
+### 5.4 Fraud and integrity signals (SAF-BR-01..07)
+
+| Rule | Detection | Where | Action |
+|---|---|---|---|
+| SAF-BR-01 | `is_mock` pings, failed attestation, rooted device | `ts-integrity` stream + `CheckRisk(GO_ONLINE)` | `DENY` going online; case |
+| SAF-BR-02 | Speed > 200 km/h between points, jumps inconsistent with time | `ts-integrity` | Trip flagged; case. The fare already falls back to the upfront fare through the map-match confidence check (PRC-BR-04, `PRC-P-17`), which does not wait for this signal |
+| SAF-BR-03 | Shared device or payment fingerprint between rider and driver; repeated pairs with short trips | Nightly lake job (Athena) | `HOLD_PAYOUT` for the driver (payments holds the payout), promo clawback request, case |
+| SAF-BR-04 | Selfie mismatch | driver-supply suspends directly and emits `DriverSuspended{SELFIE_MISMATCH}` | `FRAUD` case only (no second `SUSPEND_DRIVER`) |
+| SAF-BR-05 | Many accounts per device, payment method or number range | `ts-identity` counters at sign-up + nightly job | `BLOCK_PROMO` before the first trip, rider restriction |
+| SAF-BR-06 | Card testing: many card-add attempts per device or user | `CheckRisk(ADD_CARD)` — each call is counted, so attempts are the signal | `STEP_UP` (3-D Secure) above a low count, `DENY` and device block above a high one |
+| SAF-BR-07 | Repeated detours or trips ended far from destination | `ts-trip` counts per driver over 30 days | `QUALITY_REVIEW` case; the rider's fare is corrected through a refund with the driver liable (PRC-BR-09, PAY-BR-15) |
+
+- **Extra rule from the threat model (TM-10, not an FSD rule):** a rider who books and cancels after assignment
+  with the same driver 3 times in 7 days gets a `FRAUD` case (possible attempt to locate the driver) and the pair is
+  blocked (source `SAFETY`).
+- `CheckRisk` reads only local tables (`risk_flags`, counters) so it stays fast and has no downstream calls.
+- Every action is reversible: clearing a flag emits `RiskFlagged{action=NONE, cleared=true}` and owners undo holds or
+  suspensions per their own rules (SAF §2 last line).
+
+### 5.5 Blocks
+1-star `TripRated` → `blocks` row both ways (source `LOW_RATING`); rider-initiated block from trip history; safety
+blocks after cases. Adding a block deletes `blk:{rider_id}`. `GetBlocks(rider)` returns the rider's set; dispatch
+calls it on each matching round (deadline 50 ms) so a block made a minute ago is already honoured, and falls back to
+its own copy (up to 1 h old) only when trust-safety is slow or down.
+
+### 5.6 Case queue and SLAs
+Priority from kind and category (SOS = P1, `NEED_HELP` ride check = P1, serious reports = P2, fraud = P3, quality and
+lost items = P4). SLA timers per priority; breaches page the safety lead. Agents cannot work cases about themselves or
+related accounts (OPS-BR-05, enforced in ops-bff and re-checked here).
+
+## 6. Failure modes
+
+| Failure | Behaviour |
+|---|---|
+| trust-safety down during an SOS | The app has already shown Call 999; BFF retries; if still failing, the BFF writes the SOS to `safety.sos.fallback.v1`; notification (`ntf-sos-fallback`) pages on-call and texts the emergency contacts; `ts-sos-import` creates the case on recovery |
+| trust-safety slow or down during matching | dispatch uses its fallback copy of the block list (§5.5) |
+| Kafka lag on pings | Ride checks delayed; alert if lag > 30 s (ride check is a safety feature, not best effort) |
+| `CheckRisk` unavailable | Callers' documented fallback (driver-supply §6: fail open only without open flags) |
+| Nightly fraud job fails | Retried; no real-time impact; alert |
+
+## 7. SLOs, capacity and scaling
+- `RaiseSos` p99 < 300 ms, availability 99.95% (booking-path class); `CheckRisk` p99 < 30 ms.
+- Ping consumers read 17.5k pings/s at peak, but keep state only for drivers on a trip (~20–25k); 6–12 pods.
+- Cases: hundreds per day at launch; the queue lives in Postgres.
+
+## 8. Configuration (parameters owned)
+`SAF-P-01..05` via `internal/params` (SAF-P-01 is read by trip for PIN defaults). Fraud thresholds and the risk rule set
+are versioned config owned by the Trust & Safety team, four-eyes for rules that suspend automatically.
+
+## 9. Observability
+`rh_safety_sos_total`, `rh_safety_sos_ack_seconds` (SLO), `rh_safety_ridecheck_prompts_total{kind}`,
+`rh_safety_ridecheck_escalations_total`, `rh_safety_cases_open{priority}`, `rh_safety_sla_breaches_total{priority}`,
+`rh_safety_checkrisk_decisions_total{context,decision}`, `rh_safety_flags_active{flag}`.
+Alerts: any SOS not acked within `SAF-P-05` (page); ride-check consumer lag > 30 s; auto-suspension rate spike
+(possible bad rule).
+
+## 10. Security and privacy
+- Case data is P1/P0 (locations, allegations); access by safety and fraud roles only, every read audited.
+- Police requests follow SAF-BR-11: legal approval recorded before disclosure; exports watermarked.
+- Ride-check and integrity state is held in memory and in `ride_checks`; raw pings are not copied into this service.
+
+## 11. Testing
+- SOS game day: end-to-end from app tap to agent ack, including the fallback topic with trust-safety stopped.
+- Ride-check replay on recorded traces (jams, toll queues, petrol stops) to tune false positives.
+- Rule tests per SAF-BR row with synthetic event streams; reversibility test for every action.
+- Co-partitioning test: change the consumer count mid-trip; every driver on a trip keeps exactly one ride-check owner.
+- Block test: 1-star rating, then an immediate rebooking at the same spot never offers the blocked driver.
+
+## 12. Open questions
+1. 24/7 safety staffing: in-house vs outsourced (SAF open question 1).
+2. Retention of case data and chat [REG-03].
+3. Whether ride check should use maps' matched route instead of the planned polyline (fewer false deviations on
+   reasonable alternative roads).

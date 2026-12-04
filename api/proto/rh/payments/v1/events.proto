@@ -1,0 +1,82 @@
+// Events of payments. CloudEvents type = full message name.
+//   payment.charge.lifecycle.v1  key trip_id (rider_id for settlements): Charge*
+//   payment.account.status.v1    key user_id: RiderOutstandingChanged, DriverDebtStatusChanged
+// Source of truth: docs/04-tsd/payments-ledger.md §4.
+syntax = "proto3";
+
+package rh.payments.v1;
+
+message ChargeAuthorized {
+  string charge_id = 1;
+  string trip_id = 2;
+  string rider_id = 3;
+  string purpose = 4;
+  int64 amount_minor = 5;
+  string psp = 6;
+  int64 at_ms = 7;
+}
+
+// Money taken from the rider. Allocations say which trips' receivables it pays: the trip
+// itself for a trip charge or a fee, every settled item for a settlement.
+message ChargeCaptured {
+  string charge_id = 1;
+  string trip_id = 2;
+  string rider_id = 3;
+  // TRIP, TRIP_DIFF, CANCEL_FEE or RIDER_SETTLEMENT.
+  string purpose = 4;
+  int64 amount_minor = 5;
+  string psp = 6;
+  repeated Allocation allocations = 7;
+  int64 at_ms = 8;
+}
+
+message Allocation {
+  string trip_id = 1;
+  int64 amount_minor = 2;
+}
+
+message ChargeFailed {
+  string charge_id = 1;
+  string trip_id = 2;
+  string rider_id = 3;
+  string purpose = 4;
+  // AUTH, CAPTURE (will retry) or FINAL (retries exhausted, now unpaid).
+  string stage = 5;
+  string code = 6;
+  int64 at_ms = 7;
+}
+
+message ChargeVoided {
+  string charge_id = 1;
+  string trip_id = 2;
+  string rider_id = 3;
+  int64 released_minor = 4;
+  int64 at_ms = 5;
+}
+
+// A rider's outstanding balance changed. trip keeps `blocked` to refuse bookings
+// (UNPAID_BALANCE, PAY-BR-05) without calling payments.
+message RiderOutstandingChanged {
+  string rider_id = 1;
+  bool blocked = 2;
+  int64 blocking_minor = 3;
+  repeated OutstandingEntry items = 4;
+  int64 at_ms = 5;
+}
+
+message OutstandingEntry {
+  string trip_id = 1;
+  string kind = 2;
+  int64 amount_minor = 3;
+}
+
+// A driver's commission-debt flags changed (PAY-BR-09). driver-supply refuses to put an
+// online_blocked driver online and offers cash trips only when cash_allowed.
+message DriverDebtStatusChanged {
+  string driver_id = 1;
+  bool cash_allowed = 2;
+  bool online_blocked = 3;
+  int64 net_debt_minor = 4;
+  int64 over_limit_since_ms = 5;
+  int64 at_ms = 6;
+}

@@ -1,0 +1,18 @@
+// Events on location topics. Draft for spikes S-01 and S-03: the location TSD names the event
+// (`LocationPing` on `location.driver.ping.v1`, key driver_id) but not its fields yet.
+// CloudEvents attributes and gw_received_at travel as Kafka headers (gateway TSD §3.4).
+syntax = "proto3";
+
+package rh.location.v1;
+
+import "rh/device/v1/device.proto";
+
+message LocationPing {
+  string driver_id = 1;
+  string device_id = 2;
+  rh.device.v1.LocationPoint point = 3;
+  // Gateway receive time, epoch ms (also in the gw_received_at header).
+  int64 gw_received_at_ms = 4;
+  // "h3" or "h2".
+  string proto = 5;
+}

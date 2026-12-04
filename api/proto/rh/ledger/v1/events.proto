@@ -1,0 +1,18 @@
+// Events on ledger.journal.posted.v1, key txn_id. CloudEvents type = full message name.
+// Source of truth: docs/04-tsd/payments-ledger.md §4.
+syntax = "proto3";
+
+package rh.ledger.v1;
+
+// A journal was posted. Payments recomputes a driver's debt status from it (§5.5).
+message JournalPosted {
+  string txn_id = 1;
+  string external_ref = 2;
+  string type = 3;
+  repeated string account_codes = 4;
+  repeated string subject_ids = 5;
+  // Drivers whose payable or commission receivable changed.
+  repeated string driver_ids = 6;
+  int64 occurred_at_ms = 7;
+  int64 posted_at_ms = 8;
+}

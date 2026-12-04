@@ -1,0 +1,331 @@
+// Driver-supply API. Source of truth: docs/04-tsd/driver-supply.md §2.
+// Driver-facing calls arrive from driver-bff with the driver's access token forwarded; when
+// one is present, driver_id must be its subject.
+syntax = "proto3";
+
+package rh.driversupply.v1;
+
+service DriverSupplyService {
+  // Eligibility check (§5.2), then the driver's state becomes available. Idempotent: an
+  // open session for the same vehicle is returned again. Refusals are FAILED_PRECONDITION
+  // with ErrorInfo.reason (NOT_ACTIVE, DOCUMENT_EXPIRED, ...).
+  rpc GoOnline(GoOnlineRequest) returns (GoOnlineResponse);
+  // Takes effect at once when available; pending while the driver has an offer or a trip.
+  rpc GoOffline(GoOfflineRequest) returns (GoOfflineResponse);
+  // Forced offline by dispatch (DSP-BR-05) or the platform, with a reason.
+  rpc SetOffline(SetOfflineRequest) returns (SetOfflineResponse);
+  // For the location state reconciler.
+  rpc GetOnlineStatus(GetOnlineStatusRequest) returns (GetOnlineStatusResponse);
+
+  rpc GetDriver(GetDriverRequest) returns (GetDriverResponse);
+  // What a rider may see (SAF-FR-01).
+  rpc GetDriverCard(GetDriverCardRequest) returns (GetDriverCardResponse);
+
+  // Onboarding (§5.1).
+  rpc UpsertProfile(UpsertProfileRequest) returns (UpsertProfileResponse);
+  rpc AddVehicle(AddVehicleRequest) returns (AddVehicleResponse);
+  rpc ListVehicles(ListVehiclesRequest) returns (ListVehiclesResponse);
+  rpc SetPreferences(SetPreferencesRequest) returns (SetPreferencesResponse);
+  // Records an uploaded document. Stands in for CreateUploadUrl and the app's upload until
+  // the S3 adapter exists.
+  rpc SubmitDocument(SubmitDocumentRequest) returns (SubmitDocumentResponse);
+  rpc SubmitForReview(SubmitForReviewRequest) returns (SubmitForReviewResponse);
+  rpc CompleteTraining(CompleteTrainingRequest) returns (CompleteTrainingResponse);
+  rpc AcceptTerms(AcceptTermsRequest) returns (AcceptTermsResponse);
+
+  // Selfie liveness (§5.5).
+  rpc StartLiveness(StartLivenessRequest) returns (StartLivenessResponse);
+  rpc CompleteLiveness(CompleteLivenessRequest) returns (CompleteLivenessResponse);
+
+  // Ops (ops-bff, onboarding reviewer and supply roles).
+  rpc ListReviewQueue(ListReviewQueueRequest) returns (ListReviewQueueResponse);
+  rpc ReviewDocument(ReviewDocumentRequest) returns (ReviewDocumentResponse);
+  rpc SuspendDriver(SuspendDriverRequest) returns (SuspendDriverResponse);
+  rpc ReactivateDriver(ReactivateDriverRequest) returns (ReactivateDriverResponse);
+  rpc DeactivateDriver(DeactivateDriverRequest) returns (DeactivateDriverResponse);
+}
+
+message GoOnlineRequest {
+  string request_id = 1;
+  string driver_id = 2;
+  string vehicle_id = 3;
+  string device_id = 4;
+}
+
+message GoOnlineResponse {
+  // ONLINE or LIVENESS_REQUIRED.
+  string status = 1;
+  // Set with LIVENESS_REQUIRED: PERIODIC, RANDOM or NEW_DEVICE.
+  string liveness_purpose = 2;
+  string session_id = 3;
+}
+
+message GoOfflineRequest {
+  string driver_id = 1;
+}
+
+message SetOfflineRequest {
+  string driver_id = 1;
+  // e.g. CONSECUTIVE_TIMEOUTS, HOURS_REACHED.
+  string reason = 2;
+}
+
+message GoOfflineResponse {
+  // OFFLINE, or PENDING while an offer or trip is in progress.
+  string status = 1;
+}
+
+message GetOnlineStatusRequest {
+  string driver_id = 1;
+}
+
+message GetOnlineStatusResponse {
+  bool online = 1;
+  string vehicle_id = 2;
+  uint32 tier_mask = 3;
+  bool cash_ok = 4;
+  bool pending_offline = 5;
+}
+
+message GetDriverRequest {
+  string driver_id = 1;
+}
+
+message Driver {
+  string driver_id = 1;
+  // SIGNED_UP, DOCUMENTS_PENDING, IN_REVIEW, APPROVED, ACTIVE, SUSPENDED, REJECTED, DEACTIVATED.
+  string status = 2;
+  string city = 3;
+  string display_name = 4;
+  bool accept_cash = 5;
+  string active_vehicle_id = 6;
+  bool training_done = 7;
+  string terms_version = 8;
+  int64 last_liveness_at_ms = 9;
+  // Reasons of the open suspensions, with how to appeal (DRV-BR-08).
+  repeated DriverAction open_actions = 10;
+  // Documents and their review state, for the progress tracker (DRV-FR-01).
+  repeated Document documents = 11;
+}
+
+message GetDriverResponse {
+  Driver driver = 1;
+}
+
+message GetDriverCardRequest {
+  string driver_id = 1;
+}
+
+message GetDriverCardResponse {
+  string display_name = 1;
+  string plate = 2;
+  string make = 3;
+  string model = 4;
+  string colour = 5;
+}
+
+message UpsertProfileRequest {
+  string driver_id = 1;
+  string display_name = 2;
+  string city = 3;
+  // P0: stored field-encrypted; the IC number also as a blind index (one account per person).
+  string legal_name = 4;
+  string ic_number = 5;
+}
+
+message Vehicle {
+  string vehicle_id = 1;
+  string plate = 2;
+  string make = 3;
+  string model = 4;
+  string colour = 5;
+  int32 year = 6;
+  int32 seats = 7;
+  // Tiers this vehicle may serve, derived from year and seats (§5.1).
+  repeated string tiers = 8;
+  // PENDING, ACTIVE or INACTIVE.
+  string state = 9;
+}
+
+message AddVehicleRequest {
+  string driver_id = 1;
+  string plate = 2;
+  string make = 3;
+  string model = 4;
+  string colour = 5;
+  int32 year = 6;
+  int32 seats = 7;
+}
+
+message AddVehicleResponse {
+  Vehicle vehicle = 1;
+}
+
+message ListVehiclesRequest {
+  string driver_id = 1;
+}
+
+message ListVehiclesResponse {
+  repeated Vehicle vehicles = 1;
+}
+
+message SetPreferencesRequest {
+  string driver_id = 1;
+  bool accept_cash = 2;
+}
+
+message SetPreferencesResponse {}
+
+message Document {
+  string document_id = 1;
+  // MYKAD, LICENCE, PSV, VEH_REG, EVP, INSURANCE, PHOTO_VEHICLE.
+  string kind = 2;
+  string vehicle_id = 3;
+  // YYYY-MM-DD, for tracked kinds; a document is invalid on this date (DRV-BR-02).
+  string expires_on = 4;
+  // UPLOADED, APPROVED, REJECTED, EXPIRED, SUPERSEDED.
+  string state = 5;
+  string reject_reason_code = 6;
+  string driver_id = 7;
+}
+
+message SubmitDocumentRequest {
+  string driver_id = 1;
+  string kind = 2;
+  // For vehicle documents.
+  string vehicle_id = 3;
+  string expires_on = 4;
+  // Document number; stored field-encrypted.
+  string number = 5;
+}
+
+message SubmitDocumentResponse {
+  Document document = 1;
+}
+
+message SubmitForReviewRequest {
+  string driver_id = 1;
+}
+
+message CompleteTrainingRequest {
+  string driver_id = 1;
+  bool quiz_passed = 2;
+}
+
+message AcceptTermsRequest {
+  string driver_id = 1;
+  string version = 2;
+}
+
+message StartLivenessRequest {
+  string driver_id = 1;
+  // PERIODIC, RANDOM or NEW_DEVICE.
+  string purpose = 2;
+  string device_id = 3;
+}
+
+message StartLivenessResponse {
+  string session_id = 1;
+  // Token for the vendor SDK.
+  string vendor_session = 2;
+}
+
+message CompleteLivenessRequest {
+  string session_id = 1;
+}
+
+message CompleteLivenessResponse {
+  // PASSED or FAILED. FAILED with a face mismatch suspends the driver (SAF-BR-04).
+  string result = 1;
+}
+
+message ListReviewQueueRequest {
+  int32 limit = 1;
+}
+
+message ListReviewQueueResponse {
+  repeated Document documents = 1;
+}
+
+message ReviewDocumentRequest {
+  string document_id = 1;
+  bool approve = 2;
+  string reason_code = 3;
+  string reviewer = 4;
+}
+
+message ReviewDocumentResponse {
+  Document document = 1;
+  // The driver's status after the review.
+  string driver_status = 2;
+}
+
+message DriverAction {
+  string action_id = 1;
+  // SUSPEND, REACTIVATE or DEACTIVATE.
+  string action = 2;
+  string reason_code = 3;
+  string evidence_category = 4;
+  string case_id = 5;
+  int64 appeal_until_ms = 6;
+  int64 at_ms = 7;
+}
+
+message SuspendDriverRequest {
+  string driver_id = 1;
+  string reason_code = 2;
+  string evidence_category = 3;
+  string case_id = 4;
+  string actor = 5;
+}
+
+message ReactivateDriverRequest {
+  string driver_id = 1;
+  // The suspension this resolves.
+  string action_id = 2;
+  string actor = 3;
+}
+
+message DeactivateDriverRequest {
+  string driver_id = 1;
+  string reason_code = 2;
+  string evidence_category = 3;
+  string case_id = 4;
+  string actor = 5;
+}
+
+
+message SetOfflineResponse {
+  string status = 1;
+}
+
+message UpsertProfileResponse {
+  Driver driver = 1;
+}
+
+message SubmitForReviewResponse {
+  Driver driver = 1;
+}
+
+message CompleteTrainingResponse {
+  Driver driver = 1;
+}
+
+message AcceptTermsResponse {
+  Driver driver = 1;
+}
+
+message SuspendDriverResponse {
+  DriverAction action = 1;
+  string driver_status = 2;
+}
+
+message ReactivateDriverResponse {
+  DriverAction action = 1;
+  string driver_status = 2;
+}
+
+message DeactivateDriverResponse {
+  DriverAction action = 1;
+  string driver_status = 2;
+}

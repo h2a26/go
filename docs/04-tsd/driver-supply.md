@@ -1,0 +1,287 @@
+# TSD — Driver Supply (`driver-supply`)
+
+| | |
+|---|---|
+| Status | Draft — document list and eligibility rules depend on REG-02 and REG-06 |
+| FSD | [Driver app and supply](../03-fsd/06-driver.md), [Payments](../03-fsd/04-payments.md) (debt), [Safety](../03-fsd/07-safety.md) (fraud actions), [Ops console](../03-fsd/08-ops-console.md) (review, actions) |
+| ADRs | 0004, 0007, 0008, 0013 |
+| Stores | Aurora `accounts`, schema `driver_supply`; S3 `driver-documents` (SSE-KMS); `valkey-geo` (driver state via `internal/driverstate`); Temporal namespace `onboarding` |
+
+## 1. Responsibilities
+**Does:** driver profile; onboarding state machine; documents, automated checks and the review queue; vehicles and
+tier eligibility; the online-eligibility decision; go online and offline; online sessions and hours; document
+expiry and reminders; selfie liveness (periodic, random, new device); suspensions, reactivations, deactivations
+and appeals; driver quality metrics (acceptance, cancellation, rating).
+**Does not:** sign-in or tokens (identity), live position and operational state beyond online/offline (location),
+offers (dispatch), money and debt policy (payments), fraud scoring and safety cases (trust-safety).
+
+## 2. API (`rh.driversupply.v1.DriverSupplyService`, gRPC)
+
+| RPC | Caller | Notes |
+|---|---|---|
+| `GetDriver(driver_id)` / `GetDriverCard(driver_id)` | BFFs, trip, ops-bff | Card = what a rider may see: first name, photo, rating, plate, model, colour (SAF-FR-01) |
+| `GetOnlineStatus(driver_id)` | location reconciler | `online`, `vehicle_id`, `tier_mask`, `cash_ok`, `pending_offline` |
+| `GoOnline(request_id, driver_id, vehicle_id, device_id)` | driver-bff | Eligibility (§5.2) → `ONLINE`, `LIVENESS_REQUIRED`, or refused with reasons |
+| `GoOffline(driver_id)` / `SetOffline(driver_id, reason)` | driver-bff / dispatch (DSP-BR-05), system | Pending if on a trip (§5.3) |
+| `StartLiveness(driver_id, purpose)` / `CompleteLiveness(session_id)` | driver-bff | Purpose `PERIODIC`, `RANDOM`, `NEW_DEVICE`; vendor SDK session (§5.5) |
+| `UpsertProfile`, `CreateUploadUrl(kind, vehicle_id?)`, `SubmitForReview` | driver-bff | Presigned S3 PUT (5 min, content-type and size pinned) |
+| `AddVehicle`, `ListVehicles`, `SetPreferences(accept_cash)` | driver-bff | DRV-FR-04/05 |
+| `CompleteTraining(quiz_result)`, `AcceptTerms(version)` | driver-bff | DRV-FR-03 |
+| `GetQuality(driver_id)` | driver-bff | Acceptance rate, cancellation rate, rating summary (DRV-FR-11) |
+| `ListReviewQueue`, `ReviewDocument(doc_id, decision, reason_code)` | ops-bff | Onboarding reviewer role; P0 document view audited |
+| `SuspendDriver`, `ReactivateDriver`, `DeactivateDriver` (reason, evidence category, case_id) | ops-bff | DRV-BR-08: reason and appeal path always recorded |
+| `SubmitAppeal(driver_id, action_id, text, attachments)` / `DecideAppeal` | driver-bff / ops-bff | Within `DRV-P-09` |
+
+`ErrorInfo.reason` (for `GoOnline`): `NOT_ACTIVE`, `DOCUMENT_EXPIRED`, `VEHICLE_NOT_ELIGIBLE`, `ATTESTATION_FAILED`,
+`ATTESTATION_STALE`, `DEBT_OVER_LIMIT`, `LIVENESS_REQUIRED`, `LIVENESS_FAILED`, `DAILY_HOURS_REACHED`, `RISK_DENIED`,
+`TRAINING_REQUIRED`.
+Each reason has a driver-facing message and next step (DRV-BR-08 transparency).
+`GoOnline` reads `att`, `att_at` and `dev_ok` from the driver's access token, which driver-bff forwards; `dev_ok=false`
+answers `LIVENESS_REQUIRED` with purpose `NEW_DEVICE`. Driver-facing calls with a token must name the token's own
+driver (`DRIVER_NOT_FOUND` otherwise, conventions §5.1). Other reasons: `DOCUMENTS_INCOMPLETE`, `IC_ALREADY_REGISTERED`,
+`PLATE_TAKEN`, `ALREADY_ONLINE` (open session on another vehicle), `ACTION_NOT_FOUND`, `LIVENESS_VENDOR_DOWN`.
+
+## 3. Data model
+
+```sql
+CREATE TABLE drivers (
+  id uuid PRIMARY KEY,                               -- = identity user_id
+  status text NOT NULL,                              -- SIGNED_UP ... ACTIVE | SUSPENDED | DEACTIVATED (FSD §1)
+  city text NOT NULL, display_name text, photo_key text,
+  legal_name_enc bytea, ic_number_enc bytea, ic_bidx bytea,          -- P0: KMS field encryption + blind index
+  accept_cash boolean NOT NULL DEFAULT true, active_vehicle_id uuid,
+  training_done_at timestamptz, terms_version text,
+  last_liveness_at timestamptz, version int NOT NULL DEFAULT 0, updated_at timestamptz NOT NULL
+);
+CREATE UNIQUE INDEX drivers_ic ON drivers (ic_bidx) WHERE status <> 'DEACTIVATED';   -- one driver account per person
+
+CREATE TABLE vehicles (
+  id uuid PRIMARY KEY, driver_id uuid NOT NULL REFERENCES drivers, plate_norm text NOT NULL,
+  make text, model text, colour text, year smallint, seats smallint,
+  tiers text[] NOT NULL,                             -- eligible tiers derived from checks (age, seats, type)
+  state text NOT NULL                                -- PENDING | ACTIVE | INACTIVE
+);
+CREATE UNIQUE INDEX vehicles_plate_active ON vehicles (plate_norm) WHERE state = 'ACTIVE';
+
+CREATE TABLE documents (
+  id uuid PRIMARY KEY, driver_id uuid NOT NULL, vehicle_id uuid, kind text NOT NULL,   -- MYKAD, LICENCE, PSV, VEH_REG, EVP, INSURANCE, PHOTO_*
+  s3_key text NOT NULL, sha256 bytea NOT NULL, number_enc bytea, expires_on date,
+  state text NOT NULL,                               -- UPLOADED | AUTO_PASSED | AUTO_FAILED | APPROVED | REJECTED | EXPIRED | SUPERSEDED
+  checks jsonb NOT NULL DEFAULT '{}',                -- OCR fields, vendor results, mismatches
+  reviewed_by text, reject_reason_code text, created_at timestamptz NOT NULL
+);
+CREATE INDEX documents_expiry ON documents (expires_on) WHERE state = 'APPROVED' AND expires_on IS NOT NULL;
+
+CREATE TABLE online_sessions (
+  id uuid PRIMARY KEY, driver_id uuid NOT NULL, vehicle_id uuid NOT NULL, device_id text NOT NULL,
+  tier_mask int NOT NULL, started_at timestamptz NOT NULL, ended_at timestamptz, end_reason text,
+  pending_offline boolean NOT NULL DEFAULT false
+);
+CREATE UNIQUE INDEX one_open_session ON online_sessions (driver_id) WHERE ended_at IS NULL;
+
+CREATE TABLE driver_actions (                        -- suspensions etc.; append-only
+  id uuid PRIMARY KEY, driver_id uuid NOT NULL, action text NOT NULL, reason_code text NOT NULL,
+  evidence_category text NOT NULL, case_id uuid, actor text NOT NULL, appeal_until timestamptz,
+  resolves_action_id uuid REFERENCES driver_actions,  -- a REACTIVATE closes the SUSPEND it names
+  created_at timestamptz NOT NULL
+);
+-- open suspension reasons = SUSPEND rows with no later row resolving them; the driver is ACTIVE again when none remain
+CREATE TABLE appeals (id uuid PRIMARY KEY, action_id uuid NOT NULL REFERENCES driver_actions, text text,
+  attachments text[], state text NOT NULL, decided_by text, decision_note text, created_at timestamptz NOT NULL);
+
+CREATE TABLE liveness_checks (id uuid PRIMARY KEY, driver_id uuid NOT NULL, purpose text NOT NULL,
+  vendor_ref text, result text NOT NULL, score real, selfie_key text,      -- selfie deleted after 30 days (REG-03)
+  at timestamptz NOT NULL);
+
+CREATE TABLE driver_debt (driver_id uuid PRIMARY KEY, cash_allowed boolean NOT NULL, online_blocked boolean NOT NULL,
+  updated_at timestamptz NOT NULL);                  -- local copy of payments' DriverDebtStatusChanged
+CREATE TABLE risk_flags_local (flag_id uuid PRIMARY KEY, subject_type text NOT NULL, subject_id text NOT NULL,
+  flag text NOT NULL, action text NOT NULL, cleared boolean NOT NULL DEFAULT false, updated_at timestamptz NOT NULL);
+  -- local copy of RiskFlagged for DRIVER and DEVICE subjects; used when CheckRisk is unavailable (§6)
+
+CREATE TABLE offer_outcomes (driver_id uuid NOT NULL, offer_id uuid NOT NULL, outcome text NOT NULL,
+  at timestamptz NOT NULL, PRIMARY KEY (driver_id, offer_id));    -- last DRV-P-03 kept per driver
+CREATE TABLE driver_quality (driver_id uuid PRIMARY KEY, acceptance_rate real, cancel_rate_7d real,
+  rating_avg real, rating_n int, flags text[] NOT NULL DEFAULT '{}', updated_at timestamptz NOT NULL);
+CREATE TABLE online_hours_daily (driver_id uuid NOT NULL, day date NOT NULL, seconds int NOT NULL,
+  PRIMARY KEY (driver_id, day));
+-- plus outbox, processed_events, idempotency_keys (conventions §4)
+```
+
+### Valkey (`valkey-geo`, via `internal/driverstate`)
+driver-supply is the writer for `offline ↔ available` and for the attributes `tier_mask`, `cash_ok` and
+`pending_offline` on `drv:{id}` ([context map §2](../02-hla/context-map.md)). It uses `state_cas.lua` and a new
+`set_attrs.lua` (both owned by the location team) — never raw `HSET`.
+
+## 4. Events
+
+| Produces (outbox) | Topic | When |
+|---|---|---|
+| `DriverApproved`, `DriverSuspended`, `DriverReactivated`, `DriverDeactivated` (reason, case) | `supply.driver.status.v1` | Status changes |
+| `DriverWentOnline` (vehicle, tier_mask, cash_ok), `DriverWentOffline` (reason) | `supply.driver.status.v1` | Session start / end |
+| `DriverAttributesChanged` (tier_mask, cash_ok) | `supply.driver.status.v1` | While online (debt or preference change) |
+| `DocumentExpiring` (kind, days_left), `DocumentExpired` | `supply.driver.status.v1` | Daily expiry job |
+| `DriverQualityFlagged` (metric, level) | `supply.driver.status.v1` | Thresholds DRV-BR-06/07 crossed |
+
+| Consumes | Group | Effect |
+|---|---|---|
+| `identity.account.lifecycle.v1` `AccountCreated` (role driver) | `sup-identity` | Create `SIGNED_UP` profile; `AccountDeleted` → anonymise per REG-03 retention |
+| `payment.account.status.v1` `DriverDebtStatusChanged` | `sup-debt` | Update `driver_debt`; set `cash_ok`; `online_blocked` → force offline (§5.3) |
+| `safety.case.lifecycle.v1` `RiskFlagged` (DRIVER and DEVICE subjects) | `sup-safety` | Keep `risk_flags_local`; `SUSPEND_DRIVER` → suspend with the case reference (SAF-BR-01/10); a cleared flag resolves that suspension |
+| `dispatch.offer.lifecycle.v1` | `sup-quality` | `offer_outcomes` (accepted, declined, expired) → acceptance rate |
+| `trip.trip.lifecycle.v1` `TripCancelled` (by driver after accept), `TripRated` | `sup-quality` | Cancellation rate, rating average (rider-fault trips excluded) |
+| `trip.trip.lifecycle.v1` `TripCompleted`, `TripCancelled` | `sup-session` | Close a pending-offline session |
+
+## 5. Key algorithms
+
+### 5.1 Onboarding workflow (`onboarding-{driver_id}`, Temporal)
+```mermaid
+flowchart LR
+  U["documents uploaded"] --> A["automated checks per document<br/>OCR, KYC vendor, expiry, plate match"]
+  A --> Q{"all AUTO_PASSED?"}
+  Q -->|no| R["reasons to driver<br/>DOCUMENTS_PENDING"]
+  Q -->|yes or needs eyes| M["manual review queue<br/>signal from ReviewDocument"]
+  M -->|approved| T["APPROVED<br/>wait for training and terms"]
+  M -->|rejected| R
+  T --> ACT["ACTIVE<br/>DriverApproved"]
+```
+- Vendor calls are activities with idempotency keys `doc:{id}:{check}`. Vehicle tier eligibility is derived from the
+  registration (age, seats, type) by rules per city (REG-02, open question 1 in the FSD).
+- `drivers_ic` stops one person holding two driver accounts; a match against a `DEACTIVATED` driver routes to review.
+- Documents are uploaded straight to S3 by the app (presigned URL); the object key is random and never public.
+
+### 5.2 Eligibility (protects DRV-BR-01)
+Pure function in `internal/domain/eligibility`:
+`Eligible(driver, approved_docs, vehicle, debt, attestation, risk, hours_today, params) → (ok, reasons[])`.
+
+| Check | Source |
+|---|---|
+| `status = ACTIVE`, training and current terms accepted | own tables |
+| Every tracked document `APPROVED` and `expires_on > today (MYT)` — a document is invalid **on** its expiry date (DRV-BR-02) | own tables |
+| Active vehicle `ACTIVE`, tier set not empty | own tables |
+| Device attestation passed and fresh (< 24 h) | access-token claims `att` and `att_at`, forwarded by driver-bff (identity TSD §2); stale → `ATTESTATION_STALE`, the app refreshes its token with a new attestation and retries |
+| `driver_debt.online_blocked = false` | local copy (PAY-BR-09) |
+| `trust-safety.CheckRisk(driver, device, context=GO_ONLINE)` = allow | sync, 100 ms deadline (§6) |
+| `hours_today < DRV-P-10` when set | `online_hours_daily` |
+| Liveness not due (§5.5) | `last_liveness_at`, random draw |
+
+### 5.3 Go online / go offline
+```
+GoOnline: eligibility → (liveness if due) → tx { SELECT drivers FOR UPDATE; re-check status = ACTIVE;
+          insert online_sessions (unique open session; existing open → idempotent OK), outbox DriverWentOnline }
+          → state_cas(offline → available, tier_mask, cash_ok)
+          → re-read the session row; if it was closed meanwhile (forced offline raced us) → state_cas(available → offline)
+GoOffline: tx { mark session } → state_cas(available → offline); if state ∈ {offered, en_route_pickup, arrived, on_trip}
+          → set_attrs(pending_offline=1) and keep the session open; location (trip end) or dispatch (offer released)
+          completes it, and sup-session closes the session when the trip ends.
+```
+- Suspensions and other forced-offline paths take the same `drivers` row lock, so a status change and a session
+  start are serialised in Postgres; the post-CAS re-read closes the remaining gap between the commit and the Valkey write.
+  For that to hold, a forced offline **closes the session in Postgres before** it sets `drv:{id}` offline: whichever
+  Valkey write lands last, the driver ends offline (the integration test races the two with delays injected).
+- `cash_ok = accept_cash AND driver_debt.cash_allowed`; recomputed on either change and written with `set_attrs`.
+- **Forced offline** (document expired, suspended, debt online block, hours reached, risk action): same as `GoOffline`
+  with a reason; an active trip always finishes (DRV-BR-02, DRV-BR-09).
+- **No-signal sweeper** (every 60 s, single elected instance): pipelined `HMGET drv:{id} ts state` for open sessions
+  (~50k); `available` with last ping > 5 min → offline, reason `NO_SIGNAL`, driver notified (Flow 3). The same pass
+  closes open sessions whose state is already `offline` (a pending offline completed by dispatch when an offer was
+  declined or expired, or a reconciler correction), reason `PENDING_OFFLINE` or `RECONCILED`.
+- Online hours: session duration accrues into `online_hours_daily` on close and every 15 min for open sessions.
+
+### 5.4 Document expiry (DRV-BR-02, DRV-FR-10)
+Temporal schedule at 00:00 MYT daily: documents with `expires_on` = today + 30/7/1 → `DocumentExpiring`
+(notification sends reminders); `expires_on ≤ today` → document `EXPIRED`, driver `SUSPENDED` with reason
+`DOCUMENT_EXPIRED`, forced offline (§5.3). A renewed document approved by review **reactivates automatically** when
+expiry was the only open suspension reason (`driver_actions.resolves_action_id`, §3).
+
+### 5.5 Selfie liveness (DRV-BR-03, DRV-BR-04)
+- Due when `now − last_liveness_at > DRV-P-01`; random when
+  `HMAC(secret, driver_id ‖ MYT date ‖ n) mod 100 < DRV-P-02`, where `n` is the number of sessions started today.
+  The draw is fixed until a session actually starts, so retrying or cancelling cannot re-roll it, and the server
+  secret keeps it unpredictable. Always for `NEW_DEVICE` (identity TSD §5.4).
+- The app runs the vendor SDK; the result is fetched server-side from the vendor by `vendor_ref` (never trusted from
+  the app). Face match against the approved MyKad/onboarding photo.
+- Pass → `last_liveness_at`; for `NEW_DEVICE` → `identity.ConfirmDevice`. Mismatch → immediate suspension
+  (SAF-BR-04, reason `SELFIE_MISMATCH`) with appeal; trust-safety opens the case from the `DriverSuspended` event.
+- **Vendor outage (DRV-BR-10, closes the open item in Flow 3):** random checks are skipped and logged; a due periodic
+  check gets one grace of `DRV-P-11` if the last pass is within 2 × `DRV-P-01`, flagged for re-check; `NEW_DEVICE`
+  checks have no fallback (the driver stays on `dev_ok=false`).
+
+### 5.6 Quality metrics (DRV-BR-05..07)
+Incremental updates on each event; acceptance rate over the last `DRV-P-03` offers, cancellation rate over 7 days,
+rating over the last `DRV-P-06` rated trips excluding trips with a rider-fault flag. Crossing a threshold emits
+`DriverQualityFlagged`: warnings and coaching go to notification; review levels open a trust-safety case. Acceptance
+rate is never used for dispatch or penalties (DRV-BR-05).
+
+## 6. Failure modes
+
+| Failure | Behaviour |
+|---|---|
+| trust-safety `CheckRisk` unavailable | Fail **open** for drivers with no uncleared flag in `risk_flags_local` (driver or device) and a passing attestation; fail closed otherwise; logged |
+| KYC / liveness vendor down | §5.5 policy; onboarding checks wait in Temporal |
+| `valkey-geo` CAS fails after the session row commits | Retry 3×; then the state reconciler (location TSD §5.5) sets `available` from `GetOnlineStatus` |
+| Aurora `accounts` failover | `GoOnline` returns `UNAVAILABLE`; app retries with the same `request_id` |
+| Expiry job missed (Temporal down) | Runs on recovery; eligibility (§5.2) also checks `expires_on` at every `GoOnline`, so an expired driver cannot go online meanwhile |
+
+## 7. SLOs, capacity and scaling
+- `GoOnline` p99 < 800 ms excluding liveness; `GetOnlineStatus`, `GetDriverCard` p99 < 20 ms (card cached 60 s in BFFs).
+- Shift-change bursts ~50 `GoOnline`/s; offer outcomes ~600 events/s at peak; sweeper 50k keys/min.
+- 3 pods min, HPA to 10; onboarding workers 2 per task queue.
+
+## 8. Configuration (parameters owned)
+`DRV-P-01..11` via `internal/params`; document kinds and tier rules per city as versioned config (four-eyes, REG-02).
+
+## 9. Observability
+`rh_supply_online_drivers{city,tier}`, `rh_supply_go_online_total{result,reason}`, `rh_supply_liveness_total{purpose,result}`,
+`rh_supply_onboarding_stage_seconds{stage}`, `rh_supply_review_queue_depth`, `rh_supply_forced_offline_total{reason}`,
+`rh_supply_expiring_documents{days}`. Alerts: go-online refusal rate by reason spikes (bad rule or vendor);
+review queue age > 24 h; no-signal offline rate > 5% of online drivers (connection plane trouble).
+
+## 10. Security and privacy
+- Documents and selfies are P0 biometric/identity data: S3 SSE-KMS with a dedicated key, no public access, presigned
+  GET for reviewers only (5 min), every view audited. Selfies deleted after 30 days unless attached to a case.
+- IC number and legal name field-encrypted; ops sees them masked unless revealed with a reason (OPS-FR-02).
+- Callers restricted by SPIFFE ID; `SuspendDriver` etc. only from ops-bff and the `sup-safety` consumer path.
+
+## 11. Testing
+- Property test of the onboarding and status state machine (FSD §1) and of eligibility (any failing input → not eligible with a reason).
+- Integration: `GoOnline` racing a suspension event never leaves a suspended driver `available`.
+- Vendor sandbox suites for OCR/KYC/liveness; outage drill for §5.5.
+- Expiry drill: documents expiring at midnight with drivers online and on trips; boundary test that a document is
+  refused on its expiry date and accepted the day before.
+- Random-liveness test: repeated `GoOnline` retries and cancellations never change the draw.
+
+## 12. Implementation status
+Built in `services/driver-supply` (local only, `ENV=local`): profiles created from `AccountCreated`; onboarding
+through `UpsertProfile`, `AddVehicle`, `SubmitDocument`, `SubmitForReview`, `ReviewDocument`, `CompleteTraining` and
+`AcceptTerms` to `ACTIVE`; `GoOnline` with the full §5.2 eligibility and §5.5 liveness draw and outage policy;
+`GoOffline`, `SetOffline` and pending offline; `GetOnlineStatus`, `GetDriver`, `GetDriverCard`, `SetPreferences`;
+liveness with `identity.ConfirmDevice` for new devices; suspend, reactivate (automatic after renewed documents) and
+deactivate with forced offline; the no-signal sweeper and the document-expiry job (both leader-elected with
+`pgdb.Periodic`); `DriverWentOnline/Offline`, `DriverAttributesChanged`, status and document events through the outbox;
+the `TripCompleted` / `TripCancelled` consumer. `internal/driverstate` holds `state_cas.lua` and `set_attrs.lua`.
+
+Local stand-ins and interpretations:
+- Onboarding runs synchronously in the service instead of the Temporal workflow; `SubmitDocument` records a document
+  without an upload (no S3, OCR or KYC vendor), and every document goes to manual review.
+- `adapters/devvendor`: liveness answers by `SUPPLY_DEV_LIVENESS` (`pass`, `mismatch`, `down`); `CheckRisk` allows
+  everyone. IC and legal name are sealed with `internal/fieldcrypt` local keys.
+- Tier rules are illustrative until REG-02: `car` ≤ 15 years and ≥ 4 seats, `car_plus` ≤ 5 years, `car_xl` ≥ 6 seats.
+  `tier_mask` bits are in `internal/driverstate` (`car`=1, `car_plus`=2, `car_xl`=4; append only).
+- A vehicle becomes `ACTIVE` when all its documents are approved. An expired vehicle document puts the vehicle back to
+  `PENDING`; it suspends the driver only for the driver's active vehicle (driver documents always suspend).
+- The expiry job runs every 5 minutes rather than once at 00:00 MYT, so it also catches up after downtime; reminders
+  are sent once per document and day count (`document_reminders`).
+
+Not built yet: `CreateUploadUrl` and S3, OCR/KYC vendors, the Temporal workflow, appeals, `GetQuality` and the quality
+consumers, the risk consumer (`safety.case.lifecycle.v1`; its contract does not exist yet, so `risk_flags_local` is
+read but nothing writes it), forcing an online driver offline on `online_blocked` (the debt consumer, group
+`driver-supply-debt` rather than `sup-debt`, keeps `driver_debt` and recomputes `cash_ok`; `online_blocked` stops the
+next `GoOnline`), the CheckRisk
+client, accrual of open sessions' hours every 15 min, the §9 metrics, selfie storage and deletion, and caller
+authorisation of the ops RPCs by SPIFFE ID.
+
+## 13. Open questions
+1. Fleet operators (one owner, many drivers) — affects `vehicles` ownership and payouts (FSD open question 3).
+2. KYC and liveness vendor selection and biometric data residency [REG-03].
+3. Whether regulators require the online-hours cap (`DRV-P-10`) or periodic re-verification of PSV status with the authority [REG-01, REG-02].

@@ -1,0 +1,145 @@
+package app
+
+import (
+	"context"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
+	"github.com/h2a26/go/internal/apperr"
+	"github.com/h2a26/go/services/payments/internal/domain"
+	"github.com/h2a26/go/services/payments/internal/store"
+)
+
+// CreateSetup opens a PSP-hosted card entry (PAY-FR-01): we only ever receive a token.
+func (s *Service) CreateSetup(ctx context.Context, ownerID, ownerType, kind string) (store.Session, error) {
+	if _, err := uuid.Parse(ownerID); err != nil {
+		return store.Session{}, apperr.New(apperr.Invalid, "", "owner_id is not a UUID")
+	}
+	if kind == "" {
+		kind = "CARD"
+	}
+	if ownerType == "" {
+		ownerType = "RIDER"
+	}
+	if kind != "CARD" || (ownerType != "RIDER" && ownerType != "DRIVER") {
+		return store.Session{}, apperr.New(apperr.Invalid, domain.ReasonMethodNotCapable, "only CARD for RIDER or DRIVER")
+	}
+	st, err := s.PSP.CreateSetup(ctx, ownerID)
+	if err != nil {
+		return store.Session{}, err
+	}
+	id, _ := uuid.NewV7()
+	sess := store.Session{ID: id.String(), OwnerID: ownerID, OwnerType: ownerType, Kind: kind, PSP: s.PSP.Name(),
+		PSPSession: st.ID, State: "OPEN", ExpiresAt: st.ExpiresAt}
+	if err := store.InsertSession(ctx, s.Store.Pool, sess, s.now()); err != nil {
+		return store.Session{}, err
+	}
+	sess.PSPSession = st.URL // the caller gets the link, not the PSP's id
+	return sess, nil
+}
+
+// ConfirmMethod saves the card a finished setup session produced. Confirming twice
+// returns the same method.
+func (s *Service) ConfirmMethod(ctx context.Context, sessionID, ownerID string) (*store.Method, error) {
+	if _, err := uuid.Parse(sessionID); err != nil {
+		return nil, apperr.New(apperr.NotFound, domain.ReasonSetupNotFound, "setup session not found")
+	}
+	var out *store.Method
+	err := s.Store.InTx(ctx, func(tx pgx.Tx) error {
+		sess, err := store.LockSession(ctx, tx, sessionID, ownerID)
+		if err != nil {
+			return err
+		}
+		if sess.State == "CONFIRMED" {
+			out, err = store.GetMethod(ctx, tx, sess.MethodID)
+			return err
+		}
+		now := s.now()
+		if now.After(sess.ExpiresAt) {
+			return apperr.New(apperr.FailedPrecondition, domain.ReasonSetupNotDone, "setup session expired")
+		}
+		card, done, err := s.PSP.SetupResult(ctx, sess.PSPSession)
+		if err != nil {
+			return err
+		}
+		if !done {
+			return apperr.New(apperr.FailedPrecondition, domain.ReasonSetupNotDone, "the card has not been entered yet")
+		}
+		id, _ := uuid.NewV7()
+		m := &store.Method{ID: id.String(), OwnerID: ownerID, OwnerType: sess.OwnerType, PSP: sess.PSP, Token: card.Token,
+			Kind: sess.Kind, Brand: card.Brand, Last4: card.Last4, ExpMonth: card.ExpMonth, ExpYear: card.ExpYear,
+			Caps: s.PSP.Caps(sess.Kind), State: "ACTIVE"}
+		if err := store.InsertMethod(ctx, tx, m, now); err != nil {
+			return err
+		}
+		out = m
+		return store.ConfirmSession(ctx, tx, sess.ID, m.ID)
+	})
+	return out, err
+}
+
+// ListMethods lists an owner's active methods.
+func (s *Service) ListMethods(ctx context.Context, ownerID string) ([]*store.Method, error) {
+	if _, err := uuid.Parse(ownerID); err != nil {
+		return nil, nil
+	}
+	return store.Methods(ctx, s.Store.Pool, ownerID)
+}
+
+// RemoveMethod removes an owner's method; trips already charging it keep its token.
+func (s *Service) RemoveMethod(ctx context.Context, ownerID, methodID string) error {
+	if _, err := uuid.Parse(methodID); err != nil {
+		return apperr.New(apperr.NotFound, domain.ReasonMethodNotFound, "payment method not found")
+	}
+	ok, err := store.RemoveMethod(ctx, s.Store.Pool, ownerID, methodID)
+	if err == nil && !ok {
+		err = apperr.New(apperr.NotFound, domain.ReasonMethodNotFound, "payment method not found")
+	}
+	return err
+}
+
+// TripPayment summarises a trip's charges for the apps: NONE (cash or not charged),
+// AUTHORIZING, AUTHORIZED, AUTH_FAILED, PROCESSING, PAID, UNPAID, SETTLED or VOIDED.
+func (s *Service) TripPayment(ctx context.Context, tripID string) (string, []*store.Charge, error) {
+	if _, err := uuid.Parse(tripID); err != nil {
+		return "", nil, apperr.New(apperr.NotFound, domain.ReasonChargeNotFound, "trip not found")
+	}
+	cs, err := store.TripCharges(ctx, s.Store.Pool, tripID)
+	if err != nil || len(cs) == 0 {
+		return "NONE", nil, err
+	}
+	states := map[domain.State]bool{}
+	purposes := map[string]domain.State{}
+	for _, c := range cs {
+		states[c.State] = true
+		purposes[c.Purpose] = c.State
+	}
+	switch {
+	case states[domain.Unpaid]:
+		return "UNPAID", cs, nil
+	case states[domain.Retrying] || states[domain.Capturing]:
+		return "PROCESSING", cs, nil
+	case states[domain.Authorizing]:
+		return "AUTHORIZING", cs, nil
+	case purposes[domain.PurposeTrip] == domain.Captured || purposes[domain.PurposeCancelFee] == domain.Captured:
+		return "PAID", cs, nil
+	case states[domain.Settled]:
+		return "SETTLED", cs, nil
+	}
+	return string(purposes[domain.PurposeTrip]), cs, nil
+}
+
+// ToProto renders a charge.
+func ToProto(c *store.Charge) *paymentsv1.Charge {
+	return &paymentsv1.Charge{ChargeId: c.ID, Purpose: c.Purpose, State: string(c.State), AuthorisedMinor: c.Authorised,
+		CapturedMinor: c.Captured, FinalMinor: c.Final, Attempts: int32(c.Attempts), MethodId: c.MethodID}
+}
+
+// MethodProto renders a method; the token never leaves payments.
+func MethodProto(m *store.Method) *paymentsv1.PaymentMethod {
+	return &paymentsv1.PaymentMethod{MethodId: m.ID, OwnerId: m.OwnerID, Kind: m.Kind, Brand: m.Brand, Last4: m.Last4,
+		ExpMonth: int32(m.ExpMonth), ExpYear: int32(m.ExpYear), IsDefault: m.Default, State: m.State,
+		Caps: &paymentsv1.Caps{SupportsPreauth: m.Caps.PreAuth, SupportsRecurring: m.Caps.Recurring, SupportsRefund: m.Caps.Refund}}
+}

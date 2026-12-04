@@ -1,0 +1,8 @@
+{
+  "background": 0.2,
+  "city_radius_m": 15000,
+  "layers": [
+    { "name": "places", "file": "../../routebench/testdata/kl_pois.csv", "weight": 0.8, "radius_m": 800,
+      "origin_curve": "place_origin", "destination_curve": "place_destination" }
+  ]
+}

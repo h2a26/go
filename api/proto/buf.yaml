@@ -1,0 +1,11 @@
+version: v2
+lint:
+  use:
+    - STANDARD
+  ignore_only:
+    # The gateway TSD §2 names the stream element DeviceEnvelope; it is shared by Subscribe and Deliver.
+    RPC_RESPONSE_STANDARD_NAME:
+      - rh/device/v1/device.proto
+breaking:
+  use:
+    - WIRE_JSON

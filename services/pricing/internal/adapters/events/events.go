@@ -1,0 +1,150 @@
+// Package events handles the Kafka events pricing consumes and the SurgeUpdated it
+// produces (pricing TSD §4).
+package events
+
+import (
+	"context"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/twmb/franz-go/pkg/kgo"
+	"google.golang.org/protobuf/proto"
+
+	dispatchv1 "github.com/h2a26/go/gen/rh/dispatch/v1"
+	pricingv1 "github.com/h2a26/go/gen/rh/pricing/v1"
+	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
+	"github.com/h2a26/go/internal/apperr"
+	"github.com/h2a26/go/internal/kafkax"
+	"github.com/h2a26/go/services/pricing/internal/app"
+	"github.com/h2a26/go/services/pricing/internal/geo"
+)
+
+// Topics.
+const (
+	TopicTripLifecycle = "trip.trip.lifecycle.v1"
+	TopicOffers        = "dispatch.offer.lifecycle.v1"
+	TopicSurge         = "pricing.surge.updated.v1"
+)
+
+func typeOf(m proto.Message) string { return string(m.ProtoReflect().Descriptor().FullName()) }
+
+var (
+	tripRequested = typeOf(&tripv1.TripRequested{})
+	tripCancelled = typeOf(&tripv1.TripCancelled{})
+	fareFinalized = typeOf(&tripv1.FareFinalized{})
+	noDriverFound = typeOf(&dispatchv1.NoDriverFound{})
+	surgeUpdated  = typeOf(&pricingv1.SurgeUpdated{})
+)
+
+func decode(r *kgo.Record, m proto.Message) error {
+	if err := proto.Unmarshal(r.Value, m); err != nil {
+		return apperr.Wrap(apperr.Invalid, "", err) // poison: straight to the DLQ
+	}
+	return nil
+}
+
+// eventID is the CloudEvents id; processed_events wants a UUID, so anything else is poison.
+func eventID(r *kgo.Record) (string, error) {
+	id := kafkax.Header(r, kafkax.HeaderID)
+	if _, err := uuid.Parse(id); err != nil {
+		return "", apperr.New(apperr.Invalid, "", "event without a UUID ce_id")
+	}
+	return id, nil
+}
+
+func requested(r *kgo.Record) (app.TripRequested, error) {
+	var m tripv1.TripRequested
+	if err := decode(r, &m); err != nil {
+		return app.TripRequested{}, err
+	}
+	id, err := eventID(r)
+	if err != nil {
+		return app.TripRequested{}, err
+	}
+	return app.TripRequested{EventID: id, TripID: m.GetTripId(), RiderID: m.GetRiderId(), QuoteID: m.GetQuoteId(), Tier: m.GetTier(),
+		Pickup: geo.Point{LatE7: m.GetPickup().GetLatE7(), LngE7: m.GetPickup().GetLngE7()}, At: time.UnixMilli(m.GetAtMs()).UTC()}, nil
+}
+
+// Demand (group prc-demand) counts bookings and unmet searches per res-7 cell for surge.
+func Demand(svc *app.Service) kafkax.Handler {
+	return func(ctx context.Context, r *kgo.Record) error {
+		switch kafkax.Header(r, kafkax.HeaderType) {
+		case tripRequested:
+			e, err := requested(r)
+			if err != nil {
+				return err
+			}
+			return svc.CountBooking(ctx, e)
+		case noDriverFound:
+			var m dispatchv1.NoDriverFound
+			if err := decode(r, &m); err != nil {
+				return err
+			}
+			id, err := eventID(r)
+			if err != nil {
+				return err
+			}
+			return svc.CountNoDriver(ctx, id, m.GetJobId(), time.UnixMilli(m.GetAtMs()).UTC())
+		}
+		return nil
+	}
+}
+
+// Promo (group prc-promo) follows each promo reservation through its trip.
+func Promo(svc *app.Service) kafkax.Handler {
+	return func(ctx context.Context, r *kgo.Record) error {
+		switch kafkax.Header(r, kafkax.HeaderType) {
+		case tripRequested:
+			e, err := requested(r)
+			if err != nil {
+				return err
+			}
+			return svc.AttachTrip(ctx, e)
+		case tripCancelled:
+			var m tripv1.TripCancelled
+			if err := decode(r, &m); err != nil {
+				return err
+			}
+			id, err := eventID(r)
+			if err != nil {
+				return err
+			}
+			return svc.TripCancelled(ctx, id, m.GetTripId())
+		case fareFinalized:
+			var m tripv1.FareFinalized
+			if err := decode(r, &m); err != nil {
+				return err
+			}
+			id, err := eventID(r)
+			if err != nil {
+				return err
+			}
+			return svc.FareFinalized(ctx, id, m.GetTripId(), m.GetPromoDiscountMinor())
+		}
+		return nil
+	}
+}
+
+// Surge produces SurgeUpdated to pricing.surge.updated.v1, key city.
+type Surge struct {
+	Producer *kgo.Client
+	Source   string
+}
+
+var _ app.SurgeEvents = Surge{}
+
+// SurgeUpdated implements app.SurgeEvents.
+func (s Surge) SurgeUpdated(ctx context.Context, e *pricingv1.SurgeUpdated) error {
+	v, err := proto.Marshal(e)
+	if err != nil {
+		return err
+	}
+	id, err := uuid.NewV7()
+	if err != nil {
+		return err
+	}
+	rec := &kgo.Record{Topic: TopicSurge, Key: []byte(e.GetCity()), Value: v, Partition: kafkax.AutoPartition}
+	kafkax.SetCloudEvent(rec, id.String(), surgeUpdated, s.Source, time.UnixMilli(e.GetAtMs()))
+	kafkax.Inject(ctx, rec)
+	return s.Producer.ProduceSync(ctx, rec).FirstErr()
+}

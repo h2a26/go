@@ -1,0 +1,154 @@
+// Events on dispatch.job.requested.v1 (key job_id, explicit partition = dispatch region),
+// dispatch.offer.lifecycle.v1 (produced by dispatch, key job_id) and
+// dispatch.decision.logged.v1 (produced by dispatch, key job_id, best-effort).
+// Source of truth: docs/04-tsd/trip.md §4, docs/04-tsd/dispatch.md §4–5.
+syntax = "proto3";
+
+package rh.dispatch.v1;
+
+import "rh/common/v1/geo.proto";
+
+// A trip needs a driver: on booking, and again with priority after a driver cancels.
+message JobRequested {
+  // The trip ID for rides.
+  string job_id = 1;
+  // RIDE (later DELIVERY).
+  string job_type = 2;
+  // Bumped on every re-dispatch; offers from an earlier round are void.
+  int32 search_round = 3;
+  int32 region_id = 4;
+  string city = 5;
+  string tier = 6;
+  rh.common.v1.LatLng pickup = 7;
+  rh.common.v1.LatLng dropoff = 8;
+  bool payment_is_cash = 9;
+  string rider_id = 10;
+  // Re-dispatch after a driver cancel jumps the queue (DSP-BR-07).
+  bool priority = 11;
+  repeated string excluded_driver_ids = 12;
+  int64 requested_at_ms = 13;
+  // From the quote, for the offer (DSP-FR-04).
+  int64 est_driver_earnings_sen = 14;
+  int32 trip_distance_m = 15;
+  int32 trip_duration_s = 16;
+  double surge_multiplier = 17;
+}
+
+// The trip no longer needs a driver (rider or ops cancelled).
+message JobCancelled {
+  string job_id = 1;
+  int32 search_round = 2;
+  string reason = 3;
+  int32 region_id = 4;
+}
+
+// Dispatch gave up after the search time limit (TRP-BR-08).
+message NoDriverFound {
+  string job_id = 1;
+  int32 search_round = 2;
+  int64 at_ms = 3;
+}
+
+// Offer lifecycle on dispatch.offer.lifecycle.v1: acceptance and decline rates per driver,
+// time to first offer, the lake's fairness analysis.
+message OfferSent {
+  string offer_id = 1;
+  string job_id = 2;
+  int32 search_round = 3;
+  string driver_id = 4;
+  // 1 for the job's first offer in this round.
+  int32 attempt = 5;
+  uint32 pickup_eta_s = 6;
+  double score = 7;
+  int64 hard_cap_at_ms = 8;
+  int64 at_ms = 9;
+  // Since the round was requested, for rh_dispatch_time_to_first_offer_seconds.
+  int64 since_requested_ms = 10;
+}
+
+message OfferAccepted {
+  string offer_id = 1;
+  string job_id = 2;
+  int32 search_round = 3;
+  string driver_id = 4;
+  int64 at_ms = 5;
+}
+
+message OfferDeclined {
+  string offer_id = 1;
+  string job_id = 2;
+  int32 search_round = 3;
+  string driver_id = 4;
+  string reason = 5;
+  int64 at_ms = 6;
+}
+
+// No answer before expiry plus grace (DSP-BR-03).
+message OfferExpired {
+  string offer_id = 1;
+  string job_id = 2;
+  int32 search_round = 3;
+  string driver_id = 4;
+  // Whether the device acked the offer frame.
+  bool delivered = 5;
+  int64 at_ms = 6;
+}
+
+// Closed by dispatch: the job was cancelled, the trip was no longer searching when the
+// driver accepted, or the driver went offline.
+message OfferWithdrawn {
+  string offer_id = 1;
+  string job_id = 2;
+  int32 search_round = 3;
+  string driver_id = 4;
+  // JOB_CANCELLED, TRIP_NO_LONGER_SEARCHING, DRIVER_OFFLINE, NEW_SEARCH_ROUND.
+  string reason = 5;
+  int64 at_ms = 6;
+}
+
+// One candidate search of a job (DSP-FR-06): who was found, why each was filtered, and
+// the scores of the rest. No demographic attributes exist to log (REG-12).
+message DecisionLogged {
+  string job_id = 1;
+  int32 search_round = 2;
+  // Searches so far in this round, from 1.
+  int32 search = 3;
+  int32 region_id = 4;
+  string tier = 5;
+  repeated Candidate candidates = 6;
+  // ETAs from the maps matrix, or estimated from straight-line distance.
+  bool eta_estimated = 7;
+  int64 at_ms = 8;
+}
+
+message Candidate {
+  string driver_id = 1;
+  int32 distance_m = 2;
+  uint32 pickup_eta_s = 3;
+  // Seconds; lower is better (DSP-BR-02). Unset for filtered candidates.
+  double score = 4;
+  double heading_penalty_s = 5;
+  double idle_bonus_s = 6;
+  // Empty when eligible; otherwise EXCLUDED, ALREADY_OFFERED, ETA_TOO_LONG.
+  string filtered = 7;
+}
+
+// Region mailbox (internal to dispatch, on dispatch.job.requested.v1 in the job's region
+// partition): an offer closed on some pod, so the region's owner moves the job on.
+message OfferClosed {
+  string job_id = 1;
+  int32 search_round = 2;
+  string offer_id = 3;
+  string driver_id = 4;
+  // ACCEPTED, DECLINED, WITHDRAWN.
+  string outcome = 5;
+  int32 region_id = 6;
+}
+
+// Region mailbox: the device acked the offer, so it now expires earlier than the hard cap.
+message OfferDelivered {
+  string job_id = 1;
+  string offer_id = 2;
+  int64 expires_at_ms = 3;
+  int32 region_id = 4;
+}

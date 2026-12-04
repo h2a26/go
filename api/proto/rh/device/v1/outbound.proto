@@ -1,0 +1,28 @@
+// Record on the device.outbound.v1 Kafka topic (key user_id), consumed by push-router
+// (gateway TSD §4). The fleet simulator can read it directly as a shortcut for large runs.
+syntax = "proto3";
+
+package rh.device.v1;
+
+import "rh/device/v1/device.proto";
+
+message OutboundMessage {
+  string user_id = 1;
+  // Envelope without seq; push-router assigns the per-user seq.
+  DeviceEnvelope envelope = 2;
+  // Kept in the inbox for replay and Sync until acked or expired.
+  bool must_see = 3;
+  // Collapsible types (gateway TSD §4.1): only the latest message per key is kept and
+  // delivered, e.g. "pos:<trip_id>" for DriverPosition. Empty for non-collapsible types.
+  string collapse_key = 4;
+}
+
+// Record on device.delivery.acked.v1 (key user_id), produced by the gateway when the app
+// acks an offer frame (gateway TSD §3); dispatch starts the offer's countdown from it.
+message DeliveryAcked {
+  string user_id = 1;
+  string msg_id = 2;
+  string offer_id = 3;
+  // When the gateway wrote the frame that was acked, epoch ms.
+  int64 delivered_at_ms = 4;
+}

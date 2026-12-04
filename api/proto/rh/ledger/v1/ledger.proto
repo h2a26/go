@@ -1,0 +1,105 @@
+// Ledger API: balances, driver positions and earnings. The ledger posts journals from the
+// events it consumes; nothing writes to it over gRPC in this slice.
+// Source of truth: docs/04-tsd/payments-ledger.md §2.2.
+syntax = "proto3";
+
+package rh.ledger.v1;
+
+service LedgerService {
+  // Balances of balance-maintained accounts (rider_receivable:*, driver_payable:*,
+  // driver_commission_receivable:*). An account never posted to has balance 0.
+  rpc GetBalances(GetBalancesRequest) returns (GetBalancesResponse);
+  // What the platform owes the driver and what the driver owes the platform (PAY-BR-07, 09).
+  rpc GetDriverPosition(GetDriverPositionRequest) returns (GetDriverPositionResponse);
+  // Earnings per business day (MYT) with their lines (PAY-FR-06).
+  rpc GetEarnings(GetEarningsRequest) returns (GetEarningsResponse);
+  // One journal by its external reference, e.g. trip:{id}:completion (ops and tests).
+  rpc GetJournal(GetJournalRequest) returns (GetJournalResponse);
+}
+
+message GetBalancesRequest {
+  repeated string account_codes = 1;
+}
+
+message GetBalancesResponse {
+  repeated Balance balances = 1;
+}
+
+message Balance {
+  string account_code = 1;
+  // On the account's normal side: positive is what a receivable is owed or a payable owes.
+  int64 balance_minor = 2;
+  // D or C.
+  string normal_side = 3;
+}
+
+message GetDriverPositionRequest {
+  string driver_id = 1;
+}
+
+message GetDriverPositionResponse {
+  // driver_payable:{d}: what the platform owes the driver.
+  int64 payable_minor = 1;
+  // driver_commission_receivable:{d}: what the driver owes (cash-trip commission and fees).
+  int64 commission_receivable_minor = 2;
+  // payable - receivable; negative is debt.
+  int64 net_minor = 3;
+}
+
+message GetEarningsRequest {
+  string driver_id = 1;
+  // Business dates (MYT), YYYY-MM-DD, inclusive.
+  string from_date = 2;
+  string to_date = 3;
+}
+
+message GetEarningsResponse {
+  repeated EarningsDay days = 1;
+  // Sums over the days.
+  repeated EarningsLine totals = 2;
+  int64 net_minor = 3;
+  int32 trips = 4;
+}
+
+message EarningsDay {
+  string date = 1;
+  int32 trips = 2;
+  repeated EarningsLine lines = 3;
+  int64 net_minor = 4;
+}
+
+// One kind of earning or deduction: FARE, TOLL, WAITING, TOPUP and CANCEL_FEE add to the
+// driver's earnings; COMMISSION and BOOKING_FEE (negative) are deducted; PROMO is the
+// platform-funded discount repaid on a cash trip; CASH_COLLECTED (negative) is what the
+// driver took in cash on cash trips.
+message EarningsLine {
+  string kind = 1;
+  int64 amount_minor = 2;
+}
+
+message GetJournalRequest {
+  string external_ref = 1;
+}
+
+message GetJournalResponse {
+  JournalTransaction transaction = 1;
+}
+
+message JournalTransaction {
+  string txn_id = 1;
+  string external_ref = 2;
+  string type = 3;
+  int32 template_version = 4;
+  int64 occurred_at_ms = 5;
+  int64 posted_at_ms = 6;
+  repeated Entry entries = 7;
+}
+
+message Entry {
+  string account_code = 1;
+  // D or C.
+  string direction = 2;
+  int64 amount_minor = 3;
+  string line_kind = 4;
+  string subject_id = 5;
+}

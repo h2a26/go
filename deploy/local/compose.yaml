@@ -1,0 +1,76 @@
+# Local stand-ins for the managed AWS services (ADR-0015). Start with `make up` from the repository root.
+# Image versions are pinned; change them on purpose, never to `latest`.
+name: rh
+
+services:
+  postgres: # Aurora PostgreSQL: one container, four databases (accounts, platform, trip, ledger)
+    # Built locally (postgres/Dockerfile): official postgres 17.11 + PostGIS 3.7.0 (pinned build), native on
+    # arm64 and amd64. postgis/postgis is amd64-only and would run emulated on Apple Silicon.
+    build: ./postgres
+    image: rh-local/postgres:17.11-postgis-3.7.0
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres # local only
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      retries: 20
+
+  kafka: # Amazon MSK: one KRaft broker, plaintext, no topic auto-creation (as in MSK)
+    image: apache/kafka:4.1.2
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:29092,CONTROLLER://:29093,HOST://:9092
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092,HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT,HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:29093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    ports: ["9092:9092"]
+    volumes: [kafkadata:/var/lib/kafka/data]
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 5s
+      retries: 30
+
+  kafka-init: # creates the topics in kafka/topics.txt, then exits
+    image: apache/kafka:4.1.2
+    depends_on:
+      kafka: { condition: service_healthy }
+    volumes: [./kafka:/init:ro]
+    entrypoint: ["/bin/bash", "/init/create-topics.sh"]
+    restart: "no"
+
+  valkey: # ElastiCache for Valkey (valkey-geo and valkey-edge share one container locally)
+    image: valkey/valkey:8.1.11
+    command: ["valkey-server", "--save", "", "--appendonly", "no"]
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      retries: 20
+
+  temporal: # Temporal dev server (in-memory; workflows are lost on restart), UI on :8233
+    image: temporalio/temporal:1.10.0
+    command: ["server", "start-dev", "--ip", "0.0.0.0", "--ui-ip", "0.0.0.0", "--namespace", "rh"]
+    ports: ["7233:7233", "8233:8233"]
+
+  lgtm: # OpenTelemetry collector + Loki (logs) + Tempo (traces) + Prometheus (metrics) + Grafana on :3000
+    image: grafana/otel-lgtm:0.40.0
+    ports: ["3000:3000", "4317:4317", "4318:4318"]
+    volumes: [lgtmdata:/data]
+
+volumes:
+  pgdata:
+  kafkadata:
+  lgtmdata:

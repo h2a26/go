@@ -1,0 +1,455 @@
+package app
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/base32"
+	"fmt"
+	"log/slog"
+	"math"
+	"slices"
+	"time"
+
+	"github.com/google/uuid"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric"
+
+	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
+	"github.com/h2a26/go/internal/apperr"
+	"github.com/h2a26/go/internal/clock"
+	"github.com/h2a26/go/internal/obs"
+	"github.com/h2a26/go/services/trip/internal/domain"
+)
+
+// Deps are the service's collaborators. Positions and Waiter may be nil.
+type Deps struct {
+	Store     Store
+	Quotes    Quotes
+	Fees      Fees
+	Fares     Fares
+	Positions Positions
+	Waiter    FareWaiter
+	Clock     clock.Clock
+	Params    domain.Params
+}
+
+// Service implements the trip use cases.
+type Service struct {
+	Deps
+	transitions metric.Int64Counter
+	conflicts   metric.Int64Counter
+}
+
+// New returns the service.
+func New(d Deps) *Service {
+	if d.Clock == nil {
+		d.Clock = clock.System{}
+	}
+	m := otel.Meter("github.com/h2a26/go/services/trip")
+	tr, _ := m.Int64Counter("rh_trip_transitions_total", metric.WithDescription("Trip state changes"))
+	cf, _ := m.Int64Counter("rh_trip_assign_conflicts_total", metric.WithDescription("Refused AssignDriver calls"))
+	return &Service{Deps: d, transitions: tr, conflicts: cf}
+}
+
+// CreateTrip is the CreateTrip request.
+type CreateTrip struct {
+	RequestID, RiderID, QuoteID, PaymentMethod, Note string
+	SignedQuote                                      []byte // pricing's signed offer, for local verification
+}
+
+// CreateTrip books a quote (TRP-FR-01/02). It is idempotent by (rider, request_id): a
+// retry returns the trip the first call created.
+func (s *Service) CreateTrip(ctx context.Context, c CreateTrip) (*domain.Trip, error) {
+	if c.RiderID == "" || c.QuoteID == "" || c.RequestID == "" {
+		return nil, apperr.New(apperr.Invalid, "", "request_id, rider_id and quote_id are required")
+	}
+	h := sha256.Sum256(fmt.Appendf(nil, "%s|%s|%s|%s", c.RiderID, c.QuoteID, c.PaymentMethod, c.Note))
+	scope, key := "CreateTrip", c.RiderID+":"+c.RequestID
+	// A retry of a booking that went through returns its trip without claiming the quote
+	// again, which would fail once the quote has expired.
+	if prior, done, err := s.Store.Response(ctx, scope, key, h[:]); err != nil {
+		return nil, err
+	} else if done {
+		return s.Store.Trip(ctx, string(prior))
+	}
+	q, err := s.Quotes.Claim(ctx, c.QuoteID, c.RiderID, c.RequestID, c.SignedQuote)
+	if err != nil {
+		return nil, err
+	}
+	if q.RiderID != c.RiderID {
+		return nil, apperr.New(apperr.FailedPrecondition, domain.ReasonQuoteInvalid, "quote belongs to another rider")
+	}
+	now := s.Clock.Now()
+
+	var t *domain.Trip
+	var existing string
+	err = s.Store.Tx(ctx, func(tx Tx) error {
+		prior, done, err := tx.Request(ctx, scope, key, h[:])
+		if err != nil || done {
+			existing = string(prior)
+			return err
+		}
+		blocked, err := tx.RiderBlocked(ctx, c.RiderID)
+		if err != nil {
+			return err
+		}
+		if blocked {
+			return apperr.New(apperr.FailedPrecondition, domain.ReasonUnpaidBalance, "rider has an unpaid balance")
+		}
+		id, err := uuid.NewV7()
+		if err != nil {
+			return err
+		}
+		code, err := s.claimCode(ctx, tx, id.String())
+		if err != nil {
+			return err
+		}
+		t, err = domain.New(id.String(), code, q, c.PaymentMethod, now)
+		if err != nil {
+			return err
+		}
+		if err := tx.ClaimQuote(ctx, q.ID, t.ID); err != nil {
+			return err
+		}
+		if err := tx.ClaimRider(ctx, t.RiderID, t.ID); err != nil {
+			return err
+		}
+		if err := tx.InsertTrip(ctx, t); err != nil {
+			return err
+		}
+		if err := tx.Record(ctx, t.ID, t.Version, "TripRequested", domain.ActorRider, now); err != nil {
+			return err
+		}
+		ev := []Event{
+			lifecycle(t, &tripv1.TripRequested{TripId: t.ID, RiderId: t.RiderID, City: q.City, Tier: q.Tier,
+				RegionId: q.RegionID, Pickup: ll(q.Pickup), Dropoff: ll(q.Dropoff), QuoteId: q.ID,
+				UpfrontFareSen: q.FareSen, PaymentMethod: t.PaymentMethod, AtMs: now.UnixMilli()}),
+			jobRequested(t, false, nil, now),
+		}
+		if err := tx.Publish(ctx, append(ev, updates(ctx, t, "", now)...)...); err != nil {
+			return err
+		}
+		return tx.Respond(ctx, scope, key, []byte(t.ID))
+	})
+	if err != nil {
+		return nil, err
+	}
+	if existing != "" {
+		return s.Store.Trip(ctx, existing)
+	}
+	s.logChange(ctx, t, "", "TripRequested")
+	return t, nil
+}
+
+var codeEnc = base32.NewEncoding("0123456789ABCDEFGHJKMNPQRSTVWXYZ").WithPadding(base32.NoPadding)
+
+// claimCode picks an 8-character trip code (40 random bits, Crockford base32) not in use.
+func (s *Service) claimCode(ctx context.Context, tx Tx, tripID string) (string, error) {
+	for range 5 {
+		r := uuid.New()
+		code := codeEnc.EncodeToString(r[10:15])
+		ok, err := tx.ClaimCode(ctx, code, tripID)
+		if err != nil || ok {
+			return code, err
+		}
+	}
+	return "", fmt.Errorf("no free trip code after 5 tries")
+}
+
+// change runs one transition: lock the trip, let fn apply the domain rule and the
+// side tables, then save, record and publish when it changed anything.
+func (s *Service) change(ctx context.Context, tripID, typ, actor string,
+	fn func(tx Tx, t *domain.Trip, now time.Time) (bool, []Event, error)) (*domain.Trip, error) {
+	now := s.Clock.Now()
+	var t *domain.Trip
+	var from domain.State
+	var changed bool
+	err := s.Store.Tx(ctx, func(tx Tx) error {
+		var err error
+		if t, err = tx.LockTrip(ctx, tripID); err != nil {
+			return err
+		}
+		from = t.State
+		var ev []Event
+		if changed, ev, err = fn(tx, t, now); err != nil || !changed {
+			return err
+		}
+		if err := tx.UpdateTrip(ctx, t); err != nil {
+			return err
+		}
+		if err := tx.Record(ctx, t.ID, t.Version, typ, actor, now); err != nil {
+			return err
+		}
+		return tx.Publish(ctx, ev...)
+	})
+	if err != nil {
+		return nil, err
+	}
+	if changed {
+		s.logChange(ctx, t, from, typ)
+	}
+	return t, nil
+}
+
+func (s *Service) logChange(ctx context.Context, t *domain.Trip, from domain.State, typ string) {
+	s.transitions.Add(ctx, 1, metric.WithAttributes(attribute.String("from", string(from)), attribute.String("to", string(t.State))))
+	slog.InfoContext(ctx, "trip changed", obs.TripID(t.ID), obs.RiderID(t.RiderID), obs.DriverID(t.DriverID),
+		slog.String("event", typ), slog.String("from", string(from)), slog.String("to", string(t.State)),
+		slog.Int("version", t.Version), slog.Int("search_round", t.SearchRound))
+}
+
+// AssignDriver makes the assignment authoritative (trip TSD §5.1, NFR §3 invariant 1): the
+// trip must still be SEARCHING in the offer's round, and the driver must hold no other
+// trip. Either refusal rolls everything back.
+func (s *Service) AssignDriver(ctx context.Context, tripID string, round int, offerID, driverID, vehicleID string) (*domain.Trip, error) {
+	t, err := s.change(ctx, tripID, "DriverAssigned", domain.ActorDriver, func(tx Tx, t *domain.Trip, now time.Time) (bool, []Event, error) {
+		changed, err := t.Assign(round, driverID, vehicleID, now)
+		if err != nil || !changed {
+			return false, nil, err
+		}
+		if err := tx.ClaimDriver(ctx, driverID, t.ID, now); err != nil {
+			return false, nil, err
+		}
+		ev := lifecycle(t, &tripv1.DriverAssigned{TripId: t.ID, RiderId: t.RiderID, DriverId: driverID, VehicleId: vehicleID,
+			OfferId: offerID, SearchRound: int32(round), Version: uint64(t.Version), AtMs: now.UnixMilli()})
+		return true, append([]Event{ev}, updates(ctx, t, driverID, now)...), nil
+	})
+	if err != nil {
+		s.conflicts.Add(ctx, 1, metric.WithAttributes(attribute.String("reason", apperr.ReasonOf(err))))
+	}
+	return t, err
+}
+
+// positionFresh is how old a position may be for the arrival check (trip TSD §5.5).
+const positionFresh = 15 * time.Second
+
+// MarkArrived records the driver at pickup after the geofence check (TRP-FR-04). When
+// location cannot answer, arrival is allowed and flagged ARRIVAL_UNVERIFIED.
+func (s *Service) MarkArrived(ctx context.Context, tripID, driverID string) (*domain.Trip, error) {
+	unverified := true
+	if s.Positions != nil {
+		cur, err := s.Store.Trip(ctx, tripID)
+		if err != nil {
+			return nil, err
+		}
+		pos, at, err := s.Positions.Position(ctx, driverID)
+		if err == nil && s.Clock.Now().Sub(at) <= positionFresh {
+			if d := distanceM(pos, cur.Quote.Pickup); d > s.Params.ArrivalRadiusM {
+				return nil, apperr.New(apperr.FailedPrecondition, domain.ReasonNotAtPickup,
+					fmt.Sprintf("driver is %.0f m from pickup", d))
+			}
+			unverified = false
+		} else if err != nil {
+			slog.WarnContext(ctx, "arrival not verified: location unavailable", obs.TripID(tripID), obs.DriverID(driverID), obs.Err(err))
+		}
+	}
+	return s.change(ctx, tripID, "DriverArrived", domain.ActorDriver, func(_ Tx, t *domain.Trip, now time.Time) (bool, []Event, error) {
+		changed, err := t.Arrive(driverID, unverified, now)
+		if err != nil || !changed {
+			return false, nil, err
+		}
+		ev := lifecycle(t, &tripv1.DriverArrived{TripId: t.ID, DriverId: driverID, ArrivalUnverified: unverified,
+			Version: uint64(t.Version), AtMs: now.UnixMilli()})
+		return true, append([]Event{ev}, updates(ctx, t, driverID, now)...), nil
+	})
+}
+
+// StartTrip begins the ride. The PIN check (SAF-FR-02) is not built yet.
+func (s *Service) StartTrip(ctx context.Context, tripID, driverID string) (*domain.Trip, error) {
+	return s.change(ctx, tripID, "TripStarted", domain.ActorDriver, func(_ Tx, t *domain.Trip, now time.Time) (bool, []Event, error) {
+		changed, err := t.Start(driverID, now)
+		if err != nil || !changed {
+			return false, nil, err
+		}
+		ev := lifecycle(t, &tripv1.TripStarted{TripId: t.ID, DriverId: driverID, Version: uint64(t.Version), AtMs: now.UnixMilli()})
+		return true, append([]Event{ev}, updates(ctx, t, driverID, now)...), nil
+	})
+}
+
+// CompleteTrip ends the ride and frees the driver and the rider at once. The fare is
+// finalised afterwards from the trip's own TripCompleted (trip TSD §5.3); CompleteTrip
+// waits up to Params.FareWait for it and otherwise returns the pending trip.
+func (s *Service) CompleteTrip(ctx context.Context, tripID, driverID string, finalSeq int64, final domain.LatLng) (*domain.Trip, error) {
+	var settled <-chan struct{}
+	if s.Waiter != nil {
+		var stop func()
+		settled, stop = s.Waiter.Watch(tripID)
+		defer stop()
+	}
+	t, err := s.complete(ctx, tripID, driverID, finalSeq, final)
+	if err != nil || settled == nil || t.State != domain.CompletedPendingFare {
+		return t, err
+	}
+	select {
+	case <-settled:
+		return s.Store.Trip(ctx, tripID)
+	case <-time.After(s.Params.FareWait):
+		return t, nil
+	case <-ctx.Done():
+		return t, nil // the trip is complete; only the fare is not known yet
+	}
+}
+
+func (s *Service) complete(ctx context.Context, tripID, driverID string, finalSeq int64, final domain.LatLng) (*domain.Trip, error) {
+	return s.change(ctx, tripID, "TripCompleted", domain.ActorDriver, func(tx Tx, t *domain.Trip, now time.Time) (bool, []Event, error) {
+		changed, err := t.Complete(driverID, finalSeq, now)
+		if err != nil || !changed {
+			return false, nil, err
+		}
+		if err := tx.ReleaseDriver(ctx, driverID, t.ID); err != nil {
+			return false, nil, err
+		}
+		if err := tx.ReleaseRider(ctx, t.RiderID, t.ID); err != nil {
+			return false, nil, err
+		}
+		ev := lifecycle(t, &tripv1.TripCompleted{TripId: t.ID, RiderId: t.RiderID, DriverId: driverID,
+			FinalSeq: uint64(finalSeq), FinalPoint: ll(final), Version: uint64(t.Version), AtMs: now.UnixMilli()})
+		return true, append([]Event{ev}, updates(ctx, t, driverID, now)...), nil
+	})
+}
+
+// CancelTrip applies the cancellation rules for the actor (TRP-BR-01..07). userID is the
+// rider or driver cancelling; a user who is not on the trip gets TRIP_NOT_FOUND.
+// CancelPreview is what a rider cancel would cost now: the rules of CancelByRider run on
+// a copy of the trip, nothing is written. It also returns when the free window ends.
+func (s *Service) CancelPreview(ctx context.Context, tripID, riderID string) (fee int64, freeUntil time.Time, err error) {
+	cur, err := s.Store.Trip(ctx, tripID)
+	if err != nil {
+		return 0, time.Time{}, err
+	}
+	if cur.RiderID != riderID {
+		return 0, time.Time{}, apperr.New(apperr.NotFound, domain.ReasonTripNotFound, "trip not found")
+	}
+	sched, err := s.Fees.Schedule(ctx, cur.Quote.City, cur.Quote.Tier)
+	if err != nil {
+		return 0, time.Time{}, err
+	}
+	full := sched.CancellationFeeSen
+	now := s.Clock.Now()
+	t := *cur
+	t.ReviewFlags = slices.Clone(cur.ReviewFlags)
+	if _, err := t.CancelByRider(domain.RiderCancel{FeeSen: full}, s.Params, now); err != nil {
+		return 0, time.Time{}, err
+	}
+	if t.CancelFeeSen == 0 && !cur.AssignedAt.IsZero() {
+		if end := cur.AssignedAt.Add(s.Params.FreeCancelWindow); end.After(now) {
+			freeUntil = end
+		}
+	}
+	return t.CancelFeeSen, freeUntil, nil
+}
+
+func (s *Service) CancelTrip(ctx context.Context, tripID, actor, userID, reason string) (*domain.Trip, error) {
+	cur, err := s.Store.Trip(ctx, tripID)
+	if err != nil {
+		return nil, err
+	}
+	var fee int64
+	var sched FeeSchedule
+	if actor == domain.ActorRider || actor == domain.ActorDriver && reason == domain.ReasonNoShow {
+		if sched, err = s.Fees.Schedule(ctx, cur.Quote.City, cur.Quote.Tier); err != nil {
+			return nil, err
+		}
+		fee = sched.CancellationFeeSen
+	}
+	return s.change(ctx, tripID, "TripCancelled", actor, func(tx Tx, t *domain.Trip, now time.Time) (bool, []Event, error) {
+		from, driver := t.State, t.DriverID
+		switch actor {
+		case domain.ActorRider:
+			if userID != t.RiderID {
+				return false, nil, apperr.New(apperr.NotFound, domain.ReasonTripNotFound, "trip not found")
+			}
+			// ETA growth and movement need location history (TRP-BR-04); until location is
+			// wired in, they are unknown and the rule cannot make a cancel free.
+			changed, err := t.CancelByRider(domain.RiderCancel{Reason: reason, FeeSen: fee}, s.Params, now)
+			if err != nil || !changed {
+				return false, nil, err
+			}
+		case domain.ActorDriver:
+			r, err := t.CancelByDriver(userID, reason, fee, s.Params, now)
+			if err != nil || !r.Changed {
+				return false, nil, err
+			}
+			if r.Redispatch { // TRP-BR-07: back to searching with priority, without this driver
+				if err := tx.ReleaseDriver(ctx, r.LeftDriver, t.ID); err != nil {
+					return false, nil, err
+				}
+				return true, []Event{
+					jobRequested(t, true, []string{r.LeftDriver}, now),
+					tripUpdated(ctx, t, t.RiderID, deviceState(t.State), now),
+					tripUpdated(ctx, t, r.LeftDriver, "CANCELLED", now),
+				}, nil
+			}
+		case domain.ActorOps, domain.ActorSystem:
+			changed, err := t.CancelByOps(actor, reason, now)
+			if err != nil || !changed {
+				return false, nil, err
+			}
+		default:
+			return false, nil, apperr.New(apperr.Invalid, "", "actor must be RIDER, DRIVER, OPS or SYSTEM")
+		}
+		if from.HoldsDriver() {
+			if err := tx.ReleaseDriver(ctx, driver, t.ID); err != nil {
+				return false, nil, err
+			}
+		}
+		if err := tx.ReleaseRider(ctx, t.RiderID, t.ID); err != nil {
+			return false, nil, err
+		}
+		ev := []Event{lifecycle(t, &tripv1.TripCancelled{TripId: t.ID, RiderId: t.RiderID, DriverId: driver,
+			Actor: actor, Reason: reason, FinalState: string(t.State), FeeSen: t.CancelFeeSen, FeePayer: "RIDER",
+			Version: uint64(t.Version), AtMs: now.UnixMilli(), PaymentMethod: t.PaymentMethod,
+			FeeCommissionMinor: sched.Commission(t.CancelFeeSen), City: t.Quote.City, Tier: t.Quote.Tier})}
+		if from == domain.Searching || from == domain.DriverAssigned {
+			ev = append(ev, jobCancelled(t, reason))
+		}
+		return true, append(ev, updates(ctx, t, driver, now)...), nil
+	})
+}
+
+// NoDriverFound ends a search dispatch gave up on (TRP-BR-08). Redelivery and reports
+// for an earlier search round change nothing.
+func (s *Service) NoDriverFound(ctx context.Context, tripID string, round int) error {
+	_, err := s.change(ctx, tripID, "NoDriverFound", domain.ActorSystem, func(tx Tx, t *domain.Trip, now time.Time) (bool, []Event, error) {
+		if !t.SearchExpired(round, now) {
+			return false, nil, nil
+		}
+		if err := tx.ReleaseRider(ctx, t.RiderID, t.ID); err != nil {
+			return false, nil, err
+		}
+		return true, updates(ctx, t, "", now), nil
+	})
+	return err
+}
+
+// GetTrip reads a trip.
+func (s *Service) GetTrip(ctx context.Context, tripID string) (*domain.Trip, error) {
+	return s.Store.Trip(ctx, tripID)
+}
+
+// GetActiveAssignment returns the trip holding the driver, or "".
+func (s *Service) GetActiveAssignment(ctx context.Context, driverID string) (string, error) {
+	return s.Store.ActiveAssignment(ctx, driverID)
+}
+
+// GetActiveTrip returns the user's active trip as rider or driver, or nil.
+func (s *Service) GetActiveTrip(ctx context.Context, userID string) (*domain.Trip, error) {
+	id, err := s.Store.ActiveRiderTrip(ctx, userID)
+	if err == nil && id == "" {
+		id, err = s.Store.ActiveAssignment(ctx, userID)
+	}
+	if err != nil || id == "" {
+		return nil, err
+	}
+	return s.Store.Trip(ctx, id)
+}
+
+// distanceM is the haversine distance in metres.
+func distanceM(a, b domain.LatLng) float64 {
+	const r = 6371000.0
+	rad := func(e7 int32) float64 { return float64(e7) / 1e7 * math.Pi / 180 }
+	dLat, dLng := rad(b.LatE7)-rad(a.LatE7), rad(b.LngE7)-rad(a.LngE7)
+	h := math.Sin(dLat/2)*math.Sin(dLat/2) + math.Cos(rad(a.LatE7))*math.Cos(rad(b.LatE7))*math.Sin(dLng/2)*math.Sin(dLng/2)
+	return 2 * r * math.Asin(math.Sqrt(h))
+}

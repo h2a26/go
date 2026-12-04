@@ -1,0 +1,142 @@
+// Payments API: payment methods, trip payment status and a rider's outstanding balance.
+// Charges themselves run as Temporal workflows started from events (ADR-0008).
+// Source of truth: docs/04-tsd/payments-ledger.md §2.1.
+syntax = "proto3";
+
+package rh.payments.v1;
+
+service PaymentsService {
+  // Starts PSP-hosted card entry (PAY-FR-01): the app opens redirect_url, the PSP takes the
+  // card and 3-D Secure, and we only ever receive a token.
+  rpc CreateSetupSession(CreateSetupSessionRequest) returns (CreateSetupSessionResponse);
+  // Saves the method once the PSP has finished the session.
+  rpc ConfirmMethod(ConfirmMethodRequest) returns (ConfirmMethodResponse);
+  rpc ListMethods(ListMethodsRequest) returns (ListMethodsResponse);
+  rpc RemoveMethod(RemoveMethodRequest) returns (RemoveMethodResponse);
+  // The charges of a trip and its payment status (PAY-BR-01).
+  rpc GetTripPayment(GetTripPaymentRequest) returns (GetTripPaymentResponse);
+  // What a rider owes and whether it blocks booking (PAY-BR-05, RID-FR-27).
+  rpc GetOutstanding(GetOutstandingRequest) returns (GetOutstandingResponse);
+  // Settles every open item with a saved card (PAY-BR-05). Idempotent by request_id.
+  rpc PayOutstanding(PayOutstandingRequest) returns (PayOutstandingResponse);
+}
+
+message Caps {
+  bool supports_preauth = 1;
+  bool supports_recurring = 2;
+  bool supports_refund = 3;
+}
+
+message PaymentMethod {
+  string method_id = 1;
+  string owner_id = 2;
+  // CARD (wallets and FPX when a PSP is chosen).
+  string kind = 3;
+  string brand = 4;
+  string last4 = 5;
+  int32 exp_month = 6;
+  int32 exp_year = 7;
+  bool is_default = 8;
+  Caps caps = 9;
+  // ACTIVE or REMOVED.
+  string state = 10;
+}
+
+message CreateSetupSessionRequest {
+  string owner_id = 1;
+  // RIDER.
+  string owner_type = 2;
+  // CARD.
+  string kind = 3;
+}
+
+message CreateSetupSessionResponse {
+  string session_id = 1;
+  // The PSP's hosted page.
+  string redirect_url = 2;
+  int64 expires_at_ms = 3;
+}
+
+message ConfirmMethodRequest {
+  string session_id = 1;
+  string owner_id = 2;
+}
+
+message ConfirmMethodResponse {
+  PaymentMethod method = 1;
+}
+
+message ListMethodsRequest {
+  string owner_id = 1;
+}
+
+message ListMethodsResponse {
+  repeated PaymentMethod methods = 1;
+}
+
+message RemoveMethodRequest {
+  string owner_id = 1;
+  string method_id = 2;
+}
+
+message RemoveMethodResponse {}
+
+message GetTripPaymentRequest {
+  string trip_id = 1;
+}
+
+message GetTripPaymentResponse {
+  string trip_id = 1;
+  string rider_id = 2;
+  string payment_method = 3;
+  // PAY-BR-01: PENDING, AUTHORIZED, CAPTURED, FAILED, UNPAID, VOIDED.
+  string status = 4;
+  repeated Charge charges = 5;
+}
+
+message Charge {
+  string charge_id = 1;
+  // TRIP or CANCEL_FEE.
+  string purpose = 2;
+  // payments-ledger TSD §5.1.
+  string state = 3;
+  int64 authorised_minor = 4;
+  int64 captured_minor = 5;
+  int64 final_minor = 6;
+  int32 attempts = 7;
+  string method_id = 8;
+}
+
+message GetOutstandingRequest {
+  string rider_id = 1;
+}
+
+message GetOutstandingResponse {
+  repeated OutstandingItem items = 1;
+  bool blocked = 2;
+  int64 blocking_minor = 3;
+}
+
+message OutstandingItem {
+  string trip_id = 1;
+  // FAILED_CHARGE (CARRIED_FEE when cash fees are carried).
+  string kind = 2;
+  int64 amount_minor = 3;
+  // OPEN, SETTLED.
+  string state = 4;
+  int64 opened_at_ms = 5;
+}
+
+message PayOutstandingRequest {
+  string request_id = 1;
+  string rider_id = 2;
+  string method_id = 3;
+}
+
+message PayOutstandingResponse {
+  string charge_id = 1;
+  int64 paid_minor = 2;
+  // CAPTURED, or FAILED with the PSP's code.
+  string state = 3;
+  string failure_code = 4;
+}

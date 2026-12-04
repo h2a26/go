@@ -1,0 +1,108 @@
+// Identity API: phone OTP sign-in, token rotation, sessions and device binding.
+// Source of truth: docs/04-tsd/identity.md §2. Apps reach it only through the BFFs.
+syntax = "proto3";
+
+package rh.identity.v1;
+
+service IdentityService {
+  // Risk and rate checks, then an OTP to the phone (identity TSD §5.1).
+  rpc StartOtp(StartOtpRequest) returns (StartOtpResponse);
+  // Creates the user on first sign-in and returns a session (§5.2).
+  rpc VerifyOtp(VerifyOtpRequest) returns (VerifyOtpResponse);
+  // Rotates the refresh token; replaying a used one revokes the family (§5.3).
+  // A retry with the same request_id within 30 s returns the same session.
+  rpc Refresh(RefreshRequest) returns (RefreshResponse);
+  // Revokes one token family (the caller's session).
+  rpc Logout(LogoutRequest) returns (LogoutResponse);
+  // Called by driver-supply after liveness passes on a new driver device (§5.4).
+  rpc ConfirmDevice(ConfirmDeviceRequest) returns (ConfirmDeviceResponse);
+  // Revokes every session of a user; lock also blocks new sign-in (ops-bff, trust-safety).
+  rpc RevokeSessions(RevokeSessionsRequest) returns (RevokeSessionsResponse);
+}
+
+message StartOtpRequest {
+  // As typed; normalised to E.164 by identity.
+  string phone = 1;
+  // RIDER or DRIVER.
+  string role = 2;
+  string device_id = 3;
+  // Platform attestation verdict: PASSED, FAILED or UNKNOWN.
+  string attestation = 4;
+  // WHATSAPP or SMS.
+  string channel_pref = 5;
+  string lang = 6;
+}
+
+message StartOtpResponse {
+  string challenge_id = 1;
+  string channel = 2;
+  int64 expires_at_ms = 3;
+  int64 resend_after_ms = 4;
+}
+
+message DeviceInfo {
+  string platform = 1;
+  string model = 2;
+  string app_version = 3;
+}
+
+message VerifyOtpRequest {
+  string challenge_id = 1;
+  string code = 2;
+  DeviceInfo device = 3;
+  // Must be the device that started the challenge: a code cannot be redeemed elsewhere.
+  string device_id = 4;
+}
+
+message VerifyOtpResponse {
+  Session session = 1;
+}
+
+message RefreshRequest {
+  string refresh_token = 1;
+  string device_id = 2;
+  // Same value on a client retry of the same refresh.
+  string request_id = 3;
+  // A fresh attestation verdict, when the app has one (drivers at least every 20 h).
+  string attestation = 4;
+}
+
+message RefreshResponse {
+  Session session = 1;
+}
+
+message Session {
+  string user_id = 1;
+  string session_id = 2;
+  string access_token = 3;
+  int64 access_expires_at_ms = 4;
+  // Opaque, 256 bits; only its hash is stored.
+  string refresh_token = 5;
+  int64 refresh_expires_at_ms = 6;
+  bool new_user = 7;
+  // False for a driver on a device not yet confirmed by liveness (dev_ok claim).
+  bool device_confirmed = 8;
+}
+
+message LogoutRequest {
+  string session_id = 1;
+}
+
+message LogoutResponse {}
+
+message ConfirmDeviceRequest {
+  string driver_id = 1;
+  string device_id = 2;
+}
+
+message ConfirmDeviceResponse {}
+
+message RevokeSessionsRequest {
+  string user_id = 1;
+  string reason = 2;
+  bool lock = 3;
+}
+
+message RevokeSessionsResponse {
+  int32 revoked = 1;
+}

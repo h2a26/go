@@ -1,0 +1,33 @@
+// Events on ops.audit.v1 (produced by ops-bff, key subject, acks=all): every staff write is
+// recorded before it is sent (phase INTENT) and again with its outcome (phase RESULT).
+// Source of truth: docs/04-tsd/bffs.md §5.5, FSD Ops Console OPS-BR-04.
+syntax = "proto3";
+
+package rh.ops.v1;
+
+message AuditRecorded {
+  // One per action; the INTENT and RESULT records of an action share it.
+  string audit_id = 1;
+  // INTENT (before the domain call; the action is not sent unless this is stored) or RESULT.
+  string phase = 2;
+  string staff_id = 3;
+  repeated string staff_roles = 4;
+  // e.g. driver.suspend, trip.cancel, document.review.
+  string action = 5;
+  // DRIVER, TRIP or DOCUMENT, and its ID.
+  string subject_type = 6;
+  string subject_id = 7;
+  string reason_code = 8;
+  // Free text from the agent. Ops notes may name people: the sink's table is access-controlled.
+  string note = 9;
+  string case_id = 10;
+  // RESULT only: OK or the problem type that refused it.
+  string outcome = 11;
+  // RESULT only: what changed, e.g. driver status before and after.
+  map<string, string> before = 12;
+  map<string, string> after = 13;
+  // Request and trace correlation.
+  string request_id = 14;
+  string trace_id = 15;
+  int64 at_ms = 16;
+}

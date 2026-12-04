@@ -1,0 +1,151 @@
+// Package domain holds the payments rules that need no I/O: the charge state machine
+// (payments-ledger TSD §5.1), the PAY-P parameters, the driver debt rule (§5.5) and what
+// makes a rider's balance blocking (PAY-BR-05).
+package domain
+
+import (
+	"fmt"
+	"time"
+
+	"github.com/h2a26/go/internal/apperr"
+)
+
+// Charge purposes.
+const (
+	PurposeTrip       = "TRIP"
+	PurposeTripDiff   = "TRIP_DIFF"
+	PurposeCancelFee  = "CANCEL_FEE"
+	PurposeSettlement = "RIDER_SETTLEMENT"
+)
+
+// Charge states (TSD §5.1). CAPTURING is a charge with no hold being collected by a
+// merchant-initiated charge.
+type State string
+
+const (
+	Authorizing State = "AUTHORIZING"
+	Authorized  State = "AUTHORIZED"
+	AuthFailed  State = "AUTH_FAILED"
+	Capturing   State = "CAPTURING"
+	Retrying    State = "RETRYING"
+	Captured    State = "CAPTURED"
+	Unpaid      State = "UNPAID"
+	Settled     State = "SETTLED"
+	Voided      State = "VOIDED"
+)
+
+var transitions = map[State][]State{
+	Authorizing: {Authorized, AuthFailed},
+	Authorized:  {Captured, Retrying, Voided},
+	AuthFailed:  {Captured, Retrying, Voided},
+	Capturing:   {Captured, Retrying},
+	Retrying:    {Captured, Retrying, Unpaid, Voided},
+	Unpaid:      {Settled},
+}
+
+// Reasons (ErrorInfo.reason).
+const (
+	ReasonIllegalTransition = "ILLEGAL_TRANSITION"
+	ReasonMethodNotFound    = "PAYMENT_METHOD_NOT_FOUND"
+	ReasonSetupNotDone      = "SETUP_NOT_COMPLETED"
+	ReasonSetupNotFound     = "SETUP_SESSION_NOT_FOUND"
+	ReasonNothingDue        = "NOTHING_DUE"
+	ReasonPSPDeclined       = "PSP_DECLINED"
+	ReasonMethodNotCapable  = "METHOD_NOT_CAPABLE"
+	ReasonChargeNotFound    = "CHARGE_NOT_FOUND"
+)
+
+// Transition checks a state change; staying in RETRYING records another attempt.
+func Transition(from, to State) error {
+	for _, s := range transitions[from] {
+		if s == to {
+			return nil
+		}
+	}
+	return apperr.New(apperr.FailedPrecondition, ReasonIllegalTransition, fmt.Sprintf("charge cannot go from %s to %s", from, to))
+}
+
+// Final reports whether a charge needs nothing more from a workflow.
+func (s State) Final() bool {
+	return s == Captured || s == Unpaid || s == Settled || s == Voided
+}
+
+// Params are the PAY-P parameters payments uses (FSD §4).
+type Params struct {
+	HoldBufferPct int64           // PAY-P-01: 120 = 1.2× the upfront total
+	Schedule      []time.Duration // PAY-P-02: wait before each collection attempt
+	DebtLimit     int64           // PAY-P-05, sen
+	DebtBlock     time.Duration   // PAY-P-06
+	CarriedLimit  int64           // PAY-P-08, sen
+}
+
+// DefaultParams are the FSD's values.
+func DefaultParams() Params {
+	return Params{HoldBufferPct: 120, Schedule: []time.Duration{0, time.Hour, 24 * time.Hour, 72 * time.Hour},
+		DebtLimit: 10_000, DebtBlock: 72 * time.Hour, CarriedLimit: 2_000}
+}
+
+// Hold is the amount to pre-authorise for an upfront total, rounded up to the sen.
+func (p Params) Hold(upfront int64) int64 { return (upfront*p.HoldBufferPct + 99) / 100 }
+
+// Debt is a driver's commission-debt status (PAY-BR-09).
+type Debt struct {
+	NetDebt        int64
+	OverLimitSince time.Time
+	CashAllowed    bool
+	OnlineBlocked  bool
+}
+
+// NoDebt is the status of a driver payments has never seen.
+var NoDebt = Debt{CashAllowed: true}
+
+// Evaluate applies TSD §5.5 to a driver's ledger position: cash trips stop above the
+// limit, and going online stops once the debt has stayed above it for PAY-P-06. changed
+// is true when a flag the other services act on changed.
+func (p Params) Evaluate(prev Debt, payable, receivable int64, now time.Time) (next Debt, changed bool) {
+	next.NetDebt = max(0, receivable-payable)
+	next.CashAllowed = next.NetDebt <= p.DebtLimit
+	if !next.CashAllowed {
+		next.OverLimitSince = prev.OverLimitSince
+		if next.OverLimitSince.IsZero() {
+			next.OverLimitSince = now
+		}
+		next.OnlineBlocked = now.Sub(next.OverLimitSince) >= p.DebtBlock
+	}
+	return next, next.CashAllowed != prev.CashAllowed || next.OnlineBlocked != prev.OnlineBlocked
+}
+
+// Item is one open entry of what a rider owes.
+type Item struct {
+	TripID string
+	Kind   string // FAILED_CHARGE
+	Amount int64
+	State  string
+	Opened time.Time
+}
+
+// Outstanding kinds.
+const (
+	KindFailedCharge = "FAILED_CHARGE"
+	KindCarriedFee   = "CARRIED_FEE"
+)
+
+// Blocking says whether open items stop the rider booking (PAY-BR-05): any failed charge,
+// or carried fees above PAY-P-08. blocking is what they must pay to book again.
+func (p Params) Blocking(items []Item) (blocked bool, blocking int64) {
+	var failed, carried int64
+	anyFailed := false
+	for _, it := range items {
+		switch it.Kind {
+		case KindFailedCharge:
+			failed += it.Amount
+			anyFailed = true
+		case KindCarriedFee:
+			carried += it.Amount
+		}
+	}
+	if carried > p.CarriedLimit {
+		return true, failed + carried
+	}
+	return anyFailed, failed
+}

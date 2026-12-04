@@ -1,0 +1,52 @@
+package api
+
+import (
+	"time"
+
+	"github.com/h2a26/go/internal/bffkit"
+)
+
+// Routes is driver-bff's policy table (BFF TSD §2.2, §3): every route must be listed.
+// Before liveness confirms the device (dev_ok=false) a driver can only manage the account
+// and run liveness (identity TSD §5.4).
+func Routes() bffkit.Routes {
+	pre := bffkit.Policy{AllowUnconfirmedDevice: true}
+	preW := bffkit.Policy{AllowUnconfirmedDevice: true, Mutating: true}
+	// Accepting must answer inside the offer countdown, so the deadline is short (BFF TSD §2.2).
+	offer := bffkit.Policy{Mutating: true, Deadline: 1500 * time.Millisecond}
+	return bffkit.Routes{
+		"POST /v1/auth/otp":     {Public: true, Mutating: true, Class: "otp", RateKey: bffkit.PhoneRateKey},
+		"POST /v1/auth/verify":  {Public: true, Mutating: true, Class: "otp"},
+		"POST /v1/auth/refresh": {Public: true, Mutating: true},
+		"POST /v1/auth/logout":  preW,
+
+		"GET /v1/me":                 {AllowUnconfirmedDevice: true},
+		"PUT /v1/me/profile":         preW,
+		"GET /v1/vehicles":           pre,
+		"POST /v1/vehicles":          preW,
+		"POST /v1/documents":         preW,
+		"POST /v1/onboarding/submit": preW,
+		"POST /v1/training":          preW,
+		"POST /v1/terms":             preW,
+
+		"POST /v1/liveness":                      preW,
+		"POST /v1/liveness/{sessionId}/complete": {AllowUnconfirmedDevice: true, Mutating: true, Deadline: 10 * time.Second},
+
+		"POST /v1/online":                   {Mutating: true},
+		"POST /v1/offline":                  {Mutating: true},
+		"PUT /v1/preferences":               {Mutating: true},
+		"GET /v1/offers/active":             {},
+		"POST /v1/offers/{offerId}/accept":  offer,
+		"POST /v1/offers/{offerId}/decline": offer,
+
+		"GET /v1/trips/active":            {},
+		"POST /v1/trips/{tripId}/arrived": {Mutating: true},
+		"POST /v1/trips/{tripId}/start":   {Mutating: true},
+		// Trip answers within 5 s with the final or the pending fare (trip TSD §5.3).
+		"POST /v1/trips/{tripId}/complete": {Mutating: true, Deadline: 6 * time.Second},
+		"POST /v1/trips/{tripId}/cancel":   {Mutating: true},
+		"GET /v1/surge-map":                {},
+		"GET /v1/earnings":                 {},
+		"GET /v1/balance":                  {},
+	}
+}

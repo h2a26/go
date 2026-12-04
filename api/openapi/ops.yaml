@@ -1,0 +1,320 @@
+openapi: 3.1.0
+info:
+  title: ops-bff
+  version: 1.0.0
+  description: |
+    The ops console's API (BFF TSD §2.3). Staff sign in through the company IdP (OIDC authorisation code with PKCE,
+    `GET /auth/login`); the session is an `HttpOnly` cookie. Every write carries `X-CSRF-Token` (from `GET /me`) and an
+    `Idempotency-Key`, and is recorded in the audit log before it is sent (OPS-BR-04): if the audit log cannot be
+    written, the action is refused. Roles come from the IdP and are checked per route. Errors are RFC 9457 problems.
+servers:
+  - url: /v1
+security:
+  - staffSession: []
+paths:
+  /auth/login:
+    get:
+      operationId: login
+      summary: Start sign-in at the IdP
+      security: []
+      parameters:
+        - { name: return_to, in: query, required: false, schema: { type: string, pattern: '^/[^/]', maxLength: 200 } }
+        - { name: login_hint, in: query, required: false, schema: { type: string, maxLength: 120 } }
+      responses:
+        '302': { description: To the IdP, headers: { Location: { schema: { type: string } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /auth/callback:
+    get:
+      operationId: callback
+      summary: The IdP's redirect back; creates the session
+      security: []
+      parameters:
+        - { name: code, in: query, required: false, schema: { type: string } }
+        - { name: state, in: query, required: true, schema: { type: string } }
+        - { name: error, in: query, required: false, schema: { type: string } }
+      responses:
+        '302': { description: Signed in, back to the console, headers: { Location: { schema: { type: string } }, Set-Cookie: { schema: { type: string } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /auth/logout:
+    post:
+      operationId: logout
+      parameters: [{ $ref: '#/components/parameters/CSRF' }]
+      responses:
+        '204':
+          description: Signed out; the cookie is cleared
+          headers:
+            Set-Cookie: { schema: { type: string } }
+        default: { $ref: '#/components/responses/Problem' }
+  /me:
+    get:
+      operationId: getMe
+      responses:
+        '200': { description: The signed-in staff member, content: { application/json: { schema: { $ref: '#/components/schemas/Staff' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /trips/{tripId}:
+    get:
+      operationId: getTrip
+      summary: A trip with its dispatch history (offers, ranked candidates)
+      parameters: [{ $ref: '#/components/parameters/TripId' }]
+      responses:
+        '200': { description: The trip, content: { application/json: { schema: { $ref: '#/components/schemas/TripCase' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /trips/{tripId}/cancel:
+    post:
+      operationId: cancelTrip
+      parameters: [{ $ref: '#/components/parameters/TripId' }, { $ref: '#/components/parameters/CSRF' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CancelRequest' } } } }
+      responses:
+        '200': { description: Cancelled, content: { application/json: { schema: { $ref: '#/components/schemas/ActionResult' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /drivers/{driverId}:
+    get:
+      operationId: getDriver
+      parameters: [{ $ref: '#/components/parameters/DriverId' }]
+      responses:
+        '200': { description: The driver, content: { application/json: { schema: { $ref: '#/components/schemas/Driver' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /drivers/{driverId}/suspend:
+    post:
+      operationId: suspendDriver
+      parameters: [{ $ref: '#/components/parameters/DriverId' }, { $ref: '#/components/parameters/CSRF' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/EnforcementRequest' } } } }
+      responses:
+        '200': { description: Suspended, content: { application/json: { schema: { $ref: '#/components/schemas/ActionResult' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /drivers/{driverId}/deactivate:
+    post:
+      operationId: deactivateDriver
+      parameters: [{ $ref: '#/components/parameters/DriverId' }, { $ref: '#/components/parameters/CSRF' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/EnforcementRequest' } } } }
+      responses:
+        '200': { description: Deactivated, content: { application/json: { schema: { $ref: '#/components/schemas/ActionResult' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /drivers/{driverId}/reactivate:
+    post:
+      operationId: reactivateDriver
+      parameters: [{ $ref: '#/components/parameters/DriverId' }, { $ref: '#/components/parameters/CSRF' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReactivateRequest' } } } }
+      responses:
+        '200': { description: Reactivated, content: { application/json: { schema: { $ref: '#/components/schemas/ActionResult' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /review-queue:
+    get:
+      operationId: getReviewQueue
+      summary: Driver documents waiting for review, oldest first
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        '200': { description: The queue, content: { application/json: { schema: { $ref: '#/components/schemas/ReviewQueue' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /documents/{documentId}/review:
+    post:
+      operationId: reviewDocument
+      parameters:
+        - { name: documentId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/CSRF' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReviewRequest' } } } }
+      responses:
+        '200': { description: Reviewed, content: { application/json: { schema: { $ref: '#/components/schemas/ActionResult' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /ops-map:
+    get:
+      operationId: getOpsMap
+      summary: Live surge by H3 cell
+      parameters:
+        - { name: city, in: query, required: true, schema: { type: string, enum: [KUL, PEN, JHB] } }
+        - { name: tier, in: query, required: true, schema: { type: string, enum: [car, car_xl, bike] } }
+      responses:
+        '200': { description: The map, content: { application/json: { schema: { $ref: '#/components/schemas/OpsMap' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+components:
+  securitySchemes:
+    staffSession: { type: apiKey, in: cookie, name: __Host-rh_ops }
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, minLength: 8, maxLength: 64 }
+    CSRF:
+      name: X-CSRF-Token
+      in: header
+      required: true
+      description: The session's token from GET /me
+      schema: { type: string }
+    TripId: { name: tripId, in: path, required: true, schema: { type: string, format: uuid } }
+    DriverId: { name: driverId, in: path, required: true, schema: { type: string, format: uuid } }
+  responses:
+    Problem:
+      description: RFC 9457 problem
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    Problem:
+      description: RFC 9457 problem
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Staff:
+      type: object
+      required: [staff_id, roles, csrf_token, expires_at_ms]
+      properties:
+        staff_id: { type: string }
+        name: { type: string }
+        email: { type: string }
+        roles: { type: array, items: { type: string } }
+        csrf_token: { type: string }
+        expires_at_ms: { type: integer, format: int64 }
+    TripCase:
+      type: object
+      required: [trip]
+      properties:
+        trip:
+          type: object
+          required: [trip_id, code, state, tier, rider_id, upfront_fare_minor, created_at_ms]
+          properties:
+            trip_id: { type: string }
+            code: { type: string }
+            state: { type: string }
+            version: { type: integer, format: int64 }
+            city: { type: string }
+            tier: { type: string }
+            rider_id: { type: string }
+            driver_id: { type: string }
+            vehicle_id: { type: string }
+            search_round: { type: integer }
+            upfront_fare_minor: { type: integer, format: int64 }
+            final_fare_minor: { type: integer, format: int64 }
+            payment_method: { type: string }
+            review_flags: { type: array, items: { type: string } }
+            cancel_fee_minor: { type: integer, format: int64 }
+            cancel_actor: { type: string }
+            cancel_reason: { type: string }
+            created_at_ms: { type: integer, format: int64 }
+            updated_at_ms: { type: integer, format: int64 }
+        driver:
+          type: object
+          properties:
+            display_name: { type: string }
+            plate: { type: string }
+        dispatch:
+          description: Absent when dispatch could not be reached
+          type: object
+          properties:
+            job_state: { type: string }
+            search_round: { type: integer }
+            offers:
+              type: array
+              items:
+                type: object
+                required: [offer_id, driver_id, state]
+                properties:
+                  offer_id: { type: string }
+                  search_round: { type: integer }
+                  driver_id: { type: string }
+                  state: { type: string }
+                  pickup_eta_s: { type: integer }
+                  score: { type: number, format: double }
+                  created_at_ms: { type: integer, format: int64 }
+                  delivered_at_ms: { type: integer, format: int64 }
+                  closed_at_ms: { type: integer, format: int64 }
+                  reason: { type: string }
+    Driver:
+      type: object
+      required: [driver_id, status]
+      properties:
+        driver_id: { type: string }
+        status: { type: string }
+        city: { type: string }
+        display_name: { type: string }
+        accept_cash: { type: boolean }
+        active_vehicle_id: { type: string }
+        training_done: { type: boolean }
+        terms_version: { type: string }
+        documents: { type: array, items: { $ref: '#/components/schemas/Document' } }
+        actions:
+          type: array
+          items:
+            type: object
+            required: [action_id, action]
+            properties:
+              action_id: { type: string }
+              action: { type: string }
+              reason_code: { type: string }
+              evidence_category: { type: string }
+              case_id: { type: string, format: uuid }
+              at_ms: { type: integer, format: int64 }
+    Document:
+      type: object
+      required: [document_id, driver_id, kind, state]
+      properties:
+        document_id: { type: string }
+        driver_id: { type: string }
+        kind: { type: string }
+        vehicle_id: { type: string }
+        expires_on: { type: string }
+        state: { type: string }
+        reject_reason_code: { type: string }
+    ReviewQueue:
+      type: object
+      required: [documents]
+      properties:
+        documents: { type: array, items: { $ref: '#/components/schemas/Document' } }
+    ReviewRequest:
+      type: object
+      additionalProperties: false
+      required: [approve, note]
+      properties:
+        approve: { type: boolean }
+        reject_reason_code: { type: string, enum: [BLURRY, EXPIRED, MISMATCH, INCOMPLETE, SUSPECTED_FRAUD] }
+        note: { type: string, minLength: 3, maxLength: 1000 }
+    EnforcementRequest:
+      type: object
+      additionalProperties: false
+      required: [reason_code, evidence_category, note]
+      properties:
+        reason_code: { type: string, minLength: 2, maxLength: 40 }
+        evidence_category: { type: string, minLength: 2, maxLength: 40 }
+        case_id: { type: string, format: uuid }
+        note: { type: string, minLength: 3, maxLength: 1000 }
+    ReactivateRequest:
+      type: object
+      additionalProperties: false
+      required: [action_id, reason_code, note]
+      properties:
+        action_id: { type: string }
+        reason_code: { type: string, minLength: 2, maxLength: 40 }
+        note: { type: string, minLength: 3, maxLength: 1000 }
+    CancelRequest:
+      type: object
+      additionalProperties: false
+      required: [reason_code, note]
+      properties:
+        reason_code: { type: string, enum: [SAFETY, FRAUD, SYSTEM_ERROR, RIDER_REQUEST, DRIVER_REQUEST] }
+        case_id: { type: string, format: uuid }
+        note: { type: string, minLength: 3, maxLength: 1000 }
+    ActionResult:
+      type: object
+      required: [audit_id]
+      properties:
+        audit_id: { type: string, description: The audit record of this action }
+        action_id: { type: string }
+        driver_status: { type: string }
+        document_state: { type: string }
+        trip_state: { type: string }
+    OpsMap:
+      type: object
+      required: [surge_version, cells, computed_at_ms]
+      properties:
+        surge_version: { type: string }
+        computed_at_ms: { type: integer, format: int64 }
+        cells:
+          type: array
+          items:
+            type: object
+            required: [cell, multiplier]
+            properties:
+              cell: { type: string }
+              multiplier: { type: number, format: double }

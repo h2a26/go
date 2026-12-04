@@ -1,0 +1,79 @@
+// Package grpcapi serves rh.payments.v1.PaymentsService (TSD §2.1). Callers are the BFFs,
+// which check that the trip or method belongs to the signed-in user before asking.
+package grpcapi
+
+import (
+	"context"
+
+	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
+	"github.com/h2a26/go/services/payments/internal/app"
+)
+
+// Server implements paymentsv1.PaymentsServiceServer.
+type Server struct {
+	paymentsv1.UnimplementedPaymentsServiceServer
+	App *app.Service
+}
+
+func (s *Server) CreateSetupSession(ctx context.Context, r *paymentsv1.CreateSetupSessionRequest) (*paymentsv1.CreateSetupSessionResponse, error) {
+	sess, err := s.App.CreateSetup(ctx, r.GetOwnerId(), r.GetOwnerType(), r.GetKind())
+	if err != nil {
+		return nil, err
+	}
+	return &paymentsv1.CreateSetupSessionResponse{SessionId: sess.ID, RedirectUrl: sess.PSPSession,
+		ExpiresAtMs: sess.ExpiresAt.UnixMilli()}, nil
+}
+
+func (s *Server) ConfirmMethod(ctx context.Context, r *paymentsv1.ConfirmMethodRequest) (*paymentsv1.ConfirmMethodResponse, error) {
+	m, err := s.App.ConfirmMethod(ctx, r.GetSessionId(), r.GetOwnerId())
+	if err != nil {
+		return nil, err
+	}
+	return &paymentsv1.ConfirmMethodResponse{Method: app.MethodProto(m)}, nil
+}
+
+func (s *Server) ListMethods(ctx context.Context, r *paymentsv1.ListMethodsRequest) (*paymentsv1.ListMethodsResponse, error) {
+	ms, err := s.App.ListMethods(ctx, r.GetOwnerId())
+	if err != nil {
+		return nil, err
+	}
+	out := &paymentsv1.ListMethodsResponse{}
+	for _, m := range ms {
+		out.Methods = append(out.Methods, app.MethodProto(m))
+	}
+	return out, nil
+}
+
+func (s *Server) RemoveMethod(ctx context.Context, r *paymentsv1.RemoveMethodRequest) (*paymentsv1.RemoveMethodResponse, error) {
+	return &paymentsv1.RemoveMethodResponse{}, s.App.RemoveMethod(ctx, r.GetOwnerId(), r.GetMethodId())
+}
+
+func (s *Server) GetTripPayment(ctx context.Context, r *paymentsv1.GetTripPaymentRequest) (*paymentsv1.GetTripPaymentResponse, error) {
+	status, cs, err := s.App.TripPayment(ctx, r.GetTripId())
+	if err != nil {
+		return nil, err
+	}
+	out := &paymentsv1.GetTripPaymentResponse{TripId: r.GetTripId(), Status: status, PaymentMethod: app.Cash}
+	for _, c := range cs {
+		out.Charges = append(out.Charges, app.ToProto(c))
+		out.RiderId, out.PaymentMethod = c.RiderID, c.MethodID
+	}
+	return out, nil
+}
+
+func (s *Server) GetOutstanding(ctx context.Context, r *paymentsv1.GetOutstandingRequest) (*paymentsv1.GetOutstandingResponse, error) {
+	items, blocked, blocking, err := s.App.Outstanding(ctx, r.GetRiderId())
+	if err != nil {
+		return nil, err
+	}
+	out := &paymentsv1.GetOutstandingResponse{Blocked: blocked, BlockingMinor: blocking}
+	for _, it := range items {
+		out.Items = append(out.Items, &paymentsv1.OutstandingItem{TripId: it.TripID, Kind: it.Kind, AmountMinor: it.Amount,
+			State: it.State, OpenedAtMs: it.Opened.UnixMilli()})
+	}
+	return out, nil
+}
+
+func (s *Server) PayOutstanding(ctx context.Context, r *paymentsv1.PayOutstandingRequest) (*paymentsv1.PayOutstandingResponse, error) {
+	return s.App.PayOutstanding(ctx, r)
+}

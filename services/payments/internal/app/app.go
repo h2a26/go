@@ -1,0 +1,591 @@
+// Package app holds the payments use cases: what the trip events start, what the Temporal
+// activities do, and the RPCs. A PSP call never runs inside a database transaction: the
+// charge is read, the PSP is called with an idempotency key, and the outcome is written by
+// a conditional update, so a retry after a crash repeats the call harmlessly.
+package app
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"google.golang.org/protobuf/proto"
+
+	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
+	"github.com/h2a26/go/internal/apperr"
+	"github.com/h2a26/go/internal/clock"
+	"github.com/h2a26/go/internal/idem"
+	"github.com/h2a26/go/internal/obs"
+	"github.com/h2a26/go/internal/outbox"
+	"github.com/h2a26/go/services/payments/internal/domain"
+	"github.com/h2a26/go/services/payments/internal/psp"
+	"github.com/h2a26/go/services/payments/internal/store"
+)
+
+// Topics payments writes (ADR-0003 names).
+const (
+	TopicCharges = "payment.charge.lifecycle.v1"
+	TopicAccount = "payment.account.status.v1"
+)
+
+// Cash is the payment method of a cash trip.
+const Cash = "CASH"
+
+// Collection kinds.
+const (
+	CollectTrip   = "TRIP"
+	CollectCancel = "CANCEL"
+)
+
+// CollectInput starts one collection workflow: a trip's final fare, or its cancellation.
+type CollectInput struct {
+	TripID string
+	Kind   string // CollectTrip or CollectCancel
+	// Amount is the final fare, or the cancellation fee (0: just release the hold).
+	Amount int64
+	// FeePayer is RIDER or PLATFORM for a cancellation.
+	FeePayer string
+	// Schedule is PAY-P-02 as it was when the workflow started.
+	Schedule []time.Duration
+	// Traceparent continues the event's trace in the activities.
+	Traceparent string
+}
+
+// CollectResult is one collection attempt's outcome.
+type CollectResult struct {
+	Done bool
+	// Pending: the authorisation has not finished; ask again shortly.
+	Pending bool
+	Code    string
+}
+
+// Workflows starts the Temporal workflows; a workflow that already exists is not an error.
+type Workflows interface {
+	Authorise(ctx context.Context, tripID string) error
+	Collect(ctx context.Context, in CollectInput) error
+}
+
+// Ledger reads a driver's position (ledger.GetDriverPosition).
+type Ledger interface {
+	Position(ctx context.Context, driverID string) (payable, receivable int64, err error)
+}
+
+// Service is payments.
+type Service struct {
+	Store     store.Store
+	PSP       psp.PSP
+	Workflows Workflows
+	Ledger    Ledger
+	Clock     clock.Clock
+	Params    domain.Params
+}
+
+func (s *Service) now() time.Time { return s.Clock.Now().UTC() }
+
+func chargeEvent(key string, m proto.Message) outbox.Message {
+	return outbox.Message{Topic: TopicCharges, Key: key, Payload: m}
+}
+
+func captured(c *store.Charge, amount int64, at time.Time) outbox.Message {
+	allocs := []*paymentsv1.Allocation{{TripId: c.TripID, AmountMinor: amount}}
+	return chargeEvent(c.TripID, &paymentsv1.ChargeCaptured{ChargeId: c.ID, TripId: c.TripID, RiderId: c.RiderID,
+		Purpose: c.Purpose, AmountMinor: amount, Psp: c.PSP, Allocations: allocs, AtMs: at.UnixMilli()})
+}
+
+func failed(c *store.Charge, stage, code string, at time.Time) outbox.Message {
+	return chargeEvent(c.TripID, &paymentsv1.ChargeFailed{ChargeId: c.ID, TripId: c.TripID, RiderId: c.RiderID,
+		Purpose: c.Purpose, Stage: stage, Code: code, AtMs: at.UnixMilli()})
+}
+
+// move checks and applies a state change.
+func move(c *store.Charge, to domain.State) error {
+	if c.State == to && to == domain.Retrying {
+		return nil
+	}
+	if err := domain.Transition(c.State, to); err != nil {
+		return err
+	}
+	c.State = to
+	return nil
+}
+
+// TripRequested opens the trip's charge and starts its authorisation (TSD §5.2). Cash
+// trips have no charge.
+func (s *Service) TripRequested(ctx context.Context, tripID, riderID, method string, upfront int64) error {
+	if method == Cash || method == "" {
+		return nil
+	}
+	if _, err := uuid.Parse(method); err != nil {
+		method = "" // not a saved method: the authorisation fails and capture has nothing to fall back on
+	}
+	_, err := store.Ensure(ctx, s.Store.Pool, store.Charge{TripID: tripID, RiderID: riderID, MethodID: method,
+		Purpose: domain.PurposeTrip, State: domain.Authorizing, Requested: upfront, Key: "trip:" + tripID + ":auth",
+		PSP: s.PSP.Name()}, s.now())
+	if err != nil {
+		return err
+	}
+	return s.Workflows.Authorise(ctx, tripID)
+}
+
+// FareFinalized starts collecting a cashless trip's fare (TSD §5.3).
+func (s *Service) FareFinalized(ctx context.Context, tripID, method string, total int64) error {
+	if method == Cash || method == "" {
+		return nil
+	}
+	return s.Workflows.Collect(ctx, CollectInput{TripID: tripID, Kind: CollectTrip, Amount: total, Schedule: s.Params.Schedule,
+		Traceparent: obs.Traceparent(ctx)})
+}
+
+// TripCancelled releases a cashless trip's hold and collects its fee (TSD §5.4). Carried
+// fees for cash riders are not built: the ledger records the receivable, nothing collects it.
+func (s *Service) TripCancelled(ctx context.Context, tripID, method string, fee int64, payer string) error {
+	if method == Cash || method == "" {
+		if fee > 0 {
+			slog.InfoContext(ctx, "cash cancellation fee left to the ledger: carried fees are not collected yet", obs.TripID(tripID))
+		}
+		return nil
+	}
+	return s.Workflows.Collect(ctx, CollectInput{TripID: tripID, Kind: CollectCancel, Amount: fee, FeePayer: payer,
+		Schedule: s.Params.Schedule, Traceparent: obs.Traceparent(ctx)})
+}
+
+// Authorise is the AuthoriseWorkflow's activity: hold PAY-P-01 × the upfront total.
+func (s *Service) Authorise(ctx context.Context, tripID string) error {
+	c, err := store.TripCharge(ctx, s.Store.Pool, tripID, domain.PurposeTrip)
+	if err != nil || c.State != domain.Authorizing {
+		return err
+	}
+	var res psp.Result
+	m, err := s.method(ctx, c)
+	switch {
+	case err != nil && apperr.KindOf(err) == apperr.NotFound:
+		res = psp.Result{Code: domain.ReasonMethodNotFound}
+	case err != nil:
+		return err
+	case !m.Caps.PreAuth:
+		res = psp.Result{OK: true} // charged in full at capture
+	default:
+		hold := s.Params.Hold(c.Requested)
+		if res, err = s.PSP.Authorise(ctx, m.Token, hold, c.Key); err != nil {
+			return err
+		}
+		if res.OK {
+			c.Authorised, c.PSPRef, c.AuthExpires = hold, res.Ref, res.ExpiresAt
+		}
+	}
+	now := s.now()
+	ev := failed(c, "AUTH", res.Code, now)
+	c.FailureCode = res.Code
+	to := domain.AuthFailed
+	if res.OK {
+		to = domain.Authorized
+		ev = chargeEvent(c.TripID, &paymentsv1.ChargeAuthorized{ChargeId: c.ID, TripId: c.TripID, RiderId: c.RiderID,
+			Purpose: c.Purpose, AmountMinor: c.Authorised, Psp: c.PSP, AtMs: now.UnixMilli()})
+	}
+	if err := move(c, to); err != nil {
+		return err
+	}
+	err = s.Store.InTx(ctx, func(tx pgx.Tx) error {
+		if err := store.Save(ctx, tx, c, now, &store.Attempt{Op: "AUTHORISE", Result: string(to), Code: res.Code}); err != nil {
+			return err
+		}
+		return outbox.Write(ctx, tx, ev)
+	})
+	if err == nil {
+		slog.InfoContext(ctx, "trip payment authorised", obs.TripID(tripID), obs.PaymentID(c.ID), "state", string(to),
+			"amount_minor", c.Authorised, "code", res.Code)
+	}
+	return err
+}
+
+// method returns the charge's payment method if it is the rider's.
+func (s *Service) method(ctx context.Context, c *store.Charge) (*store.Method, error) {
+	m, err := store.GetMethod(ctx, s.Store.Pool, c.MethodID)
+	if err == nil && m.OwnerID != c.RiderID {
+		err = apperr.New(apperr.NotFound, domain.ReasonMethodNotFound, "payment method not found")
+	}
+	return m, err
+}
+
+func holdUsable(c *store.Charge, now time.Time) bool {
+	return c.State == domain.Authorized && c.PSPRef != "" && c.Authorised > 0 && now.Before(c.AuthExpires)
+}
+
+// Collect is the CollectWorkflow's activity: one attempt at collecting what the trip owes.
+func (s *Service) Collect(ctx context.Context, in CollectInput, attempt int) (CollectResult, error) {
+	trip, err := store.TripCharge(ctx, s.Store.Pool, in.TripID, domain.PurposeTrip)
+	if apperr.KindOf(err) == apperr.NotFound {
+		slog.WarnContext(ctx, "nothing to collect: the trip has no charge", obs.TripID(in.TripID), "kind", in.Kind)
+		return CollectResult{Done: true}, nil
+	}
+	if err != nil {
+		return CollectResult{}, err
+	}
+	if trip.State == domain.Authorizing {
+		return CollectResult{Pending: true}, nil
+	}
+	if in.Kind == CollectCancel {
+		return s.collectCancel(ctx, in, trip, attempt)
+	}
+	return s.collectTrip(ctx, in, trip, attempt)
+}
+
+// charge collects amount on c: from the trip's hold when it is usable, otherwise as a
+// merchant-initiated charge on the saved card.
+func (s *Service) charge(ctx context.Context, c, hold *store.Charge, amount int64, key string, now time.Time) (psp.Result, string, error) {
+	if hold != nil && holdUsable(hold, now) && amount <= hold.Authorised {
+		res, err := s.PSP.Capture(ctx, hold.PSPRef, amount, key)
+		return res, "CAPTURE", err
+	}
+	m, err := s.method(ctx, c)
+	if apperr.KindOf(err) == apperr.NotFound {
+		return psp.Result{Code: domain.ReasonMethodNotFound}, "CHARGE_MIT", nil
+	}
+	if err != nil {
+		return psp.Result{}, "", err
+	}
+	if !m.Caps.Recurring {
+		return psp.Result{Code: domain.ReasonMethodNotCapable}, "CHARGE_MIT", nil
+	}
+	res, err := s.PSP.ChargeMIT(ctx, m.Token, amount, key)
+	return res, "CHARGE_MIT", err
+}
+
+func (s *Service) collectTrip(ctx context.Context, in CollectInput, trip *store.Charge, attempt int) (CollectResult, error) {
+	now := s.now()
+	if !trip.State.Final() {
+		trip.Final = in.Amount
+		amount := in.Amount
+		hold := trip
+		if holdUsable(trip, now) {
+			amount = min(in.Amount, trip.Authorised)
+		} else {
+			hold = nil
+		}
+		res, op, err := s.charge(ctx, trip, hold, amount, fmt.Sprintf("trip:%s:capture:%d", trip.TripID, attempt), now)
+		if err != nil {
+			return CollectResult{}, err
+		}
+		if op == "CAPTURE" && !res.OK {
+			// Release the hold; later attempts charge the card directly.
+			if err := s.PSP.Void(ctx, trip.PSPRef, "trip:"+trip.TripID+":void"); err != nil {
+				return CollectResult{}, err
+			}
+		}
+		if err := s.record(ctx, trip, res, op, amount, now); err != nil || !res.OK {
+			return CollectResult{Code: res.Code}, err
+		}
+	}
+	if trip.State != domain.Captured || in.Amount <= trip.Captured {
+		return CollectResult{Done: true}, nil
+	}
+	// The fare is above the hold: charge the difference (TSD §5.3).
+	diff, err := store.Ensure(ctx, s.Store.Pool, store.Charge{TripID: trip.TripID, RiderID: trip.RiderID, MethodID: trip.MethodID,
+		Purpose: domain.PurposeTripDiff, State: domain.Capturing, Final: in.Amount - trip.Captured,
+		Key: "trip:" + trip.TripID + ":diff", PSP: s.PSP.Name()}, now)
+	if err != nil || diff.State.Final() {
+		return CollectResult{Done: err == nil}, err
+	}
+	res, op, err := s.charge(ctx, diff, nil, diff.Final, fmt.Sprintf("trip:%s:diff:%d", trip.TripID, attempt), now)
+	if err != nil {
+		return CollectResult{}, err
+	}
+	if err := s.record(ctx, diff, res, op, diff.Final, now); err != nil || !res.OK {
+		return CollectResult{Code: res.Code}, err
+	}
+	return CollectResult{Done: true}, nil
+}
+
+// record writes one collection attempt: CAPTURED and ChargeCaptured, or RETRYING.
+func (s *Service) record(ctx context.Context, c *store.Charge, res psp.Result, op string, amount int64, now time.Time, also ...func(pgx.Tx) error) error {
+	var evs []outbox.Message
+	if res.OK {
+		if err := move(c, domain.Captured); err != nil {
+			return err
+		}
+		c.Captured, c.FailureCode = amount, ""
+		if res.Ref != "" && c.PSPRef == "" {
+			c.PSPRef = res.Ref
+		}
+		evs = append(evs, captured(c, amount, now))
+	} else {
+		if err := move(c, domain.Retrying); err != nil {
+			return err
+		}
+		c.FailureCode = res.Code
+		evs = append(evs, failed(c, "CAPTURE", res.Code, now))
+	}
+	err := s.Store.InTx(ctx, func(tx pgx.Tx) error {
+		if err := store.Save(ctx, tx, c, now, &store.Attempt{Op: op, Result: string(c.State), Code: res.Code}); err != nil {
+			return err
+		}
+		for _, fn := range also {
+			if err := fn(tx); err != nil {
+				return err
+			}
+		}
+		return outbox.Write(ctx, tx, evs...)
+	})
+	if err == nil {
+		slog.InfoContext(ctx, "charge attempt", obs.TripID(c.TripID), obs.PaymentID(c.ID), "purpose", c.Purpose, "op", op,
+			"state", string(c.State), "amount_minor", amount, "code", res.Code)
+	}
+	return err
+}
+
+// release voids the trip's hold, or just closes a charge that never held money.
+func (s *Service) release(ctx context.Context, trip *store.Charge, released int64, now time.Time) func(pgx.Tx) error {
+	return func(tx pgx.Tx) error {
+		if trip.State.Final() {
+			return nil
+		}
+		if err := move(trip, domain.Voided); err != nil {
+			return err
+		}
+		if err := store.Save(ctx, tx, trip, now, nil); err != nil {
+			return err
+		}
+		return outbox.Write(ctx, tx, chargeEvent(trip.TripID, &paymentsv1.ChargeVoided{ChargeId: trip.ID, TripId: trip.TripID,
+			RiderId: trip.RiderID, ReleasedMinor: released, AtMs: now.UnixMilli()}))
+	}
+}
+
+func (s *Service) collectCancel(ctx context.Context, in CollectInput, trip *store.Charge, attempt int) (CollectResult, error) {
+	now := s.now()
+	hadHold := holdUsable(trip, now)
+	if in.Amount <= 0 || in.FeePayer == "PLATFORM" {
+		if hadHold {
+			if err := s.PSP.Void(ctx, trip.PSPRef, "trip:"+trip.TripID+":void"); err != nil {
+				return CollectResult{}, err
+			}
+		}
+		released := map[bool]int64{true: trip.Authorised}[hadHold]
+		return CollectResult{Done: true}, s.Store.InTx(ctx, s.release(ctx, trip, released, now))
+	}
+	fee, err := store.Ensure(ctx, s.Store.Pool, store.Charge{TripID: trip.TripID, RiderID: trip.RiderID, MethodID: trip.MethodID,
+		Purpose: domain.PurposeCancelFee, State: domain.Capturing, Final: in.Amount, Key: "trip:" + trip.TripID + ":cancel-fee",
+		PSP: s.PSP.Name()}, now)
+	if err != nil {
+		return CollectResult{}, err
+	}
+	if fee.State.Final() {
+		return CollectResult{Done: true}, nil
+	}
+	var hold *store.Charge
+	if hadHold {
+		hold = trip
+	}
+	res, op, err := s.charge(ctx, fee, hold, in.Amount, fmt.Sprintf("trip:%s:cancel-fee:%d", trip.TripID, attempt), now)
+	if err != nil {
+		return CollectResult{}, err
+	}
+	if hadHold && !(res.OK && op == "CAPTURE") {
+		// The hold could not pay the fee: release it before charging the card directly.
+		if err := s.PSP.Void(ctx, trip.PSPRef, "trip:"+trip.TripID+":void"); err != nil {
+			return CollectResult{}, err
+		}
+	}
+	released := int64(0)
+	if hadHold {
+		released = trip.Authorised
+		if res.OK && op == "CAPTURE" {
+			released -= in.Amount
+		}
+	}
+	if err := s.record(ctx, fee, res, op, in.Amount, now, s.release(ctx, trip, released, now)); err != nil || !res.OK {
+		return CollectResult{Code: res.Code}, err
+	}
+	return CollectResult{Done: true}, nil
+}
+
+// MarkUnpaid ends a collection whose PAY-P-02 schedule is exhausted: the charges left are
+// UNPAID, the rider owes a FAILED_CHARGE item and is blocked (PAY-BR-05).
+func (s *Service) MarkUnpaid(ctx context.Context, in CollectInput) error {
+	charges, err := store.TripCharges(ctx, s.Store.Pool, in.TripID)
+	if err != nil {
+		return err
+	}
+	now := s.now()
+	var owed int64
+	var rider string
+	var evs []outbox.Message
+	var open []*store.Charge
+	for _, c := range charges {
+		wanted := c.Purpose == domain.PurposeCancelFee
+		if in.Kind == CollectTrip {
+			wanted = c.Purpose == domain.PurposeTrip || c.Purpose == domain.PurposeTripDiff
+		}
+		if !wanted || c.State.Final() {
+			continue
+		}
+		if err := move(c, domain.Unpaid); err != nil {
+			return err
+		}
+		owed += c.Final - c.Captured
+		rider = c.RiderID
+		open = append(open, c)
+		evs = append(evs, failed(c, "FINAL", c.FailureCode, now))
+	}
+	if len(open) == 0 {
+		return nil
+	}
+	err = s.Store.InTx(ctx, func(tx pgx.Tx) error {
+		for _, c := range open {
+			if err := store.Save(ctx, tx, c, now, nil); err != nil {
+				return err
+			}
+		}
+		if err := store.AddItem(ctx, tx, rider, domain.Item{TripID: in.TripID, Kind: domain.KindFailedCharge, Amount: owed}, now); err != nil {
+			return err
+		}
+		if err := outbox.Write(ctx, tx, evs...); err != nil {
+			return err
+		}
+		return s.outstandingChanged(ctx, tx, rider, now)
+	})
+	if err == nil {
+		slog.WarnContext(ctx, "trip payment unpaid: rider blocked until settled", obs.TripID(in.TripID), obs.RiderID(rider),
+			"owed_minor", owed)
+	}
+	return err
+}
+
+// outstandingChanged queues RiderOutstandingChanged with the rider's open items.
+func (s *Service) outstandingChanged(ctx context.Context, tx pgx.Tx, riderID string, now time.Time) error {
+	items, err := store.OpenItems(ctx, tx, riderID)
+	if err != nil {
+		return err
+	}
+	blocked, blocking := s.Params.Blocking(items)
+	e := &paymentsv1.RiderOutstandingChanged{RiderId: riderID, Blocked: blocked, BlockingMinor: blocking, AtMs: now.UnixMilli()}
+	for _, it := range items {
+		e.Items = append(e.Items, &paymentsv1.OutstandingEntry{TripId: it.TripID, Kind: it.Kind, AmountMinor: it.Amount})
+	}
+	return outbox.Write(ctx, tx, outbox.Message{Topic: TopicAccount, Key: riderID, Payload: e})
+}
+
+// Outstanding is what a rider owes.
+func (s *Service) Outstanding(ctx context.Context, riderID string) ([]domain.Item, bool, int64, error) {
+	if _, err := uuid.Parse(riderID); err != nil {
+		return nil, false, 0, nil
+	}
+	items, err := store.OpenItems(ctx, s.Store.Pool, riderID)
+	if err != nil {
+		return nil, false, 0, err
+	}
+	blocked, blocking := s.Params.Blocking(items)
+	return items, blocked, blocking, nil
+}
+
+// PayOutstanding settles everything a rider owes with one of their saved cards (PAY-BR-05).
+// A retry with the same request_id returns the first answer.
+func (s *Service) PayOutstanding(ctx context.Context, r *paymentsv1.PayOutstandingRequest) (*paymentsv1.PayOutstandingResponse, error) {
+	const scope = "PayOutstanding"
+	hash := idem.Hash(r)
+	if prior, done, err := idem.Done(ctx, s.Store.Pool, scope, r.GetRequestId(), hash); err != nil || done {
+		return decodePay(prior, err)
+	}
+	if r.GetRequestId() == "" {
+		return nil, apperr.New(apperr.Invalid, "REQUEST_ID_REQUIRED", "request_id is required")
+	}
+	m, err := store.GetMethod(ctx, s.Store.Pool, r.GetMethodId())
+	if err != nil || m.OwnerID != r.GetRiderId() || m.State != "ACTIVE" {
+		return nil, apperr.New(apperr.NotFound, domain.ReasonMethodNotFound, "payment method not found")
+	}
+	now := s.now()
+	var c *store.Charge
+	var items []domain.Item
+	err = s.Store.InTx(ctx, func(tx pgx.Tx) error {
+		var err error
+		c, err = store.Ensure(ctx, tx, store.Charge{RiderID: r.GetRiderId(), MethodID: m.ID, Purpose: domain.PurposeSettlement,
+			State: domain.Capturing, Key: "settle:" + r.GetRiderId() + ":" + r.GetRequestId(), PSP: s.PSP.Name()}, now)
+		if err != nil {
+			return err
+		}
+		if _, err := store.ClaimItems(ctx, tx, r.GetRiderId(), c.ID); err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, `SELECT trip_id::text, kind, amount_minor, state, opened_at FROM rider_outstanding
+			WHERE collecting_charge_id = $1 ORDER BY opened_at, trip_id`, c.ID)
+		if err != nil {
+			return err
+		}
+		items, err = pgx.CollectRows(rows, pgx.RowToStructByPos[domain.Item])
+		if err != nil {
+			return err
+		}
+		if len(items) == 0 {
+			return apperr.New(apperr.FailedPrecondition, domain.ReasonNothingDue, "nothing is owed")
+		}
+		c.Final = 0
+		for _, it := range items {
+			c.Final += it.Amount
+		}
+		return store.Save(ctx, tx, c, now, nil)
+	})
+	if err != nil {
+		return nil, err
+	}
+	res, err := s.PSP.ChargeMIT(ctx, m.Token, c.Final, c.Key)
+	if err != nil {
+		return nil, err
+	}
+	out := &paymentsv1.PayOutstandingResponse{ChargeId: c.ID, State: string(domain.Captured), PaidMinor: c.Final}
+	if !res.OK {
+		out = &paymentsv1.PayOutstandingResponse{ChargeId: c.ID, State: "DECLINED", FailureCode: res.Code}
+	}
+	resp, _ := proto.Marshal(out)
+	err = s.Store.InTx(ctx, func(tx pgx.Tx) error {
+		prior, done, err := idem.Begin(ctx, tx, scope, r.GetRequestId(), hash)
+		if err != nil || done {
+			out, err = decodePay(prior, err)
+			return err
+		}
+		if res.OK {
+			c.State, c.Captured, c.PSPRef = domain.Captured, c.Final, res.Ref
+		} else {
+			c.State, c.FailureCode = domain.Retrying, res.Code
+		}
+		if err := store.Save(ctx, tx, c, now, &store.Attempt{Op: "CHARGE_MIT", Result: string(c.State), Code: res.Code}); err != nil {
+			return err
+		}
+		if err := store.FinishItems(ctx, tx, c.ID, res.OK, now); err != nil {
+			return err
+		}
+		if res.OK {
+			trips := make([]string, 0, len(items))
+			e := &paymentsv1.ChargeCaptured{ChargeId: c.ID, RiderId: c.RiderID, Purpose: c.Purpose, AmountMinor: c.Final,
+				Psp: c.PSP, AtMs: now.UnixMilli()}
+			for _, it := range items {
+				trips = append(trips, it.TripID)
+				e.Allocations = append(e.Allocations, &paymentsv1.Allocation{TripId: it.TripID, AmountMinor: it.Amount})
+			}
+			if err := store.SettleUnpaid(ctx, tx, trips, now); err != nil {
+				return err
+			}
+			if err := outbox.Write(ctx, tx, chargeEvent(c.RiderID, e)); err != nil {
+				return err
+			}
+			if err := s.outstandingChanged(ctx, tx, c.RiderID, now); err != nil {
+				return err
+			}
+		}
+		return idem.Finish(ctx, tx, scope, r.GetRequestId(), resp)
+	})
+	if err == nil {
+		slog.InfoContext(ctx, "outstanding balance payment", obs.RiderID(r.GetRiderId()), obs.PaymentID(c.ID),
+			"state", out.GetState(), "amount_minor", c.Final, "code", res.Code)
+	}
+	return out, err
+}
+
+func decodePay(b []byte, err error) (*paymentsv1.PayOutstandingResponse, error) {
+	if err != nil {
+		return nil, err
+	}
+	out := &paymentsv1.PayOutstandingResponse{}
+	return out, proto.Unmarshal(b, out)
+}

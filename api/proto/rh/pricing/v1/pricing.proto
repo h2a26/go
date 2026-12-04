@@ -1,0 +1,290 @@
+// Pricing API. Source of truth: docs/04-tsd/pricing.md §2.
+// Amounts are int64 sen ("minor" units of MYR); times are epoch milliseconds.
+syntax = "proto3";
+
+package rh.pricing.v1;
+
+import "rh/common/v1/geo.proto";
+
+service PricingService {
+  // One route, one supply lookup, all tiers (TSD §5.1). Caller: rider-bff.
+  rpc CreateQuotes(CreateQuotesRequest) returns (CreateQuotesResponse);
+  // Verifies a quote and reserves its promo (TSD §5.3). Caller: trip (CreateTrip).
+  // Idempotent per quote: a second claim returns the same signed quote and reserves nothing
+  // more. Single use is enforced by trip's trip_quotes table.
+  rpc ClaimQuote(ClaimQuoteRequest) returns (ClaimQuoteResponse);
+  // Ed25519 public keys by kid (TSD §5.2). Callers: trip (local verification), ops-bff.
+  rpc GetQuoteKeys(GetQuoteKeysRequest) returns (GetQuoteKeysResponse);
+  // Pure: the same snapshot, actuals and parameter version always give the same fare (TSD §5.5).
+  rpc FinalizeFare(FinalizeFareRequest) returns (FinalizeFareResponse);
+  // Cancellation, no-show and waiting fees at the current parameter version (TSD §5.6).
+  rpc GetFeeSchedule(GetFeeScheduleRequest) returns (GetFeeScheduleResponse);
+  // Res-7 cells with multiplier >= 1.1 (DRV-FR-12). Caller: driver-bff.
+  rpc GetSurgeMap(GetSurgeMapRequest) returns (GetSurgeMapResponse);
+  // Eligibility when a rider types a promo code. Caller: rider-bff.
+  rpc CheckPromo(CheckPromoRequest) returns (CheckPromoResponse);
+}
+
+message CreateQuotesRequest {
+  string rider_id = 1;
+  string session_id = 2;
+  rh.common.v1.LatLng pickup = 3;
+  string pickup_point_id = 4;
+  rh.common.v1.LatLng dropoff = 5;
+  // Empty means every tier of the city.
+  repeated string tiers = 6;
+  string promo_code = 7;
+}
+
+message CreateQuotesResponse {
+  repeated QuoteOffer offers = 1;
+  // Set when promo_code was given but does not apply (PROMO_INVALID, PROMO_BUDGET_EXHAUSTED,
+  // PROMO_NO_LONGER_VALID); the offers are then quoted without it.
+  string promo_rejected_reason = 2;
+}
+
+// One tier's quote: decoded for display, and signed for CreateTrip. The BFF passes
+// signed_quote to trip, which verifies it itself when pricing is down (trip TSD §6).
+message QuoteOffer {
+  Quote quote = 1;
+  // A serialised SignedQuote.
+  bytes signed_quote = 2;
+}
+
+// Ed25519 signature by key kid over the exact quote bytes; trip stores these bytes as
+// trips.quote_snapshot, so trip and auditors verify what the rider was shown.
+message SignedQuote {
+  // A serialised Quote.
+  bytes quote = 1;
+  bytes signature = 2;
+}
+
+message Quote {
+  string quote_id = 1;
+  // Signing key id.
+  string kid = 2;
+  string rider_id = 3;
+  string city = 4;
+  string tier = 5;
+  rh.common.v1.LatLng pickup = 6;
+  rh.common.v1.LatLng dropoff = 7;
+  string pickup_point_id = 8;
+  RouteSummary route = 9;
+  int32 pickup_eta_s = 10;
+  // The lines of total_minor (for a range quote, of the high bound).
+  FareLines fare = 11;
+  // What the rider is charged at most: the high bound of a range (PRC-FR-04).
+  int64 total_minor = 12;
+  int64 total_low_minor = 13;
+  int64 total_high_minor = 14;
+  bool is_range = 15;
+  double surge_multiplier = 16;
+  string surge_version = 17;
+  string params_version = 18;
+  string tile_version = 19;
+  string speed_version = 20;
+  string eta_model_version = 21;
+  string promo_campaign_id = 22;
+  // The discount reserved by ClaimQuote: the most the rider can get off.
+  int64 promo_discount_minor = 23;
+  int64 created_at_ms = 24;
+  int64 expires_at_ms = 25;
+  // Earlier cash cancellation fees collected on this trip (PAY-BR-13).
+  repeated CarriedItem carried = 26;
+  // Included in total_minor; never surged, discounted or commissioned.
+  int64 carried_minor = 27;
+  // Dispatch region of the pickup (maps DISPATCH_REGION zone); trip routes the job by it.
+  int32 dispatch_region_id = 28;
+  // No available driver of the tier nearby: still bookable, dispatch keeps searching (TRP-P-06).
+  bool no_supply = 29;
+  // The promo's terms, so FinalizeFare can recompute a percentage discount without I/O.
+  PromoTerms promo = 30;
+  // The driver's estimated net for this quote (fare + surge + planned tolls − commission;
+  // the p50 bound of a range), shown on the offer (DSP-FR-04).
+  int64 est_driver_net_minor = 31;
+}
+
+message RouteSummary {
+  int32 distance_m = 1;
+  // ETA p50, the quoted duration.
+  int32 duration_s = 2;
+  int32 duration_p90_s = 3;
+  double eta_confidence = 4;
+  // maps returned its straight-line fallback.
+  bool degraded = 5;
+  string polyline = 6;
+  // Toll charges on the planned route, at the rates in force when quoted.
+  repeated TollCharge tolls = 7;
+}
+
+message TollCharge {
+  string entry_plaza_id = 1;
+  // Empty for an open-system plaza.
+  string exit_plaza_id = 2;
+  int64 amount_minor = 3;
+}
+
+// Rider lines. trip fare = base + distance + time + minimum_adjustment;
+// surged fare = trip fare + surge; total = surged fare + booking_fee + tolls + surcharges
+// + waiting - promo + rounding + carried.
+message FareLines {
+  int64 base_minor = 1;
+  int64 distance_minor = 2;
+  int64 time_minor = 3;
+  // Lifts the trip fare to the minimum fare (PRC-P-03).
+  int64 minimum_adjustment_minor = 4;
+  int64 surge_minor = 5;
+  int64 booking_fee_minor = 6;
+  int64 tolls_minor = 7;
+  int64 surcharges_minor = 8;
+  int64 waiting_minor = 9;
+  // Positive: the amount taken off.
+  int64 promo_minor = 10;
+  // To the nearest RM 0.10 (PRC-BR-12); may be negative.
+  int64 rounding_minor = 11;
+  int64 carried_minor = 12;
+}
+
+message CarriedItem {
+  string from_trip_id = 1;
+  string kind = 2;
+  int64 amount_minor = 3;
+}
+
+message PromoTerms {
+  string campaign_id = 1;
+  // PERCENT or FIXED.
+  string kind = 2;
+  // Percent (1..100) or sen.
+  int64 value = 3;
+  // Most a PERCENT promo takes off; 0 = no cap.
+  int64 cap_minor = 4;
+}
+
+message ClaimQuoteRequest {
+  string quote_id = 1;
+  string request_id = 2;
+  string rider_id = 3;
+  // The offer's signed_quote, if the caller has it: used when the stored copy is gone.
+  bytes signed_quote = 4;
+}
+
+message ClaimQuoteResponse {
+  // A serialised SignedQuote, to store verbatim.
+  bytes signed_quote = 1;
+  Quote quote = 2;
+}
+
+message GetQuoteKeysRequest {
+  // Also keys retired more than a day ago (audit).
+  bool include_retired = 1;
+}
+
+message QuoteKey {
+  string kid = 1;
+  bytes public_key = 2;
+  // ACTIVE or RETIRED.
+  string state = 3;
+  int64 activated_at_ms = 4;
+  int64 retired_at_ms = 5;
+}
+
+message GetQuoteKeysResponse {
+  repeated QuoteKey keys = 1;
+}
+
+message FinalizeFareRequest {
+  // trips.quote_snapshot: a serialised SignedQuote.
+  bytes quote_snapshot = 1;
+  // Unset: no map-matched trace (PRC-BR-04).
+  Actuals actuals = 2;
+  // After trip's grace (TRP-P-04).
+  int32 billable_waiting_s = 3;
+  // Destination changes (PRC-BR-02a) arrive with RequoteForChange; until then a snapshot
+  // with changes cannot be finalised here.
+  reserved 4;
+  // Set only to replay a dispute; otherwise the snapshot's version.
+  string params_version = 5;
+}
+
+message Actuals {
+  int32 matched_distance_m = 1;
+  int32 matched_duration_s = 2;
+  double match_confidence = 3;
+  repeated TollCrossing tolls = 4;
+  string tile_version = 5;
+}
+
+message TollCrossing {
+  string entry_plaza_id = 1;
+  string exit_plaza_id = 2;
+  int64 at_ms = 3;
+}
+
+message FinalizeFareResponse {
+  FareBreakdown breakdown = 1;
+}
+
+message FareBreakdown {
+  FareLines rider = 1;
+  DriverLines driver = 2;
+  int64 rider_total_minor = 3;
+  int64 driver_net_minor = 4;
+  int64 topup_minor = 5;
+  // LOW_MATCH_CONFIDENCE, RANGE_CLAMPED, SHORT_TRIP, UNPLANNED_TOLL, DRIVER_TOPUP.
+  repeated string flags = 6;
+  string params_version = 7;
+}
+
+// driver_net = fare + tolls + waiting + topup - commission. Unreimbursed tolls are paid
+// by the driver and shown for information (PRC-BR-09).
+message DriverLines {
+  int64 fare_minor = 1;
+  int64 tolls_minor = 2;
+  int64 waiting_minor = 3;
+  int64 topup_minor = 4;
+  int64 commission_minor = 5;
+  int64 unreimbursed_tolls_minor = 6;
+}
+
+message GetFeeScheduleRequest {
+  string city = 1;
+  string tier = 2;
+}
+
+message GetFeeScheduleResponse {
+  int64 cancellation_fee_minor = 1;
+  int64 no_show_fee_minor = 2;
+  int64 waiting_fee_per_min_minor = 3;
+  // Basis points of the surged fare.
+  int32 commission_bp = 4;
+  string params_version = 5;
+}
+
+message GetSurgeMapRequest {
+  string city = 1;
+  string tier = 2;
+}
+
+message SurgeCell {
+  // H3 res-7 cell.
+  string cell = 1;
+  double multiplier = 2;
+}
+
+message GetSurgeMapResponse {
+  string version = 1;
+  repeated SurgeCell cells = 2;
+  int64 computed_at_ms = 3;
+}
+
+message CheckPromoRequest {
+  string rider_id = 1;
+  string code = 2;
+  string city = 3;
+}
+
+message CheckPromoResponse {
+  PromoTerms terms = 1;
+  int64 ends_at_ms = 2;
+}

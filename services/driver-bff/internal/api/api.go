@@ -1,0 +1,460 @@
+// Package api implements the driver app's API (BFF TSD §2.2) over the domain services. The
+// driver is always the token's subject: no handler takes a driver ID from the client.
+package api
+
+import (
+	"context"
+	"net/http"
+	"strings"
+	"time"
+
+	openapi_types "github.com/oapi-codegen/runtime/types"
+
+	"github.com/h2a26/go/gen/openapi/driverapi"
+	commonv1 "github.com/h2a26/go/gen/rh/common/v1"
+	dispatchv1 "github.com/h2a26/go/gen/rh/dispatch/v1"
+	supplyv1 "github.com/h2a26/go/gen/rh/driversupply/v1"
+	identityv1 "github.com/h2a26/go/gen/rh/identity/v1"
+	ledgerv1 "github.com/h2a26/go/gen/rh/ledger/v1"
+	pricingv1 "github.com/h2a26/go/gen/rh/pricing/v1"
+	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
+	"github.com/h2a26/go/internal/bffkit"
+)
+
+// Domain is driver-bff's error domain.
+const Domain = "driver-bff.rh"
+
+// Clients are the domain services driver-bff calls.
+type Clients struct {
+	Identity identityv1.IdentityServiceClient
+	Supply   supplyv1.DriverSupplyServiceClient
+	Dispatch dispatchv1.DispatchServiceClient
+	Trip     tripv1.TripServiceClient
+	Pricing  pricingv1.PricingServiceClient
+	Ledger   ledgerv1.LedgerServiceClient
+}
+
+// API implements driverapi.StrictServerInterface.
+type API struct {
+	Clients
+	Attest bffkit.Attestor
+}
+
+var _ driverapi.StrictServerInterface = (*API)(nil)
+
+// New returns the API.
+func New(c Clients, att bffkit.Attestor) *API { return &API{Clients: c, Attest: att} }
+
+func me(ctx context.Context) *bffkit.Principal { return bffkit.PrincipalFrom(ctx) }
+
+// Handler mounts the API on the kit's router.
+func Handler(kit *bffkit.Kit, a *API) http.Handler {
+	return driverapi.HandlerWithOptions(driverapi.NewStrictHandlerWithOptions(a, nil, driverapi.StrictHTTPServerOptions{
+		RequestErrorHandlerFunc: kit.RequestErrorHandler, ResponseErrorHandlerFunc: kit.ResponseErrorHandler,
+	}), driverapi.ChiServerOptions{BaseURL: bffkit.Prefix, BaseRouter: kit.Mux(), ErrorHandlerFunc: kit.RequestErrorHandler})
+}
+
+// --- sign-in -------------------------------------------------------------------------------
+
+func (a *API) StartOtp(ctx context.Context, r driverapi.StartOtpRequestObject) (driverapi.StartOtpResponseObject, error) {
+	b := r.Body
+	res, err := a.Identity.StartOtp(ctx, &identityv1.StartOtpRequest{Phone: b.Phone, Role: "DRIVER", DeviceId: b.DeviceId,
+		Attestation: a.verdict(ctx, b.Attestation), ChannelPref: strings.ToUpper(str((*string)(b.Channel))), Lang: str((*string)(b.Lang))})
+	if err != nil {
+		return nil, err
+	}
+	return driverapi.StartOtp200JSONResponse{ChallengeId: res.GetChallengeId(), Channel: res.GetChannel(),
+		ExpiresAtMs: res.GetExpiresAtMs(), ResendAfterMs: res.GetResendAfterMs()}, nil
+}
+
+func (a *API) VerifyOtp(ctx context.Context, r driverapi.VerifyOtpRequestObject) (driverapi.VerifyOtpResponseObject, error) {
+	b := r.Body
+	res, err := a.Identity.VerifyOtp(ctx, &identityv1.VerifyOtpRequest{ChallengeId: b.ChallengeId, Code: b.Code, DeviceId: b.DeviceId,
+		Device: &identityv1.DeviceInfo{Platform: string(b.Device.Platform), Model: str(b.Device.Model), AppVersion: str(b.Device.AppVersion)}})
+	if err != nil {
+		return nil, err
+	}
+	return driverapi.VerifyOtp200JSONResponse(session(res.GetSession())), nil
+}
+
+func (a *API) RefreshSession(ctx context.Context, r driverapi.RefreshSessionRequestObject) (driverapi.RefreshSessionResponseObject, error) {
+	b := r.Body
+	req := &identityv1.RefreshRequest{RefreshToken: b.RefreshToken, DeviceId: b.DeviceId, RequestId: bffkit.RequestID(ctx)}
+	if b.Attestation != nil { // a fresh one only when the app has it (drivers at least every 20 h)
+		req.Attestation = a.verdict(ctx, b.Attestation)
+	}
+	res, err := a.Identity.Refresh(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	return driverapi.RefreshSession200JSONResponse(session(res.GetSession())), nil
+}
+
+func (a *API) Logout(ctx context.Context, _ driverapi.LogoutRequestObject) (driverapi.LogoutResponseObject, error) {
+	if _, err := a.Identity.Logout(ctx, &identityv1.LogoutRequest{SessionId: me(ctx).SID}); err != nil {
+		return nil, err
+	}
+	return driverapi.Logout204Response{}, nil
+}
+
+// verdict checks the app's platform attestation; none at all is UNKNOWN.
+func (a *API) verdict(ctx context.Context, token *string) string {
+	if token == nil || *token == "" || a.Attest == nil {
+		return "UNKNOWN"
+	}
+	return a.Attest.Verdict(ctx, "", *token)
+}
+
+func session(s *identityv1.Session) driverapi.Session {
+	n := s.GetNewUser()
+	return driverapi.Session{UserId: s.GetUserId(), SessionId: s.GetSessionId(), AccessToken: s.GetAccessToken(),
+		AccessExpiresAtMs: s.GetAccessExpiresAtMs(), RefreshToken: s.GetRefreshToken(),
+		RefreshExpiresAtMs: s.GetRefreshExpiresAtMs(), NewUser: &n}
+}
+
+// --- account and onboarding ----------------------------------------------------------------
+
+func (a *API) GetMe(ctx context.Context, _ driverapi.GetMeRequestObject) (driverapi.GetMeResponseObject, error) {
+	res, err := a.Supply.GetDriver(ctx, &supplyv1.GetDriverRequest{DriverId: me(ctx).UserID})
+	if err != nil {
+		return nil, err
+	}
+	return driverapi.GetMe200JSONResponse(driver(res.GetDriver())), nil
+}
+
+func (a *API) PutProfile(ctx context.Context, r driverapi.PutProfileRequestObject) (driverapi.PutProfileResponseObject, error) {
+	b := r.Body
+	res, err := a.Supply.UpsertProfile(ctx, &supplyv1.UpsertProfileRequest{DriverId: me(ctx).UserID, DisplayName: b.DisplayName,
+		City: string(b.City), LegalName: b.LegalName, IcNumber: b.IcNumber})
+	if err != nil {
+		return nil, err
+	}
+	return driverapi.PutProfile200JSONResponse(driver(res.GetDriver())), nil
+}
+
+func (a *API) ListVehicles(ctx context.Context, _ driverapi.ListVehiclesRequestObject) (driverapi.ListVehiclesResponseObject, error) {
+	res, err := a.Supply.ListVehicles(ctx, &supplyv1.ListVehiclesRequest{DriverId: me(ctx).UserID})
+	if err != nil {
+		return nil, err
+	}
+	out := driverapi.ListVehicles200JSONResponse{Vehicles: make([]driverapi.Vehicle, 0, len(res.GetVehicles()))}
+	for _, v := range res.GetVehicles() {
+		out.Vehicles = append(out.Vehicles, vehicle(v))
+	}
+	return out, nil
+}
+
+func (a *API) AddVehicle(ctx context.Context, r driverapi.AddVehicleRequestObject) (driverapi.AddVehicleResponseObject, error) {
+	b := r.Body
+	res, err := a.Supply.AddVehicle(ctx, &supplyv1.AddVehicleRequest{DriverId: me(ctx).UserID, Plate: b.Plate, Make: b.Make,
+		Model: b.Model, Colour: b.Colour, Year: int32(b.Year), Seats: int32(b.Seats)})
+	if err != nil {
+		return nil, err
+	}
+	return driverapi.AddVehicle201JSONResponse(vehicle(res.GetVehicle())), nil
+}
+
+func (a *API) SubmitDocument(ctx context.Context, r driverapi.SubmitDocumentRequestObject) (driverapi.SubmitDocumentResponseObject, error) {
+	b := r.Body
+	req := &supplyv1.SubmitDocumentRequest{DriverId: me(ctx).UserID, Kind: string(b.Kind), VehicleId: str(b.VehicleId), Number: str(b.Number)}
+	if b.ExpiresOn != nil {
+		req.ExpiresOn = b.ExpiresOn.Format(time.DateOnly)
+	}
+	res, err := a.Supply.SubmitDocument(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	return driverapi.SubmitDocument201JSONResponse(document(res.GetDocument())), nil
+}
+
+func (a *API) SubmitForReview(ctx context.Context, _ driverapi.SubmitForReviewRequestObject) (driverapi.SubmitForReviewResponseObject, error) {
+	res, err := a.Supply.SubmitForReview(ctx, &supplyv1.SubmitForReviewRequest{DriverId: me(ctx).UserID})
+	if err != nil {
+		return nil, err
+	}
+	return driverapi.SubmitForReview200JSONResponse(driver(res.GetDriver())), nil
+}
+
+func (a *API) CompleteTraining(ctx context.Context, r driverapi.CompleteTrainingRequestObject) (driverapi.CompleteTrainingResponseObject, error) {
+	res, err := a.Supply.CompleteTraining(ctx, &supplyv1.CompleteTrainingRequest{DriverId: me(ctx).UserID, QuizPassed: r.Body.QuizPassed})
+	if err != nil {
+		return nil, err
+	}
+	return driverapi.CompleteTraining200JSONResponse(driver(res.GetDriver())), nil
+}
+
+func (a *API) AcceptTerms(ctx context.Context, r driverapi.AcceptTermsRequestObject) (driverapi.AcceptTermsResponseObject, error) {
+	res, err := a.Supply.AcceptTerms(ctx, &supplyv1.AcceptTermsRequest{DriverId: me(ctx).UserID, Version: r.Body.Version})
+	if err != nil {
+		return nil, err
+	}
+	return driverapi.AcceptTerms200JSONResponse(driver(res.GetDriver())), nil
+}
+
+// --- liveness ------------------------------------------------------------------------------
+
+func (a *API) StartLiveness(ctx context.Context, r driverapi.StartLivenessRequestObject) (driverapi.StartLivenessResponseObject, error) {
+	p := me(ctx)
+	res, err := a.Supply.StartLiveness(ctx, &supplyv1.StartLivenessRequest{DriverId: p.UserID, Purpose: string(r.Body.Purpose), DeviceId: p.DeviceID})
+	if err != nil {
+		return nil, err
+	}
+	return driverapi.StartLiveness201JSONResponse{SessionId: res.GetSessionId(), VendorSession: opt(res.GetVendorSession())}, nil
+}
+
+func (a *API) CompleteLiveness(ctx context.Context, r driverapi.CompleteLivenessRequestObject) (driverapi.CompleteLivenessResponseObject, error) {
+	res, err := a.Supply.CompleteLiveness(ctx, &supplyv1.CompleteLivenessRequest{SessionId: r.SessionId})
+	if err != nil {
+		return nil, err
+	}
+	return driverapi.CompleteLiveness200JSONResponse{Result: res.GetResult()}, nil
+}
+
+// --- availability --------------------------------------------------------------------------
+
+func (a *API) GoOnline(ctx context.Context, r driverapi.GoOnlineRequestObject) (driverapi.GoOnlineResponseObject, error) {
+	p := me(ctx)
+	res, err := a.Supply.GoOnline(ctx, &supplyv1.GoOnlineRequest{RequestId: bffkit.RequestID(ctx), DriverId: p.UserID,
+		VehicleId: r.Body.VehicleId, DeviceId: p.DeviceID})
+	if err != nil {
+		return nil, err
+	}
+	return driverapi.GoOnline200JSONResponse{Status: res.GetStatus(), LivenessPurpose: opt(res.GetLivenessPurpose()),
+		SessionId: opt(res.GetSessionId())}, nil
+}
+
+func (a *API) GoOffline(ctx context.Context, _ driverapi.GoOfflineRequestObject) (driverapi.GoOfflineResponseObject, error) {
+	res, err := a.Supply.GoOffline(ctx, &supplyv1.GoOfflineRequest{DriverId: me(ctx).UserID})
+	if err != nil {
+		return nil, err
+	}
+	return driverapi.GoOffline200JSONResponse{Status: res.GetStatus()}, nil
+}
+
+func (a *API) PutPreferences(ctx context.Context, r driverapi.PutPreferencesRequestObject) (driverapi.PutPreferencesResponseObject, error) {
+	if _, err := a.Supply.SetPreferences(ctx, &supplyv1.SetPreferencesRequest{DriverId: me(ctx).UserID, AcceptCash: r.Body.AcceptCash}); err != nil {
+		return nil, err
+	}
+	return driverapi.PutPreferences204Response{}, nil
+}
+
+// --- offers --------------------------------------------------------------------------------
+
+func (a *API) GetActiveOffer(ctx context.Context, _ driverapi.GetActiveOfferRequestObject) (driverapi.GetActiveOfferResponseObject, error) {
+	res, err := a.Dispatch.GetActiveOffer(ctx, &dispatchv1.GetActiveOfferRequest{DriverId: me(ctx).UserID})
+	if err != nil {
+		return nil, err
+	}
+	out := driverapi.GetActiveOffer200JSONResponse{}
+	if o := res.GetOffer(); o != nil && o.GetOfferId() != "" {
+		rem, st := res.GetRemainingMs(), res.GetState()
+		out.RemainingMs, out.State = &rem, &st
+		v := driverapi.Offer{OfferId: o.GetOfferId(), TripId: o.GetTripId(), Tier: o.GetTier(),
+			CountdownS: int(o.GetCountdownS()), HardCapAtMs: o.GetHardCapAtMs(), EstEarningsMinor: o.GetEstEarningsSen()}
+		if o.GetPickupLatE7() != 0 || o.GetPickupLngE7() != 0 {
+			v.PickupArea = &driverapi.LatLng{Lat: bffkit.Deg(o.GetPickupLatE7()), Lng: bffkit.Deg(o.GetPickupLngE7())}
+		}
+		if o.GetDropoffAreaLatE7() != 0 || o.GetDropoffAreaLngE7() != 0 {
+			v.DropoffArea = &driverapi.LatLng{Lat: bffkit.Deg(o.GetDropoffAreaLatE7()), Lng: bffkit.Deg(o.GetDropoffAreaLngE7())}
+		}
+		cash, surge := o.GetPaymentIsCash(), o.GetSurgeMultiplier()
+		v.PaymentIsCash, v.SurgeMultiplier = &cash, &surge
+		v.PickupEtaS = optInt(int(o.GetPickupEtaS()))
+		v.TripDistanceM = optInt(int(o.GetTripDistanceM()))
+		v.TripDurationS = optInt(int(o.GetTripDurationS()))
+		out.Offer = &v
+	}
+	return out, nil
+}
+
+func (a *API) AcceptOffer(ctx context.Context, r driverapi.AcceptOfferRequestObject) (driverapi.AcceptOfferResponseObject, error) {
+	res, err := a.Dispatch.AcceptOffer(ctx, &dispatchv1.AcceptOfferRequest{OfferId: r.OfferId.String(), DriverId: me(ctx).UserID,
+		RequestId: bffkit.RequestID(ctx)})
+	if err != nil {
+		return nil, err
+	}
+	return driverapi.AcceptOffer200JSONResponse{TripId: res.GetTripId()}, nil
+}
+
+func (a *API) DeclineOffer(ctx context.Context, r driverapi.DeclineOfferRequestObject) (driverapi.DeclineOfferResponseObject, error) {
+	reason := ""
+	if r.Body != nil && r.Body.Reason != nil {
+		reason = string(*r.Body.Reason)
+	}
+	if _, err := a.Dispatch.DeclineOffer(ctx, &dispatchv1.DeclineOfferRequest{OfferId: r.OfferId.String(), DriverId: me(ctx).UserID,
+		Reason: reason}); err != nil {
+		return nil, err
+	}
+	return driverapi.DeclineOffer204Response{}, nil
+}
+
+// --- trips ---------------------------------------------------------------------------------
+
+func (a *API) GetActiveTrip(ctx context.Context, _ driverapi.GetActiveTripRequestObject) (driverapi.GetActiveTripResponseObject, error) {
+	res, err := a.Trip.GetActiveTrip(ctx, &tripv1.GetActiveTripRequest{UserId: me(ctx).UserID})
+	if err != nil {
+		return nil, err
+	}
+	out := driverapi.GetActiveTrip200JSONResponse{}
+	if t := res.GetTrip(); t != nil && t.GetDriverId() == me(ctx).UserID {
+		v := driverapi.TripView{TripId: t.GetTripId(), Code: t.GetCode(), State: t.GetState(), Tier: t.GetTier(),
+			Pickup: latLng(t.GetPickup()), Dropoff: latLng(t.GetDropoff()), UpfrontFareMinor: t.GetUpfrontFareSen(),
+			PaymentMethod: t.GetPaymentMethod(), City: opt(t.GetCity())}
+		if u := t.GetUpdatedAtMs(); u > 0 {
+			v.UpdatedAtMs = &u
+		}
+		if f := t.GetFinalFareSen(); f > 0 {
+			v.FinalFareMinor = &f
+		}
+		out.Trip = &v
+	}
+	return out, nil
+}
+
+func (a *API) MarkArrived(ctx context.Context, r driverapi.MarkArrivedRequestObject) (driverapi.MarkArrivedResponseObject, error) {
+	if _, err := a.Trip.MarkArrived(ctx, &tripv1.MarkArrivedRequest{TripId: id(r.TripId), DriverId: me(ctx).UserID}); err != nil {
+		return nil, err
+	}
+	return driverapi.MarkArrived204Response{}, nil
+}
+
+func (a *API) StartTrip(ctx context.Context, r driverapi.StartTripRequestObject) (driverapi.StartTripResponseObject, error) {
+	pin := ""
+	if r.Body != nil {
+		pin = str(r.Body.Pin)
+	}
+	if _, err := a.Trip.StartTrip(ctx, &tripv1.StartTripRequest{TripId: id(r.TripId), DriverId: me(ctx).UserID, Pin: pin}); err != nil {
+		return nil, err
+	}
+	return driverapi.StartTrip204Response{}, nil
+}
+
+func (a *API) CompleteTrip(ctx context.Context, r driverapi.CompleteTripRequestObject) (driverapi.CompleteTripResponseObject, error) {
+	b := r.Body
+	res, err := a.Trip.CompleteTrip(ctx, &tripv1.CompleteTripRequest{TripId: id(r.TripId), DriverId: me(ctx).UserID,
+		FinalSeq: uint64(max(b.FinalSeq, 0)), FinalPoint: bffkit.LatLng(b.FinalPoint.Lat, b.FinalPoint.Lng)})
+	if err != nil {
+		return nil, err
+	}
+	out := driverapi.CompleteTrip200JSONResponse{Pending: res.GetPending()}
+	if !res.GetPending() {
+		f := res.GetFareSen()
+		out.FareMinor = &f
+	}
+	return out, nil
+}
+
+func (a *API) CancelTrip(ctx context.Context, r driverapi.CancelTripRequestObject) (driverapi.CancelTripResponseObject, error) {
+	res, err := a.Trip.CancelTrip(ctx, &tripv1.CancelTripRequest{TripId: id(r.TripId), Actor: "DRIVER",
+		Reason: string(r.Body.Reason), UserId: me(ctx).UserID})
+	if err != nil {
+		return nil, err
+	}
+	return driverapi.CancelTrip200JSONResponse{FeeMinor: res.GetFeeSen()}, nil
+}
+
+// GetSurgeMap shows the driver's own city; the token carries it, else the profile does.
+func (a *API) GetSurgeMap(ctx context.Context, r driverapi.GetSurgeMapRequestObject) (driverapi.GetSurgeMapResponseObject, error) {
+	city := me(ctx).City
+	if city == "" {
+		d, err := a.Supply.GetDriver(ctx, &supplyv1.GetDriverRequest{DriverId: me(ctx).UserID})
+		if err != nil {
+			return nil, err
+		}
+		city = d.GetDriver().GetCity()
+	}
+	if city == "" {
+		return nil, bffkit.NewProblem(Domain, http.StatusConflict, "PROFILE_INCOMPLETE", "set your city first")
+	}
+	res, err := a.Pricing.GetSurgeMap(ctx, &pricingv1.GetSurgeMapRequest{City: city, Tier: string(r.Params.Tier)})
+	if err != nil {
+		return nil, err
+	}
+	out := driverapi.GetSurgeMap200JSONResponse{Version: res.GetVersion(), ComputedAtMs: res.GetComputedAtMs()}
+	out.Cells = make([]struct {
+		Cell       string  `json:"cell"`
+		Multiplier float64 `json:"multiplier"`
+	}, 0, len(res.GetCells()))
+	for _, c := range res.GetCells() {
+		out.Cells = append(out.Cells, struct {
+			Cell       string  `json:"cell"`
+			Multiplier float64 `json:"multiplier"`
+		}{c.GetCell(), c.GetMultiplier()})
+	}
+	return out, nil
+}
+
+// --- mapping -------------------------------------------------------------------------------
+
+func driver(d *supplyv1.Driver) driverapi.Driver {
+	out := driverapi.Driver{DriverId: d.GetDriverId(), Status: d.GetStatus(), City: opt(d.GetCity()),
+		DisplayName: opt(d.GetDisplayName()), ActiveVehicleId: opt(d.GetActiveVehicleId()), TermsVersion: opt(d.GetTermsVersion())}
+	cash, trained := d.GetAcceptCash(), d.GetTrainingDone()
+	out.AcceptCash, out.TrainingDone = &cash, &trained
+	docs := make([]driverapi.Document, 0, len(d.GetDocuments()))
+	for _, x := range d.GetDocuments() {
+		docs = append(docs, document(x))
+	}
+	out.Documents = &docs
+	type action = struct {
+		Action        string  `json:"action"`
+		ActionId      string  `json:"action_id"`
+		AppealUntilMs *int64  `json:"appeal_until_ms,omitempty"`
+		ReasonCode    *string `json:"reason_code,omitempty"`
+	}
+	acts := make([]action, 0, len(d.GetOpenActions()))
+	for _, x := range d.GetOpenActions() {
+		a := action{Action: x.GetAction(), ActionId: x.GetActionId(), ReasonCode: opt(x.GetReasonCode())}
+		if u := x.GetAppealUntilMs(); u > 0 {
+			a.AppealUntilMs = &u
+		}
+		acts = append(acts, a)
+	}
+	out.OpenActions = &acts
+	return out
+}
+
+func vehicle(v *supplyv1.Vehicle) driverapi.Vehicle {
+	out := driverapi.Vehicle{VehicleId: v.GetVehicleId(), Plate: v.GetPlate(), State: v.GetState(), Make: opt(v.GetMake()),
+		Model: opt(v.GetModel()), Colour: opt(v.GetColour()), Year: optInt(int(v.GetYear())), Seats: optInt(int(v.GetSeats()))}
+	if t := v.GetTiers(); len(t) > 0 {
+		out.Tiers = &t
+	}
+	return out
+}
+
+func document(d *supplyv1.Document) driverapi.Document {
+	out := driverapi.Document{DocumentId: d.GetDocumentId(), Kind: d.GetKind(), State: d.GetState(),
+		VehicleId: opt(d.GetVehicleId()), RejectReasonCode: opt(d.GetRejectReasonCode())}
+	if t, err := time.Parse(time.DateOnly, d.GetExpiresOn()); err == nil {
+		out.ExpiresOn = &openapi_types.Date{Time: t}
+	}
+	return out
+}
+
+func latLng(p *commonv1.LatLng) driverapi.LatLng {
+	return driverapi.LatLng{Lat: bffkit.Deg(p.GetLatE7()), Lng: bffkit.Deg(p.GetLngE7())}
+}
+
+func id(u openapi_types.UUID) string { return u.String() }
+
+func str(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
+}
+
+func opt(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+func optInt(n int) *int {
+	if n == 0 {
+		return nil
+	}
+	return &n
+}

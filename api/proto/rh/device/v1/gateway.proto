@@ -1,0 +1,41 @@
+// Internal gRPC API of device-gateway pods (gateway TSD §3.1, port 9443 in production):
+// push-router delivers frames to the pod holding a user's stream, and a pod that takes over a
+// user's stream tells the previous pod to close its own (§3.3).
+syntax = "proto3";
+
+package rh.device.v1;
+
+import "rh/device/v1/device.proto";
+
+service GatewayInternalService {
+  // Writes each envelope to the user's stream on this pod if that stream is the given epoch.
+  // Never fails for a single user: delivered[i] is false when the stream is gone or newer.
+  rpc Deliver(DeliverRequest) returns (DeliverResponse);
+  // Closes the user's stream on this pod if its epoch is older than `epoch`.
+  rpc Disconnect(DisconnectRequest) returns (DisconnectResponse);
+}
+
+message Delivery {
+  string user_id = 1;
+  // The stream registration push-router read from conn:{user_id}.
+  uint64 epoch = 2;
+  // With seq set.
+  DeviceEnvelope envelope = 3;
+}
+
+message DeliverRequest {
+  repeated Delivery deliveries = 1;
+}
+
+message DeliverResponse {
+  // Index-aligned with DeliverRequest.deliveries: true when the frame was queued on the stream.
+  repeated bool delivered = 1;
+}
+
+message DisconnectRequest {
+  string user_id = 1;
+  // The new stream's epoch; streams with a lower epoch close.
+  uint64 epoch = 2;
+}
+
+message DisconnectResponse {}

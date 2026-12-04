@@ -1,0 +1,74 @@
+// Events on supply.driver.status.v1, key driver_id.
+// Source of truth: docs/04-tsd/driver-supply.md §4.
+syntax = "proto3";
+
+package rh.driversupply.v1;
+
+message DriverApproved {
+  string driver_id = 1;
+  string city = 2;
+  int64 at_ms = 3;
+}
+
+message DriverSuspended {
+  string driver_id = 1;
+  string action_id = 2;
+  string reason_code = 3;
+  string evidence_category = 4;
+  string case_id = 5;
+  int64 at_ms = 6;
+}
+
+message DriverReactivated {
+  string driver_id = 1;
+  string action_id = 2;
+  int64 at_ms = 3;
+}
+
+message DriverDeactivated {
+  string driver_id = 1;
+  string action_id = 2;
+  string reason_code = 3;
+  string case_id = 4;
+  int64 at_ms = 5;
+}
+
+message DriverWentOnline {
+  string driver_id = 1;
+  string session_id = 2;
+  string vehicle_id = 3;
+  uint32 tier_mask = 4;
+  bool cash_ok = 5;
+  string city = 6;
+  int64 at_ms = 7;
+}
+
+message DriverWentOffline {
+  string driver_id = 1;
+  string session_id = 2;
+  // DRIVER, NO_SIGNAL, PENDING_OFFLINE, SUSPENDED, DOCUMENT_EXPIRED, ...
+  string reason = 3;
+  int64 at_ms = 4;
+}
+
+message DriverAttributesChanged {
+  string driver_id = 1;
+  uint32 tier_mask = 2;
+  bool cash_ok = 3;
+  int64 at_ms = 4;
+}
+
+message DocumentExpiring {
+  string driver_id = 1;
+  string document_id = 2;
+  string kind = 3;
+  string expires_on = 4;
+  int32 days_left = 5;
+}
+
+message DocumentExpired {
+  string driver_id = 1;
+  string document_id = 2;
+  string kind = 3;
+  string expires_on = 4;
+}

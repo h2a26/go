@@ -1,0 +1,33 @@
+# Sample Klang Valley demand points for dry runs. Coordinates are approximate (±200 m) and
+# weights are guesses; the S-02 request set is generated from an OSM POI extract instead.
+name,lat,lng,weight
+KLCC,3.1579,101.7123,10
+Pavilion Bukit Bintang,3.1490,101.7133,10
+TRX,3.1420,101.7190,6
+KL Sentral,3.1340,101.6862,10
+Pasar Seni,3.1425,101.6955,5
+Chow Kit,3.1650,101.6980,4
+Titiwangsa,3.1735,101.6955,3
+Hospital Kuala Lumpur,3.1710,101.7020,4
+Mid Valley Megamall,3.1177,101.6773,9
+Bangsar Village,3.1300,101.6710,5
+Universiti Malaya,3.1209,101.6538,4
+Mont Kiara,3.1700,101.6510,5
+Desa ParkCity,3.1860,101.6300,3
+1 Utama,3.1503,101.6157,7
+Mutiara Damansara,3.1580,101.6113,5
+PJ SS2,3.1180,101.6230,4
+Subang Jaya SS15,3.0780,101.5870,4
+Sunway Pyramid,3.0731,101.6070,8
+Shah Alam i-City,3.0650,101.4850,3
+Klang Bukit Tinggi,3.0010,101.4410,2
+Puchong IOI Mall,3.0450,101.6180,4
+Bukit Jalil Stadium,3.0549,101.6916,3
+The Mines,3.0280,101.7160,3
+Cheras Leisure Mall,3.0920,101.7430,4
+Ampang Point,3.1590,101.7500,4
+Wangsa Walk,3.2050,101.7370,3
+Kepong Metro Prima,3.2130,101.6380,3
+Putrajaya Alamanda,2.9420,101.7140,3
+Cyberjaya,2.9213,101.6559,3
+KLIA Terminal 1,2.7456,101.7072,4

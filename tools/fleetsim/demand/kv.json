@@ -1,0 +1,12 @@
+{
+  "background": 0.1,
+  "city_radius_m": 25000,
+  "layers": [
+    { "name": "homes", "file": "../../../data/kv/population.csv", "weight": 0.45, "radius_m": 1500,
+      "origin_curve": "home_origin", "destination_curve": "home_destination" },
+    { "name": "stations", "file": "../../../data/kv/stations.csv", "weight": 0.15, "radius_m": 300,
+      "origin_curve": "station", "destination_curve": "station" },
+    { "name": "places", "file": "../../../data/kv/places.csv", "weight": 0.3, "radius_m": 200,
+      "origin_curve": "place_origin", "destination_curve": "place_destination" }
+  ]
+}

@@ -1,0 +1,26 @@
+// Events on identity.account.lifecycle.v1 and identity.session.revoked.v1, key user_id.
+// Source of truth: docs/04-tsd/identity.md §4.
+syntax = "proto3";
+
+package rh.identity.v1;
+
+message AccountCreated {
+  string user_id = 1;
+  string role = 2;
+  int64 at_ms = 3;
+}
+
+message AccountLocked {
+  string user_id = 1;
+  string reason = 2;
+  int64 at_ms = 3;
+}
+
+// Device gateway closes the session's live streams; push-router drops its inbox.
+message SessionRevoked {
+  string user_id = 1;
+  // Empty when every session of the user is revoked.
+  string session_id = 2;
+  string reason = 3;
+  int64 at_ms = 4;
+}

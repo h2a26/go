@@ -1,0 +1,6 @@
+{
+  "name": "concert-bukit-jalil", "stage": "y3", "start_hour": 22.5, "minutes": 60,
+  "events": [
+    { "kind": "burst", "from_min": 0, "to_min": 30, "centre": { "lat": 3.0549, "lon": 101.6916 }, "radius_m": 700, "count": 20000 }
+  ]
+}

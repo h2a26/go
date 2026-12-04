@@ -1,0 +1,1 @@
+{ "name": "headroom-2x", "stage": "y3", "start_hour": 18, "minutes": 60, "demand_scale": 2, "supply_scale": 2, "events": [] }

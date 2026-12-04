@@ -1,0 +1,9 @@
+package: opsapi
+output: gen/openapi/opsapi/opsapi.gen.go
+generate:
+  chi-server: true
+  strict-server: true
+  models: true
+  embedded-spec: true
+output-options:
+  skip-prune: true

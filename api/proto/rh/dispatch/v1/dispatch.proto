@@ -1,0 +1,90 @@
+// Dispatch API: drivers' answers to offers, the offer a reconnecting app should show, and
+// a job's decision trail for ops.
+// Source of truth: docs/04-tsd/dispatch.md §3.
+syntax = "proto3";
+
+package rh.dispatch.v1;
+
+import "rh/device/v1/device.proto";
+import "rh/dispatch/v1/events.proto";
+
+service DispatchService {
+  // Any pod; validated in the database (dispatch TSD §5.3). Idempotent: a retry by the
+  // same driver returns the same trip, or finishes an assignment left in flight.
+  rpc AcceptOffer(AcceptOfferRequest) returns (AcceptOfferResponse);
+  rpc DeclineOffer(DeclineOfferRequest) returns (DeclineOfferResponse);
+  // The driver's open offer with its remaining time on the server clock (device Sync()).
+  rpc GetActiveOffer(GetActiveOfferRequest) returns (GetActiveOfferResponse);
+  // Candidates, filters, scores and offers of a job, for ops and driver disputes.
+  rpc ExplainJob(ExplainJobRequest) returns (ExplainJobResponse);
+}
+
+message AcceptOfferRequest {
+  string offer_id = 1;
+  string driver_id = 2;
+  string request_id = 3;
+}
+
+message AcceptOfferResponse {
+  // The trip the driver is now assigned to.
+  string trip_id = 1;
+}
+
+message DeclineOfferRequest {
+  string offer_id = 1;
+  string driver_id = 2;
+  // Free text from the app's reason list, e.g. TOO_FAR, CASH, OTHER.
+  string reason = 3;
+}
+
+message DeclineOfferResponse {}
+
+message GetActiveOfferRequest {
+  string driver_id = 1;
+}
+
+message GetActiveOfferResponse {
+  // Unset when the driver has no open offer.
+  rh.device.v1.OfferCreated offer = 1;
+  int64 remaining_ms = 2;
+  // OFFERED, or ACCEPTING while the assignment is being confirmed ("Confirming…").
+  string state = 3;
+}
+
+message ExplainJobRequest {
+  string job_id = 1;
+}
+
+message JobView {
+  string job_id = 1;
+  int32 search_round = 2;
+  // SEARCHING, ASSIGNED, NO_DRIVER or CANCELLED.
+  string state = 3;
+  int32 region_id = 4;
+  string tier = 5;
+  bool priority = 6;
+  int64 deadline_at_ms = 7;
+  int64 created_at_ms = 8;
+}
+
+message OfferView {
+  string offer_id = 1;
+  int32 search_round = 2;
+  string driver_id = 3;
+  // OFFERED, ACCEPTING, ACCEPTED, DECLINED, EXPIRED or WITHDRAWN.
+  string state = 4;
+  uint32 pickup_eta_s = 5;
+  double score = 6;
+  int64 created_at_ms = 7;
+  int64 delivered_at_ms = 8;
+  int64 expires_at_ms = 9;
+  int64 closed_at_ms = 10;
+  string reason = 11;
+}
+
+message ExplainJobResponse {
+  JobView job = 1;
+  repeated OfferView offers = 2;
+  // One per candidate search, oldest first.
+  repeated DecisionLogged decisions = 3;
+}

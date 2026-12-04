@@ -1,0 +1,8 @@
+{
+  "name": "friday-rain-kl", "stage": "y3", "start_hour": 17.5, "minutes": 150,
+  "events": [
+    { "kind": "demand", "from_min": 15, "to_min": 135, "mult": 2 },
+    { "kind": "speed", "from_min": 15, "to_min": 150, "mult": 0.7 },
+    { "kind": "supply_drop", "from_min": 15, "to_min": 135, "share": 0.1 }
+  ]
+}

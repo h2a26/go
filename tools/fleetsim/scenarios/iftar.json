@@ -1,0 +1,9 @@
+{
+  "name": "iftar", "stage": "y3", "start_hour": 18.75, "minutes": 120,
+  "events": [
+    { "kind": "demand", "from_min": 15, "to_min": 60, "mult": 0.3 },
+    { "kind": "supply_drop", "from_min": 15, "to_min": 60, "share": 0.6 },
+    { "kind": "demand", "from_min": 60, "to_min": 100, "mult": 1.8 },
+    { "kind": "supply_return", "from_min": 60, "to_min": 120, "mult": 0.5 }
+  ]
+}

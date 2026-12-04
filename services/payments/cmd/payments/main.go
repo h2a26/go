@@ -1,0 +1,254 @@
+// Command payments runs the payments service (payments-ledger TSD).
+//
+//	payments serve     gRPC API, Temporal worker, consumers, outbox relay and, locally,
+//	                   the stand-in PSP's card page
+//	payments migrate   apply the embedded schema migrations and exit
+//
+// Configuration is environment variables (deploy/local/.env.example lists them).
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"time"
+
+	"go.temporal.io/sdk/client"
+	tlog "go.temporal.io/sdk/log"
+	"go.temporal.io/sdk/worker"
+	healthpb "google.golang.org/grpc/health/grpc_health_v1"
+
+	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
+	"github.com/h2a26/go/internal/clock"
+	"github.com/h2a26/go/internal/config"
+	"github.com/h2a26/go/internal/grpcx"
+	"github.com/h2a26/go/internal/kafkax"
+	"github.com/h2a26/go/internal/obs"
+	"github.com/h2a26/go/internal/outbox"
+	"github.com/h2a26/go/internal/pgdb"
+	"github.com/h2a26/go/internal/run"
+	"github.com/h2a26/go/services/payments/internal/app"
+	"github.com/h2a26/go/services/payments/internal/domain"
+	"github.com/h2a26/go/services/payments/internal/events"
+	"github.com/h2a26/go/services/payments/internal/grpcapi"
+	"github.com/h2a26/go/services/payments/internal/ledgerclient"
+	"github.com/h2a26/go/services/payments/internal/psp/devpsp"
+	"github.com/h2a26/go/services/payments/internal/store"
+	"github.com/h2a26/go/services/payments/internal/workflows"
+	"github.com/h2a26/go/services/payments/migrations"
+)
+
+const service = "payments"
+
+// version is set at build time: -ldflags "-X main.version=$(git describe)".
+var version = "dev"
+
+func main() {
+	if len(os.Args) != 2 || (os.Args[1] != "serve" && os.Args[1] != "migrate") {
+		fmt.Fprintln(os.Stderr, "usage: payments serve|migrate")
+		os.Exit(2)
+	}
+	ctx := context.Background()
+	tel, err := obs.Setup(ctx, obs.ConfigFromEnv(service, version))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "telemetry:", err)
+		os.Exit(1)
+	}
+	if os.Args[1] == "migrate" {
+		err = migrate(ctx)
+	} else {
+		err = serve(ctx, tel)
+	}
+	if err != nil {
+		slog.ErrorContext(ctx, "payments exited", obs.Err(err))
+		_ = tel.Shutdown(context.WithoutCancel(ctx))
+		os.Exit(1)
+	}
+}
+
+type settings struct {
+	env            string
+	databaseURL    string
+	grpcAddr       string
+	adminAddr      string
+	migrateOnStart bool
+	kafka          kafkax.Config
+	temporalHost   string
+	temporalNS     string
+	ledgerAddr     string
+	devPSPAddr     string
+	devPSPURL      string
+	params         domain.Params
+	debtSweep      time.Duration
+}
+
+func load() (settings, error) {
+	e := config.FromOS()
+	p := domain.DefaultParams()
+	s := settings{
+		env:          e.String("ENV", "local"),
+		databaseURL:  e.Required("PAYMENTS_DATABASE_URL"),
+		grpcAddr:     e.String("PAYMENTS_GRPC_ADDR", ":9910"),
+		adminAddr:    e.String("PAYMENTS_ADMIN_ADDR", ":9911"),
+		kafka:        kafkax.ConfigFromEnv(e, service),
+		temporalHost: e.String("TEMPORAL_HOSTPORT", "localhost:7233"),
+		temporalNS:   e.String("TEMPORAL_NAMESPACE", "rh"),
+		ledgerAddr:   e.Required("PAYMENTS_LEDGER_ADDR"),
+		devPSPAddr:   e.String("PAYMENTS_DEVPSP_ADDR", "localhost:9912"),
+		devPSPURL:    e.String("PAYMENTS_DEVPSP_URL", "http://localhost:9912"),
+		debtSweep:    e.Duration("PAYMENTS_DEBT_SWEEP", 15*time.Minute),
+	}
+	var schedule []time.Duration
+	for _, v := range e.List("PAYMENTS_CAPTURE_SCHEDULE", []string{"0s", "1h", "24h", "72h"}) {
+		d, err := time.ParseDuration(v)
+		if err != nil || d < 0 {
+			return s, fmt.Errorf("PAYMENTS_CAPTURE_SCHEDULE: %q is not a duration", v)
+		}
+		schedule = append(schedule, d)
+	}
+	p.Schedule = schedule
+	p.DebtLimit = int64(e.Int("PAYMENTS_DEBT_LIMIT_MINOR", int(p.DebtLimit)))
+	p.DebtBlock = e.Duration("PAYMENTS_DEBT_BLOCK_AFTER", p.DebtBlock)
+	p.CarriedLimit = int64(e.Int("PAYMENTS_CARRIED_LIMIT_MINOR", int(p.CarriedLimit)))
+	s.params = p
+	s.migrateOnStart = e.Bool("PAYMENTS_MIGRATE_ON_START", s.env == "local")
+	return s, e.Err()
+}
+
+func migrate(ctx context.Context) error {
+	s, err := load()
+	if err != nil {
+		return err
+	}
+	pool, err := pgdb.Open(ctx, s.databaseURL, pgdb.Options{MaxConns: 2})
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	return pgdb.Migrate(ctx, pool, migrations.FS, ".")
+}
+
+func serve(ctx context.Context, tel *obs.Telemetry) error {
+	s, err := load()
+	if err != nil {
+		return err
+	}
+	if s.env != "local" {
+		// Only the stand-in PSP exists; tokens are not KMS-encrypted and refunds,
+		// chargebacks, payouts and reconciliation are not built.
+		return errors.New("payments: only ENV=local is supported")
+	}
+	pool, err := pgdb.Open(ctx, s.databaseURL, pgdb.Options{})
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	if s.migrateOnStart {
+		if err := pgdb.Migrate(ctx, pool, migrations.FS, "."); err != nil {
+			return err
+		}
+	}
+	tc, err := client.Dial(client.Options{HostPort: s.temporalHost, Namespace: s.temporalNS,
+		Logger: tlog.NewStructuredLogger(workflows.QuietLogger())})
+	if err != nil {
+		return fmt.Errorf("temporal: %w", err)
+	}
+	defer tc.Close()
+	ledgerConn, err := grpcx.Dial(s.ledgerAddr, grpcx.ClientOptions{})
+	if err != nil {
+		return err
+	}
+	defer ledgerConn.Close()
+	producer, err := kafkax.NewProducer(ctx, s.kafka)
+	if err != nil {
+		return err
+	}
+
+	psp := devpsp.New(s.devPSPURL)
+	svc := &app.Service{Store: store.Store{Pool: pool}, PSP: psp, Workflows: workflows.Starter{C: tc},
+		Ledger: ledgerclient.New(ledgerConn), Clock: clock.System{}, Params: s.params}
+
+	w := worker.New(tc, workflows.TaskQueue, worker.Options{})
+	workflows.Register(w, &workflows.Activities{App: svc})
+
+	tripConsumer, err := kafkax.NewConsumer(ctx, s.kafka, kafkax.ConsumerOptions{
+		Group: "pay-trip", Topics: []string{events.TopicTripLifecycle}, Name: service,
+	}, events.Trips(svc))
+	if err != nil {
+		producer.Close()
+		return err
+	}
+	debtConsumer, err := kafkax.NewConsumer(ctx, s.kafka, kafkax.ConsumerOptions{
+		Group: "pay-debt", Topics: []string{events.TopicJournals}, Name: service,
+	}, events.Journals(svc))
+	if err != nil {
+		producer.Close()
+		return err
+	}
+
+	srv := grpcx.NewServer(grpcx.ServerOptions{Service: "payments.rh", Reflection: s.env == "local"})
+	paymentsv1.RegisterPaymentsServiceServer(srv.Server, &grpcapi.Server{App: svc})
+	srv.Health.SetServingStatus(paymentsv1.PaymentsService_ServiceDesc.ServiceName, healthpb.HealthCheckResponse_SERVING)
+	ln, err := net.Listen("tcp", s.grpcAddr)
+	if err != nil {
+		producer.Close()
+		return err
+	}
+	pspLn, err := net.Listen("tcp", s.devPSPAddr)
+	if err != nil {
+		producer.Close()
+		return err
+	}
+	pspSrv := &http.Server{Handler: psp.Handler(), ReadHeaderTimeout: 5 * time.Second}
+
+	lc := run.New(0)
+	admin, adminLn, err := lc.AdminServer(s.adminAddr)
+	if err != nil {
+		producer.Close()
+		return err
+	}
+	lc.ReadyCheck(pool.Ping)
+	lc.Go("grpc", func(context.Context) error { return srv.Serve(ln) })
+	lc.Go("admin", func(context.Context) error { return admin.Serve(adminLn) })
+	lc.Go("devpsp", func(context.Context) error {
+		if err := pspSrv.Serve(pspLn); !errors.Is(err, http.ErrServerClosed) {
+			return err
+		}
+		return nil
+	})
+	lc.Go("temporal-worker", func(ctx context.Context) error {
+		if err := w.Start(); err != nil {
+			return err
+		}
+		<-ctx.Done()
+		return nil
+	})
+	lc.Go("trip-consumer", tripConsumer.Run)
+	lc.Go("debt-consumer", debtConsumer.Run)
+	relay := &outbox.Relay{Pool: pool, Producer: producer, Source: service}
+	lc.Go("outbox-relay", relay.Run)
+	lc.Go("debt-sweeper", func(ctx context.Context) error {
+		return pgdb.Periodic(ctx, pool, "debt-sweeper", s.debtSweep, func(ctx context.Context) error {
+			_, err := svc.SweepDebt(ctx)
+			return err
+		})
+	})
+
+	lc.OnStop("stop trip consumer", tripConsumer.Stop)
+	lc.OnStop("stop debt consumer", debtConsumer.Stop)
+	lc.OnStop("stop temporal worker", func(context.Context) error { w.Stop(); return nil })
+	lc.OnStop("drain rpcs", srv.Drain)
+	lc.OnStop("devpsp", pspSrv.Shutdown)
+	lc.OnStop("publish outbox", relay.Stop)
+	lc.OnStop("flush producer", func(ctx context.Context) error { defer producer.Close(); return producer.Flush(ctx) })
+	lc.OnStop("admin", admin.Shutdown)
+	lc.OnStop("flush telemetry", tel.Shutdown)
+
+	slog.InfoContext(ctx, "payments serving", "grpc", s.grpcAddr, "admin", s.adminAddr, "devpsp", s.devPSPURL,
+		"capture_schedule", fmt.Sprint(s.params.Schedule))
+	return lc.Run(ctx)
+}

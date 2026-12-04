@@ -1,0 +1,101 @@
+# FSD — Driver App and Supply (`DRV`)
+
+| | |
+|---|---|
+| Status | Draft — eligibility rules depend on REG-02 and REG-06 |
+| Owner services | `driver-bff`, `driver-supply`, `dispatch`, `trip`, `payments`, `trust-safety` |
+| Related | [Flow 3](../02-hla/flows/03-driver-goes-online.md), [Dispatch](03-dispatch.md), [Payments](04-payments.md), ADR-0013 |
+
+## 1. Onboarding
+
+```mermaid
+stateDiagram-v2
+  [*] --> SIGNED_UP: phone OTP
+  SIGNED_UP --> DOCUMENTS_PENDING: profile completed
+  DOCUMENTS_PENDING --> IN_REVIEW: all required documents uploaded
+  IN_REVIEW --> DOCUMENTS_PENDING: documents rejected with reasons
+  IN_REVIEW --> APPROVED: checks passed
+  IN_REVIEW --> REJECTED: not eligible
+  APPROVED --> ACTIVE: training done and terms accepted
+  ACTIVE --> SUSPENDED: expiry, safety or fraud action
+  SUSPENDED --> ACTIVE: resolved or appeal upheld
+  SUSPENDED --> DEACTIVATED: final decision
+  REJECTED --> [*]
+  DEACTIVATED --> [*]
+```
+
+### Required documents and checks (to confirm under REG-02)
+
+| Item | Check | Expiry tracked |
+|---|---|---|
+| MyKad (front/back) or eligible ID | OCR + KYC vendor match with selfie | — |
+| Driving licence | Class and validity | Yes |
+| PSV licence (e-hailing) | Validity | Yes |
+| Vehicle registration | Owner or authorisation letter, vehicle age and seats per tier | — |
+| E-hailing vehicle permit (EVP) | Validity, plate match | Yes |
+| Insurance covering e-hailing | Validity, plate match | Yes |
+| Vehicle photos (4 sides + interior) | Manual review | — |
+| Bank account | Name matches ID (PAY-BR-08) | — |
+| Selfie | Liveness + face match | Periodic (DRV-BR-03) |
+
+## 2. Functional requirements
+
+| ID | Requirement | Priority |
+|---|---|---|
+| DRV-FR-01 | Self-serve onboarding with document capture, progress tracker, and rejection reasons per document | MVP |
+| DRV-FR-02 | Automated checks (OCR, KYC, expiry) then manual review queue in the ops console | MVP |
+| DRV-FR-03 | Short in-app training and quiz before first online session | MVP |
+| DRV-FR-04 | Multiple vehicles per driver; one active vehicle per session; tier eligibility per vehicle | MVP |
+| DRV-FR-05 | Go online/offline (Flow 3); preferences: accept cash yes/no | MVP |
+| DRV-FR-06 | Offer screen per DSP §4; accept/decline; auto-offline after consecutive timeouts (DSP-BR-05) | MVP |
+| DRV-FR-07 | Trip screens: navigate to pickup (hand-off to Google Maps or Waze), arrived, start, complete; call/chat masked | MVP |
+| DRV-FR-08 | Cash trips: show amount to collect, with any carried fee from the rider's earlier trip as a separate line collected for the platform (PAY-BR-13); confirm collected; report "rider didn't pay" | MVP |
+| DRV-FR-15 | See refund recoveries from earnings with reason and evidence, and appeal them (PAY-BR-15, DRV-BR-08) | MVP |
+| DRV-FR-09 | Earnings: today, week, per trip; payouts history; commission debt and settle button (PAY-FR-08) | MVP |
+| DRV-FR-10 | Document expiry reminders at 30, 7 and 1 day; upload renewal in-app | MVP |
+| DRV-FR-11 | Ratings summary and feedback themes (no individual rider identity) | MVP |
+| DRV-FR-12 | Heatmap of demand/surge areas | MVP |
+| DRV-FR-13 | Incentives (trip-count or acceptance-based bonuses) | Later |
+| DRV-FR-14 | Delivery jobs | Later |
+
+## 3. Business rules
+
+| ID | Rule |
+|---|---|
+| DRV-BR-01 | A driver can be online only if `ACTIVE`, all tracked documents valid, active vehicle eligible, device attestation passed, and commission debt within limits (PAY-BR-09). |
+| DRV-BR-02 | When a tracked document expires the driver is moved to `SUSPENDED` automatically at 00:00 local time on expiry date; an active trip is allowed to finish. |
+| DRV-BR-03 | Selfie liveness check before going online at least every `DRV-P-01`, and randomly (`DRV-P-02` chance per online session) to deter account sharing. |
+| DRV-BR-04 | One active device per driver; login on a new device requires step-up (ADR-0013). |
+| DRV-BR-05 | Acceptance rate (last `DRV-P-03` offers) shown to the driver; used only for incentive eligibility. |
+| DRV-BR-06 | Cancellation rate (driver cancels after accept, last 7 days) > `DRV-P-04` → warning; > `DRV-P-05` → review by ops. |
+| DRV-BR-07 | Average rating over last `DRV-P-06` rated trips below `DRV-P-07` → coaching message; below `DRV-P-08` → review. Ratings in trips with a rider-side fault flag (e.g. no-show) are excluded. |
+| DRV-BR-08 | Any suspension or deactivation states the reason, the evidence category, and how to appeal; appeals within `DRV-P-09` get a human review. [REG-06] |
+| DRV-BR-10 | If the liveness vendor is down: random checks are skipped (logged); a due periodic check gets one grace of `DRV-P-11` if the last pass is within 2 × `DRV-P-01` (flagged for re-check); new-device confirmation has no fallback. |
+| DRV-BR-09 | If regulation limits daily online hours, the driver is moved offline after `DRV-P-10` (an active trip may finish). [REG-01] |
+
+## 4. Parameters (illustrative)
+
+| ID | Name | Default |
+|---|---|---|
+| DRV-P-01 | Max time between selfie checks | 7 days |
+| DRV-P-02 | Random selfie check chance | 10% |
+| DRV-P-03 | Acceptance-rate window | last 100 offers |
+| DRV-P-04 | Cancellation-rate warning threshold | 10% |
+| DRV-P-05 | Cancellation-rate review threshold | 20% |
+| DRV-P-06 | Rating window | last 100 rated trips |
+| DRV-P-07 | Rating coaching threshold | 4.6 |
+| DRV-P-08 | Rating review threshold | 4.3 |
+| DRV-P-09 | Appeal window | 14 days |
+| DRV-P-10 | Max online hours per day | off (no limit) until REG-01 confirms |
+| DRV-P-11 | Liveness grace when the vendor is down | 24 h |
+
+## 5. Device and app behaviour
+- Foreground service while online (Android); background location permission "always" required to go online.
+- Offline buffer of up to 10 min of points; flushed before trip completion (ADR-0001).
+- Battery and data budgets per NFR §8; low-battery warning at 15%.
+- Mock-location or rooted/jailbroken device → cannot go online; case opened ([Safety](07-safety.md)).
+
+## 6. Open questions
+1. Vehicle age limits and inspection rules per tier [REG-02].
+2. Is in-app training required by regulation or just our policy? [REG-01]
+3. Do we allow fleet operators (one owner, many drivers) at launch?

@@ -1,0 +1,40 @@
+package api
+
+import "github.com/h2a26/go/internal/bffkit"
+
+// Staff roles (FSD Ops Console §1).
+const (
+	CSL1       = "cs_l1"
+	CSL2       = "cs_l2"
+	Onboarding = "onboarding_reviewer"
+	Safety     = "safety_agent"
+	Finance    = "finance"
+	CityOps    = "city_ops"
+	Admin      = "admin"
+)
+
+// Routes is ops-bff's policy table: who may call each route (FSD Ops Console §1). Admin
+// assigns roles and holds break-glass; it does not get every action by default.
+func Routes() bffkit.Routes {
+	read := func(roles ...string) bffkit.Policy { return bffkit.Policy{Roles: roles} }
+	write := func(roles ...string) bffkit.Policy { return bffkit.Policy{Roles: roles, Mutating: true} }
+	return bffkit.Routes{
+		"GET /v1/auth/login":    {Public: true, Class: "login"},
+		"GET /v1/auth/callback": {Public: true, Class: "login"},
+		"POST /v1/auth/logout":  {},
+		"GET /v1/me":            {},
+
+		"GET /v1/trips/{tripId}":         read(CSL1, CSL2, Safety, Finance, CityOps),
+		"POST /v1/trips/{tripId}/cancel": write(CSL2, Safety),
+
+		"GET /v1/drivers/{driverId}":             read(CSL1, CSL2, Onboarding, Safety),
+		"POST /v1/drivers/{driverId}/suspend":    write(Safety),
+		"POST /v1/drivers/{driverId}/deactivate": write(Safety),
+		"POST /v1/drivers/{driverId}/reactivate": write(Safety),
+
+		"GET /v1/review-queue":                   read(Onboarding),
+		"POST /v1/documents/{documentId}/review": write(Onboarding),
+
+		"GET /v1/ops-map": read(CityOps, Safety),
+	}
+}

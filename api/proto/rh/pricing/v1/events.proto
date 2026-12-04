@@ -1,0 +1,53 @@
+// Events on pricing topics. Source of truth: docs/04-tsd/pricing.md §4.
+// CloudEvents type = full message name; attributes travel as Kafka headers.
+syntax = "proto3";
+
+package rh.pricing.v1;
+
+import "rh/pricing/v1/pricing.proto";
+
+// pricing.surge.updated.v1, key city. Produced directly after each surge interval (Valkey
+// is the source, not an outbox).
+message SurgeUpdated {
+  string city = 1;
+  string tier = 2;
+  string version = 3;
+  // Cells whose multiplier changed; 1.0 means the cell no longer surges.
+  repeated SurgeCell changed = 4;
+  int64 at_ms = 5;
+}
+
+// pricing.promo.lifecycle.v1, key campaign_id (outbox). A promo's budget moves with these:
+// Redeemed reserves, Consumed settles at the final discount, Released gives it back.
+message PromoRedeemed {
+  string quote_id = 1;
+  // Empty until trip's TripRequested names it.
+  string trip_id = 2;
+  string campaign_id = 3;
+  string rider_id = 4;
+  int64 discount_minor = 5;
+  // Booked through trip's local quote verification past the budget (TSD §5.3).
+  bool over_budget = 6;
+  int64 at_ms = 7;
+}
+
+message PromoConsumed {
+  string quote_id = 1;
+  string trip_id = 2;
+  string campaign_id = 3;
+  string rider_id = 4;
+  // At most the reserved discount.
+  int64 discount_minor = 5;
+  int64 at_ms = 6;
+}
+
+message PromoReleased {
+  string quote_id = 1;
+  string trip_id = 2;
+  string campaign_id = 3;
+  string rider_id = 4;
+  int64 discount_minor = 5;
+  // TRIP_CANCELLED or ORPHANED (no trip 15 min after the claim).
+  string reason = 6;
+  int64 at_ms = 7;
+}

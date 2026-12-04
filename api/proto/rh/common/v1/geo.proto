@@ -1,0 +1,10 @@
+// Shared geographic types.
+syntax = "proto3";
+
+package rh.common.v1;
+
+// WGS84 point in degrees × 1e7.
+message LatLng {
+  sint32 lat_e7 = 1;
+  sint32 lng_e7 = 2;
+}

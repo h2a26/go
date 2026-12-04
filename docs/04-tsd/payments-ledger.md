@@ -1,0 +1,538 @@
+# TSD — Payments and Ledger (`payments`, `ledger`)
+
+| | |
+|---|---|
+| Status | Draft — PSP and payout rail not yet chosen (PAY open questions 1–2); adapters keep the design provider-neutral |
+| FSD | [Payments and earnings](../03-fsd/04-payments.md), [Pricing](../03-fsd/02-pricing.md) (fare lines), [Trip lifecycle](../03-fsd/01-trip-lifecycle.md) (fees) |
+| ADRs | 0007, 0008, 0012 |
+| Stores | Aurora `ledger` cluster: schema `payments`, schema `ledger` (separate DB roles); Temporal namespaces `payments`, `payouts` |
+
+## 1. Responsibilities
+
+| Service | Does | Does not |
+|---|---|---|
+| `payments` | Payment methods (PSP tokens), pre-auth, capture, refunds, chargebacks, rider unpaid balances, driver debt status, bank accounts, payouts, e-invoices, PSP webhooks, settlement import and reconciliation | Compute fares (pricing), hold balances (ledger), block trips directly (emits status events) |
+| `ledger` | Chart of accounts, posting engine, balances, earnings statements, watermark, invariant monitors | Talk to PSPs or banks, decide policy (debt limits, payouts) |
+
+Neither service is on the booking path (context map rule 2). Both react to events; a PSP or ledger outage delays
+money, never a trip.
+
+## 2. API
+
+### 2.1 `rh.payments.v1.PaymentsService` (gRPC)
+
+| RPC | Caller | Notes |
+|---|---|---|
+| `CreateSetupSession(owner, kind)` / `ConfirmMethod(session_id)` | rider-bff | PSP-hosted card entry with 3-D Secure; we receive a token only (PAY-FR-01). Calls `trust-safety.CheckRisk(ADD_CARD)` first: `STEP_UP` forces a 3-D Secure challenge, `DENY` refuses (SAF-BR-06) |
+| `ListMethods` / `RemoveMethod` / `SetDefault` | rider-bff | |
+| `GetTripPayment(trip_id)` | BFFs, ops-bff | Charge state, amounts, attempts |
+| `CreateSettlementCheckout(owner, purpose)` | rider-bff, driver-bff | FPX / DuitNow QR to settle a rider unpaid balance or driver commission debt (PAY-FR-08) |
+| `RequestRefund(trip_id, reason, amount?, note)` | rider-bff, ops-bff | Rider request within `PAY-P-09`, or agent-initiated; starts the refund workflow (§5.9) |
+| `ReviewRefund(refund_id, decision, liable_party, amount)` | ops-bff | Agent decision within OPS role limits; four-eyes above `OPS-P-02` |
+| `GetOutstanding(rider_id)` | rider-bff | Carried fees and blocking balance (RID-FR-27) |
+| `AddBankAccount` / `VerifyBankAccount` | driver-bff | Step-up + name match + cool-off (PAY-BR-08) |
+| `ListPayouts(driver_id)` | driver-bff | |
+| `RequestEInvoice(trip_id, tax_id, details)` | rider-bff | Within `PAY-P-07` (PAY-BR-12) |
+| `GetAccountStatus(user_id)` | ops-bff | Unpaid balance, debt, blocks |
+
+HTTP: `POST /webhooks/psp/{psp}` and `/webhooks/rail/{rail}` exposed through ALB + WAF (provider IP allowlist,
+signature verification). The handler stores the event, deduplicates by provider event ID, and signals the workflow.
+**Amounts and states are always re-read from the provider API**, never taken from the webhook body.
+
+### 2.2 `rh.ledger.v1.LedgerService` (gRPC)
+
+| RPC | Caller | Notes |
+|---|---|---|
+| `PostTransaction(external_ref, type, occurred_at, entries[], metadata)` | payments (netting, payouts, settlement), ledger's own consumers | Idempotent by `external_ref`; returns the existing transaction on replay |
+| `ProposeAdjustment` / `ApproveAdjustment` | ops-bff | Manual journal with reason code; four-eyes; Finance role only |
+| `GetBalances(account_codes[])` | payments, ops-bff | Balance-maintained accounts only |
+| `GetDriverPosition(driver_id)` | payments, driver-bff | `payable`, `commission_receivable`, `net` |
+| `GetEarnings(driver_id, from, to, granularity)` | driver-bff | Per trip, day, week with line breakdown (PAY-FR-06) |
+| `GetStatement(driver_id, period)` | driver-bff | Weekly/monthly PDF source (PAY-BR-11) |
+| `GetWatermark()` | payments payout workflow | Time before which all money events are posted (§5.7) |
+
+`ErrorInfo.reason`: `UNBALANCED_TRANSACTION`, `UNKNOWN_ACCOUNT`, `INSUFFICIENT_BALANCE` (payout reservation),
+`PSP_DECLINED`, `METHOD_NOT_CAPABLE`, `REFUND_EXCEEDS_CAPTURE`, `BANK_COOL_OFF`, `NAME_MISMATCH`.
+
+### 2.3 Provider adapters (payments `internal/adapters`)
+```go
+type PSP interface {
+    Capabilities(methodKind string) Caps            // supports_preauth, supports_recurring, supports_refund
+    Authorise(ctx, AuthReq) (AuthResult, error)      // IdempotencyKey required on every mutating call
+    Capture(ctx, CaptureReq) (CaptureResult, error)  // partial capture releases the remainder
+    Void(ctx, VoidReq) error
+    ChargeMIT(ctx, ChargeReq) (ChargeResult, error)  // merchant-initiated charge on a saved token
+    Refund(ctx, RefundReq) (RefundResult, error)
+    CreateCheckout(ctx, CheckoutReq) (Checkout, error) // FPX, DuitNow QR
+    GetPayment(ctx, pspRef string) (PaymentStatus, error)
+    VerifyWebhook(r *http.Request) (WebhookEvent, error)
+    FetchSettlement(ctx, day civil.Date) (SettlementFile, error)
+}
+type PayoutRail interface {
+    SubmitBatch(ctx, Batch) (RailBatchRef, error)
+    GetItemStatus(ctx, ref string) (ItemStatus, error)
+    VerifyAccountName(ctx, bank, accountNo string) (NameCheck, error)
+}
+```
+Rules check `Caps`, never method names (PAY FSD §1). A contract test suite runs every adapter against its sandbox.
+
+## 3. Data model
+
+### 3.1 Schema `payments`
+```sql
+CREATE TABLE payment_methods (
+  id uuid PRIMARY KEY, owner_id uuid NOT NULL, owner_type text NOT NULL,     -- RIDER | DRIVER
+  psp text NOT NULL, psp_token bytea NOT NULL,                              -- KMS-encrypted PSP token, never a PAN
+  kind text NOT NULL, brand text, last4 text, exp_month smallint, exp_year smallint,
+  fingerprint text,                                                         -- PSP card fingerprint (promo abuse, PRC-BR-11)
+  caps jsonb NOT NULL, state text NOT NULL, is_default boolean NOT NULL DEFAULT false, created_at timestamptz NOT NULL
+);
+
+CREATE TABLE charges (
+  id uuid PRIMARY KEY, trip_id uuid, rider_id uuid NOT NULL, method_id uuid,
+  purpose text NOT NULL,          -- TRIP | TRIP_DIFF | CANCEL_FEE | RIDER_SETTLEMENT | DRIVER_SETTLEMENT
+  state text NOT NULL,            -- §5.1 state machine
+  authorised_minor bigint NOT NULL DEFAULT 0, captured_minor bigint NOT NULL DEFAULT 0,
+  refunded_minor bigint NOT NULL DEFAULT 0, final_minor bigint,
+  idempotency_key text NOT NULL UNIQUE,  -- e.g. trip:{id}:capture
+  psp text, psp_ref text, auth_expires_at timestamptz,
+  version int NOT NULL DEFAULT 0, created_at timestamptz NOT NULL, updated_at timestamptz NOT NULL
+);
+CREATE UNIQUE INDEX one_charge_per_trip_purpose ON charges (trip_id, purpose) WHERE trip_id IS NOT NULL; -- invariant 4
+
+CREATE TABLE charge_attempts (charge_id uuid NOT NULL, n int NOT NULL, op text NOT NULL,
+  result text NOT NULL, psp_code text, at timestamptz NOT NULL, PRIMARY KEY (charge_id, n));
+
+CREATE TABLE refunds (
+  id uuid PRIMARY KEY, trip_id uuid NOT NULL, charge_id uuid REFERENCES charges,   -- null for cash trips
+  amount_minor bigint NOT NULL, reason_code text NOT NULL,                        -- PAY-BR-15 reason catalogue
+  liable_party text NOT NULL,                                                     -- DRIVER | PLATFORM
+  destination text NOT NULL,                                                      -- ORIGINAL_METHOD | BANK_TRANSFER | NEXT_TRIP_CREDIT
+  review jsonb,                                                                   -- fare-review inputs, recomputed fare, evidence refs
+  requested_by text NOT NULL, approved_by text, state text NOT NULL, psp_ref text, created_at timestamptz NOT NULL
+);
+CREATE UNIQUE INDEX one_open_refund_per_trip ON refunds (trip_id) WHERE state IN ('REQUESTED','IN_REVIEW','APPROVED');
+
+CREATE TABLE chargebacks (id uuid PRIMARY KEY, charge_id uuid NOT NULL, psp_case_id text NOT NULL UNIQUE,
+  amount_minor bigint NOT NULL, reason_code text, state text NOT NULL, evidence_uri text, due_at timestamptz);
+
+CREATE TABLE rider_outstanding (                  -- what a rider owes, per originating trip (PAY-BR-05, 13, 17)
+  trip_id uuid PRIMARY KEY, rider_id uuid NOT NULL,
+  kind text NOT NULL,                               -- CARRIED_FEE (cash cancel/no-show) | FAILED_CHARGE
+  amount_minor bigint NOT NULL,
+  state text NOT NULL,                              -- OPEN | COLLECTING (on trip X) | SETTLED | WAIVED | WRITTEN_OFF
+  collecting_trip_id uuid, opened_at timestamptz NOT NULL, closed_at timestamptz
+);
+CREATE INDEX rider_outstanding_open ON rider_outstanding (rider_id) WHERE state IN ('OPEN','COLLECTING','WRITTEN_OFF');
+
+CREATE TABLE driver_debt_status (
+  driver_id uuid PRIMARY KEY, net_debt_minor bigint NOT NULL,              -- receivable − payable, if positive
+  over_limit_since timestamptz, cash_allowed boolean NOT NULL, online_blocked boolean NOT NULL,
+  ledger_txn_seen uuid NOT NULL, updated_at timestamptz NOT NULL           -- last JournalPosted applied
+);
+
+CREATE TABLE bank_accounts (
+  id uuid PRIMARY KEY, driver_id uuid NOT NULL, bank_code text NOT NULL,
+  account_no_enc bytea NOT NULL, account_no_bidx bytea NOT NULL,           -- P0: KMS field encryption + blind index
+  holder_name_enc bytea NOT NULL, name_match text NOT NULL, cool_off_until timestamptz NOT NULL,
+  state text NOT NULL, created_at timestamptz NOT NULL
+);
+CREATE UNIQUE INDEX one_active_bank_account ON bank_accounts (driver_id) WHERE state = 'ACTIVE';
+
+CREATE TABLE payout_batches (id uuid PRIMARY KEY, business_date date NOT NULL UNIQUE, cutoff_at timestamptz NOT NULL,
+  state text NOT NULL, rail_ref text);
+CREATE TABLE payouts (id uuid PRIMARY KEY, batch_id uuid NOT NULL, driver_id uuid NOT NULL, bank_account_id uuid NOT NULL,
+  amount_minor bigint NOT NULL, state text NOT NULL, rail_item_ref text, failure_code text,
+  UNIQUE (batch_id, driver_id));
+
+CREATE TABLE einvoices (id uuid PRIMARY KEY, subject_type text NOT NULL, subject_id uuid NOT NULL, kind text NOT NULL,
+  tax_id_enc bytea, lhdn_uuid text, state text NOT NULL, submitted_at timestamptz, validated_at timestamptz,
+  UNIQUE (subject_type, subject_id, kind));
+
+CREATE TABLE provider_events (provider text NOT NULL, event_id text NOT NULL, payload bytea NOT NULL,
+  received_at timestamptz NOT NULL, processed_at timestamptz, PRIMARY KEY (provider, event_id));
+
+CREATE TABLE settlement_lines (provider text NOT NULL, business_date date NOT NULL, provider_ref text NOT NULL,
+  kind text NOT NULL, gross_minor bigint NOT NULL, fee_minor bigint NOT NULL, net_minor bigint NOT NULL,
+  matched_charge_id uuid, match_state text NOT NULL, PRIMARY KEY (provider, provider_ref, kind));
+-- plus outbox, processed_events (conventions §4)
+```
+
+### 3.2 Schema `ledger`
+```sql
+CREATE TABLE accounts (
+  id uuid PRIMARY KEY, code text NOT NULL UNIQUE,   -- e.g. driver_payable:{driver_id}, revenue:commission
+  kind text NOT NULL, owner_type text, owner_id uuid, currency char(3) NOT NULL DEFAULT 'MYR',
+  normal_side text NOT NULL, balance_maintained boolean NOT NULL, created_at timestamptz NOT NULL
+);
+
+CREATE TABLE journal_transactions (                 -- partitioned monthly by id (UUIDv7)
+  id uuid PRIMARY KEY, external_ref text NOT NULL, type text NOT NULL, template_version int NOT NULL,
+  occurred_at timestamptz NOT NULL, posted_at timestamptz NOT NULL, metadata jsonb NOT NULL
+);
+CREATE TABLE journal_refs (external_ref text PRIMARY KEY, txn_id uuid NOT NULL);   -- idempotency (not partitioned)
+
+CREATE TABLE ledger_entries (                       -- partitioned monthly by txn_id
+  txn_id uuid NOT NULL, line smallint NOT NULL, account_id uuid NOT NULL,
+  direction char(1) NOT NULL CHECK (direction IN ('D','C')), amount_minor bigint NOT NULL CHECK (amount_minor > 0),
+  line_kind text NOT NULL,                          -- FARE | SURGE | TOLL | WAITING | TOPUP | COMMISSION | BOOKING_FEE | PROMO | ...
+  subject_id uuid,                                  -- trip, payout or charge this line is about
+  PRIMARY KEY (txn_id, line)
+);
+CREATE INDEX ledger_entries_account ON ledger_entries (account_id, txn_id);
+
+CREATE TABLE account_balances (account_id uuid PRIMARY KEY, balance_minor bigint NOT NULL, version bigint NOT NULL);
+
+CREATE TABLE receivable_items (                     -- open items per trip for rider_receivable (mirrors rider_outstanding in money terms)
+  trip_id uuid PRIMARY KEY, rider_id uuid NOT NULL, original_minor bigint NOT NULL, open_minor bigint NOT NULL,
+  opened_at timestamptz NOT NULL, closed_at timestamptz
+);
+CREATE INDEX receivable_open ON receivable_items (opened_at) WHERE open_minor > 0;
+
+CREATE TABLE driver_earnings_daily (                -- read model for PAY-FR-06, rebuilt from entries if needed
+  driver_id uuid NOT NULL, business_date date NOT NULL, line_kind text NOT NULL, amount_minor bigint NOT NULL,
+  trips int NOT NULL, PRIMARY KEY (driver_id, business_date, line_kind)
+);
+-- DB grants: the ledger role has INSERT/SELECT only on journal_transactions, journal_refs, ledger_entries.
+```
+
+**Refinement of ADR-0012:** `rider_receivable` is one account **per rider**, not per trip (a per-trip account would
+create ~1M accounts a day). Each entry carries `subject_id = trip_id`, and `receivable_items` tracks open amounts per
+trip, so "no receivable open > 7 days without dunning" is still a simple query. Hot platform accounts
+(`revenue:*`, `expense:*`, `psp_clearing:*`, `tax_payable:*`) are not balance-maintained (ADR-0012); their balances are
+aggregated from entries.
+
+## 4. Events
+
+| Produces | Topic | Producer |
+|---|---|---|
+| `ChargeAuthorized`, `ChargeCaptured`, `ChargeFailed{stage: AUTH|CAPTURE|FINAL}`, `ChargeVoided`, `Refunded`, `ChargebackOpened/Closed`, `SettlementPaid` | `payment.charge.lifecycle.v1` | payments (outbox) |
+| `PayoutRequested`, `PayoutSettled`, `PayoutFailed` | `payment.payout.lifecycle.v1` | payments (outbox) |
+| `RiderOutstandingChanged{rider_id, carried_items[trip_id, amount], blocked, blocking_minor}`, `DriverDebtStatusChanged{driver_id, cash_allowed, online_blocked, net_debt_minor}` | `payment.account.status.v1` (new, key `user_id`) | payments (outbox) |
+| `Notice` (action required, receipts) | `device.outbound.v1` | payments (outbox) |
+| `JournalPosted{txn_id, type, accounts[], subject_ids[]}` | `ledger.journal.posted.v1` | ledger (outbox) |
+
+| Consumes | Group | Effect |
+|---|---|---|
+| `trip.trip.lifecycle.v1` `TripRequested` | `pay-auth` | Start `AuthoriseWorkflow` for cashless methods |
+| `trip.trip.lifecycle.v1` `PaymentMethodChanged` | `pay-auth` | Signal it: re-authorise or switch to cash |
+| `trip.trip.lifecycle.v1` `FareFinalized` | `pay-capture` | Start `CaptureWorkflow` (or nothing for cash) |
+| `trip.trip.lifecycle.v1` `TripCancelled` | `pay-capture` | Void the hold; charge a cashless cancellation fee, or open a `CARRIED_FEE` item for a cash rider (§5.4); release items this trip was collecting |
+| `trip.trip.lifecycle.v1` `TripRequested` | `pay-outstanding` | Mark the carried items listed in the quote `COLLECTING` on this trip |
+| `ledger.journal.posted.v1` (driver accounts) | `pay-debt` | Recompute `driver_debt_status` (§5.5) |
+| `safety.case.lifecycle.v1` `RiskFlagged{HOLD_PAYOUT}` | `pay-risk` | Set or clear a payout hold for the driver (SAF-BR-03) |
+| `trip.trip.lifecycle.v1` `FareFinalized`, `TripCancelled` | `led-trip` | Completion and fee journals (§5.6) |
+| `payment.charge.lifecycle.v1`, `payment.payout.lifecycle.v1` | `led-pay` | Capture, refund, settlement, chargeback, payout journals |
+
+Consumers of `payment.account.status.v1`: **trip** keeps a local `rider_payment_blocks` copy (from `blocked`) and rejects
+`CreateTrip` with `UNPAID_BALANCE` (PAY-BR-05) without calling payments; **pricing** keeps the carried items per rider
+to add the "previous cancellation fee" line to quotes (pricing TSD §5.1); **driver-supply** uses
+`DriverDebtStatusChanged` for online eligibility (DRV-BR-01) and writes a `cash_ok` bit into `drv:{id}`, which dispatch
+filters on (DSP-BR-08).
+
+## 5. Key algorithms
+
+### 5.1 Trip charge state machine
+```mermaid
+stateDiagram-v2
+  [*] --> AUTHORIZING: TripRequested, cashless
+  AUTHORIZING --> AUTHORIZED
+  AUTHORIZING --> AUTH_FAILED
+  AUTH_FAILED --> AUTHORIZING: rider picks another method
+  AUTH_FAILED --> SWITCHED_TO_CASH: rider picks cash
+  AUTH_FAILED --> VOIDED: trip cancelled at deadline
+  AUTHORIZED --> CAPTURING: FareFinalized
+  AUTHORIZED --> VOIDED: TripCancelled, no fee
+  CAPTURING --> CAPTURED
+  CAPTURING --> RETRYING: PSP failure
+  RETRYING --> CAPTURED
+  RETRYING --> UNPAID: schedule PAY-P-02 exhausted
+  UNPAID --> SETTLED: rider pays via FPX, DuitNow or a new card
+  UNPAID --> WRITTEN_OFF: collections exhausted
+  CAPTURED --> REFUNDED: full or partial refund
+  CAPTURED --> CHARGEBACK
+```
+Every transition is a conditional update on `(id, state, version)`; the workflow is the only writer.
+
+### 5.2 AuthoriseWorkflow (`auth-{trip_id}`)
+1. `PSP.Authorise(token, PAY-P-01 × upfront total, key=trip:{id}:auth)` — runs in parallel with dispatch.
+2. Declined or 3-D Secure challenge required → `ChargeFailed{stage=AUTH}`; trip sets a 2-min action deadline and tells
+   the rider (trip TSD §4). The workflow waits for a `PaymentMethodChanged` signal: new card → step 1 with
+   key `trip:{id}:auth:{n}`; cash → `SWITCHED_TO_CASH`. Trip's sweeper cancels the trip at the deadline (PAY-BR-02).
+3. Methods without `supports_preauth` skip to `AUTHORIZED` with `authorised_minor = 0` (charged at capture).
+
+### 5.3 CaptureWorkflow (`capture-{trip_id}`) — protects invariant 4
+```
+final := FareFinalized.rider_total
+if final <= authorised:   PSP.Capture(final, key=trip:{id}:capture)              // remainder released
+else:                     PSP.Capture(authorised, key=trip:{id}:capture)
+                          if caps.supports_recurring: PSP.ChargeMIT(final-authorised, key=trip:{id}:diff)
+                          else: diff becomes unpaid (receivable item stays open)
+on failure: retry on PAY-P-02 schedule with Temporal timers; if the hold expired, use ChargeMIT(final, key=trip:{id}:capture-mit)
+exhausted: state UNPAID, ChargeFailed{stage=FINAL}, rider_outstanding FAILED_CHARGE item, RiderOutstandingChanged{blocked=true}
+```
+- The Temporal workflow ID (`capture-{trip_id}`, reuse policy *reject duplicate*) and PSP idempotency keys make
+  replayed `FareFinalized` events harmless (PAY acceptance criterion 3).
+- Before any retry after a timeout, the activity first calls `PSP.GetPayment` with the idempotency key to learn
+  whether the earlier attempt succeeded.
+- Driver earnings were already credited at `FareFinalized` (PAY-BR-04); capture failure only changes who owes whom.
+
+### 5.4 Cancellation fees, carried fees and compensation
+- **Cashless rider fee** (TRP-BR-03/06): `CANCEL_FEE` charge — capture from the hold if present, else `ChargeMIT`;
+  failure after `PAY-P-02` → `FAILED_CHARGE` item, blocking (PAY-BR-05).
+- **Cash rider fee → carried to the next trip** (PAY-BR-13). The ledger credits the cancelled driver at once (template
+  below). Payments opens a `CARRIED_FEE` item and emits `RiderOutstandingChanged` with the carried list;
+  `blocked = Σ carried > PAY-P-08 or any FAILED_CHARGE`.
+- **Collection on the next trip:**
+  1. Pricing adds the carried items to the quote as a separate line (pricing TSD §5.1); the signed snapshot lists the
+     exact `trip_id`s being collected.
+  2. `TripRequested` → items `COLLECTING` on the new trip (so they are not shown again in another quote).
+  3. `FareFinalized` → cashless: included in the capture amount; cash: collected by the new driver for the platform.
+     Items → `SETTLED`. `TripCancelled` or `NO_DRIVER_FOUND` → items back to `OPEN`.
+  4. If an item was closed in the meantime (e.g. waived by an agent), the collected amount is refunded automatically
+     as a platform-liable refund — a rider never pays an item twice.
+  5. A driver reporting "rider didn't pay" (DRV-FR-08) opens an ops case; if confirmed, the driver's collection
+     posting is reversed and the items return to `OPEN`.
+- Platform-paid compensation (PAY-BR-02 cancellation, fee payer `PLATFORM`): no charge; ledger template only.
+
+### 5.5 Driver debt status (PAY-BR-09)
+On `JournalPosted` touching `driver_payable:{d}` or `driver_commission_receivable:{d}`:
+`GetDriverPosition(d)` → `net_debt = max(0, receivable − payable)`;
+`cash_allowed = net_debt ≤ PAY-P-05`; `over_limit_since` set when first above; `online_blocked = now − over_limit_since ≥ PAY-P-06`.
+A 15-min timer job re-evaluates drivers with `over_limit_since` set (time alone can flip `online_blocked`).
+Emit `DriverDebtStatusChanged` only when a flag changes. Ignore events whose `txn_id` sorts before `ledger_txn_seen`
+(UUIDv7 order) — position is re-read, so ordering only avoids needless work.
+
+### 5.6 Posting templates (ledger)
+Templates are Go code in `internal/domain/postings`, versioned, Finance-reviewed (ADR-0012 change control). Each maps
+pricing's `FareBreakdown` lines 1:1; the ledger never recalculates a price. With `F` = surged fare, `B` = booking
+fee, `T` = tolls, `W` = waiting, `U` = top-up, `C` = commission, `P` = promo, `R` = rider total **excluding carried
+fees** (those are already receivable from the earlier trip), `K` = carried fees, `Δ` = rounding:
+
+| Event | Debit | Credit | `external_ref` |
+|---|---|---|---|
+| `FareFinalized`, cashless | `rider_receivable:{r}` R; `expense:promo` P; `expense:driver_topup` U | `driver_payable:{d}` F+T+W+U−C; `revenue:commission` C; `revenue:booking_fee` B; `revenue:rounding` Δ (either side) | `trip:{id}:completion` |
+| `FareFinalized`, cash | `driver_commission_receivable:{d}` C+B; `expense:promo` P; `expense:driver_topup` U | `revenue:commission` C; `revenue:booking_fee` B; `driver_payable:{d}` P+U | `trip:{id}:completion` |
+| `TripCancelled`, cashless rider fee X | `rider_receivable:{r}` X | `driver_payable:{d}` X−c; `revenue:cancellation` c | `trip:{id}:cancel-fee` |
+| `TripCancelled`, platform-paid | `expense:driver_compensation` X | `driver_payable:{d}` X | `trip:{id}:compensation` |
+| `ChargeCaptured` | `psp_clearing:{psp}` | `rider_receivable:{r}` | `charge:{id}:capture` |
+| `SettlementPaid` (rider unpaid balance) | `psp_clearing:{psp}` | `rider_receivable:{r}` (oldest open items first) | `charge:{id}:settlement` |
+| `SettlementPaid` (driver debt via FPX) | `psp_clearing:{psp}` | `driver_commission_receivable:{d}` | `charge:{id}:settlement` |
+| `TripCancelled`, cash rider fee X (carried) | `rider_receivable:{r}` X | `driver_payable:{d}` X−c; `revenue:cancellation` c | `trip:{id}:cancel-fee` |
+| Carried fee K collected on a cashless trip | — (inside the capture: `ChargeCaptured` credit is allocated to this trip's item and the carried items) | — | `charge:{id}:capture` |
+| Carried fee K collected on a cash trip | `driver_commission_receivable:{d2}` K | `rider_receivable:{r}` K (carried items) | `trip:{id}:carried` |
+| `Refunded`, liable `PLATFORM` (goodwill, platform error) | `expense:refunds` | `psp_clearing:{psp}`, or `refund_payable:{r}` for cash trips | `refund:{id}` |
+| `Refunded`, liable `DRIVER` | `driver_payable:{d}` refund − c; `revenue:commission` c (commission on the refunded part) | `psp_clearing:{psp}`, or `refund_payable:{r}` for cash trips | `refund:{id}` |
+| Cash-trip refund paid by bank transfer | `refund_payable:{r}` | `payout_clearing`, then `bank` on settlement | `refund:{id}:transfer` |
+| Cash-trip refund as next-trip credit | `refund_payable:{r}` | `rider_receivable:{r}` (applied in the next trip's completion) | `refund:{id}:credit` |
+| Write-off after `PAY-P-10` (PAY-BR-17) | `expense:failed_capture` | `rider_receivable:{r}` | `trip:{id}:writeoff` |
+| Payment received after write-off | `psp_clearing:{psp}` | `revenue:bad_debt_recovery` | `charge:{id}:recovery` |
+| Driver debt write-off (deactivated driver) | `expense:driver_bad_debt` | `driver_commission_receivable:{d}` | `driver:{d}:writeoff:{date}` |
+| PSP settlement | `bank:{acct}` net; `expense:psp_fees` fee | `psp_clearing:{psp}` gross | `settle:{psp}:{date}:{ref}` |
+| Chargeback debited / won | `expense:chargebacks` / `psp_clearing` | `psp_clearing` / `expense:chargebacks` | `cb:{case}:debit` / `:won` |
+| Payout netting | `driver_payable:{d}` n | `driver_commission_receivable:{d}` n | `payout:{batch}:{d}:net` |
+| Payout reserve / settled / failed | `driver_payable` / `payout_clearing` / `payout_clearing` | `payout_clearing` / `bank` / `driver_payable` | `payout:{batch}:{d}:{step}` |
+
+Zone surcharges (e.g. airport) credit the payee account named in the zone config (`surcharge_payable:{zone}` or
+`revenue:surcharge`). Cash rounding stays with the driver (they collect the rounded total). SST lines are added when
+REG-09 is settled.
+
+**Posting function** (one DB transaction; protects invariant 3):
+```sql
+INSERT INTO journal_refs (external_ref, txn_id) VALUES ($ref, $txn)
+  ON CONFLICT (external_ref) DO NOTHING RETURNING txn_id;   -- no row → already posted: return existing, no-op
+INSERT INTO journal_transactions ...;  INSERT INTO ledger_entries ... (all lines);
+-- assert Σ debits = Σ credits in Go before the insert, and a DEFERRABLE constraint trigger re-checks per txn_id
+SELECT ... FROM account_balances WHERE account_id = ANY($maintained) ORDER BY account_id FOR UPDATE;  -- no deadlocks
+UPDATE account_balances SET balance_minor = balance_minor + delta, version = version + 1 ...;
+UPDATE receivable_items ... ;  UPSERT driver_earnings_daily ... ;
+INSERT INTO outbox ... JournalPosted;
+COMMIT;
+```
+Accounts are created lazily (`INSERT ... ON CONFLICT (code) DO NOTHING`) from the template's account code pattern.
+
+**Events from different topics arrive in any order.** `ChargeCaptured` (via `led-pay`) can be consumed before the
+`FareFinalized` completion journal (via `led-trip`), because they come from different topics and consumer groups.
+Postings therefore never assume a predecessor: `receivable_items` is upserted (a capture first creates the item with
+a credit `open_minor`, and the completion journal then brings it to zero). The monitor alerts only on items that stay
+negative for more than 1 h. Nothing is dropped or sent to the DLQ because of ordering.
+
+`FareFinalized` carries everything the templates need: `FareBreakdown`, payment kind (cash or cashless), rider ID,
+driver ID and PSP. The ledger never calls another service while posting.
+
+### 5.7 Daily payout (`payout-batch-{business_date}`, Temporal schedule 02:00 MYT)
+1. Cut-off = 00:00 MYT. Wait until `ledger.GetWatermark() ≥ cutoff + 5 min` (covers outbox and consumer lag, HLA F12).
+   Watermark = min over the ledger's consumed partitions of the last posted event time, counting a partition with zero
+   lag as "now".
+2. For each driver, take balances **as of the cut-off** (current balance minus entries posted for events after the
+   cut-off), so the payout does not depend on when the job runs and can be recomputed later. If payable > 0, post
+   netting (`n = min(payable, receivable)`); amount = payable − n.
+3. Skip if amount < `PAY-P-03`, no `ACTIVE` bank account, within `cool_off_until` (PAY-BR-08), or a payout hold is
+   active (Finance, or trust-safety `RiskFlagged{HOLD_PAYOUT}`, SAF-BR-03); carried to tomorrow.
+4. Reserve (`INSUFFICIENT_BALANCE` → skip), insert `payouts` row, `PayoutRequested`.
+5. `PayoutRail.SubmitBatch` with idempotency key = batch ID; poll and webhook → per-item `PayoutSettled` /
+   `PayoutFailed` → settle or reverse the reservation. Failed bank details → driver notified, account set `INVALID`.
+
+### 5.8 Reconciliation (`recon-{provider}-{date}`, daily)
+Import the settlement file → `settlement_lines` → match by `provider_ref` to captures, refunds, chargebacks and
+payouts → post settlement journals for matches → unmatched after T+3 business days become ops tickets with the
+suggested correcting journal. Invariant monitors (nightly on the reader): trial balance = 0 per day partition;
+`account_balances` equals the sum of entries for a 1% sample (100% weekly); open receivables > 7 days without dunning.
+
+### 5.9 Refunds (`refund-{refund_id}`, PAY-BR-06, 14–16)
+```mermaid
+flowchart LR
+  RQ["RequestRefund<br/>rider or agent"] --> FR{"fare complaint?"}
+  FR -->|yes| RV["fare review: pricing.FinalizeFare<br/>replayed with the disputed item corrected"]
+  FR -->|no| AG["agent queue"]
+  RV --> AUTO{"difference ≤ PAY-P-11<br/>and evidence clear?"}
+  AUTO -->|yes| AP["approved automatically<br/>liable party from reason code"]
+  AUTO -->|no| AG
+  AG --> DEC["ReviewRefund<br/>within OPS limits"]
+  DEC --> AP
+  AP --> PAYO["pay out: original method,<br/>bank transfer or next-trip credit"]
+  PAYO --> LED["Refunded event<br/>ledger posting"]
+  AP --> DRV["liable DRIVER: notify driver<br/>with evidence and appeal"]
+```
+- **Fare review** replays `pricing.FinalizeFare` with the stored snapshot and actuals, changing only the disputed input:
+  planned-route distance instead of an unexplained detour, unplanned tolls removed, waiting time recomputed from the
+  driver's GPS at pickup. The refund is the difference. Evidence (trace, matched route, timestamps) is stored in `review`.
+- **Reason catalogue** (versioned, Finance and Ops owned) maps each reason to a liable party: `ROUTE_DETOUR`,
+  `UNPLANNED_TOLL`, `FALSE_WAITING`, `FALSE_NO_SHOW`, `TRIP_NOT_ENDED`, `WRONG_CASH_COLLECTED` → DRIVER;
+  `PRICING_ERROR`, `MAP_ERROR`, `APP_ERROR`, `DUPLICATE_CHARGE`, `GOODWILL` → PLATFORM.
+- **Limits:** refund ≤ what the rider paid for the trip, minus earlier refunds; platform promo is not refunded as money;
+  one open refund per trip; requests after `PAY-P-09` are rejected unless an agent overrides with a reason.
+- **Payout:** cashless → `PSP.Refund` to the original method (idempotency key `refund:{id}`); cash → DuitNow transfer via
+  the payout rail if the rider gives bank details, otherwise a credit applied to their next trip (REG-04 check).
+- **Driver recovery:** a DRIVER-liable refund debits `driver_payable`; if the driver was already paid, the balance goes
+  negative and is netted from later earnings at payout (§5.7) and counts toward their debt position (§5.5). The driver
+  is notified with the reason and evidence and can appeal; an upheld appeal posts the reverse as a PLATFORM refund.
+- Abuse controls: refund rate per rider and per payment fingerprint feeds trust-safety (`Refunded` events); before
+  auto-approval the workflow calls `trust-safety.CheckRisk(REFUND)`, and anything but `ALLOW` sends the request to an
+  agent; repeated goodwill requests go to an agent instead of auto-approval.
+
+### 5.10 Write-off (PAY-BR-17)
+A nightly job writes off `FAILED_CHARGE` items older than `PAY-P-10`: item `WRITTEN_OFF`, posting above. The rider
+**stays blocked**; if they pay later (any settlement method), the payment is posted as a recovery and the block lifts.
+Carried fees are never written off while the rider keeps booking (they are collected on the next trip); a rider who
+never books again has their carried items written off at `PAY-P-10` too, and they are collected if the rider returns.
+Driver commission debt is written off only after deactivation and `PAY-P-10`; a returning driver must settle first.
+Grab does not publish its internal write-off rules; this follows its published practice of restricting accounts
+with unpaid fees, plus standard accounting (bad-debt expense, recovery income).
+
+### 5.11 E-invoices (REG-08, provisional)
+`einvoice-{doc}` workflow: build the document from trip, fare lines and tax details → submit to LHDN MyInvois →
+wait for validation (signal or poll) → store the LHDN UUID and send the rider a copy. Riders without a request are
+covered by the consolidated monthly document if REG-08 confirms that model. Driver documents follow the payout cycle.
+
+## 6. Failure modes
+
+| Failure | Behaviour |
+|---|---|
+| PSP outage | Activities retry with backoff; trips complete; captures finish after recovery (F10) |
+| Webhook lost | Workflows poll `GetPayment` on timers; webhooks only speed things up |
+| Capture timed out, unknown result | `GetPayment` by idempotency key before retrying — never a blind second capture |
+| Ledger consumer down | Events wait in Kafka; payout waits for the watermark (F12) |
+| Temporal unavailable | Workflows pause and resume (F13); consumers keep offsets uncommitted until the start succeeds |
+| Unbalanced template (bug) | Posting rejected; event goes to DLQ; alert pages Payments on-call — no partial posting is possible |
+| Bank rail rejects the batch | Batch retried with the same key; reservations stay until a final item status |
+| trust-safety `CheckRisk` unavailable | Card adds always require 3-D Secure; refunds go to the agent queue instead of auto-approval |
+
+## 7. SLOs, capacity and scaling
+- Capture success within 5 min of `FareFinalized`: 99.9% (NFR §1 payments 99.9%).
+- Ledger posting lag p99 < 30 s from event time; ~6M entries/day, ~70/s peak — 2 pods each for ledger consumers and
+  API; payments 3 pods + Temporal workers (2 per task queue).
+- `journal_refs` grows ~1.5M rows/day; refs older than 13 months move to an archive table (replays that old exceed
+  Kafka retention anyway).
+
+## 8. Configuration
+`PAY-P-01..07` in payments (`internal/params`). Posting templates are code, not parameters. Refund role limits come from OPS.
+
+## 9. Observability
+`rh_payments_capture_latency_seconds`, `rh_payments_charge_state_total{state}`, `rh_payments_psp_errors_total{psp,op,code}`,
+`rh_payments_unpaid_open_minor`, `rh_payments_payout_amount_minor`, `rh_ledger_posting_lag_seconds`,
+`rh_ledger_trial_balance_minor` (must be 0), `rh_ledger_recon_breaks_open`, `rh_ledger_dlq_messages`.
+Alerts: trial balance ≠ 0 (page), any ledger DLQ message (page), capture success < 99% over 1 h, recon breaks
+older than 3 days, payout batch not settled by 12:00 MYT.
+
+## 10. Security and privacy
+- PCI scope minimised: card entry is PSP-hosted (SDK or hosted fields); we store tokens only (target SAQ A).
+- Bank accounts, tax IDs and PSP tokens are field-encrypted with KMS keys only the payments role can use; P0 access is
+  audited and served to ops only masked.
+- Separate DB roles for `payments` and `ledger`; ledger entry tables are insert-only; schema changes need Finance
+  approval in review.
+- Bank-account change requires a step-up token from identity (`acr=step_up`, identity TSD §5.5).
+
+## 11. Testing
+- `SYNTHETIC` payment method (production probes, [observability](../05-cross-cutting/observability.md) §8): never
+  calls a PSP, posts only to `test:*` ledger accounts, excluded from payouts, reconciliation and finance reports.
+- Property test (ADR-0012): random sequences of trips, cancellations, refunds, promos, chargebacks and payouts → trial
+  balance 0, a payout never exceeds the driver's payable net of debt, earnings statement equals sum of entries, and a
+  carried fee is collected at most once.
+- Scenario tests for each FSD acceptance criterion in PAY §5 (carried fee, fare review with driver recovery, goodwill).
+- Temporal replay tests for every workflow version; worker-kill chaos during capture (ADR-0008 spike criteria).
+- PSP sandbox suite per adapter, including timeouts that succeeded on the provider side.
+- Reconciliation drill with seeded breaks; payout drill with a rejected item and a bank-detail failure.
+
+## 12. Implementation status
+Built as two services, local only (`ENV=local`), on Temporal SDK v1.51.0 (ADR-0008) against the local dev server
+(`TEMPORAL_HOSTPORT`, namespace `rh`, task queue `payments`):
+
+- **`services/ledger`** (gRPC `:9900`, admin `:9901`; `make run-ledger`): the §5.6 templates in `internal/postings`
+  (completion cashless and cash, cancellation fee with commission, PLATFORM compensation, capture by allocation),
+  each journal checked to balance before it is written and again by a deferrable constraint trigger. Posting is
+  idempotent on `journal_refs` (`trip:{id}:completion`, `trip:{id}:cancel-fee`, `trip:{id}:compensation`,
+  `charge:{id}:capture`), and in the same transaction updates `account_balances`, `receivable_items` and
+  `driver_earnings_daily` (by MYT business date) and writes `JournalPosted` to the outbox. Consumers `led-trip`
+  (`FareFinalized`, `TripCancelled`) and `led-pay` (`ChargeCaptured`); a capture that arrives before its completion
+  leaves the receivable negative until the completion posts. RPCs `GetBalances`, `GetDriverPosition`,
+  `GetEarnings` (at most 93 days; `CASH_COLLECTED` is shown but not in the net) and `GetJournal`. The trial balance is
+  a gauge, `rh_ledger_trial_balance_minor`, read every minute; posting lag is `rh_ledger_posting_lag_seconds`.
+- **`services/payments`** (gRPC `:9910`, admin `:9911`; `make run-payments`): hosted card setup
+  (`CreateSetupSession`, `ConfirmMethod`, `ListMethods`, `RemoveMethod`; the first card is the default), the §5.1
+  charge machine with every change a conditional update on `(id, version)`, and two workflows:
+  `AuthoriseTrip` (`auth-{trip}`) holds 1.2 × the upfront fare; `CollectTrip` (`capture-{trip}` / `cancel-{trip}`)
+  captures the final fare from the hold (a fare above the hold is a `TRIP_DIFF` merchant-initiated charge), or
+  charges a cancellation fee from the hold and voids the rest, retrying on PAY-P-02 (`PAYMENTS_CAPTURE_SCHEDULE`,
+  default `0s,1h,24h,72h`) and then marking the charge `UNPAID` with a `FAILED_CHARGE` item that blocks the rider
+  (PAY-BR-05) until `PayOutstanding` settles it. Workflow IDs are `REJECT_DUPLICATE`, so a redelivered event starts
+  nothing; activities carry the event's `traceparent`. `pay-debt` recomputes `driver_debt_status` from the ledger's
+  `GetDriverPosition` on each `JournalPosted` (RM100 limit, online block after 72 h, a sweep for the time rule) and
+  publishes `DriverDebtStatusChanged`; driver-supply applies it to `cash_ok`, trip applies `RiderOutstandingChanged`
+  to its booking block.
+- **Stand-in PSP** (`internal/psp/devpsp`, page on `PAYMENTS_DEVPSP_ADDR`, `:9912`): behind the `psp.PSP` port, test
+  cards only. `4111 1111 1111 1111` and `5555 5555 5555 4444` succeed, `4000 0000 0000 0002` declines everything,
+  `4000 0000 0000 9995` authorises and then declines every capture (`INSUFFICIENT_FUNDS`). Tokens are opaque
+  strings; the card number is never stored or logged.
+- **Tests:** posting property test (random breakdowns balance; an unmirrored line is `UNBALANCED_TRANSACTION`),
+  ledger store tests (10 concurrent posts of one journal post once; capture before completion; cash debt; the
+  journal is insert-only), workflow tests in the Temporal test suite (PAY-P-02 timing, waiting for the
+  authorisation does not use an attempt), payments scenarios against Postgres, and the e2e ride (card held,
+  captured, driver earnings; a failed capture blocks the rider until paid).
+
+Deviations from the sections above:
+- **One consumer group, `pay-trip`,** handles `TripRequested`, `FareFinalized` and `TripCancelled` in partition order,
+  instead of `pay-auth` and `pay-capture`, so a cancellation cannot overtake its own authorisation. A collection
+  that finds the authorisation still running waits for it.
+- **No method switch after a failed authorisation.** `AUTH_FAILED` is final for the charge and `ChargeFailed{AUTH}`
+  is published, but trip does not consume it yet, so there is no 2-minute switch window or `PaymentMethodChanged`.
+- **Not partitioned;** insert-only is a trigger, not grants. `journal_transactions` and `ledger_entries` are plain
+  tables; the `ledger_insert_only` trigger refuses `UPDATE` and `DELETE` instead of the role's grants.
+- **PSP tokens are not KMS-encrypted** (they are stand-in tokens; the column is `bytea` for when they are).
+- **The earnings read model is built from the posted journal**, not rebuilt from entries; `TemplateVersion` is 1
+  for every template.
+- **`JournalPosted` is keyed by the first driver** on the journal, else its subject, so one driver's positions are
+  in order for `pay-debt`.
+- **Not built:** refunds and goodwill, payouts and bank accounts, reconciliation, chargebacks, e-invoices,
+  write-offs, `CARRIED_FEE` collection on the next trip (a cash rider's cancellation fee is posted, not carried),
+  `pay-outstanding`, `pay-risk`, the `SYNTHETIC` method, `Notice`s to the apps, the nightly invariant monitors and
+  a real PSP adapter.
+
+## 13. Open questions
+1. PSP and payout rail selection (marketplace split vs merchant of record, REG-05) — changes templates for
+   `psp_clearing` and possibly removes the payout step for card trips.
+2. ~~Write-off policy~~ — decided: PAY-BR-17 (§5.10).
+3. ~~Refund claw-back after payout~~ — decided: PAY-BR-15 (driver-caused refunds are recovered from later earnings,
+   with appeal). REG-06 (gig worker rules) may still constrain deductions.
+4. ~~Cash-rider late-cancellation fee~~ — decided: PAY-BR-13 (carried to the next trip).
+5. Whether cash-trip refund credits (next-trip credit) are acceptable under REG-04, or bank transfer only.

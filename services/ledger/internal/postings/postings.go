@@ -1,0 +1,350 @@
+// Package postings holds the ledger's posting templates (payments-ledger TSD §5.6): pure
+// functions from an event to a balanced journal. They map pricing's FareBreakdown lines
+// 1:1 and never recalculate a price. Templates are code under change control (ADR-0012):
+// a change to what any template posts bumps TemplateVersion.
+package postings
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+
+	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
+	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
+	"github.com/h2a26/go/internal/apperr"
+)
+
+// TemplateVersion is stamped on every journal posted by these templates.
+const TemplateVersion = 1
+
+// Reasons (ErrorInfo.reason).
+const (
+	ReasonUnbalanced     = "UNBALANCED_TRANSACTION"
+	ReasonUnknownAccount = "UNKNOWN_ACCOUNT"
+)
+
+// Journal types.
+const (
+	TypeCompletion   = "TRIP_COMPLETION"
+	TypeCancelFee    = "TRIP_CANCEL_FEE"
+	TypeCompensation = "TRIP_COMPENSATION"
+	TypeCapture      = "CHARGE_CAPTURED"
+)
+
+// Line kinds. KindCashCollected is a memo on the earnings read model only: what the driver
+// took in cash, which is not the platform's money and so never a ledger entry.
+const (
+	KindRiderTotal    = "RIDER_TOTAL"
+	KindFare          = "FARE"
+	KindSurge         = "SURGE"
+	KindToll          = "TOLL"
+	KindWaiting       = "WAITING"
+	KindTopup         = "TOPUP"
+	KindCommission    = "COMMISSION"
+	KindBookingFee    = "BOOKING_FEE"
+	KindSurcharge     = "SURCHARGE"
+	KindPromo         = "PROMO"
+	KindRounding      = "ROUNDING"
+	KindCancelFee     = "CANCELLATION_FEE"
+	KindCompensation  = "COMPENSATION"
+	KindCapture       = "CAPTURE"
+	KindCashCollected = "CASH_COLLECTED"
+)
+
+// Memo reports whether an earnings kind is information only, outside the driver's net.
+func Memo(kind string) bool { return kind == KindCashCollected }
+
+// Side is a debit or a credit.
+type Side string
+
+// Sides.
+const (
+	Debit  Side = "D"
+	Credit Side = "C"
+)
+
+// Line is one ledger entry.
+type Line struct {
+	Account string
+	Side    Side
+	Amount  int64
+	Kind    string
+	// Subject is the trip or charge the line is about.
+	Subject string
+}
+
+// Earning is one change to the driver earnings read model (PAY-FR-06).
+type Earning struct {
+	DriverID string
+	Date     string // business date, MYT, YYYY-MM-DD
+	Kind     string
+	Amount   int64 // signed: commission is negative
+	Trips    int
+}
+
+// Journal is one balanced transaction and its read-model effects.
+type Journal struct {
+	Ref        string
+	Type       string
+	Version    int
+	OccurredAt time.Time
+	Lines      []Line
+	Earnings   []Earning
+}
+
+// Account codes.
+func RiderReceivable(riderID string) string { return "rider_receivable:" + riderID }
+func DriverPayable(driverID string) string  { return "driver_payable:" + driverID }
+func DriverCommissionReceivable(driverID string) string {
+	return "driver_commission_receivable:" + driverID
+}
+func PSPClearing(psp string) string { return "psp_clearing:" + psp }
+
+// Platform accounts.
+const (
+	RevenueCommission   = "revenue:commission"
+	RevenueBookingFee   = "revenue:booking_fee"
+	RevenueSurcharge    = "revenue:surcharge"
+	RevenueRounding     = "revenue:rounding"
+	RevenueCancellation = "revenue:cancellation"
+	ExpensePromo        = "expense:promo"
+	ExpenseTopup        = "expense:driver_topup"
+	ExpenseCompensation = "expense:driver_compensation"
+)
+
+// Account describes an account code: how it is kept and who owns it.
+type Account struct {
+	Code       string
+	Kind       string // ASSET, LIABILITY, REVENUE, EXPENSE
+	OwnerType  string // RIDER, DRIVER or ""
+	OwnerID    string
+	NormalSide Side
+	// Maintained accounts keep a running balance (per-user accounts); hot platform
+	// accounts are aggregated from entries instead (ADR-0012).
+	Maintained bool
+}
+
+// Describe parses an account code; an unknown pattern is UNKNOWN_ACCOUNT.
+func Describe(code string) (Account, error) {
+	prefix, rest, _ := strings.Cut(code, ":")
+	owned := func(kind, owner string, side Side) (Account, error) {
+		if _, err := uuid.Parse(rest); err != nil {
+			return Account{}, apperr.New(apperr.Invalid, ReasonUnknownAccount, fmt.Sprintf("account %q: owner is not a UUID", code))
+		}
+		return Account{Code: code, Kind: kind, OwnerType: owner, OwnerID: rest, NormalSide: side, Maintained: true}, nil
+	}
+	switch prefix {
+	case "rider_receivable":
+		return owned("ASSET", "RIDER", Debit)
+	case "driver_payable":
+		return owned("LIABILITY", "DRIVER", Credit)
+	case "driver_commission_receivable":
+		return owned("ASSET", "DRIVER", Debit)
+	case "psp_clearing":
+		if rest != "" {
+			return Account{Code: code, Kind: "ASSET", NormalSide: Debit}, nil
+		}
+	case "revenue":
+		if rest != "" {
+			return Account{Code: code, Kind: "REVENUE", NormalSide: Credit}, nil
+		}
+	case "expense":
+		if rest != "" {
+			return Account{Code: code, Kind: "EXPENSE", NormalSide: Debit}, nil
+		}
+	}
+	return Account{}, apperr.New(apperr.Invalid, ReasonUnknownAccount, fmt.Sprintf("unknown account %q", code))
+}
+
+// myt is Malaysia time for business dates (no daylight saving).
+var myt = time.FixedZone("MYT", 8*60*60)
+
+// BusinessDate is the MYT date of t.
+func BusinessDate(t time.Time) string { return t.In(myt).Format(time.DateOnly) }
+
+// builder collects lines, skipping zero amounts and turning negative ones to the other side.
+type builder struct {
+	lines []Line
+	earn  []Earning
+	drv   string
+	date  string
+}
+
+func (b *builder) add(account string, side Side, amount int64, kind, subject string) {
+	switch {
+	case amount == 0:
+		return
+	case amount < 0:
+		amount = -amount
+		side = map[Side]Side{Debit: Credit, Credit: Debit}[side]
+	}
+	b.lines = append(b.lines, Line{Account: account, Side: side, Amount: amount, Kind: kind, Subject: subject})
+}
+
+func (b *builder) earning(kind string, amount int64, trips int) {
+	if amount == 0 && trips == 0 {
+		return
+	}
+	b.earn = append(b.earn, Earning{DriverID: b.drv, Date: b.date, Kind: kind, Amount: amount, Trips: trips})
+}
+
+func (b *builder) journal(ref, typ string, at time.Time) (Journal, error) {
+	j := Journal{Ref: ref, Type: typ, Version: TemplateVersion, OccurredAt: at, Lines: b.lines, Earnings: b.earn}
+	return j, j.Check()
+}
+
+// Check enforces what every journal must satisfy: at least two lines, positive amounts,
+// known accounts, and debits equal to credits (invariant 3).
+func (j Journal) Check() error {
+	if len(j.Lines) < 2 {
+		return apperr.New(apperr.Invalid, ReasonUnbalanced, fmt.Sprintf("%s: fewer than two lines", j.Ref))
+	}
+	var d, c int64
+	for _, l := range j.Lines {
+		if l.Amount <= 0 {
+			return apperr.New(apperr.Invalid, ReasonUnbalanced, fmt.Sprintf("%s: non-positive line %+v", j.Ref, l))
+		}
+		if _, err := Describe(l.Account); err != nil {
+			return err
+		}
+		if l.Side == Debit {
+			d += l.Amount
+		} else {
+			c += l.Amount
+		}
+	}
+	if d != c {
+		return apperr.New(apperr.Invalid, ReasonUnbalanced, fmt.Sprintf("%s: debits %d, credits %d", j.Ref, d, c))
+	}
+	return nil
+}
+
+func need(what string, ids ...string) error {
+	for _, id := range ids {
+		if _, err := uuid.Parse(id); err != nil {
+			return apperr.New(apperr.Invalid, "", fmt.Sprintf("%s: missing or malformed id %q", what, id))
+		}
+	}
+	return nil
+}
+
+// Completion posts a FareFinalized (ref trip:{id}:completion). Cashless: the rider owes
+// the total and the driver is owed their lines. Cash: the driver collected the total and
+// owes the platform's share; promo and top-up are paid to them. Carried fees are already
+// receivable from their own trip and are left out of the rider total here.
+func Completion(e *tripv1.FareFinalized) (Journal, error) {
+	if err := need("FareFinalized", e.GetTripId(), e.GetRiderId(), e.GetDriverId()); err != nil {
+		return Journal{}, err
+	}
+	bd := e.GetBreakdown()
+	if bd == nil {
+		return Journal{}, apperr.New(apperr.Invalid, "", "FareFinalized without a breakdown")
+	}
+	r, d := bd.GetRider(), bd.GetDriver()
+	trip, rider, driver := e.GetTripId(), e.GetRiderId(), e.GetDriverId()
+	at := time.UnixMilli(e.GetAtMs()).UTC()
+	surge := min(r.GetSurgeMinor(), d.GetFareMinor())
+	fare, toll, wait, topup, comm := d.GetFareMinor()-surge, d.GetTollsMinor(), d.GetWaitingMinor(), max(d.GetTopupMinor(), bd.GetTopupMinor()), d.GetCommissionMinor()
+	book, sur, promo, round := r.GetBookingFeeMinor(), r.GetSurchargesMinor(), r.GetPromoMinor(), r.GetRoundingMinor()
+	total := bd.GetRiderTotalMinor() - r.GetCarriedMinor()
+
+	b := &builder{drv: driver, date: BusinessDate(at)}
+	b.earning(KindFare, fare, 1)
+	b.earning(KindSurge, surge, 0)
+	b.earning(KindToll, toll, 0)
+	b.earning(KindWaiting, wait, 0)
+	b.earning(KindTopup, topup, 0)
+	b.earning(KindCommission, -comm, 0)
+	if strings.EqualFold(e.GetPaymentMethod(), "CASH") {
+		b.add(DriverCommissionReceivable(driver), Debit, comm, KindCommission, trip)
+		b.add(DriverCommissionReceivable(driver), Debit, book, KindBookingFee, trip)
+		b.add(DriverCommissionReceivable(driver), Debit, sur, KindSurcharge, trip)
+		b.add(ExpensePromo, Debit, promo, KindPromo, trip)
+		b.add(ExpenseTopup, Debit, topup, KindTopup, trip)
+		b.add(RevenueCommission, Credit, comm, KindCommission, trip)
+		b.add(RevenueBookingFee, Credit, book, KindBookingFee, trip)
+		b.add(RevenueSurcharge, Credit, sur, KindSurcharge, trip)
+		b.add(DriverPayable(driver), Credit, promo, KindPromo, trip)
+		b.add(DriverPayable(driver), Credit, topup, KindTopup, trip)
+		// Cash rounding stays with the driver, who collects the rounded total.
+		b.earning(KindRounding, round, 0)
+		b.earning(KindCashCollected, total, 0)
+	} else {
+		b.add(RiderReceivable(rider), Debit, total, KindRiderTotal, trip)
+		b.add(ExpensePromo, Debit, promo, KindPromo, trip)
+		b.add(ExpenseTopup, Debit, topup, KindTopup, trip)
+		b.add(DriverPayable(driver), Credit, fare, KindFare, trip)
+		b.add(DriverPayable(driver), Credit, surge, KindSurge, trip)
+		b.add(DriverPayable(driver), Credit, toll, KindToll, trip)
+		b.add(DriverPayable(driver), Credit, wait, KindWaiting, trip)
+		b.add(DriverPayable(driver), Credit, topup, KindTopup, trip)
+		b.add(DriverPayable(driver), Debit, comm, KindCommission, trip)
+		b.add(RevenueCommission, Credit, comm, KindCommission, trip)
+		b.add(RevenueBookingFee, Credit, book, KindBookingFee, trip)
+		b.add(RevenueSurcharge, Credit, sur, KindSurcharge, trip)
+		b.add(RevenueRounding, Credit, round, KindRounding, trip)
+	}
+	return b.journal("trip:"+trip+":completion", TypeCompletion, at)
+}
+
+// Cancellation posts a TripCancelled with a fee: a rider-paid fee goes to the driver less
+// commission (ref trip:{id}:cancel-fee); a platform-paid one is compensation (ref
+// trip:{id}:compensation). ok is false when there is nothing to post.
+func Cancellation(e *tripv1.TripCancelled) (j Journal, ok bool, err error) {
+	fee := e.GetFeeSen()
+	if fee <= 0 {
+		return Journal{}, false, nil
+	}
+	if err := need("TripCancelled", e.GetTripId(), e.GetRiderId(), e.GetDriverId()); err != nil {
+		return Journal{}, false, err
+	}
+	trip, driver := e.GetTripId(), e.GetDriverId()
+	at := time.UnixMilli(e.GetAtMs()).UTC()
+	b := &builder{drv: driver, date: BusinessDate(at)}
+	if e.GetFeePayer() == "PLATFORM" {
+		b.add(ExpenseCompensation, Debit, fee, KindCompensation, trip)
+		b.add(DriverPayable(driver), Credit, fee, KindCompensation, trip)
+		b.earning(KindCompensation, fee, 0)
+		j, err = b.journal("trip:"+trip+":compensation", TypeCompensation, at)
+		return j, err == nil, err
+	}
+	comm := e.GetFeeCommissionMinor()
+	if comm < 0 || comm > fee {
+		return Journal{}, false, apperr.New(apperr.Invalid, "", fmt.Sprintf("cancellation commission %d of fee %d", comm, fee))
+	}
+	b.add(RiderReceivable(e.GetRiderId()), Debit, fee, KindCancelFee, trip)
+	b.add(DriverPayable(driver), Credit, fee, KindCancelFee, trip)
+	b.add(DriverPayable(driver), Debit, comm, KindCommission, trip)
+	b.add(RevenueCancellation, Credit, comm, KindCommission, trip)
+	b.earning(KindCancelFee, fee, 0)
+	b.earning(KindCommission, -comm, 0)
+	j, err = b.journal("trip:"+trip+":cancel-fee", TypeCancelFee, at)
+	return j, err == nil, err
+}
+
+// Capture posts a ChargeCaptured (ref charge:{id}:capture): the PSP owes us the amount, and
+// it settles the rider's receivable for each trip it was allocated to.
+func Capture(e *paymentsv1.ChargeCaptured) (Journal, error) {
+	if err := need("ChargeCaptured", e.GetChargeId(), e.GetRiderId()); err != nil {
+		return Journal{}, err
+	}
+	if e.GetPsp() == "" || e.GetAmountMinor() <= 0 {
+		return Journal{}, apperr.New(apperr.Invalid, "", "ChargeCaptured without a PSP or an amount")
+	}
+	allocs := e.GetAllocations()
+	if len(allocs) == 0 {
+		allocs = []*paymentsv1.Allocation{{TripId: e.GetTripId(), AmountMinor: e.GetAmountMinor()}}
+	}
+	at := time.UnixMilli(e.GetAtMs()).UTC()
+	b := &builder{}
+	b.add(PSPClearing(e.GetPsp()), Debit, e.GetAmountMinor(), KindCapture, e.GetChargeId())
+	for _, a := range allocs {
+		if err := need("allocation", a.GetTripId()); err != nil {
+			return Journal{}, err
+		}
+		b.add(RiderReceivable(e.GetRiderId()), Credit, a.GetAmountMinor(), KindCapture, a.GetTripId())
+	}
+	return b.journal("charge:"+e.GetChargeId()+":capture", TypeCapture, at)
+}

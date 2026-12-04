@@ -1,0 +1,260 @@
+package postgres_test
+
+import (
+	"context"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/h2a26/go/internal/apperr"
+	"github.com/h2a26/go/internal/clock"
+	"github.com/h2a26/go/internal/pgdb/pgtest"
+	"github.com/h2a26/go/services/trip/internal/adapters/devpricing"
+	"github.com/h2a26/go/services/trip/internal/adapters/postgres"
+	"github.com/h2a26/go/services/trip/internal/app"
+	"github.com/h2a26/go/services/trip/internal/domain"
+	"github.com/h2a26/go/services/trip/migrations"
+)
+
+func setup(t *testing.T) (*app.Service, *pgxpool.Pool) {
+	pool := pgtest.Pool(t, migrations.FS)
+	p := devpricing.Pricing{Clock: clock.System{}, Regions: 6}
+	return app.New(app.Deps{Store: postgres.Store{Pool: pool}, Quotes: p, Fees: p, Fares: p, Params: domain.DefaultParams()}), pool
+}
+
+func book(t *testing.T, svc *app.Service) *domain.Trip {
+	t.Helper()
+	tr, err := svc.CreateTrip(context.Background(), app.CreateTrip{RequestID: uuid.NewString(), RiderID: uuid.NewString(),
+		QuoteID: uuid.NewString(), PaymentMethod: "CASH"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tr
+}
+
+func count(t *testing.T, pool *pgxpool.Pool, sql string, args ...any) int {
+	t.Helper()
+	var n int
+	if err := pool.QueryRow(context.Background(), sql, args...).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+// parallel runs n calls at once and returns their errors.
+func parallel(n int, fn func(i int) error) []error {
+	errs := make([]error, n)
+	var start, wg sync.WaitGroup
+	start.Add(1)
+	for i := range n {
+		wg.Go(func() { start.Wait(); errs[i] = fn(i) })
+	}
+	start.Done()
+	wg.Wait()
+	return errs
+}
+
+// Trip TSD §11: 100 parallel AssignDriver for one trip, each from a different driver →
+// exactly one success; the rest see the trip is no longer SEARCHING.
+func TestHundredDriversRaceForOneTrip(t *testing.T) {
+	svc, pool := setup(t)
+	tr := book(t, svc)
+	errs := parallel(100, func(int) error {
+		_, err := svc.AssignDriver(context.Background(), tr.ID, 1, uuid.NewString(), uuid.NewString(), uuid.NewString())
+		return err
+	})
+	ok := 0
+	for _, err := range errs {
+		switch {
+		case err == nil:
+			ok++
+		case apperr.ReasonOf(err) != domain.ReasonIllegalTransition:
+			t.Fatalf("unexpected refusal: %v", err)
+		}
+	}
+	if ok != 1 || count(t, pool, "SELECT count(*) FROM driver_active_assignment") != 1 ||
+		count(t, pool, "SELECT count(*) FROM outbox WHERE ce_type = 'rh.trip.v1.DriverAssigned'") != 1 {
+		t.Fatalf("%d successes", ok)
+	}
+}
+
+// Trip TSD §11: one driver accepting 50 trips at once → exactly one assignment.
+func TestOneDriverRacesFiftyTrips(t *testing.T) {
+	svc, pool := setup(t)
+	trips := make([]*domain.Trip, 50)
+	for i := range trips {
+		trips[i] = book(t, svc)
+	}
+	driver, vehicle := uuid.NewString(), uuid.NewString()
+	errs := parallel(50, func(i int) error {
+		_, err := svc.AssignDriver(context.Background(), trips[i].ID, 1, uuid.NewString(), driver, vehicle)
+		return err
+	})
+	ok := 0
+	for _, err := range errs {
+		switch {
+		case err == nil:
+			ok++
+		case apperr.ReasonOf(err) != domain.ReasonDriverAlreadyAssigned:
+			t.Fatalf("unexpected refusal: %v", err)
+		}
+	}
+	if ok != 1 || count(t, pool, "SELECT count(*) FROM trips WHERE driver_id = $1", driver) != 1 {
+		t.Fatalf("%d successes", ok)
+	}
+	// The losers rolled back completely: still SEARCHING, version 1, nothing published.
+	if n := count(t, pool, "SELECT count(*) FROM trips WHERE state = 'SEARCHING' AND version = 1"); n != 49 {
+		t.Fatalf("%d untouched trips, want 49", n)
+	}
+}
+
+// A client retrying CreateTrip with one request_id, all at once, books one trip.
+func TestCreateTripRetriesBookOnce(t *testing.T) {
+	svc, pool := setup(t)
+	req := app.CreateTrip{RequestID: uuid.NewString(), RiderID: uuid.NewString(), QuoteID: uuid.NewString(), PaymentMethod: "CASH"}
+	ids := make([]string, 20)
+	errs := parallel(20, func(i int) error {
+		tr, err := svc.CreateTrip(context.Background(), req)
+		if err == nil {
+			ids[i] = tr.ID
+		}
+		return err
+	})
+	for i, err := range errs {
+		if err != nil || ids[i] != ids[0] {
+			t.Fatalf("call %d: %v (%s vs %s)", i, err, ids[i], ids[0])
+		}
+	}
+	if count(t, pool, "SELECT count(*) FROM trips") != 1 {
+		t.Fatal("retries booked more than one trip")
+	}
+	// Response serves the finished request only for the same request and key.
+	st := postgres.Store{Pool: pool}
+	ctx := context.Background()
+	var hash []byte
+	key := req.RiderID + ":" + req.RequestID
+	if err := pool.QueryRow(ctx, "SELECT request_hash FROM idempotency_keys WHERE scope = 'CreateTrip' AND key = $1", key).Scan(&hash); err != nil {
+		t.Fatal(err)
+	}
+	if got, done, err := st.Response(ctx, "CreateTrip", key, hash); err != nil || !done || string(got) != ids[0] {
+		t.Fatalf("finished request: %q %v %v", got, done, err)
+	}
+	if _, done, err := st.Response(ctx, "CreateTrip", key, []byte("other")); err != nil || done {
+		t.Fatalf("other request under the key: %v %v", done, err)
+	}
+	if _, done, err := st.Response(ctx, "CreateTrip", "nobody:none", hash); err != nil || done {
+		t.Fatalf("unknown key: %v %v", done, err)
+	}
+}
+
+// The full booking path persists every step, frees the driver and the rider at
+// completion, and keeps a gap-free timeline.
+func TestBookingPath(t *testing.T) {
+	svc, pool := setup(t)
+	ctx := context.Background()
+	tr := book(t, svc)
+	driver, vehicle := uuid.NewString(), uuid.NewString()
+	steps := []func() error{
+		func() error { _, err := svc.AssignDriver(ctx, tr.ID, 1, "offer-1", driver, vehicle); return err },
+		func() error { _, err := svc.AssignDriver(ctx, tr.ID, 1, "offer-1", driver, vehicle); return err }, // retry
+		func() error { _, err := svc.MarkArrived(ctx, tr.ID, driver); return err },
+		func() error { _, err := svc.StartTrip(ctx, tr.ID, driver); return err },
+		func() error {
+			_, err := svc.CompleteTrip(ctx, tr.ID, driver, 42, domain.LatLng{LatE7: 31_340_000, LngE7: 1_016_860_000})
+			return err
+		},
+	}
+	for i, s := range steps {
+		if err := s(); err != nil {
+			t.Fatalf("step %d: %v", i, err)
+		}
+	}
+	got, err := svc.GetTrip(ctx, tr.ID)
+	if err != nil || got.State != domain.CompletedPendingFare || got.Version != 5 || got.FinalSeq != 42 ||
+		len(got.ReviewFlags) != 1 || got.ReviewFlags[0] != domain.FlagArrivalUnverified || got.Code == "" || got.Quote.ID == "" {
+		t.Fatalf("%v %+v", err, got)
+	}
+	if a, _ := svc.GetActiveAssignment(ctx, driver); a != "" {
+		t.Fatal("driver still assigned after completion")
+	}
+	if n := count(t, pool, "SELECT count(*) FROM rider_active_trip"); n != 0 {
+		t.Fatal("rider still active after completion")
+	}
+	if n := count(t, pool, "SELECT count(*) FROM trip_events WHERE trip_id = $1 AND seq BETWEEN 1 AND 5", tr.ID); n != 5 {
+		t.Fatalf("timeline has %d of 5 entries", n)
+	}
+	// Lifecycle events in order on one key, then the device updates.
+	rows, _ := pool.Query(ctx, "SELECT ce_type FROM outbox WHERE topic = 'trip.trip.lifecycle.v1' ORDER BY created_at, id")
+	var types []string
+	for rows.Next() {
+		var s string
+		_ = rows.Scan(&s)
+		types = append(types, s)
+	}
+	want := []string{"rh.trip.v1.TripRequested", "rh.trip.v1.DriverAssigned", "rh.trip.v1.DriverArrived",
+		"rh.trip.v1.TripStarted", "rh.trip.v1.TripCompleted"}
+	if len(types) != len(want) {
+		t.Fatalf("lifecycle %v", types)
+	}
+	for i := range want {
+		if types[i] != want[i] {
+			t.Fatalf("lifecycle %v", types)
+		}
+	}
+	if n := count(t, pool, "SELECT count(*) FROM outbox WHERE topic = 'dispatch.job.requested.v1' AND partition BETWEEN 0 AND 5"); n != 1 {
+		t.Fatalf("%d JobRequested rows with a region partition", n)
+	}
+}
+
+// Trip TSD §5.3: CompleteTrip waits for the fare finalised from TripCompleted (here by
+// another goroutine, as the consumer would), woken by NOTIFY trip_fare; the final fare and
+// its breakdown are stored, and a second finalise changes nothing.
+func TestCompleteTripWaitsForTheFare(t *testing.T) {
+	svc, pool := setup(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	l := &postgres.FareListener{Pool: pool}
+	go func() { _ = l.Run(ctx) }()
+	svc.Waiter = l
+	svc.Params.FareWait = 10 * time.Second
+	time.Sleep(200 * time.Millisecond) // LISTEN is in place
+
+	tr := book(t, svc)
+	driver := uuid.NewString()
+	for _, step := range []func() error{
+		func() error {
+			_, err := svc.AssignDriver(ctx, tr.ID, 1, uuid.NewString(), driver, uuid.NewString())
+			return err
+		},
+		func() error { _, err := svc.MarkArrived(ctx, tr.ID, driver); return err },
+		func() error { _, err := svc.StartTrip(ctx, tr.ID, driver); return err },
+	} {
+		if err := step(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	go func() {
+		for ctx.Err() == nil {
+			if cur, err := svc.GetTrip(ctx, tr.ID); err == nil && cur.State == domain.CompletedPendingFare {
+				_ = svc.FinalizeFare(ctx, tr.ID)
+				return
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+	}()
+	start := time.Now()
+	got, err := svc.CompleteTrip(ctx, tr.ID, driver, 1, domain.LatLng{})
+	if err != nil || got.State != domain.Completed || got.FinalFareSen != 1800 || len(got.FinalFare) == 0 {
+		t.Fatalf("complete: %v %+v", err, got)
+	}
+	if time.Since(start) > 5*time.Second {
+		t.Fatalf("woke only after %s", time.Since(start))
+	}
+	if err := svc.FinalizeFare(ctx, tr.ID); err != nil ||
+		count(t, pool, "SELECT count(*) FROM outbox WHERE ce_type = 'rh.trip.v1.FareFinalized'") != 1 {
+		t.Fatalf("second finalise: %v", err)
+	}
+}

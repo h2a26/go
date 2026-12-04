@@ -1,0 +1,572 @@
+openapi: 3.1.0
+info:
+  title: rider-bff
+  version: 1.0.0
+  description: |
+    The rider app's API (BFF TSD §2.1). Every request carries `X-App-Version` and `X-Platform` (`ios`, `android`);
+    below the platform's minimum version the answer is `426` with an upgrade link. Signed-in requests carry
+    `Authorization: Bearer <access token>` and `X-Device-Id`, which must match the token's device. Every mutating
+    request carries an `Idempotency-Key` (a UUID per user action, reused on retries). Errors are RFC 9457 Problem
+    Details; apps switch on `type`, never on `detail`. Coordinates are decimal degrees (WGS 84) and appear only in
+    bodies, never in URLs. Money is in sen (MYR minor units).
+servers:
+  - url: /v1
+security:
+  - bearer: []
+paths:
+  /auth/otp:
+    post:
+      operationId: startOtp
+      summary: Send a one-time code to a phone number
+      security: []
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StartOtpRequest' }
+      responses:
+        '200':
+          description: Code sent
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OtpChallenge' }
+        default: { $ref: '#/components/responses/Problem' }
+  /auth/verify:
+    post:
+      operationId: verifyOtp
+      summary: Exchange the code for a session
+      security: []
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VerifyOtpRequest' }
+      responses:
+        '200':
+          description: Signed in
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        default: { $ref: '#/components/responses/Problem' }
+  /auth/refresh:
+    post:
+      operationId: refreshSession
+      summary: Rotate the refresh token for a new access token
+      security: []
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshRequest' }
+      responses:
+        '200':
+          description: New tokens
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        default: { $ref: '#/components/responses/Problem' }
+  /auth/logout:
+    post:
+      operationId: logout
+      summary: End this session
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      responses:
+        '204': { description: Signed out }
+        default: { $ref: '#/components/responses/Problem' }
+  /nearby-vehicles:
+    get:
+      operationId: getNearbyVehicles
+      summary: Anonymous, jittered cars around an H3 cell (cached at the edge for 3 s)
+      security: []
+      parameters:
+        - name: cell
+          in: query
+          required: true
+          description: H3 resolution-8 cell, hex
+          schema: { type: string, pattern: '^[0-9a-f]{15}$' }
+        - name: tier
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/Tier' }
+      responses:
+        '200':
+          description: Cars in and around the cell
+          headers:
+            Cache-Control: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NearbyVehicles' }
+        default: { $ref: '#/components/responses/Problem' }
+  /quotes:
+    post:
+      operationId: createQuotes
+      summary: Price a ride for each tier
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/QuoteRequest' }
+      responses:
+        '200':
+          description: One quote per tier
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Quotes' }
+        default: { $ref: '#/components/responses/Problem' }
+  /trips:
+    post:
+      operationId: bookTrip
+      summary: Book a ride from a quote
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BookRequest' }
+      responses:
+        '201':
+          description: Booked; drivers are being searched
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Booking' }
+        default: { $ref: '#/components/responses/Problem' }
+  /trips/active:
+    get:
+      operationId: getActiveTrip
+      summary: The rider's trip in progress, if any
+      responses:
+        '200':
+          description: The active trip, or an empty object
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ActiveTrip' }
+        default: { $ref: '#/components/responses/Problem' }
+  /trips/{tripId}:
+    get:
+      operationId: getTrip
+      summary: One of the rider's trips
+      parameters: [{ $ref: '#/components/parameters/TripId' }]
+      responses:
+        '200':
+          description: The trip
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TripView' }
+        default: { $ref: '#/components/responses/Problem' }
+  /trips/{tripId}/cancel-preview:
+    get:
+      operationId: previewCancel
+      summary: The fee the rider would pay to cancel now
+      parameters: [{ $ref: '#/components/parameters/TripId' }]
+      responses:
+        '200':
+          description: The fee
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CancelFee' }
+        default: { $ref: '#/components/responses/Problem' }
+  /trips/{tripId}/cancel:
+    post:
+      operationId: cancelTrip
+      summary: Cancel the trip
+      parameters:
+        - { $ref: '#/components/parameters/TripId' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CancelRequest' }
+      responses:
+        '200':
+          description: Cancelled
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CancelFee' }
+        default: { $ref: '#/components/responses/Problem' }
+  /trips/{tripId}/payment:
+    get:
+      operationId: getTripPayment
+      summary: How the trip's payment stands
+      parameters: [{ $ref: '#/components/parameters/TripId' }]
+      responses:
+        '200':
+          description: The payment status and its charges
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TripPayment' }
+        default: { $ref: '#/components/responses/Problem' }
+  /payment-methods:
+    get:
+      operationId: listPaymentMethods
+      summary: The rider's saved cards, the default first
+      responses:
+        '200':
+          description: The cards
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentMethods' }
+        default: { $ref: '#/components/responses/Problem' }
+  /payment-methods/setup:
+    post:
+      operationId: startCardSetup
+      summary: Open the payment provider's card page
+      description: The app opens redirect_url; the card number goes to the provider, never to us. Then it calls confirm.
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      responses:
+        '201':
+          description: The provider's page
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CardSetup' }
+        default: { $ref: '#/components/responses/Problem' }
+  /payment-methods/confirm:
+    post:
+      operationId: confirmCard
+      summary: Save the card entered on the provider's page
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConfirmCardRequest' }
+      responses:
+        '201':
+          description: The saved card
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentMethod' }
+        default: { $ref: '#/components/responses/Problem' }
+  /payment-methods/{methodId}:
+    delete:
+      operationId: removePaymentMethod
+      summary: Remove a saved card
+      parameters:
+        - { name: methodId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      responses:
+        '204': { description: Removed }
+        default: { $ref: '#/components/responses/Problem' }
+  /outstanding:
+    get:
+      operationId: getOutstanding
+      summary: What the rider owes; a blocked rider cannot book until it is paid
+      responses:
+        '200':
+          description: The open items
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Outstanding' }
+        default: { $ref: '#/components/responses/Problem' }
+  /outstanding/pay:
+    post:
+      operationId: payOutstanding
+      summary: Pay everything owed with a saved card
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PayOutstandingRequest' }
+      responses:
+        '200':
+          description: Paid, or declined with the provider's reason
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OutstandingPayment' }
+        default: { $ref: '#/components/responses/Problem' }
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: One per user action; the same key on a retry returns the first answer.
+      schema: { type: string, minLength: 8, maxLength: 64 }
+    TripId:
+      name: tripId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  responses:
+    Problem:
+      description: RFC 9457 problem
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type: { type: string, description: 'https://errors.<domain>/<REASON>, or about:blank' }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        trace_id: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field: { type: string, description: JSON pointer into the request }
+              message: { type: string }
+    Tier: { type: string, enum: [car, car_xl, bike] }
+    LatLng:
+      type: object
+      additionalProperties: false
+      required: [lat, lng]
+      properties:
+        lat: { type: number, format: double, minimum: -90, maximum: 90 }
+        lng: { type: number, format: double, minimum: -180, maximum: 180 }
+    StartOtpRequest:
+      type: object
+      additionalProperties: false
+      required: [phone, device_id]
+      properties:
+        phone: { type: string, pattern: '^\+[1-9][0-9]{7,14}$' }
+        device_id: { type: string, minLength: 1, maxLength: 128 }
+        attestation: { type: string, description: Play Integrity or App Attest verdict }
+        channel: { type: string, enum: [sms, whatsapp] }
+        lang: { type: string, enum: [en, ms, zh, ta] }
+    OtpChallenge:
+      type: object
+      required: [challenge_id, channel, expires_at_ms, resend_after_ms]
+      properties:
+        challenge_id: { type: string }
+        channel: { type: string }
+        expires_at_ms: { type: integer, format: int64 }
+        resend_after_ms: { type: integer, format: int64 }
+    VerifyOtpRequest:
+      type: object
+      additionalProperties: false
+      required: [challenge_id, code, device_id, device]
+      properties:
+        challenge_id: { type: string }
+        code: { type: string, pattern: '^[0-9]{6}$' }
+        device_id: { type: string, minLength: 1, maxLength: 128 }
+        device:
+          type: object
+          additionalProperties: false
+          required: [platform]
+          properties:
+            platform: { type: string, enum: [ios, android] }
+            model: { type: string, maxLength: 64 }
+            app_version: { type: string, maxLength: 32 }
+    RefreshRequest:
+      type: object
+      additionalProperties: false
+      required: [refresh_token, device_id]
+      properties:
+        refresh_token: { type: string }
+        device_id: { type: string }
+        attestation: { type: string }
+    Session:
+      type: object
+      required: [user_id, session_id, access_token, access_expires_at_ms, refresh_token, refresh_expires_at_ms]
+      properties:
+        user_id: { type: string }
+        session_id: { type: string }
+        access_token: { type: string }
+        access_expires_at_ms: { type: integer, format: int64 }
+        refresh_token: { type: string }
+        refresh_expires_at_ms: { type: integer, format: int64 }
+        new_user: { type: boolean }
+    NearbyVehicles:
+      type: object
+      required: [vehicles, built_at_ms]
+      properties:
+        vehicles:
+          type: array
+          items:
+            type: object
+            required: [position, heading_deg]
+            properties:
+              position: { $ref: '#/components/schemas/LatLng' }
+              heading_deg: { type: integer }
+        built_at_ms: { type: integer, format: int64 }
+    QuoteRequest:
+      type: object
+      additionalProperties: false
+      required: [pickup, dropoff]
+      properties:
+        pickup: { $ref: '#/components/schemas/LatLng' }
+        dropoff: { $ref: '#/components/schemas/LatLng' }
+        pickup_point_id: { type: string }
+        tiers: { type: array, items: { $ref: '#/components/schemas/Tier' }, maxItems: 5 }
+        promo_code: { type: string, maxLength: 32 }
+        session_id: { type: string, maxLength: 64, description: The booking screen's session, for funnel metrics }
+    Quotes:
+      type: object
+      required: [offers]
+      properties:
+        offers: { type: array, items: { $ref: '#/components/schemas/QuoteOffer' } }
+        promo_rejected_reason: { type: string }
+    QuoteOffer:
+      type: object
+      required: [quote_id, tier, total_minor, is_range, surge_multiplier, expires_at_ms, signed_quote]
+      properties:
+        quote_id: { type: string }
+        tier: { type: string }
+        total_minor: { type: integer, format: int64 }
+        total_low_minor: { type: integer, format: int64 }
+        total_high_minor: { type: integer, format: int64 }
+        is_range: { type: boolean }
+        surge_multiplier: { type: number, format: double }
+        promo_discount_minor: { type: integer, format: int64 }
+        pickup_eta_s: { type: integer }
+        distance_m: { type: integer }
+        duration_s: { type: integer }
+        no_supply: { type: boolean }
+        expires_at_ms: { type: integer, format: int64 }
+        signed_quote: { type: string, format: byte, description: Send back unchanged when booking }
+    BookRequest:
+      type: object
+      additionalProperties: false
+      required: [quote_id, signed_quote, payment_method_id]
+      properties:
+        quote_id: { type: string }
+        signed_quote: { type: string, format: byte }
+        payment_method_id: { type: string, description: CASH or a saved card's id }
+        note: { type: string, maxLength: 200 }
+    Booking:
+      type: object
+      required: [trip_id, state, code]
+      properties:
+        trip_id: { type: string }
+        state: { type: string }
+        code: { type: string, description: Short code the rider reads to the driver }
+    ActiveTrip:
+      type: object
+      properties:
+        trip: { $ref: '#/components/schemas/TripView' }
+    TripView:
+      type: object
+      required: [trip_id, code, state, tier, pickup, dropoff, upfront_fare_minor, payment_method, created_at_ms, updated_at_ms]
+      properties:
+        trip_id: { type: string }
+        code: { type: string }
+        state: { type: string }
+        city: { type: string }
+        tier: { type: string }
+        pickup: { $ref: '#/components/schemas/LatLng' }
+        dropoff: { $ref: '#/components/schemas/LatLng' }
+        upfront_fare_minor: { type: integer, format: int64 }
+        final_fare_minor: { type: integer, format: int64 }
+        payment_method: { type: string }
+        cancel_fee_minor: { type: integer, format: int64 }
+        cancelled_by: { type: string }
+        driver: { $ref: '#/components/schemas/DriverCard' }
+        created_at_ms: { type: integer, format: int64 }
+        updated_at_ms: { type: integer, format: int64 }
+    DriverCard:
+      type: object
+      required: [display_name, plate]
+      properties:
+        display_name: { type: string }
+        plate: { type: string }
+        make: { type: string }
+        model: { type: string }
+        colour: { type: string }
+    CancelRequest:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: { type: string, enum: [CHANGED_MIND, DRIVER_TOO_FAR, DRIVER_ASKED, WRONG_PICKUP, OTHER] }
+    CancelFee:
+      type: object
+      required: [fee_minor]
+      properties:
+        fee_minor: { type: integer, format: int64 }
+        free_until_ms:
+          type: integer
+          format: int64
+          description: When the free cancellation window ends (preview only); absent when it does not apply
+    TripPayment:
+      type: object
+      required: [trip_id, status, charges]
+      properties:
+        trip_id: { type: string }
+        status:
+          type: string
+          description: NONE (cash, or nothing charged), AUTHORIZING, AUTHORIZED, AUTH_FAILED, PROCESSING, PAID, UNPAID, SETTLED or VOIDED
+        charges: { type: array, items: { $ref: '#/components/schemas/Charge' } }
+    Charge:
+      type: object
+      required: [charge_id, purpose, state, authorised_minor, captured_minor, final_minor, attempts]
+      properties:
+        charge_id: { type: string }
+        purpose: { type: string, description: TRIP, TRIP_DIFF, CANCEL_FEE or RIDER_SETTLEMENT }
+        state: { type: string }
+        authorised_minor: { type: integer, format: int64 }
+        captured_minor: { type: integer, format: int64 }
+        final_minor: { type: integer, format: int64 }
+        attempts: { type: integer }
+    PaymentMethods:
+      type: object
+      required: [methods]
+      properties:
+        methods: { type: array, items: { $ref: '#/components/schemas/PaymentMethod' } }
+    PaymentMethod:
+      type: object
+      required: [method_id, kind, brand, last4, exp_month, exp_year, is_default]
+      properties:
+        method_id: { type: string }
+        kind: { type: string }
+        brand: { type: string }
+        last4: { type: string }
+        exp_month: { type: integer }
+        exp_year: { type: integer }
+        is_default: { type: boolean }
+    CardSetup:
+      type: object
+      required: [session_id, redirect_url, expires_at_ms]
+      properties:
+        session_id: { type: string }
+        redirect_url: { type: string }
+        expires_at_ms: { type: integer, format: int64 }
+    ConfirmCardRequest:
+      type: object
+      additionalProperties: false
+      required: [session_id]
+      properties:
+        session_id: { type: string, format: uuid }
+    Outstanding:
+      type: object
+      required: [items, blocked, blocking_minor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/OutstandingItem' } }
+        blocked: { type: boolean }
+        blocking_minor: { type: integer, format: int64 }
+    OutstandingItem:
+      type: object
+      required: [trip_id, kind, amount_minor, state, opened_at_ms]
+      properties:
+        trip_id: { type: string }
+        kind: { type: string, description: FAILED_CHARGE or CARRIED_FEE }
+        amount_minor: { type: integer, format: int64 }
+        state: { type: string }
+        opened_at_ms: { type: integer, format: int64 }
+    PayOutstandingRequest:
+      type: object
+      additionalProperties: false
+      required: [method_id]
+      properties:
+        method_id: { type: string, format: uuid }
+    OutstandingPayment:
+      type: object
+      required: [charge_id, state, paid_minor]
+      properties:
+        charge_id: { type: string }
+        state: { type: string, description: CAPTURED or DECLINED }
+        paid_minor: { type: integer, format: int64 }
+        failure_code: { type: string }

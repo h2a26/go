@@ -1,0 +1,259 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
+	"testing"
+
+	"google.golang.org/genproto/googleapis/rpc/errdetails"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
+	"github.com/h2a26/go/gen/openapi/riderapi"
+	commonv1 "github.com/h2a26/go/gen/rh/common/v1"
+	supplyv1 "github.com/h2a26/go/gen/rh/driversupply/v1"
+	locationv1 "github.com/h2a26/go/gen/rh/location/v1"
+	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
+	pricingv1 "github.com/h2a26/go/gen/rh/pricing/v1"
+	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
+	"github.com/h2a26/go/internal/bffkit"
+	"github.com/h2a26/go/internal/grpcx"
+)
+
+// headerAuth takes the bearer token as the rider ID.
+type headerAuth struct{}
+
+func (headerAuth) Authenticate(r *http.Request, _ bffkit.Policy) (*bffkit.Principal, error) {
+	tok := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if tok == "" {
+		return nil, bffkit.NewProblem(bffkit.IdentityDomain, 401, "TOKEN_MISSING", "")
+	}
+	return &bffkit.Principal{UserID: tok, Role: bffkit.RoleRider}, nil
+}
+
+type fakeTrip struct {
+	tripv1.TripServiceClient
+	create *tripv1.CreateTripRequest
+	trip   *tripv1.Trip
+	cancel error
+}
+
+func (f *fakeTrip) CreateTrip(_ context.Context, r *tripv1.CreateTripRequest, _ ...grpc.CallOption) (*tripv1.CreateTripResponse, error) {
+	f.create = r
+	return &tripv1.CreateTripResponse{TripId: "11111111-1111-1111-1111-111111111111", State: "SEARCHING", Code: "AB12CD34"}, nil
+}
+
+func (f *fakeTrip) GetTrip(context.Context, *tripv1.GetTripRequest, ...grpc.CallOption) (*tripv1.GetTripResponse, error) {
+	return &tripv1.GetTripResponse{Trip: f.trip}, nil
+}
+
+func (f *fakeTrip) CancelTrip(context.Context, *tripv1.CancelTripRequest, ...grpc.CallOption) (*tripv1.CancelTripResponse, error) {
+	return &tripv1.CancelTripResponse{FeeSen: 500}, f.cancel
+}
+
+type fakeSupply struct {
+	supplyv1.DriverSupplyServiceClient
+	fail bool
+}
+
+func (f *fakeSupply) GetDriverCard(context.Context, *supplyv1.GetDriverCardRequest, ...grpc.CallOption) (*supplyv1.GetDriverCardResponse, error) {
+	if f.fail {
+		return nil, grpcx.FromStatus(status.Error(codes.Unavailable, "down"))
+	}
+	return &supplyv1.GetDriverCardResponse{DisplayName: "Aminah", Plate: "WXY 1234", Make: "Perodua"}, nil
+}
+
+type fakePricing struct {
+	pricingv1.PricingServiceClient
+	req *pricingv1.CreateQuotesRequest
+}
+
+func (f *fakePricing) CreateQuotes(_ context.Context, r *pricingv1.CreateQuotesRequest, _ ...grpc.CallOption) (*pricingv1.CreateQuotesResponse, error) {
+	f.req = r
+	return &pricingv1.CreateQuotesResponse{Offers: []*pricingv1.QuoteOffer{{Quote: &pricingv1.Quote{QuoteId: "q1", Tier: "car",
+		TotalMinor: 1850, SurgeMultiplier: 1, ExpiresAtMs: 99, Route: &pricingv1.RouteSummary{DistanceM: 5200, DurationS: 900}},
+		SignedQuote: []byte{1, 2, 3}}}}, nil
+}
+
+type fakeLocation struct {
+	locationv1.LocationServiceClient
+	calls atomic.Int32
+}
+
+func (f *fakeLocation) GetViewport(context.Context, *locationv1.GetViewportRequest, ...grpc.CallOption) (*locationv1.GetViewportResponse, error) {
+	f.calls.Add(1)
+	return &locationv1.GetViewportResponse{Viewport: &locationv1.Viewport{BuiltAtMs: 7,
+		Vehicles: []*locationv1.VehicleMarker{{Position: &commonv1.LatLng{LatE7: 31390000, LngE7: 1016869000}, HeadingDeg: 90}}}}, nil
+}
+
+type fakePayments struct {
+	paymentsv1.PaymentsServiceClient
+	asked string
+}
+
+func (f *fakePayments) ListMethods(_ context.Context, r *paymentsv1.ListMethodsRequest, _ ...grpc.CallOption) (*paymentsv1.ListMethodsResponse, error) {
+	f.asked = r.GetOwnerId()
+	return &paymentsv1.ListMethodsResponse{Methods: []*paymentsv1.PaymentMethod{{MethodId: "0b6f3c1e-2a4d-4f8e-9c7a-5d1e2f3a4b5c",
+		Kind: "CARD", Brand: "visa", Last4: "1111", IsDefault: true}}}, nil
+}
+
+func (f *fakePayments) GetTripPayment(_ context.Context, r *paymentsv1.GetTripPaymentRequest, _ ...grpc.CallOption) (*paymentsv1.GetTripPaymentResponse, error) {
+	return &paymentsv1.GetTripPaymentResponse{TripId: r.GetTripId(), Status: "PAID",
+		Charges: []*paymentsv1.Charge{{ChargeId: "c1", Purpose: "TRIP", State: "CAPTURED", CapturedMinor: 1860}}}, nil
+}
+
+type env struct {
+	h        http.Handler
+	payments *fakePayments
+	trip     *fakeTrip
+	supply   *fakeSupply
+	pricing  *fakePricing
+	location *fakeLocation
+}
+
+func newEnv(t *testing.T) *env {
+	t.Helper()
+	spec, err := riderapi.GetSwagger()
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := &env{trip: &fakeTrip{}, supply: &fakeSupply{}, pricing: &fakePricing{}, location: &fakeLocation{}, payments: &fakePayments{}}
+	kit := bffkit.New(bffkit.Config{Name: "rider-bff", Spec: spec, Routes: Routes(), Auth: headerAuth{}})
+	e.h = Handler(kit, New(Clients{Trip: e.trip, Supply: e.supply, Pricing: e.pricing, Location: e.location,
+		Payments: e.payments}, bffkit.DevAttestor{}))
+	return e
+}
+
+func (e *env) do(t *testing.T, method, path, user, body string) (*http.Response, map[string]any) {
+	t.Helper()
+	var rd io.Reader
+	if body != "" {
+		rd = strings.NewReader(body)
+	}
+	r := httptest.NewRequest(method, path, rd)
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("Idempotency-Key", "key-0000001")
+	if user != "" {
+		r.Header.Set("Authorization", "Bearer "+user)
+	}
+	w := httptest.NewRecorder()
+	e.h.ServeHTTP(w, r)
+	var m map[string]any
+	_ = json.NewDecoder(w.Result().Body).Decode(&m)
+	return w.Result(), m
+}
+
+func TestEveryOperationHasAPolicy(t *testing.T) {
+	spec, _ := riderapi.GetSwagger()
+	if bad := bffkit.CheckRoutes(spec, Routes()); len(bad) > 0 {
+		t.Fatal(bad)
+	}
+}
+
+func TestBookTakesRiderFromTokenAndKeyAsRequestID(t *testing.T) {
+	e := newEnv(t)
+	res, m := e.do(t, "POST", "/v1/trips", "r1", `{"quote_id":"q1","payment_method_id":"CASH","signed_quote":"AQID"}`)
+	if res.StatusCode != 201 || m["code"] != "AB12CD34" {
+		t.Fatalf("%d %v", res.StatusCode, m)
+	}
+	c := e.trip.create
+	if c.GetRiderId() != "r1" || c.GetRequestId() != "key-0000001" || string(c.GetSignedQuote()) != "\x01\x02\x03" {
+		t.Fatalf("create %v", c)
+	}
+}
+
+func TestQuotesConvertDegrees(t *testing.T) {
+	e := newEnv(t)
+	res, m := e.do(t, "POST", "/v1/quotes", "r1", `{"pickup":{"lat":3.139,"lng":101.6869},"dropoff":{"lat":3.1579,"lng":101.7116},"tiers":["car"]}`)
+	if res.StatusCode != 200 {
+		t.Fatalf("%d %v", res.StatusCode, m)
+	}
+	q := e.pricing.req
+	if q.GetRiderId() != "r1" || q.GetPickup().GetLatE7() != 31390000 || q.GetDropoff().GetLngE7() != 1017116000 || q.GetTiers()[0] != "car" {
+		t.Fatalf("quote request %v", q)
+	}
+	offer := m["offers"].([]any)[0].(map[string]any)
+	if offer["total_minor"] != 1850.0 || offer["distance_m"] != 5200.0 || offer["signed_quote"] != "AQID" {
+		t.Fatalf("offer %v", offer)
+	}
+}
+
+func TestTripViewIsTheRidersOwn(t *testing.T) {
+	e := newEnv(t)
+	e.trip.trip = &tripv1.Trip{TripId: "11111111-1111-1111-1111-111111111111", RiderId: "r2", DriverId: "d1", State: "DRIVER_ASSIGNED",
+		Pickup: &commonv1.LatLng{LatE7: 31390000, LngE7: 1016869000}}
+	res, m := e.do(t, "GET", "/v1/trips/11111111-1111-1111-1111-111111111111", "r1", "")
+	if res.StatusCode != 404 || m["type"] != "https://errors.trip.rh/TRIP_NOT_FOUND" {
+		t.Fatalf("another rider's trip: %d %v", res.StatusCode, m)
+	}
+	e.trip.trip.RiderId = "r1"
+	res, m = e.do(t, "GET", "/v1/trips/11111111-1111-1111-1111-111111111111", "r1", "")
+	if res.StatusCode != 200 || m["driver"].(map[string]any)["plate"] != "WXY 1234" || m["pickup"].(map[string]any)["lat"] != 3.139 {
+		t.Fatalf("own trip: %d %v", res.StatusCode, m)
+	}
+	e.supply.fail = true // the card is optional
+	if res, m = e.do(t, "GET", "/v1/trips/11111111-1111-1111-1111-111111111111", "r1", ""); res.StatusCode != 200 || m["driver"] != nil {
+		t.Fatalf("without the card: %d %v", res.StatusCode, m)
+	}
+}
+
+func TestDomainErrorsKeepTheirType(t *testing.T) {
+	e := newEnv(t)
+	st, _ := status.New(codes.FailedPrecondition, "trip is on the way").WithDetails(&errdetails.ErrorInfo{Reason: "ILLEGAL_TRANSITION", Domain: "trip.rh"})
+	e.trip.cancel = grpcx.FromStatus(st.Err())
+	res, m := e.do(t, "POST", "/v1/trips/11111111-1111-1111-1111-111111111111/cancel", "r1", `{"reason":"CHANGED_MIND"}`)
+	if res.StatusCode != 409 || m["type"] != "https://errors.trip.rh/ILLEGAL_TRANSITION" || m["detail"] != "trip is on the way" {
+		t.Fatalf("%d %v", res.StatusCode, m)
+	}
+	e.trip.cancel = grpcx.FromStatus(errors.New("unexpected"))
+	if res, m = e.do(t, "POST", "/v1/trips/11111111-1111-1111-1111-111111111111/cancel", "r1", `{"reason":"CHANGED_MIND"}`); res.StatusCode != 500 || m["detail"] != "internal error" {
+		t.Fatalf("internal: %d %v", res.StatusCode, m)
+	}
+}
+
+func TestNearbyVehiclesCachedPerCellAndTier(t *testing.T) {
+	e := newEnv(t)
+	for range 3 {
+		res, m := e.do(t, "GET", "/v1/nearby-vehicles?cell=88658f4a4bfffff&tier=car", "", "")
+		if res.StatusCode != 200 || res.Header.Get("Cache-Control") != "public, max-age=3" || len(m["vehicles"].([]any)) != 1 {
+			t.Fatalf("%d %v %v", res.StatusCode, res.Header, m)
+		}
+	}
+	e.do(t, "GET", "/v1/nearby-vehicles?cell=88658f4a4bfffff&tier=bike", "", "")
+	if n := e.location.calls.Load(); n != 2 {
+		t.Fatalf("location called %d times", n)
+	}
+}
+
+// A card booking must name one of the rider's own saved cards.
+func TestBookOnlyWithTheRidersCard(t *testing.T) {
+	e := newEnv(t)
+	res, m := e.do(t, "POST", "/v1/trips", "r1", `{"quote_id":"q1","payment_method_id":"someone-elses","signed_quote":"AQID"}`)
+	if res.StatusCode != 422 || m["type"] != "https://errors.payments.rh/PAYMENT_METHOD_NOT_FOUND" || e.trip.create != nil {
+		t.Fatalf("%d %v", res.StatusCode, m)
+	}
+	res, _ = e.do(t, "POST", "/v1/trips", "r1", `{"quote_id":"q1","payment_method_id":"0b6f3c1e-2a4d-4f8e-9c7a-5d1e2f3a4b5c","signed_quote":"AQID"}`)
+	if res.StatusCode != 201 || e.payments.asked != "r1" {
+		t.Fatalf("own card: %d", res.StatusCode)
+	}
+}
+
+func TestTripPaymentIsTheRidersOwn(t *testing.T) {
+	e := newEnv(t)
+	e.trip.trip = &tripv1.Trip{TripId: "11111111-1111-1111-1111-111111111111", RiderId: "r2"}
+	if res, m := e.do(t, "GET", "/v1/trips/11111111-1111-1111-1111-111111111111/payment", "r1", ""); res.StatusCode != 404 {
+		t.Fatalf("another rider's payment: %d %v", res.StatusCode, m)
+	}
+	e.trip.trip.RiderId = "r1"
+	res, m := e.do(t, "GET", "/v1/trips/11111111-1111-1111-1111-111111111111/payment", "r1", "")
+	if res.StatusCode != 200 || m["status"] != "PAID" || len(m["charges"].([]any)) != 1 {
+		t.Fatalf("%d %v", res.StatusCode, m)
+	}
+}

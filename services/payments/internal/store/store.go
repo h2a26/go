@@ -1,0 +1,348 @@
+// Package store keeps payments' state on PostgreSQL with hand-written SQL (conventions §2).
+// Charges change only by conditional updates on (id, version) (TSD §5.1), so two writers
+// can never both move one charge; the events a change causes go to the outbox in the same
+// transaction.
+package store
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/h2a26/go/internal/apperr"
+	"github.com/h2a26/go/internal/pgdb"
+	"github.com/h2a26/go/services/payments/internal/domain"
+	"github.com/h2a26/go/services/payments/internal/psp"
+)
+
+// Q is a pool or a transaction.
+type Q interface {
+	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+// Store is payments on a pool.
+type Store struct{ Pool *pgxpool.Pool }
+
+// InTx runs fn in one transaction.
+func (s Store) InTx(ctx context.Context, fn func(pgx.Tx) error) error {
+	return pgdb.InTx(ctx, s.Pool, fn)
+}
+
+// Charge is one row of charges.
+type Charge struct {
+	ID, TripID, RiderID, MethodID, Purpose string
+	State                                  domain.State
+	Requested, Authorised, Captured, Final int64
+	Key, PSP, PSPRef, FailureCode          string
+	AuthExpires                            time.Time
+	Attempts, Version                      int
+	CreatedAt, UpdatedAt                   time.Time
+}
+
+const chargeCols = `id::text, coalesce(trip_id::text, ''), rider_id::text, coalesce(method_id::text, ''), purpose, state,
+	requested_minor, authorised_minor, captured_minor, coalesce(final_minor, 0), idempotency_key, coalesce(psp, ''),
+	coalesce(psp_ref, ''), coalesce(failure_code, ''), auth_expires_at, attempts, version, created_at, updated_at`
+
+func scanCharge(r pgx.Row) (*Charge, error) {
+	var c Charge
+	var state string
+	var exp *time.Time
+	err := r.Scan(&c.ID, &c.TripID, &c.RiderID, &c.MethodID, &c.Purpose, &state, &c.Requested, &c.Authorised, &c.Captured,
+		&c.Final, &c.Key, &c.PSP, &c.PSPRef, &c.FailureCode, &exp, &c.Attempts, &c.Version, &c.CreatedAt, &c.UpdatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, apperr.New(apperr.NotFound, domain.ReasonChargeNotFound, "charge not found")
+	}
+	if err != nil {
+		return nil, err
+	}
+	c.State = domain.State(state)
+	if exp != nil {
+		c.AuthExpires = exp.UTC()
+	}
+	return &c, nil
+}
+
+func null(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
+}
+
+func nullTime(t time.Time) any {
+	if t.IsZero() {
+		return nil
+	}
+	return t
+}
+
+// Ensure inserts c unless a charge with its key, or its trip and purpose, exists, and
+// returns the stored charge.
+func Ensure(ctx context.Context, q Q, c Charge, now time.Time) (*Charge, error) {
+	id, err := uuid.NewV7()
+	if err != nil {
+		return nil, err
+	}
+	if _, err := q.Exec(ctx, `INSERT INTO charges (id, trip_id, rider_id, method_id, purpose, state, requested_minor, final_minor,
+		idempotency_key, psp, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11)
+		ON CONFLICT DO NOTHING`, id, null(c.TripID), c.RiderID, null(c.MethodID), c.Purpose, string(c.State), c.Requested,
+		c.Final, c.Key, null(c.PSP), now); err != nil {
+		return nil, err
+	}
+	return scanCharge(q.QueryRow(ctx, "SELECT "+chargeCols+" FROM charges WHERE idempotency_key = $1", c.Key))
+}
+
+// TripCharge returns the trip's charge for a purpose (CHARGE_NOT_FOUND when none).
+func TripCharge(ctx context.Context, q Q, tripID, purpose string) (*Charge, error) {
+	return scanCharge(q.QueryRow(ctx, "SELECT "+chargeCols+" FROM charges WHERE trip_id = $1 AND purpose = $2", tripID, purpose))
+}
+
+// TripCharges returns every charge of a trip, oldest first.
+func TripCharges(ctx context.Context, q Q, tripID string) ([]*Charge, error) {
+	rows, err := q.Query(ctx, "SELECT "+chargeCols+" FROM charges WHERE trip_id = $1 ORDER BY created_at, id", tripID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*Charge
+	for rows.Next() {
+		c, err := scanCharge(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+// Attempt is one PSP call recorded against a charge.
+type Attempt struct{ Op, Result, Code string }
+
+// Save writes c if nobody changed it since it was read (its Version), and bumps Version.
+// A lost race is FailedPrecondition: re-read and decide again.
+func Save(ctx context.Context, q Q, c *Charge, now time.Time, attempt *Attempt) error {
+	if attempt != nil {
+		c.Attempts++
+	}
+	tag, err := q.Exec(ctx, `UPDATE charges SET state = $3, authorised_minor = $4, captured_minor = $5, final_minor = $6,
+		psp = $7, psp_ref = $8, auth_expires_at = $9, attempts = $10, failure_code = $11, version = version + 1, updated_at = $12
+		WHERE id = $1 AND version = $2`, c.ID, c.Version, string(c.State), c.Authorised, c.Captured, c.Final, null(c.PSP),
+		null(c.PSPRef), nullTime(c.AuthExpires), c.Attempts, null(c.FailureCode), now)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() != 1 {
+		return apperr.New(apperr.FailedPrecondition, "", fmt.Sprintf("charge %s changed concurrently", c.ID))
+	}
+	c.Version++
+	c.UpdatedAt = now
+	if attempt != nil {
+		_, err = q.Exec(ctx, `INSERT INTO charge_attempts (charge_id, n, op, result, psp_code, at) VALUES ($1, $2, $3, $4, $5, $6)`,
+			c.ID, c.Attempts, attempt.Op, attempt.Result, null(attempt.Code), now)
+	}
+	return err
+}
+
+// Method is a saved payment method.
+type Method struct {
+	ID, OwnerID, OwnerType, PSP, Token, Kind, Brand, Last4 string
+	ExpMonth, ExpYear                                      int
+	Caps                                                   psp.Caps
+	State                                                  string
+	Default                                                bool
+}
+
+const methodCols = `id::text, owner_id::text, owner_type, psp, psp_token, kind, coalesce(brand, ''), coalesce(last4, ''),
+	coalesce(exp_month, 0), coalesce(exp_year, 0), caps, state, is_default`
+
+func scanMethod(r pgx.Row) (*Method, error) {
+	var m Method
+	var token, caps []byte
+	err := r.Scan(&m.ID, &m.OwnerID, &m.OwnerType, &m.PSP, &token, &m.Kind, &m.Brand, &m.Last4, &m.ExpMonth, &m.ExpYear,
+		&caps, &m.State, &m.Default)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, apperr.New(apperr.NotFound, domain.ReasonMethodNotFound, "payment method not found")
+	}
+	if err != nil {
+		return nil, err
+	}
+	m.Token = string(token)
+	return &m, json.Unmarshal(caps, &m.Caps)
+}
+
+// GetMethod reads a method by id, whatever its state.
+func GetMethod(ctx context.Context, q Q, id string) (*Method, error) {
+	if _, err := uuid.Parse(id); err != nil {
+		return nil, apperr.New(apperr.NotFound, domain.ReasonMethodNotFound, "payment method not found")
+	}
+	return scanMethod(q.QueryRow(ctx, "SELECT "+methodCols+" FROM payment_methods WHERE id = $1", id))
+}
+
+// Methods lists an owner's active methods, the default first.
+func Methods(ctx context.Context, q Q, ownerID string) ([]*Method, error) {
+	rows, err := q.Query(ctx, "SELECT "+methodCols+` FROM payment_methods WHERE owner_id = $1 AND state = 'ACTIVE'
+		ORDER BY is_default DESC, created_at`, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*Method
+	for rows.Next() {
+		m, err := scanMethod(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
+// InsertMethod saves a method; the owner's first active method becomes the default.
+func InsertMethod(ctx context.Context, q Q, m *Method, now time.Time) error {
+	caps, _ := json.Marshal(m.Caps)
+	return q.QueryRow(ctx, `INSERT INTO payment_methods (id, owner_id, owner_type, psp, psp_token, kind, brand, last4, exp_month,
+		exp_year, caps, state, is_default, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'ACTIVE',
+		  NOT EXISTS (SELECT 1 FROM payment_methods WHERE owner_id = $2 AND state = 'ACTIVE' AND is_default), $12)
+		RETURNING is_default`, m.ID, m.OwnerID, m.OwnerType, m.PSP, []byte(m.Token), m.Kind, null(m.Brand), null(m.Last4),
+		m.ExpMonth, m.ExpYear, caps, now).Scan(&m.Default)
+}
+
+// RemoveMethod marks the owner's method REMOVED; false when it is not theirs or not active.
+func RemoveMethod(ctx context.Context, q Q, ownerID, id string) (bool, error) {
+	tag, err := q.Exec(ctx, `UPDATE payment_methods SET state = 'REMOVED', is_default = false
+		WHERE id = $1 AND owner_id = $2 AND state = 'ACTIVE'`, id, ownerID)
+	return tag.RowsAffected() == 1, err
+}
+
+// Session is a card setup session.
+type Session struct {
+	ID, OwnerID, OwnerType, Kind, PSP, PSPSession, State, MethodID string
+	ExpiresAt                                                      time.Time
+}
+
+// InsertSession records a setup session.
+func InsertSession(ctx context.Context, q Q, s Session, now time.Time) error {
+	_, err := q.Exec(ctx, `INSERT INTO setup_sessions (id, owner_id, owner_type, kind, psp, psp_session, state, expires_at, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, 'OPEN', $7, $8)`, s.ID, s.OwnerID, s.OwnerType, s.Kind, s.PSP, s.PSPSession, s.ExpiresAt, now)
+	return err
+}
+
+// LockSession reads the owner's session for update (SETUP_SESSION_NOT_FOUND otherwise).
+func LockSession(ctx context.Context, q Q, id, ownerID string) (*Session, error) {
+	var s Session
+	err := q.QueryRow(ctx, `SELECT id::text, owner_id::text, owner_type, kind, psp, psp_session, state,
+		coalesce(method_id::text, ''), expires_at FROM setup_sessions WHERE id = $1 AND owner_id = $2 FOR UPDATE`, id, ownerID).
+		Scan(&s.ID, &s.OwnerID, &s.OwnerType, &s.Kind, &s.PSP, &s.PSPSession, &s.State, &s.MethodID, &s.ExpiresAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, apperr.New(apperr.NotFound, domain.ReasonSetupNotFound, "setup session not found")
+	}
+	return &s, err
+}
+
+// ConfirmSession links a session to the method it saved.
+func ConfirmSession(ctx context.Context, q Q, id, methodID string) error {
+	_, err := q.Exec(ctx, "UPDATE setup_sessions SET state = 'CONFIRMED', method_id = $2 WHERE id = $1", id, methodID)
+	return err
+}
+
+// OpenItems lists what a rider owes (OPEN and COLLECTING), oldest first.
+func OpenItems(ctx context.Context, q Q, riderID string) ([]domain.Item, error) {
+	rows, err := q.Query(ctx, `SELECT trip_id::text, kind, amount_minor, state, opened_at FROM rider_outstanding
+		WHERE rider_id = $1 AND state IN ('OPEN','COLLECTING') ORDER BY opened_at, trip_id`, riderID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (domain.Item, error) {
+		var it domain.Item
+		err := r.Scan(&it.TripID, &it.Kind, &it.Amount, &it.State, &it.Opened)
+		return it, err
+	})
+}
+
+// AddItem opens an outstanding item for a trip; a second one for the same trip adds to it.
+func AddItem(ctx context.Context, q Q, riderID string, it domain.Item, now time.Time) error {
+	_, err := q.Exec(ctx, `INSERT INTO rider_outstanding AS o (trip_id, rider_id, kind, amount_minor, state, opened_at)
+		VALUES ($1, $2, $3, $4, 'OPEN', $5)
+		ON CONFLICT (trip_id) DO UPDATE SET amount_minor = o.amount_minor + excluded.amount_minor, state = 'OPEN', closed_at = NULL`,
+		it.TripID, riderID, it.Kind, it.Amount, now)
+	return err
+}
+
+// ClaimItems marks the rider's OPEN items COLLECTING by a settlement charge and returns them.
+func ClaimItems(ctx context.Context, q Q, riderID, chargeID string) ([]domain.Item, error) {
+	rows, err := q.Query(ctx, `UPDATE rider_outstanding SET state = 'COLLECTING', collecting_charge_id = $2
+		WHERE rider_id = $1 AND state = 'OPEN' RETURNING trip_id::text, kind, amount_minor, state, opened_at`, riderID, chargeID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (domain.Item, error) {
+		var it domain.Item
+		err := r.Scan(&it.TripID, &it.Kind, &it.Amount, &it.State, &it.Opened)
+		return it, err
+	})
+}
+
+// FinishItems settles (paid) or reopens (declined) the items a settlement charge claimed.
+func FinishItems(ctx context.Context, q Q, chargeID string, paid bool, now time.Time) error {
+	sql := "UPDATE rider_outstanding SET state = 'OPEN', collecting_charge_id = NULL WHERE collecting_charge_id = $1 AND state = 'COLLECTING'"
+	args := []any{chargeID}
+	if paid {
+		sql = "UPDATE rider_outstanding SET state = 'SETTLED', closed_at = $2 WHERE collecting_charge_id = $1 AND state = 'COLLECTING'"
+		args = append(args, now)
+	}
+	_, err := q.Exec(ctx, sql, args...)
+	return err
+}
+
+// SettleUnpaid moves the UNPAID charges of the given trips to SETTLED.
+func SettleUnpaid(ctx context.Context, q Q, tripIDs []string, now time.Time) error {
+	_, err := q.Exec(ctx, `UPDATE charges SET state = 'SETTLED', version = version + 1, updated_at = $2
+		WHERE trip_id = ANY($1::uuid[]) AND state = 'UNPAID'`, tripIDs, now)
+	return err
+}
+
+// Debt reads a driver's debt status and the last ledger transaction applied to it.
+func Debt(ctx context.Context, q Q, driverID string) (domain.Debt, string, error) {
+	d := domain.NoDebt
+	var since *time.Time
+	var seen string
+	err := q.QueryRow(ctx, `SELECT net_debt_minor, over_limit_since, cash_allowed, online_blocked, ledger_txn_seen::text
+		FROM driver_debt_status WHERE driver_id = $1 FOR UPDATE`, driverID).Scan(&d.NetDebt, &since, &d.CashAllowed, &d.OnlineBlocked, &seen)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.NoDebt, "", nil
+	}
+	if since != nil {
+		d.OverLimitSince = since.UTC()
+	}
+	return d, seen, err
+}
+
+// SaveDebt writes a driver's debt status.
+func SaveDebt(ctx context.Context, q Q, driverID string, d domain.Debt, txn string, now time.Time) error {
+	_, err := q.Exec(ctx, `INSERT INTO driver_debt_status (driver_id, net_debt_minor, over_limit_since, cash_allowed, online_blocked,
+		ledger_txn_seen, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7)
+		ON CONFLICT (driver_id) DO UPDATE SET net_debt_minor = $2, over_limit_since = $3, cash_allowed = $4, online_blocked = $5,
+		ledger_txn_seen = $6, updated_at = $7`, driverID, d.NetDebt, nullTime(d.OverLimitSince), d.CashAllowed, d.OnlineBlocked, txn, now)
+	return err
+}
+
+// OverLimit lists drivers above the debt limit who can still go online: time alone may
+// block them (TSD §5.5's timer job).
+func OverLimit(ctx context.Context, q Q, limit int) ([]string, error) {
+	rows, err := q.Query(ctx, `SELECT driver_id::text FROM driver_debt_status
+		WHERE over_limit_since IS NOT NULL AND NOT online_blocked ORDER BY over_limit_since LIMIT $1`, limit)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}

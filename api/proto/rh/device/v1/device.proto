@@ -1,0 +1,141 @@
+// Device API between the driver and rider apps and the device gateway.
+// Source of truth: docs/04-tsd/device-gateway-push-router.md §2.
+// Transport: Connect protocol over HTTP/3 (quic-go) with HTTP/2 fallback.
+syntax = "proto3";
+
+package rh.device.v1;
+
+service DeviceService {
+  // Idempotent by seq: points with seq <= the last acked seq are dropped.
+  rpc ReportLocations(ReportLocationsRequest) returns (ReportLocationsResponse);
+  // Server stream of envelopes. On drain the gateway ends the stream with code
+  // UNAVAILABLE and the trailer `reconnect-after-ms` (gateway TSD §3.8).
+  rpc Subscribe(SubscribeRequest) returns (stream DeviceEnvelope);
+  rpc Sync(SyncRequest) returns (SyncResponse);
+  rpc Ack(AckRequest) returns (AckResponse);
+}
+
+message LocationPoint {
+  // Per device, strictly increasing.
+  uint64 seq = 1;
+  sint32 lat_e7 = 2;
+  sint32 lng_e7 = 3;
+  uint32 accuracy_m = 4;
+  uint32 heading_deg = 5;
+  // Decimetres per second.
+  uint32 speed_dmps = 6;
+  // Device clock, informational.
+  int64 recorded_at_ms = 7;
+  bool is_mock = 8;
+}
+
+message ReportLocationsRequest {
+  // 1..600 points.
+  repeated LocationPoint points = 1;
+}
+
+message ReportLocationsResponse {
+  uint64 acked_up_to_seq = 1;
+  // Server-tuned ping interval: 4 s available, 2 s on trip, 1 s near pickup.
+  uint32 next_interval_ms = 2;
+}
+
+message SubscribeRequest {
+  uint64 last_seq = 1;
+}
+
+message DeviceEnvelope {
+  string msg_id = 1;
+  uint64 seq = 2;
+  // OfferCreated, OfferWithdrawn, TripUpdated, DriverPosition, Notice, ChatMessage (gateway TSD §4.1).
+  string type = 3;
+  int64 server_time_ms = 4;
+  int64 expires_at_ms = 5;
+  bool requires_ack = 6;
+  // Typed message per `type`, e.g. OfferCreated.
+  bytes payload = 7;
+  // W3C trace context of the span that produced this frame (ADR-0014 D3). A driver's answer
+  // to an offer sends it back as its `traceparent` header, continuing the booking trace.
+  string traceparent = 8;
+}
+
+message SyncRequest {}
+
+message SyncResponse {
+  int64 server_time_ms = 1;
+  // Drivers only.
+  DriverState driver_state = 2;
+  // Drivers only, with remaining_ms.
+  ActiveOffer active_offer = 3;
+  TripView active_trip = 4;
+}
+
+message AckRequest {
+  repeated string msg_ids = 1;
+}
+
+message AckResponse {}
+
+// Payload of an `OfferCreated` envelope: what the driver decides on (dispatch FSD §4).
+// Rider name, phone and the exact pickup come with the trip after accept.
+message OfferCreated {
+  string offer_id = 1;
+  string trip_id = 2;
+  // Pickup area: the centre of the pickup's H3 res-8 cell (~0.7 km²), not the exact point.
+  sint32 pickup_lat_e7 = 3;
+  sint32 pickup_lng_e7 = 4;
+  uint32 pickup_eta_s = 5;
+  // Driver's estimated earnings in sen.
+  int64 est_earnings_sen = 6;
+  // Hard cap for the offer on the server clock (DSP-BR-03).
+  int64 hard_cap_at_ms = 7;
+  // Countdown from delivery (DSP-P-05); the app shows min(delivery + countdown, hard cap)
+  // measured on server_time_ms, never on the device clock.
+  uint32 countdown_s = 8;
+  int64 server_time_ms = 9;
+  string tier = 10;
+  bool payment_is_cash = 11;
+  // Destination area: the centre of the drop-off's H3 res-7 cell (~5 km²).
+  sint32 dropoff_area_lat_e7 = 12;
+  sint32 dropoff_area_lng_e7 = 13;
+  uint32 trip_distance_m = 14;
+  uint32 trip_duration_s = 15;
+  // 1.0 when not surging.
+  double surge_multiplier = 16;
+}
+
+// Payload of a `DriverPosition` envelope to the rider of a trip (location TSD §5.3):
+// not must-see, collapsed per trip, latest wins.
+message DriverPosition {
+  string trip_id = 1;
+  sint32 lat_e7 = 2;
+  sint32 lng_e7 = 3;
+  uint32 heading_deg = 4;
+  // Gateway receive time of the driver's ping, epoch ms.
+  int64 at_ms = 5;
+}
+
+// Payload of an `OfferWithdrawn` envelope.
+message OfferWithdrawn {
+  string offer_id = 1;
+  string reason = 2;
+}
+
+message DriverState {
+  // OFFLINE, AVAILABLE, OFFERED, ON_TRIP.
+  string state = 1;
+  uint64 state_ver = 2;
+  bool stale = 3;
+}
+
+message ActiveOffer {
+  OfferCreated offer = 1;
+  int64 remaining_ms = 2;
+  bool stale = 3;
+}
+
+message TripView {
+  string trip_id = 1;
+  string state = 2;
+  bool stale = 3;
+}

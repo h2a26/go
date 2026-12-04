@@ -1,0 +1,106 @@
+// Events on trip.trip.lifecycle.v1, key trip_id. CloudEvents type = full message name.
+// Source of truth: docs/04-tsd/trip.md §4.
+syntax = "proto3";
+
+package rh.trip.v1;
+
+import "rh/common/v1/geo.proto";
+import "rh/pricing/v1/pricing.proto";
+
+message TripRequested {
+  string trip_id = 1;
+  string rider_id = 2;
+  string city = 3;
+  string tier = 4;
+  int32 region_id = 5;
+  rh.common.v1.LatLng pickup = 6;
+  rh.common.v1.LatLng dropoff = 7;
+  string quote_id = 8;
+  int64 upfront_fare_sen = 9;
+  // CASH or a payment token reference.
+  string payment_method = 10;
+  int64 at_ms = 11;
+}
+
+message DriverAssigned {
+  string trip_id = 1;
+  string rider_id = 2;
+  string driver_id = 3;
+  string vehicle_id = 4;
+  string offer_id = 5;
+  int32 search_round = 6;
+  uint64 version = 7;
+  int64 at_ms = 8;
+}
+
+message DriverArrived {
+  string trip_id = 1;
+  string driver_id = 2;
+  // Location was unavailable, so the geofence was not checked (trip TSD §5.5).
+  bool arrival_unverified = 3;
+  uint64 version = 4;
+  int64 at_ms = 5;
+}
+
+message TripStarted {
+  string trip_id = 1;
+  string driver_id = 2;
+  uint64 version = 3;
+  int64 at_ms = 4;
+}
+
+// The ride is over and the driver is free; the fare is still being finalised.
+message TripCompleted {
+  string trip_id = 1;
+  string rider_id = 2;
+  string driver_id = 3;
+  uint64 final_seq = 4;
+  rh.common.v1.LatLng final_point = 5;
+  uint64 version = 6;
+  int64 at_ms = 7;
+}
+
+message TripCancelled {
+  string trip_id = 1;
+  string rider_id = 2;
+  string driver_id = 3;
+  // RIDER, DRIVER, OPS or SYSTEM.
+  string actor = 4;
+  string reason = 5;
+  // CANCELLED_BY_RIDER, CANCELLED_BY_OPS or NO_SHOW.
+  string final_state = 6;
+  int64 fee_sen = 7;
+  // RIDER, or PLATFORM for payment-failure cancellations (PAY-BR-02).
+  string fee_payer = 8;
+  uint64 version = 9;
+  int64 at_ms = 10;
+  // CASH, or the rider's payment method id.
+  string payment_method = 11;
+  // The platform's commission on the fee (TRP-BR-03: to the driver, minus commission).
+  int64 fee_commission_minor = 12;
+  string city = 13;
+  string tier = 14;
+}
+
+// The final fare is settled (trip TSD §5.3), by the fare finaliser or the sweeper's fallback.
+// It carries everything the ledger's completion journal and payments' capture need, so
+// neither calls back (payments-ledger TSD §5.6).
+message FareFinalized {
+  string trip_id = 1;
+  string rider_id = 2;
+  string driver_id = 3;
+  string quote_id = 4;
+  int64 rider_total_minor = 5;
+  int64 promo_discount_minor = 6;
+  int64 driver_net_minor = 7;
+  repeated string flags = 8;
+  string params_version = 9;
+  int64 at_ms = 10;
+  // pricing.FinalizeFare's lines; the fallback is the quote's upfront lines (flag FARE_FALLBACK).
+  rh.pricing.v1.FareBreakdown breakdown = 11;
+  // CASH, or the rider's payment method id.
+  string payment_method = 12;
+  string city = 13;
+  string tier = 14;
+  uint64 version = 15;
+}
