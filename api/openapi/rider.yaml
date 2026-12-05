@@ -403,7 +403,7 @@ components:
         pickup_point_id: { type: string }
         tiers: { type: array, items: { $ref: '#/components/schemas/Tier' }, maxItems: 5 }
         promo_code: { type: string, maxLength: 32 }
-        session_id: { type: string, maxLength: 64, description: The booking screen's session, for funnel metrics }
+        session_id: { type: string, maxLength: 64, description: "The booking screen's session, for funnel metrics" }
     Quotes:
       type: object
       required: [offers]
@@ -505,7 +505,7 @@ components:
       required: [charge_id, purpose, state, authorised_minor, captured_minor, final_minor, attempts]
       properties:
         charge_id: { type: string }
-        purpose: { type: string, description: TRIP, TRIP_DIFF, CANCEL_FEE or RIDER_SETTLEMENT }
+        purpose: { type: string, description: 'TRIP, TRIP_DIFF, CANCEL_FEE or RIDER_SETTLEMENT' }
         state: { type: string }
         authorised_minor: { type: integer, format: int64 }
         captured_minor: { type: integer, format: int64 }

@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| As of | 2026-12-06, after [hardening round 1](hardening.md) and the `go-android` docs |
+| As of | 2026-12-06, after [hardening round 1](hardening.md), the `go-android` docs and its spikes A-1, A-2, A-4 |
 | Sources | Each TSD's implementation-status section (the detail lives there), [ADR index](../adr/README.md), [threat model §9](../05-cross-cutting/threat-model.md) |
-| Next | The Android apps, `go-android` (§6): docs written, spikes and walking skeleton next |
+| Next | The Android apps, `go-android` (§6): docs written, spikes run, walking skeleton next |
 
 This page is the one place that says where the system stands. It summarises; when it disagrees with a TSD's
 implementation-status section, the TSD is right and this page is stale.
@@ -78,7 +78,7 @@ Left:
 In the agreed order: **trust and safety** (service, SOS, cases, blocks into dispatch and
 pricing), then **payments phase 2** (refunds, payouts, reconciliation, chargebacks; needs a scoping discussion
 first). Alongside: **notification** (push, SMS and WhatsApp through one service), maps places and pickup points,
-receipts. The apps need some of these to be complete products (§6.3).
+receipts. The apps need some of these to be complete products (§6.4).
 
 ### 3.3 Docs
 - Drafts that predate the build and still describe intent, not what exists: HLA flows and C4 diagrams (no parameter
@@ -126,10 +126,33 @@ ADRs rather than copying them. Android records are numbered `AND-NNNN` so they n
 | `tsd/rider.md`, `tsd/driver.md` | Screens and navigation, flows mapped to FSD IDs and BFF calls, stream handling, state, offline and error behaviour, permissions, the M1 scope and the backend gaps per screen |
 
 The repository is on GitHub (`h2a26/go-android`, private). The owner approved read-only CI access from it to this
-repository for the apps' end-to-end run (a deploy key, created with that workflow; AND-0009 D3). Next: spikes A-1
-to A-4, then the walking skeleton (AND-0002 Validation), which opens the code phase.
+repository for the apps' end-to-end run (a deploy key, created with that workflow; AND-0009 D3).
 
-### 6.3 Backend gaps the apps will meet
+### 6.3 Spikes (run 2026-12-06; results in `go-android/docs/spikes/`)
+- **A-1** Cronet and connect-kotlin: unary calls, the device stream, the drain trailer `reconnect-after-ms` and the
+  reconnect all work through the Cronet interceptor, on HTTP/2. QUIC never negotiated with the local gateway (its
+  certificate is from the private dev CA, which Chromium refuses for QUIC), so **HTTP/3 is still to be shown on a
+  gateway with a publicly trusted certificate**: the S-01 run on AWS (§4) or the first staging environment.
+- **A-2** openapi-generator on the 3.1 specs: passes. It found eleven defects in `api/openapi/` that oapi-codegen
+  had tolerated: nine descriptions with an unquoted comma inside a YAML flow mapping (the rest of the sentence
+  became a stray key), and the `Problem` schema in `driver.yaml` and `ops.yaml` copied from the `Problem`
+  response (so the Go type was `interface{}`). Fixed, the BFF servers regenerated, and `api/openapi/spec_test.go`
+  now validates all three specs in `make ci`. The contracts changed, so `go-android` vendors them from the next
+  tag, `api/v1.0.1`.
+- **A-3** battery and data: needs physical phones; it runs on the walking skeleton's driver app.
+- **A-4** H3 on the device: h3-java 4.5.1 gives the same resolution-8 cells as h3-go (4,000 vectors).
+
+For local development the apps reach the stack at `10.0.2.2`; the spike's script issues the gateway a dev-CA
+certificate with that address in its SAN. The local gateway certificate could carry it by default (a small
+change to the cert script) once the walking skeleton needs it.
+
+The backend's `make e2e` had a latent flake found on the way: a random pickup whose road route to the drop-off
+detoured for kilometres made the drive outlast the 10-minute timeout. The test now draws another pickup when the
+route is over 1.5 km.
+
+Next: the walking skeleton (AND-0002 Validation), which opens the code phase.
+
+### 6.4 Backend gaps the apps will meet
 Places and autocomplete, pickup points, receipts, push notifications (notification service), in-app chat and masked
 calls, SOS (trust and safety), and the real attestation verifiers. The first app milestones can use what exists
 (sign-in, nearby cars, quote, book, track, pay by card or cash, driver onboarding, online, offers, trip, earnings);

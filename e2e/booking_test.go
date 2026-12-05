@@ -81,12 +81,23 @@ func TestBookingPath(t *testing.T) {
 	r := &run{start: time.Now(), cleanup: t.Cleanup}
 	// A random pickup within 12 km of central Kuala Lumpur, so runs do not meet each other's
 	// drivers; the drop-off about 200 m south-west of it, a short drive at a believable speed.
-	a, d := rand.Float64()*2*math.Pi, rand.Float64()*0.11
-	r.pickup = [2]float64{round6(3.1390 + d*math.Sin(a)), round6(101.6869 + d*math.Cos(a))}
-	r.dropoff = [2]float64{round6(r.pickup[0] - 0.0013), round6(r.pickup[1] - 0.0013)}
 	// Both on the road, as the apps place them, so the ride's trace map-matches well enough
-	// (PRC-P-17) for the final fare to come from the matched distance.
-	route := roadRoute(t, r.pickup, r.dropoff)
+	// (PRC-P-17) for the final fare to come from the matched distance. The drive sends a
+	// point every 20 m at up to 2 s each, so a pickup whose road route detours (one-way
+	// streets, a highway ramp) is drawn again: a 6 km route alone outlasts the test timeout.
+	var route []geo.Point
+	for try := 0; ; try++ {
+		a, d := rand.Float64()*2*math.Pi, rand.Float64()*0.11
+		r.pickup = [2]float64{round6(3.1390 + d*math.Sin(a)), round6(101.6869 + d*math.Cos(a))}
+		r.dropoff = [2]float64{round6(r.pickup[0] - 0.0013), round6(r.pickup[1] - 0.0013)}
+		route = roadRoute(t, r.pickup, r.dropoff)
+		if geo.PathLength(route) <= 1500 {
+			break
+		}
+		if try == 20 {
+			t.Fatalf("no pickup with a road route under 1.5 km in %d tries", try+1)
+		}
+	}
 	first, last := route[0], route[len(route)-1]
 	r.pickup = [2]float64{round6(first.Lat), round6(first.Lng)}
 	r.dropoff = [2]float64{round6(last.Lat), round6(last.Lng)}

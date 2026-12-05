@@ -131,7 +131,7 @@ paths:
       parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/OnlineRequest' } } } }
       responses:
-        '200': { description: Online, or a liveness check is needed first, content: { application/json: { schema: { $ref: '#/components/schemas/OnlineStatus' } } } }
+        '200': { description: 'Online, or a liveness check is needed first', content: { application/json: { schema: { $ref: '#/components/schemas/OnlineStatus' } } } }
         default: { $ref: '#/components/responses/Problem' }
   /offline:
     post:
@@ -153,7 +153,7 @@ paths:
       operationId: getActiveOffer
       summary: The open offer, for recovery after a reconnect
       responses:
-        '200': { description: The offer, or an empty object, content: { application/json: { schema: { $ref: '#/components/schemas/ActiveOffer' } } } }
+        '200': { description: 'The offer, or an empty object', content: { application/json: { schema: { $ref: '#/components/schemas/ActiveOffer' } } } }
         default: { $ref: '#/components/responses/Problem' }
   /offers/{offerId}/accept:
     post:
@@ -178,7 +178,7 @@ paths:
     get:
       operationId: getActiveTrip
       responses:
-        '200': { description: The trip in progress, or an empty object, content: { application/json: { schema: { $ref: '#/components/schemas/ActiveTrip' } } } }
+        '200': { description: 'The trip in progress, or an empty object', content: { application/json: { schema: { $ref: '#/components/schemas/ActiveTrip' } } } }
         default: { $ref: '#/components/responses/Problem' }
   /trips/{tripId}/arrived:
     post:
@@ -201,7 +201,7 @@ paths:
       parameters: [{ $ref: '#/components/parameters/TripId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CompleteRequest' } } } }
       responses:
-        '200': { description: Completed, with the fare when it is final, content: { application/json: { schema: { $ref: '#/components/schemas/Completed' } } } }
+        '200': { description: 'Completed, with the fare when it is final', content: { application/json: { schema: { $ref: '#/components/schemas/Completed' } } } }
         default: { $ref: '#/components/responses/Problem' }
   /trips/{tripId}/cancel:
     post:
@@ -259,10 +259,23 @@ components:
   schemas:
     Tier: { type: string, enum: [car, car_xl, bike] }
     Problem:
-      description: RFC 9457 problem
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
+      type: object
+      required: [type, title, status]
+      properties:
+        type: { type: string, description: 'https://errors.<domain>/<REASON>, or about:blank' }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        trace_id: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field: { type: string, description: JSON pointer into the request }
+              message: { type: string }
 
     LatLng:
       type: object
@@ -537,7 +550,7 @@ components:
       type: object
       required: [fee_minor]
       properties:
-        fee_minor: { type: integer, format: int64, description: No-show fee charged to the rider, if any }
+        fee_minor: { type: integer, format: int64, description: 'No-show fee charged to the rider, if any' }
     SurgeMap:
       type: object
       required: [version, cells, computed_at_ms]

@@ -33,7 +33,7 @@ paths:
         - { name: state, in: query, required: true, schema: { type: string } }
         - { name: error, in: query, required: false, schema: { type: string } }
       responses:
-        '302': { description: Signed in, back to the console, headers: { Location: { schema: { type: string } }, Set-Cookie: { schema: { type: string } } } }
+        '302': { description: 'Signed in, back to the console', headers: { Location: { schema: { type: string } }, Set-Cookie: { schema: { type: string } } } }
         default: { $ref: '#/components/responses/Problem' }
   /auth/logout:
     post:
@@ -134,7 +134,7 @@ paths:
       summary: "A service's parameter sets, the active version and any proposals (ADR-0018)"
       parameters: [{ $ref: '#/components/parameters/ParamService' }]
       responses:
-        '200': { description: The sets, bodies omitted, content: { application/json: { schema: { $ref: '#/components/schemas/ParamSetList' } } } }
+        '200': { description: 'The sets, bodies omitted', content: { application/json: { schema: { $ref: '#/components/schemas/ParamSetList' } } } }
         default: { $ref: '#/components/responses/Problem' }
   /params/{service}/{name}/versions/{version}:
     get:
@@ -228,10 +228,23 @@ components:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
     Problem:
-      description: RFC 9457 problem
-      content:
-        application/problem+json:
-          schema: { $ref: '#/components/schemas/Problem' }
+      type: object
+      required: [type, title, status]
+      properties:
+        type: { type: string, description: 'https://errors.<domain>/<REASON>, or about:blank' }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        trace_id: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field: { type: string, description: JSON pointer into the request }
+              message: { type: string }
     Staff:
       type: object
       required: [staff_id, roles, csrf_token, expires_at_ms]
