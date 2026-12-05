@@ -37,9 +37,11 @@ Every workflow has `permissions: contents: read`.
 with `.golangci.yml`, `buf lint`, `buf breaking` against `origin/main`, `make generated`) + `test` + `vuln` +
 `secrets` (gitleaks with `.gitleaks.toml`, which allows only the local-only keys in `deploy/local/.env.example` and
 test fixtures). Images: `deploy/docker/service.Dockerfile`, one static binary on `distroless/static:nonroot`,
-cross-compiled for arm64. The Go toolchain is pinned in `go.mod` and moved to the newest patch at least 14 days old
-when `govulncheck` reports a standard-library fix (1.26.3 → 1.26.11 in round 1: 23 reachable stdlib
-vulnerabilities, now 0).
+cross-compiled for arm64. The Go version is pinned by the `go` line in `go.mod` (no separate `toolchain` line):
+`actions/setup-go` reads only that line, so CI, local builds and Renovate see one version, and `GOTOOLCHAIN=local`
+in CI refuses to download another. It moves to the newest patch at least 14 days old when `govulncheck` reports a
+standard-library fix (1.26.3 → 1.26.11 in round 1: 23 reachable stdlib vulnerabilities, now 0). The first run on
+GitHub caught a `toolchain` line that setup-go ignored: CI ran 1.26.0 until the `go` line itself said 1.26.11.
 
 **Cost.** With path filters and the e2e job nightly, a normal week stays inside the private free quota. If it does
 not, the options are making the repository public (free minutes, but the code and docs become public) or a
