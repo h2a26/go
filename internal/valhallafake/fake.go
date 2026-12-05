@@ -14,7 +14,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/h2a26/go/tools/internal/geo"
+	"github.com/h2a26/go/internal/geo"
 )
 
 // Server is the fake. Zero values give sensible defaults.
@@ -203,9 +203,11 @@ func (s *Server) trace(w http.ResponseWriter, shape []loc) {
 		EdgeIndex     int     `json:"edge_index"`
 	}
 	matched := make([]mp, len(shape))
+	alongs := make([]float64, len(shape))
 	first, last := math.Inf(1), math.Inf(-1)
 	for i, l := range shape {
 		along, off := geo.Project(l.p(), road)
+		alongs[i] = along
 		if off > radius {
 			matched[i] = mp{Type: "unmatched", DistFromTrace: off, EdgeIndex: -1}
 			continue
@@ -221,6 +223,20 @@ func (s *Server) trace(w http.ResponseWriter, shape []loc) {
 	edges := []map[string]any{{"length": (last - first) / 1000, "way_id": 1, "toll": false}}
 	if s.Road != nil && len(s.RoadWays) == len(s.Road)-1 {
 		edges = wayEdges(s.Road, s.RoadWays, first, last)
+		// Each matched point names the edge it lies on, as Valhalla does.
+		for i := range matched {
+			if matched[i].Type == "unmatched" {
+				continue
+			}
+			end := first
+			for k, e := range edges {
+				end += e["length"].(float64) * 1000
+				if alongs[i] <= end+0.001 || k == len(edges)-1 {
+					matched[i].EdgeIndex = k
+					break
+				}
+			}
+		}
 	}
 	writeJSON(w, map[string]any{
 		"edges": edges, "shape": geo.EncodePolyline(outShape, 6), "matched_points": matched, "units": "kilometers",

@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/h2a26/go/tools/internal/geo"
+	"github.com/h2a26/go/internal/geo"
+	"github.com/h2a26/go/internal/valhalla"
+	"github.com/h2a26/go/internal/valhallafake"
 	"github.com/h2a26/go/tools/internal/trace"
-	"github.com/h2a26/go/tools/internal/valhalla"
-	"github.com/h2a26/go/tools/internal/valhallafake"
 )
 
 var origin = geo.Point{Lat: 3.1579, Lng: 101.7123}
@@ -60,21 +60,6 @@ func TestSparseAndSpoof(t *testing.T) {
 	o := match(context.Background(), c, trace.SpoofJump(base, 5000, 10), DefaultParams(), nil)
 	if o.Status != "ok" || math.Abs(o.MatchedKm-d.Meta.TruthKm)/d.Meta.TruthKm > 0.01 {
 		t.Fatalf("spoof: %+v", o)
-	}
-}
-
-func TestCleanDropsBadFixes(t *testing.T) {
-	t0 := time.Unix(0, 0)
-	pts := []trace.Point{
-		{Point: origin, T: t0, AccuracyM: 5},
-		{Point: geo.Offset(origin, 0, 20), T: t0.Add(2 * time.Second), AccuracyM: 80}, // inaccurate
-		{Point: geo.Offset(origin, 0, 30), T: t0.Add(2 * time.Second), AccuracyM: 5},  // kept
-		{Point: geo.Offset(origin, 0, 31), T: t0.Add(2 * time.Second), AccuracyM: 5},  // duplicate time
-		{Point: geo.Offset(origin, 0, 900), T: t0.Add(4 * time.Second), AccuracyM: 5}, // 435 m/s jump
-		{Point: geo.Offset(origin, 0, 60), T: t0.Add(4 * time.Second), AccuracyM: 5},  // duplicate time of a dropped fix: kept
-	}
-	if got := clean(pts, DefaultParams()); len(got) != 3 {
-		t.Fatalf("kept %d", len(got))
 	}
 }
 

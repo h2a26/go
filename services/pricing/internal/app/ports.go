@@ -35,7 +35,8 @@ type Route struct {
 type Maps interface {
 	LookupZones(ctx context.Context, pickup, dropoff geo.Point) (Zones, error)
 	Route(ctx context.Context, from, to geo.Point) (Route, error)
-	// Matrix returns the driving ETA in seconds from each origin to to.
+	// Matrix returns the driving ETA in seconds from each origin to to; -1 where there
+	// is no road.
 	Matrix(ctx context.Context, from []geo.Point, to geo.Point) ([]int, error)
 	// CityCells returns the res-7 cells of a city's service area.
 	CityCells(ctx context.Context, city string) ([]string, error)

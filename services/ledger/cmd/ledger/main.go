@@ -20,12 +20,14 @@ import (
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
 	ledgerv1 "github.com/h2a26/go/gen/rh/ledger/v1"
+	"github.com/h2a26/go/internal/authn"
 	"github.com/h2a26/go/internal/config"
 	"github.com/h2a26/go/internal/grpcx"
 	"github.com/h2a26/go/internal/kafkax"
 	"github.com/h2a26/go/internal/obs"
 	"github.com/h2a26/go/internal/outbox"
 	"github.com/h2a26/go/internal/pgdb"
+	"github.com/h2a26/go/internal/rpcpolicy"
 	"github.com/h2a26/go/internal/run"
 	"github.com/h2a26/go/services/ledger/internal/events"
 	"github.com/h2a26/go/services/ledger/internal/grpcapi"
@@ -97,6 +99,10 @@ func migrate(ctx context.Context) error {
 }
 
 func serve(ctx context.Context, tel *obs.Telemetry) error {
+	if err := grpcx.SetupMesh(service); err != nil {
+		return err
+	}
+	kafkax.UseProducers(rpcpolicy.EventProducers)
 	s, err := load()
 	if err != nil {
 		return err
@@ -139,7 +145,8 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		return err
 	}
 
-	srv := grpcx.NewServer(grpcx.ServerOptions{Service: "ledger.rh", Reflection: s.env == "local"})
+	srv := grpcx.NewServer(grpcx.ServerOptions{Service: "ledger.rh", Policy: rpcpolicy.For(service),
+		Interceptors: authn.ServerInterceptors(config.FromOS(), "LEDGER", nil, rpcpolicy.SubjectsFor(service)), Reflection: s.env == "local"})
 	ledgerv1.RegisterLedgerServiceServer(srv.Server, &grpcapi.Server{Store: st})
 	srv.Health.SetServingStatus(ledgerv1.LedgerService_ServiceDesc.ServiceName, healthpb.HealthCheckResponse_SERVING)
 	ln, err := net.Listen("tcp", s.grpcAddr)

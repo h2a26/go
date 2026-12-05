@@ -21,6 +21,7 @@ import (
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
 	supplyv1 "github.com/h2a26/go/gen/rh/driversupply/v1"
+	paramsv1 "github.com/h2a26/go/gen/rh/params/v1"
 	"github.com/h2a26/go/internal/authn"
 	"github.com/h2a26/go/internal/clock"
 	"github.com/h2a26/go/internal/config"
@@ -30,7 +31,9 @@ import (
 	"github.com/h2a26/go/internal/kafkax"
 	"github.com/h2a26/go/internal/obs"
 	"github.com/h2a26/go/internal/outbox"
+	"github.com/h2a26/go/internal/params"
 	"github.com/h2a26/go/internal/pgdb"
+	"github.com/h2a26/go/internal/rpcpolicy"
 	"github.com/h2a26/go/internal/run"
 	"github.com/h2a26/go/internal/valkeyx"
 	"github.com/h2a26/go/services/driver-supply/internal/adapters/devvendor"
@@ -123,6 +126,10 @@ func migrate(ctx context.Context) error {
 }
 
 func serve(ctx context.Context, tel *obs.Telemetry) error {
+	if err := grpcx.SetupMesh(service); err != nil {
+		return err
+	}
+	kafkax.UseProducers(rpcpolicy.EventProducers)
 	s, err := load()
 	if err != nil {
 		return err
@@ -165,9 +172,21 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		return err
 	}
 
+	// Parameter sets (ADR-0018): seeded from the code defaults, then changed only through
+	// ops-bff with four-eyes approval.
+	paramStore := &params.Store{Pool: pool, Service: service, Clock: clock.System{}, Emit: params.Outbox(service)}
+	paramSet := params.Register(paramStore, params.Def[domain.Params]{Name: service, FourEyes: true,
+		Default: domain.DefaultParams, Validate: params.Validator(domain.Params.Validate),
+		Stamp: func(p *domain.Params, v params.Version) { p.Ref = v.Ref },
+	})
+	if err := paramStore.Start(ctx); err != nil {
+		producer.Close()
+		pool.Close()
+		return err
+	}
 	svc := app.New(app.Deps{Store: postgres.Store{Pool: pool}, State: driverstate.Store{Client: vk}, Risk: devvendor.AllowRisk{},
 		Vendor: devvendor.NewLiveness(s.devLiveness), Identity: identityclient.New(identityConn), Crypto: crypto,
-		Clock: clock.System{}, Params: domain.DefaultParams(), LivenessSecret: crypto.Index("liveness-draw")})
+		Clock: clock.System{}, ParamSet: paramSet, LivenessSecret: crypto.Index("liveness-draw")})
 
 	accounts, err := kafkax.NewConsumer(ctx, s.kafka, kafkax.ConsumerOptions{
 		Group: "driver-supply-identity", Topics: []string{events.TopicAccounts}, Name: service}, events.Accounts(svc))
@@ -186,9 +205,10 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	}
 
 	verifier := &authn.Verifier{Issuer: s.tokenIssuer, Keys: &authn.KeySet{URL: s.jwksURL}, Deny: authn.ValkeyDeny{Client: vk}}
-	srv := grpcx.NewServer(grpcx.ServerOptions{Service: "driver-supply.rh", Reflection: s.env == "local",
-		Interceptors: []grpc.UnaryServerInterceptor{authn.UnaryServerInterceptor(verifier, nil)}})
+	srv := grpcx.NewServer(grpcx.ServerOptions{Service: "driver-supply.rh", Policy: rpcpolicy.For(service), Reflection: s.env == "local",
+		Interceptors: []grpc.UnaryServerInterceptor{authn.UnaryServerInterceptor(verifier, nil), authn.SubjectInterceptor(rpcpolicy.SubjectsFor(service))}})
 	supplyv1.RegisterDriverSupplyServiceServer(srv.Server, &grpcapi.Server{App: svc})
+	paramsv1.RegisterParamsServiceServer(srv.Server, &params.Server{Store: paramStore})
 	srv.Health.SetServingStatus(supplyv1.DriverSupplyService_ServiceDesc.ServiceName, healthpb.HealthCheckResponse_SERVING)
 	ln, err := net.Listen("tcp", s.grpcAddr)
 	if err != nil {
@@ -196,6 +216,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	}
 
 	lc := run.New(0)
+	lc.Go("params", paramStore.Run)
 	admin, adminLn, err := lc.AdminServer(s.adminAddr)
 	if err != nil {
 		return err

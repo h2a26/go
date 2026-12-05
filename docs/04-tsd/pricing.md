@@ -323,9 +323,14 @@ Built in `services/pricing` (`pricing serve | migrate | seed-promo`; gRPC `:9500
   30 s; the claim refuses it with `PROMO_BUDGET_EXHAUSTED`.
 - **Surge:** the per-city leader (`PRICING_SURGE_EVERY`, 60 s), `prc-demand` counting `TripRequested` and
   `NoDriverFound`, distinct quoting riders in `dem7h`, `SurgeUpdated`; emergency cap is read from `ecap:{city}`.
-- **Maps stand-in:** `devmaps` (no maps service yet): a KUL service area of 55 km, a KLIA zone with its surcharge,
-  road distance = 1.35 × straight line at 25 km/h, p90 = 1.4 × p50, dispatch region by res-5 cell. It has no toll
-  plazas, so toll lines are only exercised by tests.
+- **Maps:** `adapters/mapsclient` when `PRICING_MAPS_ADDR` is set: `LookupZones` for both points (both in one city's
+  service area; the region is the pickup's), `Route` (p50/p90 after ETA correction, tolls as entry/exit pairs,
+  `NO_ROUTE` → `NO_ROUTE` quote error), `Matrix` for pickup ETAs (drivers with no road are skipped) and
+  `ListCityCells` at res 7 for surge. Without it, the stand-in `devmaps`: a KUL service area of 55 km, a KLIA zone,
+  road distance = 1.35 × straight line at 25 km/h, p90 = 1.4 × p50, dispatch region by res-5 cell. Neither has toll
+  plazas locally, so toll lines are only exercised by tests.
+- **Final fare:** trip's finaliser sends the map-matched actuals (maps TSD §12), so a trace matched at or above
+  `PRC-P-17` is billed by its matched distance and time.
 - **Local:** `make run-pricing`, `make migrate-pricing`; `pricing seed-promo -code X -kind PERCENT|FIXED -value N`
   creates an active campaign (`ENV=local` only). Trip uses pricing when `TRIP_PRICING_ADDR` is set and the old
   stand-in otherwise.
@@ -334,11 +339,15 @@ Deviations from the sections above: pods poll the surge map's `_ver` instead of 
 timestamps in `Quote` are epoch ms; the leader lease key is `lease:{pricing:surge:<city>}`; `qs:{rider_id}` is not used
 (the HyperLogLog already de-duplicates riders).
 
-Not built yet: `RequoteForChange` and destination changes in `FinalizeFare` (step 5), the admin RPCs (parameter sets
-are code; the emergency cap is `SET ecap:{city} 1`), carried fees (`prc-carry`, `carry:{rider_id}`), risk flags
+Built in hardening round 1 (`docs/06-delivery/hardening.md`): caller allowlists by SPIFFE ID, `CreateQuotes` only for the
+rider's own token, and the PRC-P parameters (cities, fare rules, surge curves) as the `pricing` set in
+`internal/params` with four-eyes; a quote records the version ref (`pricing@/v3`), and `FinalizeFare` reads that
+version back from the store, or one of the in-code versions quotes carried before it (`KUL-2026-12-01`).
+
+Not built yet: `RequoteForChange` and destination changes in `FinalizeFare` (step 5), `ApprovePromoCampaign` and
+`SetEmergencyCap` (the emergency cap is `SET ecap:{city} 1`), carried fees (`prc-carry`, `carry:{rider_id}`), risk flags
 (`BLOCK_PROMO`) and the device/payment abuse limits (PRC-BR-11), `first_trip` eligibility, the `SYNTHETIC` tier,
-`RESTRICTED_PICKUP`, the straight-line pickup ETA when location is down, trip's fare finaliser (so `FareFinalized` has
-no producer and promos are only consumed in tests), and authorisation by SPIFFE ID. The latency SLOs (§7) are not
+`RESTRICTED_PICKUP`, per-city scopes of the parameter set, and the straight-line pickup ETA when location is down. The latency SLOs (§7) are not
 measured; locally a `ClaimQuote` with a promo takes ~5 ms and `CreateTrip` around it ~12 ms.
 
 ## 13. Open questions

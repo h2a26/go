@@ -1,0 +1,17 @@
+// platform.params.activated.v1 (ADR-0003, ADR-0018): one event per activated version,
+// keyed by "<service>/<name>@<scope>". Pods of the owning service reload through Postgres
+// LISTEN; the event is for everyone else (the lake, audit, dashboards).
+syntax = "proto3";
+
+package rh.params.v1;
+
+message ParamsActivated {
+  string service = 1;
+  string name = 2;
+  string scope = 3;
+  int32 version = 4;
+  string version_ref = 5;
+  string proposed_by = 6;
+  string approved_by = 7;
+  int64 at_ms = 8;
+}

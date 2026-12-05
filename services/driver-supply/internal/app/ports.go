@@ -22,6 +22,9 @@ type Session struct {
 	CashOK, PendingOffline            bool
 	StartedAt, EndedAt                time.Time
 	EndReason                         string
+	// ParamsVersion is the parameter set version (driver-supply@/v3) that decided the
+	// session's eligibility and liveness (ADR-0018).
+	ParamsVersion string
 }
 
 // Liveness is one selfie check.

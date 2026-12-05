@@ -10,10 +10,10 @@ import (
 	"os"
 	"time"
 
-	"github.com/h2a26/go/tools/internal/geo"
+	"github.com/h2a26/go/internal/geo"
+	"github.com/h2a26/go/internal/valhalla"
 	"github.com/h2a26/go/tools/internal/poi"
 	"github.com/h2a26/go/tools/internal/trace"
-	"github.com/h2a26/go/tools/internal/valhalla"
 )
 
 // Request is one line of a request set (NDJSON).

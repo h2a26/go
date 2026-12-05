@@ -39,6 +39,12 @@ type ServerOptions struct {
 	// Interceptors run inside the standard ones, so their errors are mapped and logged
 	// (authn.UnaryServerInterceptor goes here).
 	Interceptors []grpc.UnaryServerInterceptor
+	// Policy says which services may call each RPC (ADR-0017, internal/rpcpolicy). It is
+	// enforced when the process's mesh (UseMesh) is in mtls mode; anything not listed is
+	// denied.
+	Policy Policy
+	// MaxRecvBytes bounds a request message (default 4 MiB).
+	MaxRecvBytes int
 }
 
 // Server is a gRPC server with its health service.
@@ -54,13 +60,23 @@ func NewServer(o ServerOptions) *Server {
 	if age <= 0 {
 		age = 5 * time.Minute
 	}
-	s := grpc.NewServer(
+	maxRecv := o.MaxRecvBytes
+	if maxRecv <= 0 {
+		maxRecv = 4 << 20
+	}
+	m := processMesh.Load()
+	unary := append([]grpc.UnaryServerInterceptor{accessLog, recoverUnary, mapErrorsUnary(o.Service), policyUnary(m, o.Policy)}, o.Interceptors...)
+	opts := []grpc.ServerOption{grpc.MaxRecvMsgSize(maxRecv)}
+	if m.mtls() {
+		opts = append(opts, grpc.Creds(m.serverCreds()))
+	}
+	s := grpc.NewServer(append(opts,
 		grpc.StatsHandler(otelgrpc.NewServerHandler()),
-		grpc.ChainUnaryInterceptor(append([]grpc.UnaryServerInterceptor{accessLog, recoverUnary, mapErrorsUnary(o.Service)}, o.Interceptors...)...),
-		grpc.ChainStreamInterceptor(accessLogStream, recoverStream, mapErrorsStream(o.Service)),
+		grpc.ChainUnaryInterceptor(unary...),
+		grpc.ChainStreamInterceptor(accessLogStream, recoverStream, mapErrorsStream(o.Service), policyStream(m, o.Policy)),
 		grpc.KeepaliveParams(keepalive.ServerParameters{MaxConnectionAge: age, MaxConnectionAgeGrace: 20 * time.Second}),
 		grpc.KeepaliveEnforcementPolicy(keepalive.EnforcementPolicy{MinTime: 10 * time.Second, PermitWithoutStream: true}),
-	)
+	)...)
 	h := health.NewServer()
 	healthpb.RegisterHealthServer(s, h)
 	if o.Reflection {

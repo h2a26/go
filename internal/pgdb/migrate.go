@@ -34,7 +34,9 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool, fsys fs.FS, dir string) er
 	if _, err := conn.Exec(ctx, lock); err != nil {
 		return fmt.Errorf("migrate: lock: %w", err)
 	}
-	defer conn.Exec(context.WithoutCancel(ctx), "SELECT pg_advisory_unlock(hashtext(current_schema() || ':schema_migrations'))")
+	defer func() {
+		_, _ = conn.Exec(context.WithoutCancel(ctx), "SELECT pg_advisory_unlock(hashtext(current_schema() || ':schema_migrations'))")
+	}()
 
 	if _, err := conn.Exec(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (
 		version text PRIMARY KEY, checksum text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())`); err != nil {

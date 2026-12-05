@@ -1,0 +1,69 @@
+# Service images (ADR-0019): distroless, non-root, arm64, with an SBOM and provenance
+# attestation, for the services a push changed (all of them when shared code changed).
+# Pushing is off until the AWS phase: then this job assumes an ECR role through GitHub
+# OIDC (no stored keys, TM-52), pushes, and signs with cosign (TM-51).
+name: images
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths: ['**.go', 'go.mod', 'go.sum', '**/migrations/**', 'deploy/docker/**', '.github/workflows/images.yaml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      services: ${{ steps.pick.outputs.services }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Services to build
+        id: pick
+        env:
+          BEFORE: ${{ github.event.before }}
+          EVENT: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          all=$(ls services | jq -R . | jq -cs .)
+          if [ "$EVENT" != push ] || [ "$REF_TYPE" = tag ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            echo "services=$all" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
+          # Shared code, contracts, modules or the Dockerfile: every service.
+          if echo "$files" | grep -qE '^(internal|gen|api)/|^go\.(mod|sum)$|^deploy/docker/'; then
+            echo "services=$all" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "services=$(echo "$files" | sed -n 's|^services/\([^/]*\)/.*|\1|p' | sort -u | jq -R . | jq -cs .)" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: changed
+    if: needs.changed.outputs.services != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        service: ${{ fromJSON(needs.changed.outputs.services) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Builder with attestation support
+        run: docker buildx create --use --driver docker-container
+      - name: Build ${{ matrix.service }} (linux/arm64, SBOM, provenance)
+        env:
+          SERVICE: ${{ matrix.service }}
+        run: |
+          docker buildx build -f deploy/docker/service.Dockerfile --build-arg SERVICE="$SERVICE" \
+            --platform linux/arm64 --sbom=true --provenance=mode=max \
+            --tag "rh/$SERVICE:${GITHUB_SHA::12}" --output type=oci,dest=/tmp/image.tar .
+          ls -l /tmp/image.tar

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -81,7 +80,7 @@ type env struct {
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
-	spec, err := opsapi.GetSwagger()
+	spec, err := opsapi.GetSpec()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +93,7 @@ func newEnv(t *testing.T) *env {
 
 const driver = "44444444-4444-4444-4444-444444444444"
 
-func (e *env) suspend(t *testing.T, roles string) (*http.Response, map[string]any) {
+func (e *env) suspend(t *testing.T, roles string) (*httptest.ResponseRecorder, map[string]any) {
 	t.Helper()
 	r := httptest.NewRequest("POST", "/v1/drivers/"+driver+"/suspend",
 		strings.NewReader(`{"reason_code":"SAFETY_REPORT","evidence_category":"RIDER_REPORT","note":"two reports","case_id":"0b6f3c1e-2a4d-4f8e-9c7a-5d1e2f3a4b5c"}`))
@@ -105,13 +104,12 @@ func (e *env) suspend(t *testing.T, roles string) (*http.Response, map[string]an
 	w := httptest.NewRecorder()
 	e.h.ServeHTTP(w, r)
 	var m map[string]any
-	b, _ := io.ReadAll(w.Result().Body)
-	_ = json.Unmarshal(b, &m)
-	return w.Result(), m
+	_ = json.Unmarshal(w.Body.Bytes(), &m)
+	return w, m
 }
 
 func TestEveryOperationHasAPolicy(t *testing.T) {
-	spec, _ := opsapi.GetSwagger()
+	spec, _ := opsapi.GetSpec()
 	if bad := bffkit.CheckRoutes(spec, Routes()); len(bad) > 0 {
 		t.Fatal(bad)
 	}
@@ -120,8 +118,8 @@ func TestEveryOperationHasAPolicy(t *testing.T) {
 func TestAuditBeforeAction(t *testing.T) {
 	e := newEnv(t)
 	res, m := e.suspend(t, Safety)
-	if res.StatusCode != 200 || m["driver_status"] != "SUSPENDED" || m["audit_id"] == "" {
-		t.Fatalf("%d %v", res.StatusCode, m)
+	if res.Code != 200 || m["driver_status"] != "SUSPENDED" || m["audit_id"] == "" {
+		t.Fatalf("%d %v", res.Code, m)
 	}
 	if e.supply.recorded != 1 {
 		t.Fatalf("the domain call came with %d audit records stored, want the intent first", e.supply.recorded)
@@ -149,8 +147,8 @@ func TestNoAuditNoAction(t *testing.T) {
 	e := newEnv(t)
 	e.rec.fail = true
 	res, m := e.suspend(t, Safety)
-	if res.StatusCode != 503 || m["type"] != "https://errors.ops-bff.rh/AUDIT_UNAVAILABLE" || res.Header.Get("Retry-After") == "" {
-		t.Fatalf("%d %v", res.StatusCode, m)
+	if res.Code != 503 || m["type"] != "https://errors.ops-bff.rh/AUDIT_UNAVAILABLE" || res.Header().Get("Retry-After") == "" {
+		t.Fatalf("%d %v", res.Code, m)
 	}
 	if len(e.supply.suspended) != 0 {
 		t.Fatal("the action was sent without an audit record")
@@ -162,8 +160,8 @@ func TestRefusedActionIsAuditedWithItsOutcome(t *testing.T) {
 	st, _ := status.New(codes.FailedPrecondition, "already suspended").WithDetails(&errdetails.ErrorInfo{Reason: "ILLEGAL_TRANSITION", Domain: "driver-supply.rh"})
 	e.supply.refuse = grpcx.FromStatus(st.Err())
 	res, m := e.suspend(t, Safety)
-	if res.StatusCode != 409 || m["type"] != "https://errors.driver-supply.rh/ILLEGAL_TRANSITION" {
-		t.Fatalf("%d %v", res.StatusCode, m)
+	if res.Code != 409 || m["type"] != "https://errors.driver-supply.rh/ILLEGAL_TRANSITION" {
+		t.Fatalf("%d %v", res.Code, m)
 	}
 	if len(e.rec.records) != 2 || e.rec.records[1].GetOutcome() != "https://errors.driver-supply.rh/ILLEGAL_TRANSITION" {
 		t.Fatalf("records %v", e.rec.records)
@@ -173,8 +171,8 @@ func TestRefusedActionIsAuditedWithItsOutcome(t *testing.T) {
 func TestRolesPerRoute(t *testing.T) {
 	e := newEnv(t)
 	for _, roles := range []string{CSL1, CSL2, Onboarding, Admin} {
-		if res, m := e.suspend(t, roles); res.StatusCode != 403 || m["type"] != "https://errors.ops-bff.rh/ROLE_REQUIRED" {
-			t.Fatalf("%s: %d %v", roles, res.StatusCode, m)
+		if res, m := e.suspend(t, roles); res.Code != 403 || m["type"] != "https://errors.ops-bff.rh/ROLE_REQUIRED" {
+			t.Fatalf("%s: %d %v", roles, res.Code, m)
 		}
 	}
 	if len(e.rec.records) != 0 || len(e.supply.suspended) != 0 {

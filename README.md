@@ -12,9 +12,9 @@ api/proto/      Buf module: gRPC services, device protocol, events (rh.<domain>.
 api/openapi/    OpenAPI 3.1 of the BFFs (rider, driver, ops); servers generated into gen/openapi (`make openapi`)
 gen/            Go code generated from api/proto and api/openapi (checked in)
 internal/       platform kit: obs, config, clock, apperr, grpcx, kafkax, outbox, pgdb, idem, run, valkeyx, authn,
-                driverstate, fieldcrypt, edge, bffkit
-services/       one folder per deployable: trip, identity, driver-supply, location, pricing, dispatch, device-gateway,
-                push-router, ledger, payments, rider-bff, driver-bff, ops-bff
+                driverstate, fieldcrypt, edge, bffkit; geo, valhalla (+ valhallafake) and mapmatch for maps
+services/       one folder per deployable: trip, identity, driver-supply, location, maps, pricing, dispatch,
+                device-gateway, push-router, ledger, payments, rider-bff, driver-bff, ops-bff
 e2e/            end-to-end test of the booking and payment path (`make e2e`, ADR-0014 D8)
 tools/          spike harnesses and dev tools: fleetsim, devicesim, routebench, matchbench, pingsend, deviceapp, devidp
                 (tools/README.md)
@@ -26,12 +26,19 @@ deploy/local/   Docker Compose stack standing in for the AWS services (ADR-0015)
 Needs Docker, Go 1.26 and `make`. Run everything from the repository root.
 
 ```bash
-make up                 # start PostgreSQL, Kafka, Valkey, Temporal and Grafana (first run pulls images)
+make maps-tiles         # once: download the Malaysia OSM extract (~260 MB) and build Valhalla tiles into data/maps
+make up                 # start PostgreSQL, Kafka, Valkey, Temporal, Grafana and Valhalla (first run pulls images)
 make test               # unit and property tests, race detector on; integration tests skip
 make test-integration   # all tests against the stack
-make e2e                # builds and starts every service, then books a ride through the BFFs (stop make run-* first)
+make e2e                # builds and starts every service, then books a ride through the BFFs (needs make maps-tiles; stop make run-* first)
+make ci                 # what CI runs: format, vet, lint, contracts, generated code, tests, govulncheck, gitleaks (needs make tools ci-tools)
 make down               # stop; `make reset` also deletes the data
 ```
+
+Services call each other over mTLS (ADR-0017): `make up` (or `make certs`) creates a local CA and a certificate per
+service and for you, the developer, in `data/certs`. Each service accepts only the callers its RPCs list in
+`internal/rpcpolicy` and refuses the rest with `CALLER_NOT_ALLOWED`; your certificate may call anything, and only with
+`ENV=local`. `MESH_MODE=off` turns this off for a quick experiment.
 
 Run a service on the host against the stack:
 
@@ -41,7 +48,8 @@ make run-trip           # gRPC on :9100 (reflection on), /livez and /readyz on :
 make run-identity       # gRPC on :9200, admin on :9201, JWKS on :9202; local OTP code is IDENTITY_DEV_OTP
 make run-driver-supply  # gRPC on :9300, admin on :9301; verifies tokens against identity's JWKS
 make run-location       # gRPC on :9400, admin on :9401; no database, state in Valkey; reconciles via trip and driver-supply
-make run-pricing        # gRPC on :9500, admin on :9501; quotes, surge, promos; trip claims quotes from it (TRIP_PRICING_ADDR)
+make run-maps           # gRPC on :9920, admin on :9921; routes, ETAs and map matching over Valhalla, zones
+make run-pricing        # gRPC on :9500, admin on :9501; quotes, surge, promos over run-maps; trip claims quotes from it
 make run-dispatch       # gRPC on :9600, admin on :9601; offers trips to drivers found by location
 make run-device-gateway # apps on :9700 (HTTP/3 over UDP, HTTP/2 over TCP, self-signed), internal gRPC :9702, admin :9701
 make run-push-router    # admin on :9801; delivers device.outbound.v1 to the apps through the gateway
@@ -66,7 +74,7 @@ The apps and the ops console talk to the BFFs over HTTP/JSON (`api/openapi/*.yam
 ```bash
 make run-rider-bff      # :8100, admin :8101; calls identity, trip, pricing, location, driver-supply, payments
 make run-driver-bff     # :8200, admin :8201; calls identity, driver-supply, dispatch, trip, pricing, ledger
-make run-devidp         # :8400; stand-in staff IdP (one user per role: cs1, cs2, reviewer, safety, finance, cityops, admin)
+make run-devidp         # :8400; stand-in staff IdP (one user per role: cs1, cs2, reviewer, safety, finance, cityops, admin, admin2)
 make run-ops-bff        # :8300, admin :8301; staff sign in at http://localhost:8300/v1/auth/login, audit to ops.audit.v1
 ```
 
@@ -85,21 +93,31 @@ book a ride; the driver accepts with `POST /v1/offers/{offerId}/accept` on drive
 `traceparent`. Errors are RFC 9457 Problems whose `type` names the reason, e.g.
 `https://errors.trip.rh/TRIP_NOT_FOUND`.
 
+Parameter sets (ADR-0018) are changed through ops-bff: sign in as `admin`, `POST /v1/params/dispatch/dispatch/proposals`
+with `{"patch":{"RetryEmpty":"6s"},"note":"why"}`, then sign in as `admin2` and approve
+`/v1/params/dispatch/dispatch/versions/<v>/approve`; the service applies it without a restart.
+
+To call a service's gRPC API directly, use your developer certificate (reflection is on locally):
+
+```bash
+alias rh-curl='bin/buf curl --cacert data/certs/ca.crt --cert data/certs/developer.crt --key data/certs/developer.key --protocol grpc'
+```
+
 Quote a ride with a promo, then book it with the returned quote (trip verifies the signed copy itself if pricing is
 down). `pricing seed-promo` creates a campaign and works only with `ENV=local`:
 
 ```bash
 set -a; . deploy/local/.env; set +a; go run ./services/pricing/cmd/pricing seed-promo -code HELLO20 -kind PERCENT -value 20 -cap 500
-bin/buf curl --protocol grpc --http2-prior-knowledge -d '{"rider_id":"<uuid>","session_id":"s1","promo_code":"HELLO20",
+rh-curl -d '{"rider_id":"<uuid>","session_id":"s1","promo_code":"HELLO20",
   "pickup":{"lat_e7":31578000,"lng_e7":1017119000},"dropoff":{"lat_e7":31340000,"lng_e7":1016860000}}' \
-  http://localhost:9500/rh.pricing.v1.PricingService/CreateQuotes
-bin/buf curl --protocol grpc --http2-prior-knowledge -d '{"request_id":"<uuid>","rider_id":"<same uuid>",
+  https://localhost:9500/rh.pricing.v1.PricingService/CreateQuotes
+rh-curl -d '{"request_id":"<uuid>","rider_id":"<same uuid>",
   "quote_id":"<offers[0].quote.quoteId>","payment_method_id":"CASH","signed_quote":"<offers[0].signedQuote>"}' \
-  http://localhost:9100/rh.trip.v1.TripService/CreateTrip
+  https://localhost:9100/rh.trip.v1.TripService/CreateTrip
 ```
 
 Surge needs supply: location samples online drivers every `LOCATION_SAMPLE_EVERY`, and pricing's leader recomputes
-every `PRICING_SURGE_EVERY`; `bin/buf curl ... -d '{"city":"KUL","tier":"car"}' .../PricingService/GetSurgeMap` shows it.
+every `PRICING_SURGE_EVERY`; `rh-curl -d '{"city":"KUL","tier":"car"}' https://localhost:9500/rh.pricing.v1.PricingService/GetSurgeMap` shows it.
 
 A driver app is `tools/deviceapp`: it connects to the gateway with an access token from `VerifyOtp` (see below),
 prints every frame as a JSON line, acks the ones that need it, and with `-report` sends the driver's location at the
@@ -107,8 +125,8 @@ interval the gateway asks for (4 s, 2 s on a trip). Then query location:
 
 ```bash
 go run ./tools/deviceapp -target localhost:9700 -insecure -token-file driver.token -report 3.1578,101.7119
-bin/buf curl --protocol grpc --http2-prior-knowledge -d '{"point":{"lat_e7":31578000,"lng_e7":1017119000},"tier":"car"}' \
-  http://localhost:9400/rh.location.v1.LocationService/Nearby
+rh-curl -d '{"point":{"lat_e7":31578000,"lng_e7":1017119000},"tier":"car"}' \
+  https://localhost:9400/rh.location.v1.LocationService/Nearby
 ```
 
 `-proto h2` uses HTTP/2 instead of HTTP/3. `tools/pingsend` still writes pings straight to Kafka, bypassing the gateway.
@@ -121,11 +139,11 @@ the driver as an `OfferCreated` frame within milliseconds; the app acks it, whic
 frame's `traceparent` and `offerId` go into the accept (`GetActiveOffer` shows the open offer too):
 
 ```bash
-bin/buf curl --protocol grpc --http2-prior-knowledge -d '{"driver_id":"<driver_id>"}' \
-  http://localhost:9600/rh.dispatch.v1.DispatchService/GetActiveOffer
-bin/buf curl --protocol grpc --http2-prior-knowledge -H 'traceparent: <frame traceparent>' \
+rh-curl -d '{"driver_id":"<driver_id>"}' \
+  https://localhost:9600/rh.dispatch.v1.DispatchService/GetActiveOffer
+rh-curl -H 'traceparent: <frame traceparent>' \
   -d '{"offer_id":"<offerId>","driver_id":"<driver_id>","request_id":"<uuid>"}' \
-  http://localhost:9600/rh.dispatch.v1.DispatchService/AcceptOffer
+  https://localhost:9600/rh.dispatch.v1.DispatchService/AcceptOffer
 ```
 
 The trip becomes `DRIVER_ASSIGNED`: the rider's app gets the `TripUpdated` frame and then the driver's position every
@@ -138,11 +156,11 @@ when they reconnect (and a wake-up push, logged by push-router until notificatio
 Sign in locally without a phone (`bin/buf` comes from `make tools`):
 
 ```bash
-bin/buf curl --protocol grpc --http2-prior-knowledge -d '{"phone":"+60123456789","role":"RIDER","device_id":"dev-1"}' \
-  http://localhost:9200/rh.identity.v1.IdentityService/StartOtp
-bin/buf curl --protocol grpc --http2-prior-knowledge \
+rh-curl -d '{"phone":"+60123456789","role":"RIDER","device_id":"dev-1"}' \
+  https://localhost:9200/rh.identity.v1.IdentityService/StartOtp
+rh-curl \
   -d '{"challenge_id":"<from StartOtp>","code":"123456","device_id":"dev-1","device":{"platform":"ANDROID"}}' \
-  http://localhost:9200/rh.identity.v1.IdentityService/VerifyOtp
+  https://localhost:9200/rh.identity.v1.IdentityService/VerifyOtp
 ```
 
 | Local service | Address | Stands in for |

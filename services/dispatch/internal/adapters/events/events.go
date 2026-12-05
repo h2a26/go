@@ -184,8 +184,8 @@ func Drivers(svc *app.Service) kafkax.Handler {
 		default:
 			return nil
 		}
-		if _, err := uuid.Parse(driverID); err != nil {
-			return nil
+		if uuid.Validate(driverID) != nil {
+			return nil //nolint:nilerr // not a driver this platform issued: nothing to clean up
 		}
 		return svc.DriverGone(ctx, driverID, typ)
 	}

@@ -1,0 +1,10 @@
+# Only the sources reach the image build (deploy/docker/service.Dockerfile).
+.git
+.github
+.idea
+bin
+data
+docs
+deploy/local/.env
+**/*.test
+coverage.out

@@ -79,7 +79,8 @@ func TestCIDGenerator(t *testing.T) {
 
 func TestHandshakeRate(t *testing.T) {
 	r := newRate(2)
-	if r.over(nil) || r.over(nil) || !r.over(nil) {
+	first, second, third := r.over(nil), r.over(nil), r.over(nil)
+	if first || second || !third {
 		t.Fatal("handshake rate limit")
 	}
 }

@@ -7,8 +7,8 @@ import (
 	"math/rand/v2"
 	"testing"
 
+	"github.com/h2a26/go/internal/geo"
 	"github.com/h2a26/go/tools/fleetsim/engine"
-	"github.com/h2a26/go/tools/internal/geo"
 )
 
 func bruteForce(cost [][]float64) float64 {

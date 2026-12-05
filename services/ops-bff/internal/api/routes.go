@@ -36,5 +36,12 @@ func Routes() bffkit.Routes {
 		"POST /v1/documents/{documentId}/review": write(Onboarding),
 
 		"GET /v1/ops-map": read(CityOps, Safety),
+
+		// Parameter sets (ADR-0018): four-eyes is enforced by the owning service.
+		"GET /v1/params/{service}":                                    read(Admin, CityOps, Finance),
+		"GET /v1/params/{service}/{name}/versions/{version}":          read(Admin, CityOps, Finance),
+		"POST /v1/params/{service}/{name}/proposals":                  write(Admin),
+		"POST /v1/params/{service}/{name}/versions/{version}/approve": write(Admin),
+		"POST /v1/params/{service}/{name}/versions/{version}/reject":  write(Admin),
 	}
 }

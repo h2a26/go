@@ -8,11 +8,14 @@ import (
 	"log/slog"
 	"net/http"
 
+	"google.golang.org/grpc/metadata"
+
 	"github.com/google/uuid"
 
 	identityv1 "github.com/h2a26/go/gen/rh/identity/v1"
 	"github.com/h2a26/go/internal/apperr"
 	"github.com/h2a26/go/internal/authn"
+	"github.com/h2a26/go/internal/grpcx"
 	"github.com/h2a26/go/internal/obs"
 	"github.com/h2a26/go/services/identity/internal/app"
 )
@@ -44,7 +47,7 @@ func (s *Server) StartOtp(ctx context.Context, r *identityv1.StartOtpRequest) (*
 		return nil, err
 	}
 	c, err := s.App.StartOtp(ctx, app.StartOtp{Phone: r.GetPhone(), Role: r.GetRole(), DeviceID: r.GetDeviceId(),
-		Attestation: r.GetAttestation(), ChannelPref: r.GetChannelPref(), Lang: r.GetLang()})
+		Attestation: r.GetAttestation(), ChannelPref: r.GetChannelPref(), Lang: r.GetLang(), ClientIP: clientIP(ctx)})
 	if err != nil {
 		return nil, err
 	}
@@ -128,4 +131,17 @@ func JWKS(keys func(context.Context) (authn.JWKS, error)) http.Handler {
 		w.Header().Set("Cache-Control", "public, max-age=300")
 		_ = json.NewEncoder(w).Encode(doc)
 	})
+}
+
+// clientIP is the app's address the BFF forwarded, trusted only from a BFF (or, in mesh
+// mode, from whoever the mesh admitted to StartOtp: the BFFs).
+func clientIP(ctx context.Context) string {
+	if c := grpcx.Caller(ctx); c != "" && !authn.UserFacing[c] {
+		return ""
+	}
+	md, _ := metadata.FromIncomingContext(ctx)
+	if v := md.Get(grpcx.ClientIPHeader); len(v) > 0 {
+		return v[0]
+	}
+	return ""
 }

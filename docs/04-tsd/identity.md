@@ -288,8 +288,19 @@ signing-key wrap from one local secret (`IDENTITY_LOCAL_SECRET`) where productio
 `adapters/devotp` sends nothing and can use a fixed code (`IDENTITY_DEV_OTP`). Rate limits are per phone and per device
 only, approximating the sliding window from two fixed windows.
 
-Not built yet: `ResendOtp`, risk scoring and the IP and number-prefix limits (they need the client IP from the BFFs),
-the OTP spend alarm, step-up, consents, profiles, deletion, `GetContactPoints`, the `DriverSuspended` consumer, key
+Built in hardening round 1 (`docs/06-delivery/hardening.md`): the BFFs forward the client IP as `x-client-ip` (trusted only from
+rider-bff and driver-bff), and `StartOtp` limits it per IPv4 /24 or IPv6 /48 (30 an hour); the number-prefix count
+(first 6 E.164 digits, 100 an hour) is an alarm only (`OTP prefix velocity exceeded`), since one busy range must not
+lock out a whole operator (IDN-P-03).
+
+The IDN-P values in use (01–06, plus the access-token lifetime and resend delay) are the `identity` set in
+`internal/params`, four-eyes for the whole set (stricter than §8, which asks it for IDN-P-03 and 05 only), changed
+through ops-bff. Validation keeps revocation sound across changes: the access-token lifetime is at most 1 h and the
+incident grace at least 1 h, so a deny entry written after the lifetime is shortened still outlives every token
+issued under the longer one; a resend must come before the code expires. Each `StartOtp` and `VerifyOtp` reads one
+version for the whole step.
+
+Not built yet: `ResendOtp`, risk scoring, the OTP spend alarm, step-up, consents, profiles, deletion, `GetContactPoints`, the `DriverSuspended` consumer, key
 rotation and the S3/CloudFront JWKS publisher, incident grace switching (§5.8), the §9 metrics other than
 `rh_authn_*`, pruning of used refresh tokens, and the split into `identity-session` and `identity-signin` deployments.
 

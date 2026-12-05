@@ -102,7 +102,9 @@ func setup(t *testing.T) *env {
 	p.Rules = map[string]domain.FareRule{}
 	for k, r := range base.Rules {
 		var tier string
-		fmt.Sscanf(k, "KUL/%s", &tier)
+		if _, err := fmt.Sscanf(k, "KUL/%s", &tier); err != nil {
+			t.Fatal(err)
+		}
 		p.Rules[city+"/"+tier] = r
 	}
 	c := p.Cities[city]
@@ -126,7 +128,7 @@ func setup(t *testing.T) *env {
 	store := geostore.Store{Client: vk}
 	e.svc = app.New(app.Deps{Maps: mapsRef{m}, Supply: e.supply, Quotes: store, Surges: store, Events: e.events,
 		Promos: e.promos, Signer: signer, Keys: keys, Tolls: &postgres.Tolls{Pool: pool}, Clock: clk, Params: p,
-		ParamsVersion: func(v string) (domain.Params, error) {
+		ParamsVersion: func(_ context.Context, v string) (domain.Params, error) {
 			if v == p.Version {
 				return p, nil
 			}
@@ -195,7 +197,7 @@ func TestQuoteClaimFinalize(t *testing.T) {
 	if car.GetPickupEtaS() <= 0 || car.GetNoSupply() || !plus.GetNoSupply() || xl.GetPickupEtaS() <= car.GetPickupEtaS() {
 		t.Errorf("etas: car %d/%v plus %v xl %d", car.GetPickupEtaS(), car.GetNoSupply(), plus.GetNoSupply(), xl.GetPickupEtaS())
 	}
-	if !(car.GetTotalMinor() < plus.GetTotalMinor() && plus.GetTotalMinor() < xl.GetTotalMinor()) || car.GetTotalMinor()%10 != 0 {
+	if car.GetTotalMinor() >= plus.GetTotalMinor() || plus.GetTotalMinor() >= xl.GetTotalMinor() || car.GetTotalMinor()%10 != 0 {
 		t.Errorf("totals car %d plus %d xl %d", car.GetTotalMinor(), plus.GetTotalMinor(), xl.GetTotalMinor())
 	}
 	if car.GetIsRange() || car.GetSurgeMultiplier() != 1 || car.GetKid() != e.signer.Kid() || car.GetDispatchRegionId() < 0 {

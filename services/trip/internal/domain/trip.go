@@ -123,8 +123,12 @@ type Trip struct {
 	CancelActor         string
 	CancelReason        string
 	CancelFeeSen        int64
-	CreatedAt           time.Time
-	UpdatedAt           time.Time
+	// ParamsVersion is the parameter set version (trip@/v3) behind the trip's last
+	// parameter-dependent decision: a cancellation fee, a no-show or the billable waiting
+	// in the final fare (ADR-0018).
+	ParamsVersion string
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 }
 
 // New books quote q for its rider. The trip starts SEARCHING in search round 1.

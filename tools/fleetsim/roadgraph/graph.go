@@ -14,7 +14,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/h2a26/go/tools/internal/geo"
+	"github.com/h2a26/go/internal/geo"
 )
 
 // Edge is a directed road segment.
@@ -260,7 +260,6 @@ func (q pq) Less(i, j int) bool       { return q[i].f < q[j].f }
 func (q pq) Swap(i, j int)            { q[i], q[j] = q[j], q[i] }
 func (q *pq) Push(x any)              { *q = append(*q, x.(item)) }
 func (q *pq) Pop() (x any)            { old := *q; x = old[len(old)-1]; *q = old[:len(old)-1]; return }
-func (q pq) peek() item               { return q[0] }
 func (q *pq) push(n int32, f float64) { heap.Push(q, item{n, f}) }
 
 // Router finds fastest paths with reusable scratch space; one per goroutine.

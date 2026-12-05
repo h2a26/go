@@ -218,7 +218,8 @@ Built in `services/location` (`location serve`; `LOCATION_ROLES=ingest,query`, b
 
 Not built yet: the trace archive to S3 at trip end (§5.3; traces expire 24 h after their last point), the
 trust-safety report of suspect pings (no intake contract), gateway break-glass writes (§6, the gateway does not
-exist), trace replay for §5.8 rebuilds, the `city` field, and service authorisation by SPIFFE ID. The load and
+exist), trace replay for §5.8 rebuilds, and the `city` field. Caller allowlists by SPIFFE ID were built in hardening round 1
+(hardening round 1, `docs/06-delivery/hardening.md`); location has no database, so its parameters stay code (`domain.Params`). The load and
 latency SLOs (§7) are not measured: fleetsim's Kafka sink (`-sink kafka`) can drive the indexer for S-03.
 
 ## 13. Open questions

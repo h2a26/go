@@ -17,8 +17,8 @@ import (
 
 	devicev1 "github.com/h2a26/go/gen/rh/device/v1"
 	"github.com/h2a26/go/gen/rh/device/v1/devicev1connect"
+	"github.com/h2a26/go/internal/geo"
 	"github.com/h2a26/go/tools/fleetsim/engine"
-	"github.com/h2a26/go/tools/internal/geo"
 	"github.com/h2a26/go/tools/internal/testjwt"
 )
 

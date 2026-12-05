@@ -28,9 +28,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/h2a26/go/internal/geo"
 	"github.com/h2a26/go/tools/devicesim/fakegw"
 	"github.com/h2a26/go/tools/devicesim/sim"
-	"github.com/h2a26/go/tools/internal/geo"
 	"github.com/h2a26/go/tools/internal/testjwt"
 )
 

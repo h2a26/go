@@ -23,8 +23,8 @@ import (
 	"github.com/h2a26/go/gen/rh/pricing/v1/pricingv1connect"
 	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
 	"github.com/h2a26/go/gen/rh/trip/v1/tripv1connect"
+	"github.com/h2a26/go/internal/geo"
 	"github.com/h2a26/go/tools/fleetsim/engine"
-	"github.com/h2a26/go/tools/internal/geo"
 )
 
 // Faults break the fake on purpose, to prove the simulator's invariant checks fire.
@@ -153,7 +153,7 @@ func (f *Fake) Serve(ctx context.Context, addr string) (string, error) {
 	p.SetHTTP1(true)
 	p.SetUnencryptedHTTP2(true)
 	srv := &http.Server{Handler: f.Handler(), Protocols: p, ReadHeaderTimeout: 5 * time.Second}
-	go srv.Serve(ln)
+	go func() { _ = srv.Serve(ln) }()
 	go func() {
 		<-ctx.Done()
 		srv.Close()

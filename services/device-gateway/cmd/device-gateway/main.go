@@ -32,6 +32,7 @@ import (
 	"github.com/h2a26/go/internal/grpcx"
 	"github.com/h2a26/go/internal/kafkax"
 	"github.com/h2a26/go/internal/obs"
+	"github.com/h2a26/go/internal/rpcpolicy"
 	"github.com/h2a26/go/internal/run"
 	"github.com/h2a26/go/internal/valkeyx"
 	"github.com/h2a26/go/services/device-gateway/internal/adapters"
@@ -125,6 +126,9 @@ func tlsConfig(s settings) (*tls.Config, error) {
 }
 
 func serve(ctx context.Context, tel *obs.Telemetry) error {
+	if err := grpcx.SetupMesh(service); err != nil {
+		return err
+	}
 	s, err := load()
 	if err != nil {
 		return err
@@ -202,7 +206,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		}
 	})
 
-	internal := grpcx.NewServer(grpcx.ServerOptions{Service: "device-gateway.rh", Reflection: s.env == "local"})
+	internal := grpcx.NewServer(grpcx.ServerOptions{Service: "device-gateway.rh", Policy: rpcpolicy.For(service), Reflection: s.env == "local"})
 	devicev1.RegisterGatewayInternalServiceServer(internal.Server, &internalapi.Server{Hub: h, Observer: api})
 	internal.Health.SetServingStatus(devicev1.GatewayInternalService_ServiceDesc.ServiceName, healthpb.HealthCheckResponse_SERVING)
 	iln, err := net.Listen("tcp", s.internalAddr)

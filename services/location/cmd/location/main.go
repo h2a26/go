@@ -30,6 +30,7 @@ import (
 	"github.com/h2a26/go/internal/grpcx"
 	"github.com/h2a26/go/internal/kafkax"
 	"github.com/h2a26/go/internal/obs"
+	"github.com/h2a26/go/internal/rpcpolicy"
 	"github.com/h2a26/go/internal/run"
 	"github.com/h2a26/go/internal/valkeyx"
 	"github.com/h2a26/go/services/location/internal/adapters/clients"
@@ -99,6 +100,10 @@ func load() (settings, error) {
 }
 
 func serve(ctx context.Context, tel *obs.Telemetry) error {
+	if err := grpcx.SetupMesh(service); err != nil {
+		return err
+	}
+	kafkax.UseProducers(rpcpolicy.EventProducers)
 	s, err := load()
 	if err != nil {
 		return err
@@ -197,7 +202,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 
 	var srv *grpcx.Server
 	if query {
-		srv = grpcx.NewServer(grpcx.ServerOptions{Service: "location.rh", Reflection: s.env == "local"})
+		srv = grpcx.NewServer(grpcx.ServerOptions{Service: "location.rh", Policy: rpcpolicy.For(service), Reflection: s.env == "local"})
 		locationv1.RegisterLocationServiceServer(srv.Server, &grpcapi.Server{App: svc, Params: params})
 		srv.Health.SetServingStatus(locationv1.LocationService_ServiceDesc.ServiceName, healthpb.HealthCheckResponse_SERVING)
 		ln, err := net.Listen("tcp", s.grpcAddr)

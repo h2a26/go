@@ -25,6 +25,9 @@ Status lifecycle: `Proposed` → (spike, if required) → `Accepted` | `Rejected
 | [0014](0014-observability-trace-context-logging.md) | Observability: W3C trace context end to end, structured logging | Proposed | End-to-end trace test passing on the local stack (D8) |
 | [0015](0015-local-development-docker.md) | Local-first development on Docker Compose; AWS only for measurements | Proposed | Clone-to-traced-booking in under 30 minutes on a laptop |
 | [0016](0016-repositories-and-go-layout.md) | Repositories (backend, Android, iOS) and Go code layout | Proposed | Team review; CI builds only affected services |
+| [0017](0017-service-identity-and-authorisation.md) | Service identity and per-RPC authorisation, locally and on the mesh | Accepted | — (mesh half applied with AWS) |
+| [0018](0018-parameter-store.md) | Parameter store: versioned sets in the owning service, four-eyes, activation events | Accepted | — |
+| [0019](0019-ci-cd-and-supply-chain.md) | CI/CD and supply chain | Accepted (CI); CD Proposed | AWS deployment phase for CD |
 
 ## Cross-cutting dependencies
 

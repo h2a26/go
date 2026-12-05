@@ -65,6 +65,7 @@ func setup(t *testing.T) env {
 		risk: &fakeRisk{}, identity: &fakeIdentity{confirmed: map[string]string{}}}
 	e.svc = app.New(app.Deps{Store: postgres.Store{Pool: pool}, State: st, Risk: e.risk, Vendor: e.vendor, Identity: e.identity,
 		Crypto: crypto, Clock: e.clock, Params: domain.DefaultParams(), LivenessSecret: []byte("draw")})
+	e.svc.Params.Ref = "driver-supply@/v3"
 	return e
 }
 
@@ -209,6 +210,9 @@ func TestGoOnlineOffline(t *testing.T) {
 	}
 	if again := must[app.Online](t)(e.goOnline(id, vid)); again.SessionID != o.SessionID {
 		t.Fatal("retry opened a second session")
+	}
+	if e.count(t, "SELECT count(*) FROM online_sessions WHERE id = $1 AND params_version = 'driver-supply@/v3'", o.SessionID) != 1 {
+		t.Fatal("the session did not record its parameter version")
 	}
 	snap := must[driverstate.Snapshot](t)(e.state.Get(ctx, id))
 	if snap.State != driverstate.Available || !driverstate.HasTier(snap.TierMask, "car_plus") || !snap.CashOK {
@@ -370,6 +374,9 @@ func TestSuspendAndReactivate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if e.count(t, "SELECT count(*) FROM driver_actions WHERE id = $1 AND params_version = 'driver-supply@/v3'", s1.ID) != 1 {
+		t.Fatal("the suspension did not record the appeal window's parameter version")
+	}
 	if snap := must[driverstate.Snapshot](t)(e.state.Get(ctx, id)); snap.State != driverstate.Offline {
 		t.Fatalf("suspended driver state %s", snap.State)
 	}
@@ -450,7 +457,7 @@ func TestDocumentExpiry(t *testing.T) {
 	}
 	must[app.Online](t)(func() (app.Online, error) { // put them back online to see the job force them off
 		_, _ = e.pool.Exec(ctx, `UPDATE documents SET expires_on = expires_on + 1`)
-		defer e.pool.Exec(ctx, `UPDATE documents SET expires_on = expires_on - 1`)
+		defer func() { _, _ = e.pool.Exec(ctx, `UPDATE documents SET expires_on = expires_on - 1`) }()
 		return e.goOnline(id, vid)
 	}())
 	r = must[app.ExpiryResult](t)(e.svc.ExpireDocuments(ctx))

@@ -54,9 +54,13 @@ func (fakeFees) Schedule(context.Context, string, string) (FeeSchedule, error) {
 type fakeFares struct {
 	down   *bool
 	refuse bool
+	sent   *[]*pricingv1.Actuals // records the actuals of each call, when set
 }
 
-func (f fakeFares) Finalize(_ context.Context, snap []byte, waiting time.Duration) (*pricingv1.FareBreakdown, error) {
+func (f fakeFares) Finalize(_ context.Context, snap []byte, waiting time.Duration, a *pricingv1.Actuals) (*pricingv1.FareBreakdown, error) {
+	if f.sent != nil {
+		*f.sent = append(*f.sent, a)
+	}
 	if f.down != nil && *f.down {
 		return nil, apperr.New(apperr.Unavailable, "", "pricing down")
 	}

@@ -156,6 +156,15 @@ reading another user's trip by changing an ID.
 - The check lives in the service's application layer, one helper per resource type, and every such RPC has a test
   that calls it as a second user.
 
+**As built (hardening round 1, ADR-0017).** Every service serves gRPC over mTLS with a certificate naming its SPIFFE
+ID, and `grpcx` refuses a caller its RPC is not listed for in `internal/rpcpolicy` (`CALLER_NOT_ALLOWED`) and staff
+metadata from anyone but ops-bff (`STAFF_NOT_ALLOWED`). The ownership rule for a request field is declared once per
+RPC (`rpcpolicy.SubjectsFor`: the field that must equal the token's subject and the role it needs) and enforced by
+`authn.SubjectInterceptor`; ownership that needs the stored resource (a trip's rider or driver, a charge's rider)
+uses `authn.Owns` in the application layer. `TestEveryUserRPCRefusesASecondUser` calls every listed RPC as a second
+user. A call without a user token is a service call, except that rider-bff and driver-bff always forward one: a call
+from them without it is refused (`USER_TOKEN_REQUIRED`).
+
 ## 6. Consumers
 - Consumer loop from `internal/kafkax`: fetch → handle → commit offsets **after** the effect is durable.
 - Retries: 3 in-process with backoff, then DLQ topic `<topic>.dlq.<consumer>`; alert on any DLQ message.
@@ -163,10 +172,21 @@ reading another user's trip by changing an ID.
 - Ordering assumptions are stated per consumer (per key only — never across keys).
 
 ## 7. Business parameters (`internal/params`)
-FSD parameters live in the **owning** service's database as versioned sets:
-`DRAFT → PENDING_APPROVAL → SCHEDULED → ACTIVE → SUPERSEDED`. Proposer and approver must differ when the parameter
-requires four-eyes (OPS-BR-01). Activation emits `platform.params.activated.v1`; services cache the active version
-in memory and refresh on that event (and every 60 s as a fallback). Every decision records the parameter version used.
+FSD parameters live in the **owning** service's database as versioned sets (ADR-0018):
+`PENDING_APPROVAL → SCHEDULED → ACTIVE → SUPERSEDED`, or `REJECTED`. Proposer and approver must differ when the set
+requires four-eyes (OPS-BR-01), and a proposal made against a version that is no longer active cannot be approved
+(`PARAMS_PROPOSAL_STALE`). Activation supersedes the previous version, sends `NOTIFY param_sets` to the owning
+service's pods and writes `ParamsActivated` to `platform.params.activated.v1` through the outbox, in one transaction.
+Pods hold the active version in memory and reload on the `NOTIFY` and every 60 s; if the database is unreachable the
+last loaded version stays in use. A set with no stored version is seeded from the code defaults as version 1.
+Versions are never edited or deleted (a trigger refuses it), so every decision can record the version it used
+(`<name>@<scope>/v<n>`) and be replayed with it.
+
+How a service adopts it: copy `internal/params/schema.sql` as its next migration (a test checks the copies), register
+its set with a default, a validator (`params.Validator` refuses negative values first) and optionally `Stamp` to
+copy the version into the struct, call `Store.Start` before serving and run `Store.Run`, serve
+`rh.params.v1.ParamsService`, and read the set once per decision (`Set.Get`), recording the version in the decision's
+row (`params_version`; ADR-0018 "As built" lists them).
 
 ## 8. Runtime and deployment
 - Distroless arm64 images; one process per container; `GOMEMLIMIT` set from the container limit.

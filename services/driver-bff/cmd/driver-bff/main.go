@@ -20,6 +20,7 @@ import (
 	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
 	"github.com/h2a26/go/internal/bffkit"
 	"github.com/h2a26/go/internal/bffkit/appserver"
+	"github.com/h2a26/go/internal/grpcx"
 	"github.com/h2a26/go/internal/obs"
 	"github.com/h2a26/go/services/driver-bff/internal/api"
 )
@@ -49,7 +50,10 @@ func main() {
 }
 
 func serve(ctx context.Context, tel *obs.Telemetry) error {
-	spec, err := driverapi.GetSwagger()
+	if err := grpcx.SetupMesh(service); err != nil {
+		return err
+	}
+	spec, err := driverapi.GetSpec()
 	if err != nil {
 		return err
 	}

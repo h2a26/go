@@ -45,8 +45,9 @@ func (s *Service) suspend(ctx context.Context, tx Tx, d domain.Driver, r ActionR
 	if !domain.CanSuspend(d.Status) {
 		return domain.Action{}, illegal("only an active or suspended driver can be suspended; status " + string(d.Status))
 	}
+	p := s.params()
 	a := domain.Action{ID: uuid.NewString(), DriverID: d.ID, Kind: domain.Suspend, Reason: r.Reason, Evidence: r.Evidence,
-		CaseID: r.CaseID, Actor: r.Actor, AppealUntil: now.Add(s.Params.AppealWindow), At: now}
+		CaseID: r.CaseID, Actor: r.Actor, AppealUntil: now.Add(p.AppealWindow), At: now, ParamsVersion: p.Ref}
 	if err := tx.InsertAction(ctx, a); err != nil {
 		return a, err
 	}
@@ -118,8 +119,9 @@ func (s *Service) Deactivate(ctx context.Context, r ActionRequest) (domain.Actio
 		return domain.Action{}, apperr.New(apperr.Invalid, "", "reason_code, evidence_category and actor are required")
 	}
 	now := s.now()
+	p := s.params()
 	a := domain.Action{ID: uuid.NewString(), DriverID: r.DriverID, Kind: domain.Deactivate, Reason: r.Reason, Evidence: r.Evidence,
-		CaseID: r.CaseID, Actor: r.Actor, AppealUntil: now.Add(s.Params.AppealWindow), At: now}
+		CaseID: r.CaseID, Actor: r.Actor, AppealUntil: now.Add(p.AppealWindow), At: now, ParamsVersion: p.Ref}
 	err := s.Store.Tx(ctx, func(tx Tx) error {
 		d, err := tx.Driver(ctx, r.DriverID, true)
 		if err != nil {

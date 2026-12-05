@@ -50,10 +50,10 @@ func TestServerMapsErrorsAndLogs(t *testing.T) {
 	fh := &fakeHealth{}
 	// A bare grpc server with our interceptors; the stock health service is replaced by the fake.
 	s := NewServer(ServerOptions{Service: "trip.rh"})
-	s.Server.Stop()
+	s.Stop()
 	srv := newBare(t, fh)
 	ln, _ := net.Listen("tcp", "127.0.0.1:0")
-	go srv.Serve(ln)
+	go func() { _ = srv.Serve(ln) }()
 	defer srv.Stop()
 
 	cc, err := Dial(ln.Addr().String(), ClientOptions{})

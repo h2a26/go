@@ -277,7 +277,9 @@ func TestTripLifecycle(t *testing.T) {
 
 	// The driver asks to go offline during the trip (driver-supply sets the flag).
 	yes := true
-	e.store.SetAttrs(ctx, d, driverstate.Attrs{PendingOffline: &yes})
+	if _, err := e.store.SetAttrs(ctx, d, driverstate.Attrs{PendingOffline: &yes}); err != nil {
+		t.Fatal(err)
+	}
 	apply(app.TripEvent{Phase: domain.PhaseEnded, TripID: tripA, DriverID: d, FinalSeq: last + 1})
 	want(driverstate.Offline)
 
@@ -376,7 +378,9 @@ func TestTraceWait(t *testing.T) {
 	d, trip := uuid.NewString(), uuid.NewString()
 	e.ping(t, d, e.at(0, 0))
 	e.online(t, d, true, "car")
-	e.svc.ApplyTripEvent(ctx, app.TripEvent{Phase: domain.PhaseAssigned, TripID: trip, DriverID: d, RiderID: uuid.NewString()})
+	if err := e.svc.ApplyTripEvent(ctx, app.TripEvent{Phase: domain.PhaseAssigned, TripID: trip, DriverID: d, RiderID: uuid.NewString()}); err != nil {
+		t.Fatal(err)
+	}
 	e.clk.Advance(4 * time.Second)
 	seq := e.ping(t, d, e.at(10, 0))
 

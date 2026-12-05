@@ -2,7 +2,7 @@ module github.com/h2a26/go
 
 go 1.26.0
 
-toolchain go1.26.3
+toolchain go1.26.11
 
 require (
 	connectrpc.com/connect v1.21.0

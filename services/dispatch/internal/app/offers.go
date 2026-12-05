@@ -55,7 +55,7 @@ func (s *Service) AcceptOffer(ctx context.Context, offerID, driverID, requestID 
 		case domain.OfferAccepted, domain.OfferAccepting:
 			return nil
 		case domain.OfferOffered:
-			if !s.Params.AcceptableAt(o.ExpiresAt, now) {
+			if !s.params().AcceptableAt(o.ExpiresAt, now) {
 				return apperr.New(apperr.FailedPrecondition, domain.ReasonOfferExpired, "offer expired")
 			}
 			o.State, o.AcceptingAt = domain.OfferAccepting, now
@@ -115,7 +115,7 @@ func (s *Service) confirm(ctx context.Context, offerID string) error {
 			return err
 		}
 		// WITHDRAWN only by a repair that ran while trip was still assigning: trip's answer wins.
-		if o.State != domain.OfferAccepting && !(o.State == domain.OfferWithdrawn && o.Reason == domain.WithdrawAcceptAbandoned) {
+		if o.State != domain.OfferAccepting && (o.State != domain.OfferWithdrawn || o.Reason != domain.WithdrawAcceptAbandoned) {
 			o = nil
 			return nil
 		}
@@ -226,7 +226,7 @@ func (s *Service) ActiveOffer(ctx context.Context, driverID string) (*devicev1.O
 		return nil, 0, "", err
 	}
 	now := s.now()
-	if o.State == domain.OfferOffered && !s.Params.AcceptableAt(o.ExpiresAt, now) {
+	if o.State == domain.OfferOffered && !s.params().AcceptableAt(o.ExpiresAt, now) {
 		return nil, 0, "", nil // the owner is about to expire it
 	}
 	var oc devicev1.OfferCreated
@@ -259,7 +259,7 @@ func (s *Service) Delivered(ctx context.Context, offerID, userID string, at time
 		if at.Before(o.CreatedAt) {
 			at = o.CreatedAt // gateway clock behind ours
 		}
-		o.DeliveredAt, o.ExpiresAt = at, s.Params.ExpiresAfterDelivery(at, o.HardCapAt)
+		o.DeliveredAt, o.ExpiresAt = at, s.params().ExpiresAfterDelivery(at, o.HardCapAt)
 		if err := tx.UpdateOffer(ctx, *o); err != nil {
 			return err
 		}
@@ -307,7 +307,7 @@ func (s *Service) JobRequested(ctx context.Context, j domain.Job) (bool, error) 
 		return false, apperr.New(apperr.Invalid, "", "job_id, rider_id, search_round, tier and pickup are required")
 	}
 	j.State = domain.JobSearching
-	j.DeadlineAt = s.Params.Deadline(j.RequestedAt)
+	j.DeadlineAt = s.params().Deadline(j.RequestedAt)
 	var gone *domain.Offer
 	changed := false
 	err := s.Store.Tx(ctx, func(tx Tx) error {

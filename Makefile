@@ -9,11 +9,26 @@ TEST_ENV := TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/trip?s
             TEST_KAFKA_BROKERS=localhost:9092 \
             TEST_VALKEY_ADDR=localhost:6379
 
-.PHONY: up down reset ps logs tools proto test test-integration e2e vet lint build run-trip migrate-trip run-identity migrate-identity run-driver-supply migrate-driver-supply run-location run-pricing migrate-pricing run-dispatch migrate-dispatch run-device-gateway run-push-router openapi run-rider-bff run-driver-bff run-ops-bff run-devidp migrate-ledger run-ledger migrate-payments run-payments
+.PHONY: ci ci-tools check fmt-check generated meshpolicy vuln secrets certs maps-tiles migrate-maps run-maps up down reset ps logs tools proto test test-integration e2e vet lint build run-trip migrate-trip run-identity migrate-identity run-driver-supply migrate-driver-supply run-location run-pricing migrate-pricing run-dispatch migrate-dispatch run-device-gateway run-push-router openapi run-rider-bff run-driver-bff run-ops-bff run-devidp migrate-ledger run-ledger migrate-payments run-payments
 
-up:       ## start the local stack and wait for it to be healthy
-	$(COMPOSE) up -d --wait postgres kafka valkey temporal lgtm
+VALHALLA_IMAGE := ghcr.io/valhalla/valhalla:3.9.3
+OSM_EXTRACT    := https://download.openstreetmap.fr/extracts/asia/malaysia-latest.osm.pbf
+
+up:       ## start the local stack and wait for it to be healthy (Valhalla once `make maps-tiles` has run)
+	$(COMPOSE) up -d --wait postgres kafka valkey temporal lgtm $(if $(wildcard data/maps/tiles.tar),valhalla)
 	$(COMPOSE) up kafka-init
+	go run ./tools/devca
+
+certs:    ## create the local CA and service certificates in data/certs (ADR-0017); kept if present
+	go run ./tools/devca
+
+maps-tiles: ## download the Malaysia OSM extract (~260 MB) and build Valhalla tiles into data/maps (~2 min, ~620 MB)
+	mkdir -p data/maps
+	if [ ! -f data/maps/malaysia.osm.pbf ]; then \
+		curl -fL -o data/maps/malaysia.osm.pbf.part $(OSM_EXTRACT) && mv data/maps/malaysia.osm.pbf.part data/maps/malaysia.osm.pbf; fi
+	docker run --rm -v $(CURDIR)/data/maps:/data -v $(CURDIR)/deploy/local/valhalla:/scripts:ro \
+		--entrypoint /scripts/build-tiles.sh $(VALHALLA_IMAGE)
+	$(COMPOSE) up -d --wait --force-recreate valhalla
 
 down:     ## stop the stack, keep data
 	$(COMPOSE) down
@@ -33,6 +48,11 @@ tools:    ## install the pinned code generators into bin/
 	GOBIN=$(BIN) go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.6.2
 	GOBIN=$(BIN) go install connectrpc.com/connect/cmd/protoc-gen-connect-go@v1.21.0
 	GOBIN=$(BIN) go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.8.2
+
+ci-tools: ## install the pinned CI checkers into bin/ (ADR-0019; each release at least 14 days old)
+	GOBIN=$(BIN) go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
+	GOBIN=$(BIN) go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+	GOBIN=$(BIN) go install github.com/zricethezav/gitleaks/v8@v8.30.1
 
 proto:    ## lint the contracts and regenerate gen/ (needs `make tools`)
 	$(BUF) lint api/proto
@@ -56,8 +76,34 @@ vet:
 	go vet ./...
 	go vet -tags e2e ./e2e/...
 
-lint:     ## needs golangci-lint
-	golangci-lint run ./...
+lint:     ## golangci-lint (.golangci.yml); needs `make ci-tools`
+	$(BIN)/golangci-lint run ./...
+
+# CI (ADR-0019): `make ci` is what .github/workflows/ci.yaml runs, so a change that passes
+# here passes there. Needs `make tools ci-tools`.
+ci: check test vuln secrets ## everything ci.yaml checks
+
+check: fmt-check vet lint generated ## formatting, vet, lint, contracts and generated code
+	$(BUF) lint api/proto
+	if git rev-parse --verify -q origin/main >/dev/null; then \
+		$(BUF) breaking api/proto --against '.git#ref=origin/main,subdir=api/proto'; fi
+
+fmt-check:
+	@out=$$(gofmt -l internal services tools e2e); if [ -n "$$out" ]; then echo "not gofmt-ed:"; echo "$$out"; exit 1; fi
+
+meshpolicy: ## regenerate the Istio AuthorizationPolicy from internal/rpcpolicy (ADR-0017)
+	go run ./tools/meshpolicy > deploy/k8s/mesh/authorization-policies.yaml
+
+generated: ## the generated code and mesh policy match their sources
+	@sum() { find gen deploy/k8s/mesh -type f -exec shasum {} + | sort | shasum; }; before=$$(sum); \
+	$(MAKE) -s proto openapi meshpolicy >/dev/null; \
+	if [ "$$(sum)" != "$$before" ]; then echo "generated code was stale: run make proto openapi meshpolicy and commit the result"; exit 1; fi
+
+vuln:     ## known vulnerabilities in the code paths we call (govulncheck)
+	$(BIN)/govulncheck ./...
+
+secrets:  ## committed secrets in the history (gitleaks, .gitleaks.toml)
+	$(BIN)/gitleaks git --no-banner --redact .
 
 build:
 	go build -o bin/ ./services/... ./tools/...
@@ -88,6 +134,12 @@ migrate-pricing: ## apply the pricing schema to the local database
 
 run-pricing: ## run pricing on the host (gRPC :9500, admin :9501); pickup ETAs from run-location
 	set -a && . deploy/local/.env && set +a && go run ./services/pricing/cmd/pricing serve
+
+migrate-maps: ## apply the maps schema to the local database
+	set -a && . deploy/local/.env && set +a && go run ./services/maps/cmd/maps migrate
+
+run-maps: ## run maps on the host (gRPC :9920, admin :9921); routes over Valhalla from make maps-tiles
+	set -a && . deploy/local/.env && set +a && go run ./services/maps/cmd/maps serve
 
 migrate-dispatch: ## apply the dispatch schema to the local database
 	set -a && . deploy/local/.env && set +a && go run ./services/dispatch/cmd/dispatch migrate

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/h2a26/go/tools/internal/geo"
+	"github.com/h2a26/go/internal/geo"
 )
 
 // External mode: the platform prototypes (pricing, trip, dispatch) decide; the
@@ -188,7 +188,7 @@ func (e *Engine) applyEvent(ev PlatformEvent) {
 	case EvOfferCreated:
 		e.offerArrived(ev)
 	case EvOfferWithdrawn:
-		if o, ok := e.extOffers[ev.OfferID]; ok && !(o.answered && o.accept) {
+		if o, ok := e.extOffers[ev.OfferID]; ok && (!o.answered || !o.accept) {
 			e.releaseOffer(ev.OfferID, o)
 		}
 	case EvAccepted:

@@ -1,0 +1,51 @@
+# End-to-end test (ADR-0014 D8, ADR-0019): nightly and on demand, since it needs the whole
+# stack and Valhalla's tiles. The tiles are built from the Malaysia extract once a week
+# and cached; a cache hit skips the ~260 MB download and the build.
+name: e2e
+
+on:
+  schedule:
+    - cron: '0 18 * * *' # 02:00 MYT
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e
+  cancel-in-progress: false
+
+env:
+  GOTOOLCHAIN: local
+
+jobs:
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Tile week
+        id: week
+        run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+      - name: Valhalla tiles
+        id: tiles
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            data/maps/tiles.tar
+            data/maps/valhalla.json
+            data/maps/admins.sqlite
+          key: valhalla-3.9.3-${{ hashFiles('deploy/local/valhalla/**') }}-${{ steps.week.outputs.week }}
+          restore-keys: valhalla-3.9.3-${{ hashFiles('deploy/local/valhalla/**') }}-
+      - name: Build the tiles
+        if: steps.tiles.outputs.cache-hit != 'true'
+        run: make maps-tiles
+      - name: Start the stack
+        run: make up
+      - run: make e2e
+      - name: Container logs
+        if: failure()
+        run: docker compose -f deploy/local/compose.yaml logs --tail=200

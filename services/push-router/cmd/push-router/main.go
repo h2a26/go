@@ -17,8 +17,10 @@ import (
 	"github.com/h2a26/go/internal/clock"
 	"github.com/h2a26/go/internal/config"
 	"github.com/h2a26/go/internal/edge"
+	"github.com/h2a26/go/internal/grpcx"
 	"github.com/h2a26/go/internal/kafkax"
 	"github.com/h2a26/go/internal/obs"
+	"github.com/h2a26/go/internal/rpcpolicy"
 	"github.com/h2a26/go/internal/run"
 	"github.com/h2a26/go/internal/valkeyx"
 	"github.com/h2a26/go/services/push-router/internal/adapters"
@@ -50,6 +52,10 @@ func main() {
 }
 
 func serve(ctx context.Context, tel *obs.Telemetry) error {
+	if err := grpcx.SetupMesh(service); err != nil {
+		return err
+	}
+	kafkax.UseProducers(rpcpolicy.EventProducers)
 	e := config.FromOS()
 	adminAddr := e.String("PUSH_ADMIN_ADDR", ":9801")
 	linger := e.Duration("PUSH_LINGER", 5*time.Millisecond)

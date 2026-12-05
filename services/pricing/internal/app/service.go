@@ -4,6 +4,7 @@ package app
 
 import (
 	"context"
+	"github.com/h2a26/go/internal/params"
 	"sync"
 	"time"
 
@@ -28,8 +29,11 @@ type Deps struct {
 	Tolls  TollRates
 	Clock  clock.Clock
 	Params domain.Params
-	// ParamsVersion finds a stored parameter set for FinalizeFare (default domain.ParamsVersion).
-	ParamsVersion func(string) (domain.Params, error)
+	// ParamSet, when set, is the parameter store (ADR-0018); Params is then unused.
+	ParamSet *params.Set[domain.Params]
+	// ParamsVersion finds the parameter version a quote recorded, for FinalizeFare and
+	// disputes (default: the in-code versions, domain.ParamsVersion).
+	ParamsVersion func(context.Context, string) (domain.Params, error)
 	Budgets       Budgets
 }
 
@@ -83,7 +87,7 @@ func New(d Deps) *Service {
 		d.Budgets = DefaultBudgets()
 	}
 	if d.ParamsVersion == nil {
-		d.ParamsVersion = domain.ParamsVersion
+		d.ParamsVersion = func(_ context.Context, v string) (domain.Params, error) { return domain.ParamsVersion(v) }
 	}
 	mt := otel.Meter("github.com/h2a26/go/services/pricing")
 	s := &Service{Deps: d, surge: map[string]SurgeMap{}, cells: map[string]cityCells{}}
@@ -146,4 +150,13 @@ func (s *Service) campaign(ctx context.Context, code string) (domain.Campaign, b
 		c, ok = s.campaigns[code]
 	}
 	return c, ok, nil
+}
+
+// params is the active parameter set: the store's when there is one, else Params. Read
+// it once per decision so the decision and the version it records agree.
+func (s *Service) params() domain.Params {
+	if s.ParamSet != nil {
+		return s.ParamSet.Value()
+	}
+	return s.Params
 }

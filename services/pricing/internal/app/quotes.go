@@ -51,6 +51,8 @@ const SupplyPerTier = 5
 // (TSD §5.1). A promo code that does not apply is reported, not fatal: the offers are
 // quoted without it.
 func (s *Service) CreateQuotes(ctx context.Context, q QuoteRequest) ([]Offer, string, error) {
+	// One parameter version for every quote of the request, the one they record.
+	p := s.params()
 	t0 := time.Now()
 	defer func() { s.m.quoteLatency.Record(ctx, time.Since(t0).Seconds()) }()
 	if q.RiderID == "" || !q.Pickup.Valid() || !q.Dropoff.Valid() {
@@ -67,7 +69,7 @@ func (s *Service) CreateQuotes(ctx context.Context, q QuoteRequest) ([]Offer, st
 	if !zones.InServiceArea {
 		return nil, "", apperr.New(apperr.FailedPrecondition, ReasonOutOfServiceArea, "pickup or dropoff is outside the service area")
 	}
-	city, ok := s.Params.City(zones.City)
+	city, ok := p.City(zones.City)
 	if !ok {
 		return nil, "", apperr.New(apperr.FailedPrecondition, ReasonOutOfServiceArea, "no fares for city "+zones.City)
 	}
@@ -137,12 +139,12 @@ func (s *Service) CreateQuotes(ctx context.Context, q QuoteRequest) ([]Offer, st
 		surcharges += city.Surcharges[z]
 	}
 	cell := geo.Cell(q.Pickup, geo.ResSurge)
-	ranged := route.Degraded || route.Confidence < s.Params.RangeConfidence
+	ranged := route.Degraded || route.Confidence < p.RangeConfidence
 
 	offers := make([]Offer, 0, len(tiers))
 	stored := map[string][]byte{}
 	for _, tier := range tiers {
-		rule, ok := s.Params.Rule(zones.City, tier)
+		rule, ok := p.Rule(zones.City, tier)
 		if !ok {
 			continue
 		}
@@ -166,9 +168,9 @@ func (s *Service) CreateQuotes(ctx context.Context, q QuoteRequest) ([]Offer, st
 				Polyline: route.Polyline, Tolls: tolls},
 			Fare:       fareLines(u.Lines),
 			TotalMinor: u.Total(), TotalLowMinor: u.Low.Total(), TotalHighMinor: u.Total(), IsRange: u.IsRange,
-			SurgeMultiplier: float64(x10) / 10, SurgeVersion: surgeVer, ParamsVersion: s.Params.Version,
+			SurgeMultiplier: float64(x10) / 10, SurgeVersion: surgeVer, ParamsVersion: p.Version,
 			TileVersion: route.TileVersion, SpeedVersion: route.SpeedVersion, EtaModelVersion: route.ETAModelVersion,
-			CreatedAtMs: now.UnixMilli(), ExpiresAtMs: now.Add(s.Params.QuoteTTL).UnixMilli(),
+			CreatedAtMs: now.UnixMilli(), ExpiresAtMs: now.Add(p.QuoteTTL).UnixMilli(),
 			DispatchRegionId: zones.RegionID, EstDriverNetMinor: u.DriverEstimate(rule),
 		}
 		if terms != nil {
@@ -190,7 +192,7 @@ func (s *Service) CreateQuotes(ctx context.Context, q QuoteRequest) ([]Offer, st
 
 	// The stored copy is what ClaimQuote prefers; without it, the signed bytes the BFF
 	// passes on still verify, so a failed write costs nothing but a retry.
-	ttl := s.Params.QuoteTTL + time.Minute
+	ttl := p.QuoteTTL + time.Minute
 	if err := s.Quotes.PutQuotes(ctx, stored, ttl); err != nil {
 		if err = s.Quotes.PutQuotes(ctx, stored, ttl); err != nil {
 			slog.WarnContext(ctx, "quotes not stored", obs.Err(err))
@@ -232,6 +234,9 @@ func (s *Service) pickupETAs(ctx context.Context, pickup geo.Point, tiers []stri
 	}
 	for tier, ps := range near {
 		for _, p := range ps {
+			if secs[idx[p]] < 0 { // no road from this driver
+				continue
+			}
 			if e, ok := out[tier]; !ok || secs[idx[p]] < e {
 				out[tier] = secs[idx[p]]
 			}

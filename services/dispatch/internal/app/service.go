@@ -5,6 +5,7 @@ package app
 
 import (
 	"context"
+	"github.com/h2a26/go/internal/params"
 	"time"
 
 	"github.com/google/uuid"
@@ -40,6 +41,8 @@ type Deps struct {
 	Decisions Decisions
 	Clock     clock.Clock
 	Params    domain.Params
+	// ParamSet, when set, is the parameter store (ADR-0018); Params is then unused.
+	ParamSet *params.Set[domain.Params]
 }
 
 // Service is dispatch.
@@ -76,13 +79,6 @@ func (s *Service) now() time.Time { return s.Clock.Now().UTC() }
 
 func (s *Service) outcome(ctx context.Context, o string) {
 	s.m.offers.Add(ctx, 1, metric.WithAttributes(attribute.String("outcome", o)))
-}
-
-func ms(t time.Time) int64 {
-	if t.IsZero() {
-		return 0
-	}
-	return t.UnixMilli()
 }
 
 // lifecycle is an event on dispatch.offer.lifecycle.v1, keyed by job.
@@ -141,4 +137,13 @@ func mustMarshal(m proto.Message) []byte {
 		panic(err)
 	}
 	return b
+}
+
+// params is the active parameter set: the store's when there is one, else Params. Read
+// it once per decision so the decision and the version it records agree.
+func (s *Service) params() domain.Params {
+	if s.ParamSet != nil {
+		return s.ParamSet.Value()
+	}
+	return s.Params
 }

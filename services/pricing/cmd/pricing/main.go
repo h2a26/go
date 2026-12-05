@@ -24,15 +24,19 @@ import (
 
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
+	paramsv1 "github.com/h2a26/go/gen/rh/params/v1"
 	pricingv1 "github.com/h2a26/go/gen/rh/pricing/v1"
 	"github.com/h2a26/go/internal/apperr"
+	"github.com/h2a26/go/internal/authn"
 	"github.com/h2a26/go/internal/clock"
 	"github.com/h2a26/go/internal/config"
 	"github.com/h2a26/go/internal/grpcx"
 	"github.com/h2a26/go/internal/kafkax"
 	"github.com/h2a26/go/internal/obs"
 	"github.com/h2a26/go/internal/outbox"
+	"github.com/h2a26/go/internal/params"
 	"github.com/h2a26/go/internal/pgdb"
+	"github.com/h2a26/go/internal/rpcpolicy"
 	"github.com/h2a26/go/internal/run"
 	"github.com/h2a26/go/internal/valkeyx"
 	"github.com/h2a26/go/services/pricing/internal/adapters/devmaps"
@@ -40,6 +44,7 @@ import (
 	"github.com/h2a26/go/services/pricing/internal/adapters/geostore"
 	"github.com/h2a26/go/services/pricing/internal/adapters/grpcapi"
 	"github.com/h2a26/go/services/pricing/internal/adapters/locationclient"
+	"github.com/h2a26/go/services/pricing/internal/adapters/mapsclient"
 	"github.com/h2a26/go/services/pricing/internal/adapters/postgres"
 	"github.com/h2a26/go/services/pricing/internal/adapters/signing"
 	"github.com/h2a26/go/services/pricing/internal/app"
@@ -87,6 +92,7 @@ type settings struct {
 	adminAddr      string
 	locationAddr   string
 	signingSeed    string
+	mapsAddr       string
 	devRegions     int
 	devConfidence  float64
 	surgeEvery     time.Duration
@@ -105,6 +111,7 @@ func load() (settings, error) {
 		grpcAddr:      e.String("PRICING_GRPC_ADDR", ":9500"),
 		adminAddr:     e.String("PRICING_ADMIN_ADDR", ":9501"),
 		locationAddr:  e.String("PRICING_LOCATION_ADDR", ""),
+		mapsAddr:      e.String("PRICING_MAPS_ADDR", ""),
 		signingSeed:   e.String("PRICING_SIGNING_SEED", ""),
 		devRegions:    e.Int("PRICING_DEV_REGIONS", 6),
 		devConfidence: e.Float("PRICING_DEV_ETA_CONFIDENCE", 0.8),
@@ -139,14 +146,18 @@ func (noSupply) NearbySupply(context.Context, geo.Point, []string, int) (map[str
 }
 
 func serve(ctx context.Context, tel *obs.Telemetry) error {
+	if err := grpcx.SetupMesh(service); err != nil {
+		return err
+	}
+	kafkax.UseProducers(rpcpolicy.EventProducers)
 	s, err := load()
 	if err != nil {
 		return err
 	}
 	if s.env != "local" {
-		// The maps stand-in, the in-code parameter set and the local key must never price
-		// real rides.
-		return errors.New("pricing: only ENV=local is supported until maps, the parameter store and KMS keys exist")
+		// The local signing key must never price real rides, and fares need ETA models
+		// fitted from test drives (maps TSD §12).
+		return errors.New("pricing: only ENV=local is supported until KMS keys and fitted ETA models exist")
 	}
 	signer, err := signerFrom(s.signingSeed)
 	if err != nil {
@@ -192,18 +203,37 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		return fail(err)
 	}
 	closers = append(closers, func() error { producer.Close(); return nil })
+	var mapsPort app.Maps = devmaps.Maps{Cities: []devmaps.City{devmaps.KUL}, Regions: s.devRegions, Confidence: s.devConfidence}
+	if s.mapsAddr != "" {
+		conn, err := grpcx.Dial(s.mapsAddr, grpcx.ClientOptions{})
+		if err != nil {
+			return fail(err)
+		}
+		closers = append(closers, conn.Close)
+		mapsPort = mapsclient.New(conn)
+	}
 
 	store := geostore.Store{Client: vk}
-	params := domain.DefaultParams()
-	params.SurgeEvery = s.surgeEvery
+	// Parameter sets (ADR-0018): seeded from the code defaults, then changed only through
+	// ops-bff with four-eyes approval.
+	paramStore := &params.Store{Pool: pool, Service: service, Clock: clock.System{}, Emit: params.Outbox(service)}
+	paramSet := params.Register(paramStore, params.Def[domain.Params]{Name: service, FourEyes: true,
+		Default: domain.DefaultParams, Validate: params.Validator(domain.Params.Validate),
+		Stamp:    func(p *domain.Params, v params.Version) { p.Version = v.Ref },
+		Override: s.override,
+	})
+	if err := paramStore.Start(ctx); err != nil {
+		return fail(err)
+	}
 	svc := app.New(app.Deps{
-		Maps:   devmaps.Maps{Cities: []devmaps.City{devmaps.KUL}, Regions: s.devRegions, Confidence: s.devConfidence},
+		Maps:   mapsPort,
 		Supply: supply, Quotes: store, Surges: store, Events: events.Surge{Producer: producer, Source: service},
 		Promos: postgres.Promos{Pool: pool}, Signer: signer, Keys: keys, Tolls: &postgres.Tolls{Pool: pool},
-		Clock: clock.System{}, Params: params,
+		Clock: clock.System{}, ParamSet: paramSet, ParamsVersion: versionOf(paramSet),
 	})
 
 	lc := run.New(0)
+	lc.Go("params", paramStore.Run)
 	admin, adminLn, err := lc.AdminServer(s.adminAddr)
 	if err != nil {
 		return fail(err)
@@ -256,7 +286,8 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		}
 	})
 	// One elected pod per city computes its surge (TSD §5.4).
-	for _, city := range slices.Sorted(maps.Keys(params.Cities)) {
+	// Cities added by a later parameter version get their surge job at the next restart.
+	for _, city := range slices.Sorted(maps.Keys(paramSet.Value().Cities)) {
 		job(func(ctx context.Context) error {
 			return valkeyx.Periodic(ctx, vk, "pricing:surge:"+city, s.surgeEvery, func(ctx context.Context) error {
 				r, err := svc.ComputeSurge(ctx, city)
@@ -274,8 +305,10 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		})
 	})
 
-	srv := grpcx.NewServer(grpcx.ServerOptions{Service: "pricing.rh", Reflection: s.env == "local"})
+	srv := grpcx.NewServer(grpcx.ServerOptions{Service: "pricing.rh", Policy: rpcpolicy.For(service),
+		Interceptors: authn.ServerInterceptors(config.FromOS(), "PRICING", nil, rpcpolicy.SubjectsFor(service)), Reflection: s.env == "local"})
 	pricingv1.RegisterPricingServiceServer(srv.Server, &grpcapi.Server{App: svc})
+	paramsv1.RegisterParamsServiceServer(srv.Server, &params.Server{Store: paramStore})
 	srv.Health.SetServingStatus(pricingv1.PricingService_ServiceDesc.ServiceName, healthpb.HealthCheckResponse_SERVING)
 	ln, err := net.Listen("tcp", s.grpcAddr)
 	if err != nil {
@@ -307,7 +340,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	lc.OnStop("flush telemetry", tel.Shutdown)
 
 	slog.InfoContext(ctx, "pricing serving", "grpc", s.grpcAddr, "admin", s.adminAddr, "kid", signer.Kid(),
-		"params", params.Version, "location", s.locationAddr != "")
+		"params", paramSet.Value().Version, "location", s.locationAddr != "")
 	return lc.Run(ctx)
 }
 
@@ -371,4 +404,23 @@ func seedPromo(ctx context.Context, args []string) error {
 	}
 	fmt.Printf("campaign %s code %s\n", id, *code)
 	return nil
+}
+
+// override applies the local knobs that are set in the environment over every loaded
+// parameter version (params.Def.Override); pricing serves ENV=local only.
+func (s settings) override(p *domain.Params) {
+	if _, ok := os.LookupEnv("PRICING_SURGE_EVERY"); ok {
+		p.SurgeEvery = s.surgeEvery
+	}
+}
+
+// versionOf finds the parameter version a quote recorded: a stored version
+// ("pricing@/v3"), or one of the in-code versions quotes carried before the store.
+func versionOf(set *params.Set[domain.Params]) func(context.Context, string) (domain.Params, error) {
+	return func(ctx context.Context, v string) (domain.Params, error) {
+		if _, _, _, err := params.ParseRef(v); err != nil {
+			return domain.ParamsVersion(v)
+		}
+		return set.AtRef(ctx, v)
+	}
 }

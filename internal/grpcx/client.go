@@ -27,16 +27,20 @@ type ClientOptions struct {
 
 // Dial connects to target ("dns:///trip.trip.svc:9100" in Kubernetes, "localhost:9100"
 // locally) with round-robin balancing across all resolved pods (ADR-0005), tracing, and
-// a default deadline. It connects at once and never goes idle. Transport security is
-// the mesh's (Istio ambient mTLS), so the client itself speaks plaintext to the local
-// ztunnel.
+// a default deadline. It connects at once and never goes idle. With the process's mesh
+// in mtls mode (UseMesh) it presents the service's certificate; in mesh mode it speaks
+// plaintext to the local ztunnel, which does the mTLS (ADR-0005, ADR-0017).
 func Dial(target string, o ClientOptions) (*grpc.ClientConn, error) {
 	timeout := o.Timeout
 	if timeout <= 0 {
 		timeout = 2 * time.Second
 	}
+	creds := insecure.NewCredentials()
+	if m := processMesh.Load(); m.mtls() {
+		creds = m.clientCreds()
+	}
 	cc, err := grpc.NewClient(target,
-		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithTransportCredentials(creds),
 		grpc.WithStatsHandler(otelgrpc.NewClientHandler()),
 		grpc.WithDefaultServiceConfig(`{"loadBalancingConfig":[{"round_robin":{}}]}`),
 		grpc.WithIdleTimeout(0), // an idle channel would re-resolve on its next call

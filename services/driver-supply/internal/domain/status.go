@@ -48,6 +48,8 @@ type Action struct {
 	CaseID, Actor    string
 	Resolves         string // a REACTIVATE closes the SUSPEND it names
 	AppealUntil, At  time.Time
+	// ParamsVersion is the parameter set version the appeal window came from (ADR-0018).
+	ParamsVersion string
 }
 
 // OpenSuspensions are SUSPEND actions no REACTIVATE resolved, oldest first.

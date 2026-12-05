@@ -29,9 +29,10 @@ func TestHoldRoundsUp(t *testing.T) {
 // repayment below the limit lifts both.
 func TestDebtStatus(t *testing.T) {
 	p := DefaultParams()
+	p.Ref = "payments@/v2"
 	t0 := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	d, changed := p.Evaluate(NoDebt, 0, 9_000, t0)
-	if changed || !d.CashAllowed || d.NetDebt != 9_000 {
+	if changed || !d.CashAllowed || d.NetDebt != 9_000 || d.ParamsVersion != "payments@/v2" {
 		t.Fatalf("under the limit: %+v %v", d, changed)
 	}
 	d, changed = p.Evaluate(d, 500, 10_600, t0)

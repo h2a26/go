@@ -93,3 +93,15 @@ func TestRefreshFamilyProperties(t *testing.T) {
 		}
 	})
 }
+
+func TestLimitKeys(t *testing.T) {
+	for in, want := range map[string]string{"203.0.113.77": "203.0.113.0/24", "::ffff:203.0.113.9": "203.0.113.0/24",
+		"2001:db8:1:2::5": "2001:db8:1::/48", "": "", "nonsense": ""} {
+		if got := IPNetwork(in); got != want {
+			t.Errorf("IPNetwork(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if got := NumberPrefix("+60123456789"); got != "601234" {
+		t.Errorf("prefix %q", got)
+	}
+}

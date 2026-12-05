@@ -17,10 +17,11 @@ import (
 )
 
 // FinalizeFare is the fare finaliser (trip TSD §5.3 step 2), run from the trip's own
-// TripCompleted: pricing.FinalizeFare on the stored quote snapshot and the billable
-// waiting time, then COMPLETED with the final fare, FareFinalized and the apps told.
-// Map matching is not built (maps TSD), so pricing gets no actuals and keeps the upfront
-// fare (PRC-BR-04, flag LOW_MATCH_CONFIDENCE). A trip already COMPLETED is left alone.
+// TripCompleted: the map-matched trace (Actuals), then pricing.FinalizeFare on the stored
+// quote snapshot, the billable waiting time and those actuals, then COMPLETED with the
+// final fare, FareFinalized and the apps told. Without actuals (no maps, or a trace that
+// cannot be matched) pricing keeps the upfront fare (PRC-BR-04, flag
+// LOW_MATCH_CONFIDENCE). A trip already COMPLETED is left alone.
 func (s *Service) FinalizeFare(ctx context.Context, tripID string) error {
 	cur, err := s.Store.Trip(ctx, tripID)
 	if err != nil {
@@ -29,8 +30,19 @@ func (s *Service) FinalizeFare(ctx context.Context, tripID string) error {
 	if cur.State != domain.CompletedPendingFare {
 		return nil
 	}
-	waiting := cur.BillableWaiting(s.Params.WaitingGrace)
-	b, err := s.Fares.Finalize(ctx, cur.Quote.Snapshot, waiting)
+	p := s.params()
+	waiting := cur.BillableWaiting(p.WaitingGrace)
+	var actuals *pricingv1.Actuals
+	if s.Actuals != nil {
+		actuals, err = s.Actuals.Actuals(ctx, tripID, cur.FinalSeq, cur.StartedAt)
+		if apperr.KindOf(err) == apperr.Unavailable {
+			return err // the consumer retries; the sweeper falls back after TRP-P-08
+		} else if err != nil {
+			slog.WarnContext(ctx, "trace not matched; fare stays upfront", obs.TripID(tripID), obs.Err(err))
+			actuals = nil
+		}
+	}
+	b, err := s.Fares.Finalize(ctx, cur.Quote.Snapshot, waiting, actuals)
 	if apperr.KindOf(err) == apperr.FailedPrecondition {
 		// pricing refuses the snapshot (QUOTE_INVALID, e.g. signed by a retired key) and
 		// always will: fall back now rather than leave the trip for the sweeper.
@@ -45,14 +57,15 @@ func (s *Service) FinalizeFare(ctx context.Context, tripID string) error {
 	} else if err != nil {
 		return err // the consumer retries; the sweeper falls back after TRP-P-08
 	}
-	return s.settle(ctx, tripID, b)
+	return s.settle(ctx, tripID, b, p.Ref)
 }
 
 // SweepPendingFares finalises trips whose fare is still pending after TRP-P-08 at the
 // upfront fare plus waiting, flagged FARE_FALLBACK (trip TSD §5.3 step 4). It returns how
 // many it settled.
 func (s *Service) SweepPendingFares(ctx context.Context) (int, error) {
-	ids, err := s.Store.PendingFares(ctx, s.Clock.Now().Add(-s.Params.FarePendingMax), 100)
+	p := s.params()
+	ids, err := s.Store.PendingFares(ctx, s.Clock.Now().Add(-p.FarePendingMax), 100)
 	if err != nil {
 		return 0, err
 	}
@@ -71,14 +84,14 @@ func (s *Service) SweepPendingFares(ctx context.Context) (int, error) {
 		if err != nil {
 			return n, err
 		}
-		b, err := Fallback(cur.Quote.Snapshot, cur.BillableWaiting(s.Params.WaitingGrace), sched)
+		b, err := Fallback(cur.Quote.Snapshot, cur.BillableWaiting(p.WaitingGrace), sched)
 		if err != nil {
 			if err := s.unpriced(ctx, id, err); err != nil {
 				return n, err
 			}
 			continue
 		}
-		if err := s.settle(ctx, id, b); err != nil {
+		if err := s.settle(ctx, id, b, p.Ref); err != nil {
 			return n, err
 		}
 		n++
@@ -100,7 +113,7 @@ func (s *Service) unpriced(ctx context.Context, tripID string, cause error) erro
 
 // settle records the final fare: COMPLETED, FareFinalized with every line the ledger and
 // payments need, and TripUpdated for both apps.
-func (s *Service) settle(ctx context.Context, tripID string, b *pricingv1.FareBreakdown) error {
+func (s *Service) settle(ctx context.Context, tripID string, b *pricingv1.FareBreakdown, paramsRef string) error {
 	raw, err := proto.Marshal(b)
 	if err != nil {
 		return err
@@ -114,6 +127,7 @@ func (s *Service) settle(ctx context.Context, tripID string, b *pricingv1.FareBr
 		if err != nil || !changed {
 			return false, nil, err
 		}
+		t.ParamsVersion = paramsRef // the waiting grace behind the billable waiting
 		if err := tx.NotifyFare(ctx, t.ID); err != nil {
 			return false, nil, err
 		}

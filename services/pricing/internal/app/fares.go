@@ -19,12 +19,13 @@ type FeeSchedule struct {
 
 // Fees returns the fee schedule; trip caches it per parameter version.
 func (s *Service) Fees(city, tier string) (FeeSchedule, error) {
-	r, ok := s.Params.Rule(city, tier)
+	p := s.params()
+	r, ok := p.Rule(city, tier)
 	if !ok {
 		return FeeSchedule{}, apperr.New(apperr.NotFound, "", "no fees for "+city+"/"+tier)
 	}
 	return FeeSchedule{CancelFee: r.CancelFeeMinor, NoShowFee: r.NoShowFeeMinor, WaitPerMin: r.WaitPerMinMinor,
-		CommissionBP: r.CommissionBP, ParamsVersion: s.Params.Version}, nil
+		CommissionBP: r.CommissionBP, ParamsVersion: p.Version}, nil
 }
 
 // FinalizeRequest is FinalizeFare's input.
@@ -48,7 +49,7 @@ func (s *Service) FinalizeFare(ctx context.Context, f FinalizeRequest) (domain.B
 	if f.ParamsVersion != "" {
 		version = f.ParamsVersion
 	}
-	p, err := s.ParamsVersion(version)
+	p, err := s.ParamsVersion(ctx, version)
 	if err != nil {
 		return domain.Breakdown{}, "", apperr.Wrap(apperr.FailedPrecondition, "", err)
 	}

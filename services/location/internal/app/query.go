@@ -252,8 +252,8 @@ func (s *Service) cachedViewport(ctx context.Context, cell8, tier string) (*loca
 		return nil, false, nil
 	}
 	v := &locationv1.Viewport{}
-	if err := proto.Unmarshal(b, v); err != nil {
-		return nil, false, nil // a bad cache entry is rebuilt
+	if proto.Unmarshal(b, v) != nil {
+		return nil, false, nil //nolint:nilerr // a bad cache entry is rebuilt
 	}
 	return v, true, nil
 }

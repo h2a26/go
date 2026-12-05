@@ -516,13 +516,19 @@ Deviations from the sections above:
   that finds the authorisation still running waits for it.
 - **No method switch after a failed authorisation.** `AUTH_FAILED` is final for the charge and `ChargeFailed{AUTH}`
   is published, but trip does not consume it yet, so there is no 2-minute switch window or `PaymentMethodChanged`.
-- **Not partitioned;** insert-only is a trigger, not grants. `journal_transactions` and `ledger_entries` are plain
-  tables; the `ledger_insert_only` trigger refuses `UPDATE` and `DELETE` instead of the role's grants.
+- **Not partitioned.** `journal_transactions` and `ledger_entries` are plain tables. Insert-only is enforced twice:
+  the `ledger_insert_only` trigger refuses `UPDATE` and `DELETE`, and since hardening round 1 the service role has no
+  `UPDATE`, `DELETE` or `TRUNCATE` on them (migration 0002), except `UPDATE (id)` on `journal_transactions`, which
+  Postgres needs for the foreign-key lock from `ledger_entries` (migration 0003; the trigger still refuses the update).
 - **PSP tokens are not KMS-encrypted** (they are stand-in tokens; the column is `bytea` for when they are).
 - **The earnings read model is built from the posted journal**, not rebuilt from entries; `TemplateVersion` is 1
   for every template.
 - **`JournalPosted` is keyed by the first driver** on the journal, else its subject, so one driver's positions are
   in order for `pay-debt`.
+- **Parameters** (hardening round 1, ADR-0018): PAY-P-01, 02, 05, 06 and 08 are the `payments` set in
+  `internal/params` (four-eyes, changed through ops-bff); the others are not used yet. Each decision records the
+  version behind it in `params_version`: a `TRIP` charge's hold, a `TRIP_DIFF` or `CANCEL_FEE` charge's retry
+  schedule (carried in the workflow input from the event that started it), and `driver_debt_status`'s limits.
 - **Not built:** refunds and goodwill, payouts and bank accounts, reconciliation, chargebacks, e-invoices,
   write-offs, `CARRIED_FEE` collection on the next trip (a cash rider's cancellation fee is posted, not carried),
   `pay-outstanding`, `pay-risk`, the `SYNTHETIC` method, `Notice`s to the apps, the nightly invariant monitors and

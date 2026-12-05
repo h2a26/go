@@ -56,8 +56,8 @@ func (Pricing) Schedule(context.Context, string, string) (app.FeeSchedule, error
 }
 
 // Finalize implements app.Fares the way pricing does without a map-matched trace: the
-// upfront lines plus waiting (PRC-BR-04).
-func (Pricing) Finalize(_ context.Context, snapshot []byte, waiting time.Duration) (*pricingv1.FareBreakdown, error) {
+// upfront lines plus waiting (PRC-BR-04). It ignores actuals.
+func (Pricing) Finalize(_ context.Context, snapshot []byte, waiting time.Duration, _ *pricingv1.Actuals) (*pricingv1.FareBreakdown, error) {
 	b, err := app.Fallback(snapshot, waiting, schedule)
 	if err != nil {
 		return nil, err

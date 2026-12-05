@@ -98,7 +98,7 @@ func setup(ctx context.Context, c Config, out io.Writer) (*Telemetry, error) {
 	otel.SetTracerProvider(tp)
 	t.shutdown = append([]func(context.Context) error{tp.Shutdown}, t.shutdown...)
 
-	var h slog.Handler = handlers[0]
+	h := handlers[0]
 	if len(handlers) > 1 {
 		h = handlers
 	}

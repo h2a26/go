@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"github.com/h2a26/go/internal/params"
 	"time"
 
 	"github.com/h2a26/go/internal/apperr"
@@ -22,6 +23,8 @@ type Deps struct {
 	Crypto   Crypto
 	Clock    clock.Clock
 	Params   domain.Params
+	// ParamSet, when set, is the parameter store (ADR-0018); Params is then unused.
+	ParamSet *params.Set[domain.Params]
 	// LivenessSecret keys the random liveness draw (TSD §5.5).
 	LivenessSecret []byte
 }
@@ -104,4 +107,13 @@ func (s *Service) GetDriverCard(ctx context.Context, id string) (Card, error) {
 		return err
 	})
 	return c, err
+}
+
+// params is the active parameter set: the store's when there is one, else Params. Read
+// it once per decision so the decision and the version it records agree.
+func (s *Service) params() domain.Params {
+	if s.ParamSet != nil {
+		return s.ParamSet.Value()
+	}
+	return s.Params
 }

@@ -1,0 +1,38 @@
+# Integration tests (ADR-0019) against the same containers as `make up`: PostgreSQL with
+# PostGIS, Kafka and Valkey. Only when Go code, migrations or the local stack change.
+name: integration
+
+on:
+  pull_request:
+    paths: ['**.go', 'go.mod', 'go.sum', '**/migrations/**', 'internal/params/schema.sql', 'deploy/local/**', '.github/workflows/integration.yaml']
+  push:
+    branches: [main]
+    paths: ['**.go', 'go.mod', 'go.sum', '**/migrations/**', 'internal/params/schema.sql', 'deploy/local/**', '.github/workflows/integration.yaml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: integration-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GOTOOLCHAIN: local
+
+jobs:
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Start PostgreSQL, Kafka and Valkey
+        run: |
+          docker compose -f deploy/local/compose.yaml up -d --wait postgres kafka valkey
+          docker compose -f deploy/local/compose.yaml up kafka-init
+      - run: make test-integration
+      - name: Container logs
+        if: failure()
+        run: docker compose -f deploy/local/compose.yaml logs --tail=200

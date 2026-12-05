@@ -49,6 +49,33 @@ func (e CancelRequestReasonCode) Valid() bool {
 	}
 }
 
+// Defines values for ParamSetState.
+const (
+	ACTIVE          ParamSetState = "ACTIVE"
+	PENDINGAPPROVAL ParamSetState = "PENDING_APPROVAL"
+	REJECTED        ParamSetState = "REJECTED"
+	SCHEDULED       ParamSetState = "SCHEDULED"
+	SUPERSEDED      ParamSetState = "SUPERSEDED"
+)
+
+// Valid indicates whether the value is a known member of the ParamSetState enum.
+func (e ParamSetState) Valid() bool {
+	switch e {
+	case ACTIVE:
+		return true
+	case PENDINGAPPROVAL:
+		return true
+	case REJECTED:
+		return true
+	case SCHEDULED:
+		return true
+	case SUPERSEDED:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReviewRequestRejectReasonCode.
 const (
 	BLURRY         ReviewRequestRejectReasonCode = "BLURRY"
@@ -70,6 +97,39 @@ func (e ReviewRequestRejectReasonCode) Valid() bool {
 	case MISMATCH:
 		return true
 	case SUSPECTEDFRAUD:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ParamService.
+const (
+	ParamServiceDispatch     ParamService = "dispatch"
+	ParamServiceDriverSupply ParamService = "driver-supply"
+	ParamServiceIdentity     ParamService = "identity"
+	ParamServiceMaps         ParamService = "maps"
+	ParamServicePayments     ParamService = "payments"
+	ParamServicePricing      ParamService = "pricing"
+	ParamServiceTrip         ParamService = "trip"
+)
+
+// Valid indicates whether the value is a known member of the ParamService enum.
+func (e ParamService) Valid() bool {
+	switch e {
+	case ParamServiceDispatch:
+		return true
+	case ParamServiceDriverSupply:
+		return true
+	case ParamServiceIdentity:
+		return true
+	case ParamServiceMaps:
+		return true
+	case ParamServicePayments:
+		return true
+	case ParamServicePricing:
+		return true
+	case ParamServiceTrip:
 		return true
 	default:
 		return false
@@ -112,6 +172,171 @@ func (e GetOpsMapParamsTier) Valid() bool {
 	case Car:
 		return true
 	case CarXl:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListParamSetsParamsService.
+const (
+	ListParamSetsParamsServiceDispatch     ListParamSetsParamsService = "dispatch"
+	ListParamSetsParamsServiceDriverSupply ListParamSetsParamsService = "driver-supply"
+	ListParamSetsParamsServiceIdentity     ListParamSetsParamsService = "identity"
+	ListParamSetsParamsServiceMaps         ListParamSetsParamsService = "maps"
+	ListParamSetsParamsServicePayments     ListParamSetsParamsService = "payments"
+	ListParamSetsParamsServicePricing      ListParamSetsParamsService = "pricing"
+	ListParamSetsParamsServiceTrip         ListParamSetsParamsService = "trip"
+)
+
+// Valid indicates whether the value is a known member of the ListParamSetsParamsService enum.
+func (e ListParamSetsParamsService) Valid() bool {
+	switch e {
+	case ListParamSetsParamsServiceDispatch:
+		return true
+	case ListParamSetsParamsServiceDriverSupply:
+		return true
+	case ListParamSetsParamsServiceIdentity:
+		return true
+	case ListParamSetsParamsServiceMaps:
+		return true
+	case ListParamSetsParamsServicePayments:
+		return true
+	case ListParamSetsParamsServicePricing:
+		return true
+	case ListParamSetsParamsServiceTrip:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProposeParamSetParamsService.
+const (
+	ProposeParamSetParamsServiceDispatch     ProposeParamSetParamsService = "dispatch"
+	ProposeParamSetParamsServiceDriverSupply ProposeParamSetParamsService = "driver-supply"
+	ProposeParamSetParamsServiceIdentity     ProposeParamSetParamsService = "identity"
+	ProposeParamSetParamsServiceMaps         ProposeParamSetParamsService = "maps"
+	ProposeParamSetParamsServicePayments     ProposeParamSetParamsService = "payments"
+	ProposeParamSetParamsServicePricing      ProposeParamSetParamsService = "pricing"
+	ProposeParamSetParamsServiceTrip         ProposeParamSetParamsService = "trip"
+)
+
+// Valid indicates whether the value is a known member of the ProposeParamSetParamsService enum.
+func (e ProposeParamSetParamsService) Valid() bool {
+	switch e {
+	case ProposeParamSetParamsServiceDispatch:
+		return true
+	case ProposeParamSetParamsServiceDriverSupply:
+		return true
+	case ProposeParamSetParamsServiceIdentity:
+		return true
+	case ProposeParamSetParamsServiceMaps:
+		return true
+	case ProposeParamSetParamsServicePayments:
+		return true
+	case ProposeParamSetParamsServicePricing:
+		return true
+	case ProposeParamSetParamsServiceTrip:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetParamSetParamsService.
+const (
+	GetParamSetParamsServiceDispatch     GetParamSetParamsService = "dispatch"
+	GetParamSetParamsServiceDriverSupply GetParamSetParamsService = "driver-supply"
+	GetParamSetParamsServiceIdentity     GetParamSetParamsService = "identity"
+	GetParamSetParamsServiceMaps         GetParamSetParamsService = "maps"
+	GetParamSetParamsServicePayments     GetParamSetParamsService = "payments"
+	GetParamSetParamsServicePricing      GetParamSetParamsService = "pricing"
+	GetParamSetParamsServiceTrip         GetParamSetParamsService = "trip"
+)
+
+// Valid indicates whether the value is a known member of the GetParamSetParamsService enum.
+func (e GetParamSetParamsService) Valid() bool {
+	switch e {
+	case GetParamSetParamsServiceDispatch:
+		return true
+	case GetParamSetParamsServiceDriverSupply:
+		return true
+	case GetParamSetParamsServiceIdentity:
+		return true
+	case GetParamSetParamsServiceMaps:
+		return true
+	case GetParamSetParamsServicePayments:
+		return true
+	case GetParamSetParamsServicePricing:
+		return true
+	case GetParamSetParamsServiceTrip:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ApproveParamSetParamsService.
+const (
+	ApproveParamSetParamsServiceDispatch     ApproveParamSetParamsService = "dispatch"
+	ApproveParamSetParamsServiceDriverSupply ApproveParamSetParamsService = "driver-supply"
+	ApproveParamSetParamsServiceIdentity     ApproveParamSetParamsService = "identity"
+	ApproveParamSetParamsServiceMaps         ApproveParamSetParamsService = "maps"
+	ApproveParamSetParamsServicePayments     ApproveParamSetParamsService = "payments"
+	ApproveParamSetParamsServicePricing      ApproveParamSetParamsService = "pricing"
+	ApproveParamSetParamsServiceTrip         ApproveParamSetParamsService = "trip"
+)
+
+// Valid indicates whether the value is a known member of the ApproveParamSetParamsService enum.
+func (e ApproveParamSetParamsService) Valid() bool {
+	switch e {
+	case ApproveParamSetParamsServiceDispatch:
+		return true
+	case ApproveParamSetParamsServiceDriverSupply:
+		return true
+	case ApproveParamSetParamsServiceIdentity:
+		return true
+	case ApproveParamSetParamsServiceMaps:
+		return true
+	case ApproveParamSetParamsServicePayments:
+		return true
+	case ApproveParamSetParamsServicePricing:
+		return true
+	case ApproveParamSetParamsServiceTrip:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RejectParamSetParamsService.
+const (
+	RejectParamSetParamsServiceDispatch     RejectParamSetParamsService = "dispatch"
+	RejectParamSetParamsServiceDriverSupply RejectParamSetParamsService = "driver-supply"
+	RejectParamSetParamsServiceIdentity     RejectParamSetParamsService = "identity"
+	RejectParamSetParamsServiceMaps         RejectParamSetParamsService = "maps"
+	RejectParamSetParamsServicePayments     RejectParamSetParamsService = "payments"
+	RejectParamSetParamsServicePricing      RejectParamSetParamsService = "pricing"
+	RejectParamSetParamsServiceTrip         RejectParamSetParamsService = "trip"
+)
+
+// Valid indicates whether the value is a known member of the RejectParamSetParamsService enum.
+func (e RejectParamSetParamsService) Valid() bool {
+	switch e {
+	case RejectParamSetParamsServiceDispatch:
+		return true
+	case RejectParamSetParamsServiceDriverSupply:
+		return true
+	case RejectParamSetParamsServiceIdentity:
+		return true
+	case RejectParamSetParamsServiceMaps:
+		return true
+	case RejectParamSetParamsServicePayments:
+		return true
+	case RejectParamSetParamsServicePricing:
+		return true
+	case RejectParamSetParamsServiceTrip:
 		return true
 	default:
 		return false
@@ -187,6 +412,62 @@ type OpsMap struct {
 	} `json:"cells"`
 	ComputedAtMs int64  `json:"computed_at_ms"`
 	SurgeVersion string `json:"surge_version"`
+}
+
+// ParamDecision defines model for ParamDecision.
+type ParamDecision struct {
+	Note string `json:"note"`
+}
+
+// ParamProposal defines model for ParamProposal.
+type ParamProposal struct {
+	// ActivateAtMs Activate at this time once approved; absent activates on approval
+	ActivateAtMs *int64              `json:"activate_at_ms,omitempty"`
+	CaseId       *openapi_types.UUID `json:"case_id,omitempty"`
+
+	// Note Why; shown to the approver and audited
+	Note string `json:"note"`
+
+	// Patch JSON merge patch (RFC 7396) on the active version; durations as "90s" or nanoseconds
+	Patch map[string]interface{} `json:"patch"`
+}
+
+// ParamResult defines model for ParamResult.
+type ParamResult struct {
+	AuditId string   `json:"audit_id"`
+	Set     ParamSet `json:"set"`
+}
+
+// ParamSet defines model for ParamSet.
+type ParamSet struct {
+	ActivateAtMs  *int64 `json:"activate_at_ms,omitempty"`
+	ActivatedAtMs *int64 `json:"activated_at_ms,omitempty"`
+	BaseVersion   *int32 `json:"base_version,omitempty"`
+
+	// Body The parameters (durations in nanoseconds); absent in lists
+	Body           *map[string]interface{} `json:"body,omitempty"`
+	DecidedAtMs    *int64                  `json:"decided_at_ms,omitempty"`
+	DecidedBy      *string                 `json:"decided_by,omitempty"`
+	DecisionReason *string                 `json:"decision_reason,omitempty"`
+	FourEyes       bool                    `json:"four_eyes"`
+	Name           string                  `json:"name"`
+	ProposedAtMs   int64                   `json:"proposed_at_ms"`
+	ProposedBy     string                  `json:"proposed_by"`
+	Reason         *string                 `json:"reason,omitempty"`
+	Scope          string                  `json:"scope"`
+	State          ParamSetState           `json:"state"`
+	Version        int32                   `json:"version"`
+
+	// VersionRef "<name>@<scope>/v<version>", what decisions record
+	VersionRef string `json:"version_ref"`
+}
+
+// ParamSetState defines model for ParamSet.State.
+type ParamSetState string
+
+// ParamSetList defines model for ParamSetList.
+type ParamSetList struct {
+	Sets []ParamSet `json:"sets"`
 }
 
 // Problem RFC 9457 problem
@@ -279,6 +560,15 @@ type DriverId = openapi_types.UUID
 // IdempotencyKey defines model for IdempotencyKey.
 type IdempotencyKey = string
 
+// ParamName defines model for ParamName.
+type ParamName = string
+
+// ParamScope defines model for ParamScope.
+type ParamScope = string
+
+// ParamService defines model for ParamService.
+type ParamService string
+
 // TripId defines model for TripId.
 type TripId = openapi_types.UUID
 
@@ -341,6 +631,57 @@ type GetOpsMapParamsCity string
 // GetOpsMapParamsTier defines parameters for GetOpsMap.
 type GetOpsMapParamsTier string
 
+// ListParamSetsParamsService defines parameters for ListParamSets.
+type ListParamSetsParamsService string
+
+// ProposeParamSetParams defines parameters for ProposeParamSet.
+type ProposeParamSetParams struct {
+	// Scope "" (the default) for the whole service, or a city code
+	Scope *ParamScope `form:"scope,omitempty" json:"scope,omitempty"`
+
+	// XCSRFToken The session's token from GET /me
+	XCSRFToken     CSRF           `json:"X-CSRF-Token"`
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// ProposeParamSetParamsService defines parameters for ProposeParamSet.
+type ProposeParamSetParamsService string
+
+// GetParamSetParams defines parameters for GetParamSet.
+type GetParamSetParams struct {
+	// Scope "" (the default) for the whole service, or a city code
+	Scope *ParamScope `form:"scope,omitempty" json:"scope,omitempty"`
+}
+
+// GetParamSetParamsService defines parameters for GetParamSet.
+type GetParamSetParamsService string
+
+// ApproveParamSetParams defines parameters for ApproveParamSet.
+type ApproveParamSetParams struct {
+	// Scope "" (the default) for the whole service, or a city code
+	Scope *ParamScope `form:"scope,omitempty" json:"scope,omitempty"`
+
+	// XCSRFToken The session's token from GET /me
+	XCSRFToken     CSRF           `json:"X-CSRF-Token"`
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// ApproveParamSetParamsService defines parameters for ApproveParamSet.
+type ApproveParamSetParamsService string
+
+// RejectParamSetParams defines parameters for RejectParamSet.
+type RejectParamSetParams struct {
+	// Scope "" (the default) for the whole service, or a city code
+	Scope *ParamScope `form:"scope,omitempty" json:"scope,omitempty"`
+
+	// XCSRFToken The session's token from GET /me
+	XCSRFToken     CSRF           `json:"X-CSRF-Token"`
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// RejectParamSetParamsService defines parameters for RejectParamSet.
+type RejectParamSetParamsService string
+
 // GetReviewQueueParams defines parameters for GetReviewQueue.
 type GetReviewQueueParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
@@ -364,6 +705,15 @@ type ReactivateDriverJSONRequestBody = ReactivateRequest
 
 // SuspendDriverJSONRequestBody defines body for SuspendDriver for application/json ContentType.
 type SuspendDriverJSONRequestBody = EnforcementRequest
+
+// ProposeParamSetJSONRequestBody defines body for ProposeParamSet for application/json ContentType.
+type ProposeParamSetJSONRequestBody = ParamProposal
+
+// ApproveParamSetJSONRequestBody defines body for ApproveParamSet for application/json ContentType.
+type ApproveParamSetJSONRequestBody = ParamDecision
+
+// RejectParamSetJSONRequestBody defines body for RejectParamSet for application/json ContentType.
+type RejectParamSetJSONRequestBody = ParamDecision
 
 // CancelTripJSONRequestBody defines body for CancelTrip for application/json ContentType.
 type CancelTripJSONRequestBody = CancelRequest
@@ -400,6 +750,21 @@ type ServerInterface interface {
 	// GetOpsMap Live surge by H3 cell
 	// (GET /ops-map)
 	GetOpsMap(w http.ResponseWriter, r *http.Request, params GetOpsMapParams)
+	// ListParamSets A service's parameter sets, the active version and any proposals (ADR-0018)
+	// (GET /params/{service})
+	ListParamSets(w http.ResponseWriter, r *http.Request, service ListParamSetsParamsService)
+	// ProposeParamSet Propose a new version; the owning service validates it, and a four-eyes set needs another admin to approve
+	// (POST /params/{service}/{name}/proposals)
+	ProposeParamSet(w http.ResponseWriter, r *http.Request, service ProposeParamSetParamsService, name ParamName, params ProposeParamSetParams)
+	// GetParamSet One version of a set with its body; version 0 is the active one
+	// (GET /params/{service}/{name}/versions/{version})
+	GetParamSet(w http.ResponseWriter, r *http.Request, service GetParamSetParamsService, name ParamName, version int32, params GetParamSetParams)
+
+	// (POST /params/{service}/{name}/versions/{version}/approve)
+	ApproveParamSet(w http.ResponseWriter, r *http.Request, service ApproveParamSetParamsService, name ParamName, version int32, params ApproveParamSetParams)
+
+	// (POST /params/{service}/{name}/versions/{version}/reject)
+	RejectParamSet(w http.ResponseWriter, r *http.Request, service RejectParamSetParamsService, name ParamName, version int32, params RejectParamSetParams)
 	// GetReviewQueue Driver documents waiting for review, oldest first
 	// (GET /review-queue)
 	GetReviewQueue(w http.ResponseWriter, r *http.Request, params GetReviewQueueParams)
@@ -465,6 +830,34 @@ func (_ Unimplemented) GetMe(w http.ResponseWriter, r *http.Request) {
 // GetOpsMap Live surge by H3 cell
 // (GET /ops-map)
 func (_ Unimplemented) GetOpsMap(w http.ResponseWriter, r *http.Request, params GetOpsMapParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListParamSets A service's parameter sets, the active version and any proposals (ADR-0018)
+// (GET /params/{service})
+func (_ Unimplemented) ListParamSets(w http.ResponseWriter, r *http.Request, service ListParamSetsParamsService) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ProposeParamSet Propose a new version; the owning service validates it, and a four-eyes set needs another admin to approve
+// (POST /params/{service}/{name}/proposals)
+func (_ Unimplemented) ProposeParamSet(w http.ResponseWriter, r *http.Request, service ProposeParamSetParamsService, name ParamName, params ProposeParamSetParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetParamSet One version of a set with its body; version 0 is the active one
+// (GET /params/{service}/{name}/versions/{version})
+func (_ Unimplemented) GetParamSet(w http.ResponseWriter, r *http.Request, service GetParamSetParamsService, name ParamName, version int32, params GetParamSetParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /params/{service}/{name}/versions/{version}/approve)
+func (_ Unimplemented) ApproveParamSet(w http.ResponseWriter, r *http.Request, service ApproveParamSetParamsService, name ParamName, version int32, params ApproveParamSetParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// (POST /params/{service}/{name}/versions/{version}/reject)
+func (_ Unimplemented) RejectParamSet(w http.ResponseWriter, r *http.Request, service RejectParamSetParamsService, name ParamName, version int32, params RejectParamSetParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1038,6 +1431,407 @@ func (siw *ServerInterfaceWrapper) GetOpsMap(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// ListParamSets operation middleware
+func (siw *ServerInterfaceWrapper) ListParamSets(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "service" -------------
+	var service ListParamSetsParamsService
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service", chi.URLParam(r, "service"), &service, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListParamSets(w, r, service)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ProposeParamSet operation middleware
+func (siw *ServerInterfaceWrapper) ProposeParamSet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "service" -------------
+	var service ProposeParamSetParamsService
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service", chi.URLParam(r, "service"), &service, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "name" -------------
+	var name ParamName
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", chi.URLParam(r, "name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ProposeParamSetParams
+
+	// ------------- Optional query parameter "scope" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "scope", r.URL.Query(), &params.Scope, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scope"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scope", Err: err})
+		}
+		return
+	}
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-CSRF-Token" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-CSRF-Token")]; found {
+		var XCSRFToken CSRF
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-CSRF-Token", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-CSRF-Token", valueList[0], &XCSRFToken, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-CSRF-Token", Err: err})
+			return
+		}
+
+		params.XCSRFToken = XCSRFToken
+
+	} else {
+		err := fmt.Errorf("Header parameter X-CSRF-Token is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-CSRF-Token", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ProposeParamSet(w, r, service, name, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetParamSet operation middleware
+func (siw *ServerInterfaceWrapper) GetParamSet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "service" -------------
+	var service GetParamSetParamsService
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service", chi.URLParam(r, "service"), &service, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "name" -------------
+	var name ParamName
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", chi.URLParam(r, "name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "version" -------------
+	var version int32
+
+	err = runtime.BindStyledParameterWithOptions("simple", "version", chi.URLParam(r, "version"), &version, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int32", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetParamSetParams
+
+	// ------------- Optional query parameter "scope" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "scope", r.URL.Query(), &params.Scope, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scope"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scope", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetParamSet(w, r, service, name, version, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApproveParamSet operation middleware
+func (siw *ServerInterfaceWrapper) ApproveParamSet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "service" -------------
+	var service ApproveParamSetParamsService
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service", chi.URLParam(r, "service"), &service, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "name" -------------
+	var name ParamName
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", chi.URLParam(r, "name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "version" -------------
+	var version int32
+
+	err = runtime.BindStyledParameterWithOptions("simple", "version", chi.URLParam(r, "version"), &version, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int32", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ApproveParamSetParams
+
+	// ------------- Optional query parameter "scope" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "scope", r.URL.Query(), &params.Scope, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scope"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scope", Err: err})
+		}
+		return
+	}
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-CSRF-Token" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-CSRF-Token")]; found {
+		var XCSRFToken CSRF
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-CSRF-Token", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-CSRF-Token", valueList[0], &XCSRFToken, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-CSRF-Token", Err: err})
+			return
+		}
+
+		params.XCSRFToken = XCSRFToken
+
+	} else {
+		err := fmt.Errorf("Header parameter X-CSRF-Token is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-CSRF-Token", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApproveParamSet(w, r, service, name, version, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RejectParamSet operation middleware
+func (siw *ServerInterfaceWrapper) RejectParamSet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "service" -------------
+	var service RejectParamSetParamsService
+
+	err = runtime.BindStyledParameterWithOptions("simple", "service", chi.URLParam(r, "service"), &service, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "service", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "name" -------------
+	var name ParamName
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", chi.URLParam(r, "name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "version" -------------
+	var version int32
+
+	err = runtime.BindStyledParameterWithOptions("simple", "version", chi.URLParam(r, "version"), &version, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int32", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RejectParamSetParams
+
+	// ------------- Optional query parameter "scope" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "scope", r.URL.Query(), &params.Scope, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scope"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scope", Err: err})
+		}
+		return
+	}
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-CSRF-Token" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-CSRF-Token")]; found {
+		var XCSRFToken CSRF
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-CSRF-Token", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-CSRF-Token", valueList[0], &XCSRFToken, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-CSRF-Token", Err: err})
+			return
+		}
+
+		params.XCSRFToken = XCSRFToken
+
+	} else {
+		err := fmt.Errorf("Header parameter X-CSRF-Token is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-CSRF-Token", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RejectParamSet(w, r, service, name, version, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetReviewQueue operation middleware
 func (siw *ServerInterfaceWrapper) GetReviewQueue(w http.ResponseWriter, r *http.Request) {
 
@@ -1325,6 +2119,21 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/ops-map", wrapper.GetOpsMap)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/params/{service}", wrapper.ListParamSets)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/params/{service}/{name}/versions/{version}", wrapper.GetParamSet)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/params/{service}/{name}/proposals", wrapper.ProposeParamSet)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/params/{service}/{name}/versions/{version}/approve", wrapper.ApproveParamSet)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/params/{service}/{name}/versions/{version}/reject", wrapper.RejectParamSet)
 	})
 
 	return r
@@ -1739,6 +2548,215 @@ func (response GetOpsMapdefaultApplicationProblemPlusJSONResponse) VisitGetOpsMa
 	return err
 }
 
+type ListParamSetsRequestObject struct {
+	Service ListParamSetsParamsService `json:"service"`
+}
+
+type ListParamSetsResponseObject interface {
+	VisitListParamSetsResponse(w http.ResponseWriter) error
+}
+
+type ListParamSets200JSONResponse ParamSetList
+
+func (response ListParamSets200JSONResponse) VisitListParamSetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListParamSetsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListParamSetsdefaultApplicationProblemPlusJSONResponse) VisitListParamSetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ProposeParamSetRequestObject struct {
+	Service ProposeParamSetParamsService `json:"service"`
+	Name    ParamName                    `json:"name"`
+	Params  ProposeParamSetParams
+	Body    *ProposeParamSetJSONRequestBody
+}
+
+type ProposeParamSetResponseObject interface {
+	VisitProposeParamSetResponse(w http.ResponseWriter) error
+}
+
+type ProposeParamSet200JSONResponse ParamResult
+
+func (response ProposeParamSet200JSONResponse) VisitProposeParamSetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ProposeParamSetdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ProposeParamSetdefaultApplicationProblemPlusJSONResponse) VisitProposeParamSetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetParamSetRequestObject struct {
+	Service GetParamSetParamsService `json:"service"`
+	Name    ParamName                `json:"name"`
+	Version int32                    `json:"version"`
+	Params  GetParamSetParams
+}
+
+type GetParamSetResponseObject interface {
+	VisitGetParamSetResponse(w http.ResponseWriter) error
+}
+
+type GetParamSet200JSONResponse ParamSet
+
+func (response GetParamSet200JSONResponse) VisitGetParamSetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetParamSetdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetParamSetdefaultApplicationProblemPlusJSONResponse) VisitGetParamSetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveParamSetRequestObject struct {
+	Service ApproveParamSetParamsService `json:"service"`
+	Name    ParamName                    `json:"name"`
+	Version int32                        `json:"version"`
+	Params  ApproveParamSetParams
+	Body    *ApproveParamSetJSONRequestBody
+}
+
+type ApproveParamSetResponseObject interface {
+	VisitApproveParamSetResponse(w http.ResponseWriter) error
+}
+
+type ApproveParamSet200JSONResponse ParamResult
+
+func (response ApproveParamSet200JSONResponse) VisitApproveParamSetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveParamSetdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ApproveParamSetdefaultApplicationProblemPlusJSONResponse) VisitApproveParamSetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectParamSetRequestObject struct {
+	Service RejectParamSetParamsService `json:"service"`
+	Name    ParamName                   `json:"name"`
+	Version int32                       `json:"version"`
+	Params  RejectParamSetParams
+	Body    *RejectParamSetJSONRequestBody
+}
+
+type RejectParamSetResponseObject interface {
+	VisitRejectParamSetResponse(w http.ResponseWriter) error
+}
+
+type RejectParamSet200JSONResponse ParamResult
+
+func (response RejectParamSet200JSONResponse) VisitRejectParamSetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectParamSetdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RejectParamSetdefaultApplicationProblemPlusJSONResponse) VisitRejectParamSetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetReviewQueueRequestObject struct {
 	Params GetReviewQueueParams
 }
@@ -1890,6 +2908,21 @@ type StrictServerInterface interface {
 	// GetOpsMap Live surge by H3 cell
 	// (GET /ops-map)
 	GetOpsMap(ctx context.Context, request GetOpsMapRequestObject) (GetOpsMapResponseObject, error)
+	// ListParamSets A service's parameter sets, the active version and any proposals (ADR-0018)
+	// (GET /params/{service})
+	ListParamSets(ctx context.Context, request ListParamSetsRequestObject) (ListParamSetsResponseObject, error)
+	// ProposeParamSet Propose a new version; the owning service validates it, and a four-eyes set needs another admin to approve
+	// (POST /params/{service}/{name}/proposals)
+	ProposeParamSet(ctx context.Context, request ProposeParamSetRequestObject) (ProposeParamSetResponseObject, error)
+	// GetParamSet One version of a set with its body; version 0 is the active one
+	// (GET /params/{service}/{name}/versions/{version})
+	GetParamSet(ctx context.Context, request GetParamSetRequestObject) (GetParamSetResponseObject, error)
+
+	// (POST /params/{service}/{name}/versions/{version}/approve)
+	ApproveParamSet(ctx context.Context, request ApproveParamSetRequestObject) (ApproveParamSetResponseObject, error)
+
+	// (POST /params/{service}/{name}/versions/{version}/reject)
+	RejectParamSet(ctx context.Context, request RejectParamSetRequestObject) (RejectParamSetResponseObject, error)
 	// GetReviewQueue Driver documents waiting for review, oldest first
 	// (GET /review-queue)
 	GetReviewQueue(ctx context.Context, request GetReviewQueueRequestObject) (GetReviewQueueResponseObject, error)
@@ -2230,6 +3263,168 @@ func (sh *strictHandler) GetOpsMap(w http.ResponseWriter, r *http.Request, param
 	}
 }
 
+// ListParamSets operation middleware
+func (sh *strictHandler) ListParamSets(w http.ResponseWriter, r *http.Request, service ListParamSetsParamsService) {
+	var request ListParamSetsRequestObject
+
+	request.Service = service
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListParamSets(ctx, request.(ListParamSetsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListParamSets")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListParamSetsResponseObject); ok {
+		if err := validResponse.VisitListParamSetsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ProposeParamSet operation middleware
+func (sh *strictHandler) ProposeParamSet(w http.ResponseWriter, r *http.Request, service ProposeParamSetParamsService, name ParamName, params ProposeParamSetParams) {
+	var request ProposeParamSetRequestObject
+
+	request.Service = service
+	request.Name = name
+	request.Params = params
+
+	var body ProposeParamSetJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ProposeParamSet(ctx, request.(ProposeParamSetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ProposeParamSet")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ProposeParamSetResponseObject); ok {
+		if err := validResponse.VisitProposeParamSetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetParamSet operation middleware
+func (sh *strictHandler) GetParamSet(w http.ResponseWriter, r *http.Request, service GetParamSetParamsService, name ParamName, version int32, params GetParamSetParams) {
+	var request GetParamSetRequestObject
+
+	request.Service = service
+	request.Name = name
+	request.Version = version
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetParamSet(ctx, request.(GetParamSetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetParamSet")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetParamSetResponseObject); ok {
+		if err := validResponse.VisitGetParamSetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ApproveParamSet operation middleware
+func (sh *strictHandler) ApproveParamSet(w http.ResponseWriter, r *http.Request, service ApproveParamSetParamsService, name ParamName, version int32, params ApproveParamSetParams) {
+	var request ApproveParamSetRequestObject
+
+	request.Service = service
+	request.Name = name
+	request.Version = version
+	request.Params = params
+
+	var body ApproveParamSetJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ApproveParamSet(ctx, request.(ApproveParamSetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApproveParamSet")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApproveParamSetResponseObject); ok {
+		if err := validResponse.VisitApproveParamSetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RejectParamSet operation middleware
+func (sh *strictHandler) RejectParamSet(w http.ResponseWriter, r *http.Request, service RejectParamSetParamsService, name ParamName, version int32, params RejectParamSetParams) {
+	var request RejectParamSetRequestObject
+
+	request.Service = service
+	request.Name = name
+	request.Version = version
+	request.Params = params
+
+	var body RejectParamSetJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RejectParamSet(ctx, request.(RejectParamSetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RejectParamSet")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RejectParamSetResponseObject); ok {
+		if err := validResponse.VisitRejectParamSetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetReviewQueue operation middleware
 func (sh *strictHandler) GetReviewQueue(w http.ResponseWriter, r *http.Request, params GetReviewQueueParams) {
 	var request GetReviewQueueRequestObject
@@ -2321,47 +3516,64 @@ func (sh *strictHandler) CancelTrip(w http.ResponseWriter, r *http.Request, trip
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"VwAAAP//",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

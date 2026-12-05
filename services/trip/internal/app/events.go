@@ -24,13 +24,6 @@ const (
 
 func ll(p domain.LatLng) *commonv1.LatLng { return &commonv1.LatLng{LatE7: p.LatE7, LngE7: p.LngE7} }
 
-func ms(t time.Time) int64 {
-	if t.IsZero() {
-		return 0
-	}
-	return t.UnixMilli()
-}
-
 func lifecycle(t *domain.Trip, m proto.Message) Event {
 	return Event{Topic: TopicLifecycle, Key: t.ID, Payload: m}
 }

@@ -7,15 +7,12 @@ import (
 	"math/rand/v2"
 	"time"
 
-	"github.com/h2a26/go/tools/internal/geo"
+	"github.com/h2a26/go/internal/geo"
+	"github.com/h2a26/go/internal/mapmatch"
 )
 
-// Point is one GPS fix with its reported accuracy.
-type Point struct {
-	geo.Point
-	T         time.Time `json:"t"`
-	AccuracyM float64   `json:"acc"`
-}
+// Point is one GPS fix with its reported accuracy (mapmatch's, which matches them).
+type Point = mapmatch.Point
 
 // Synthesize drives along shape at a constant speed so the whole shape takes total, and
 // emits a fix every interval with Gaussian noise of sigma noiseM metres.
@@ -59,13 +56,7 @@ func Jitter(p geo.Point, sigma float64, r *rand.Rand) geo.Point {
 }
 
 // RawLength is the GPS path length of a trace in metres.
-func RawLength(pts []Point) float64 {
-	var s float64
-	for i := 1; i < len(pts); i++ {
-		s += geo.Distance(pts[i-1].Point, pts[i].Point)
-	}
-	return s
-}
+func RawLength(pts []Point) float64 { return mapmatch.RawLength(pts) }
 
 // Drop removes each interior point with probability frac (first and last are kept).
 func Drop(pts []Point, frac float64, r *rand.Rand) []Point {

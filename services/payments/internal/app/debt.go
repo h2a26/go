@@ -35,7 +35,7 @@ func (s *Service) DriverPositionChanged(ctx context.Context, driverID, txnID str
 
 func (s *Service) applyDebt(ctx context.Context, tx pgx.Tx, driverID string, prev domain.Debt, payable, receivable int64, txnID string) error {
 	now := s.now()
-	next, changed := s.Params.Evaluate(prev, payable, receivable, now)
+	next, changed := s.params().Evaluate(prev, payable, receivable, now)
 	if txnID == "" {
 		txnID = "00000000-0000-0000-0000-000000000000"
 	}

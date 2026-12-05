@@ -100,6 +100,9 @@ const (
 // Gate runs steps 2–7 of BFF TSD §3 in order, for the route's policy.
 func (k *Kit) Gate(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// The client's address goes to the domain services that limit by it (identity's
+		// per-IP OTP limit, hardening H7).
+		r = r.WithContext(context.WithValue(r.Context(), clientIPKey{}, k.clientIP(r)))
 		ctx := r.Context()
 		st := stateOf(ctx)
 		pattern, params := k.match(r)

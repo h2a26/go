@@ -36,7 +36,8 @@ dispatch (dispatch). No service calls Valhalla or Google directly — only throu
 | Admin: zones, pickup points, toll plazas, map overrides | ops-bff | Versioned like parameters; four-eyes for restricted zones and toll plazas |
 
 `costing`: `auto` for car tiers; `motor_scooter`/`motorcycle` reserved for a two-wheeler tier (REG-07).
-`ErrorInfo.reason`: `NO_ROUTE`, `OUT_OF_SERVICE_AREA`, `TRACE_TOO_SPARSE`, `PROVIDER_UNAVAILABLE`.
+`ErrorInfo.reason`: `NO_ROUTE`, `OUT_OF_SERVICE_AREA`, `TRACE_TOO_SPARSE`, `NO_MATCH` (the trace matches no road),
+`PROVIDER_UNAVAILABLE`, `UNKNOWN_CITY`.
 
 Every routing response carries `tile_version`, `speed_version` and `eta_model_version`, which pricing copies into
 the quote (ADR-0002 D3, NFR §3 invariant 5). A `degraded=true` flag marks haversine fallbacks (§6).
@@ -235,7 +236,47 @@ trip above Phase 5 budget (ADR-0002 reopen condition).
 - Zone index property test: indexed lookup equals PostGIS `ST_Covers` for random points.
 - Load: 1.2k matrix calls/s (2× peak) against a staging pool sized for production.
 
-## 12. Open questions
+## 12. Implementation status
+Built in `services/maps` (`maps serve | migrate | import-tolls FILE`; gRPC `:9920`, admin `:9921`; `ENV=local` only),
+with contracts in `rh.maps.v1` (`maps.proto`, `events.proto`):
+- **Valhalla:** one Valhalla 3.9.3 container (`valhalla` in `deploy/local/compose.yaml`, port 8002) serves routing and
+  matching. `make maps-tiles` downloads the Malaysia extract from openstreetmap.fr (~260 MB) and builds tiles into the
+  ignored `data/maps` (~2 min, ~620 MB); `make up` starts Valhalla once they exist. No timezone database or
+  historical speeds, so no `depart_at` is sent. The tile version is read from Valhalla's `/status`:
+  `osm-my-<build time>-valhalla-<version>`; `speed_version` is `none`.
+- **Route / Matrix:** §5.1 and the stage-0 part of §5.3. The multipliers are placeholders (MYT weekday peak 07–10 and
+  17–20 ×1.35, shoulder hours ×1.15, weekend ×1.05, otherwise ×1.0), with p90 and confidence per band; `Matrix` uses
+  the same multiplier. Fallback (§6) on any Valhalla failure except a 4xx: straight line × 1.3 at the city's
+  `speed_factor_kmh`, `degraded=true`. Matrix is 1 × n or n × 1, n ≤ 50, −1 where there is no route. `rt:*` caches
+  routes without waypoints. Route tolls: an edge walk of the route's shape finds the toll plazas on it.
+- **MatchTrace:** §5.4 steps 1–5 (`internal/mapmatch`, shared with the S-02 harness `tools/matchbench`), then
+  `TraceMatched` produced straight to `maps.trace.matched.v1` (keyed by trip). Inputs are never logged.
+- **Zones:** an in-memory point-in-polygon index with bounding-box prefilter, loaded from Postgres and reloaded every
+  minute (`MAPS_RELOAD_EVERY`). `ListCityCells` returns the H3 cells covering a city (pricing's surge grid). Locally
+  `MAPS_SEED_LOCAL` seeds KUL (55 km around central KL), the KLIA `AIRPORT` zone and the dispatch regions.
+- **Callers:** pricing (`PRICING_MAPS_ADDR`: zones, routes, pickup ETAs, surge cells), dispatch (`DISPATCH_MAPS_ADDR`:
+  pickup ETAs) and trip's fare finaliser (`TRIP_MAPS_ADDR`: `location.GetTrace` then `MatchTrace`). Each falls back
+  to its own stand-in when unset. The e2e test drives the first ride along the road route and requires its trace to
+  match at or above `PRC-P-17`.
+
+Deviations from the sections above:
+- **One Valhalla** instead of separate routing and matching pools; the extract is Malaysia only (openstreetmap.fr),
+  not Geofabrik's MY-SG-BN. No tile pipeline, quality gate or canary (§5.2).
+- **Zone IDs are text** (`KUL-KLIA`), and the index is point-in-polygon rather than an H3 res-9 polyfill (§5.5); the
+  integration test checks it against PostGIS `ST_Covers`.
+- **Dispatch regions are a cell table** (`dispatch_region_cells`: res-5 cell → region), seeded with the same rule
+  pricing's stand-in used (FNV-32a of the cell mod `MAPS_DEV_REGIONS`), not `DISPATCH_REGION` zones.
+- **Toll plazas** come from the `toll_plazas` table (`maps import-tolls` takes `id,highway,osm_way_ids,system[,lat,lng]`)
+  because Valhalla marks toll roads, not plazas. It is empty locally, so no route or trace carries a toll yet.
+- **Reload timer** instead of `ZonesActivated`.
+
+Not built yet: places (`Autocomplete`, `PlaceDetails`, `ReverseGeocode`), pickup points, saved and recent places,
+the admin RPCs for zones and pickup points, the ETA model (stage 3) and `traffic-builder`, a curated toll-plaza list,
+and production configuration. Caller allowlists by SPIFFE ID and the `maps` parameter set (bands, timeouts, matching;
+not four-eyes, and with no outbox it announces activations only by `NOTIFY` to its own pods) were built in hardening
+round 1 (hardening round 1, `docs/06-delivery/hardening.md`). The SLOs (§7) are not measured.
+
+## 13. Open questions
 1. Weather feed for ETA correction (MET Malaysia or commercial) and its licence.
 2. Retention of tile versions: 7 years is a placeholder until the dispute and audit retention period is set (REG-11, REG-03).
 3. Whether `LookupZones` should be an in-process library (`internal/zones`) fed by events instead of an RPC, to take maps

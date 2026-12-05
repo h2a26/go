@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/h2a26/go/tools/internal/geo"
+	"github.com/h2a26/go/internal/geo"
 )
 
 var start = geo.Point{Lat: 3.1579, Lng: 101.7123}

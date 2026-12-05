@@ -117,3 +117,50 @@ func ParamsVersion(v string) (Params, error) {
 	}
 	return p, nil
 }
+
+// Validate refuses a set that could misprice (ADR-0018: an invalid set never becomes
+// active): every quoted tier needs a fare table, commission is at most 100 %, surge
+// caps and the curve are sane, and confidences are fractions.
+func (p Params) Validate() error {
+	if p.QuoteTTL <= 0 || p.SurgeEvery <= 0 {
+		return fmt.Errorf("QuoteTTL and SurgeEvery must be positive")
+	}
+	for _, f := range []float64{p.RangeConfidence, p.MatchConfidence, p.ShortTripRatio} {
+		if f < 0 || f > 1 {
+			return fmt.Errorf("RangeConfidence, MatchConfidence and ShortTripRatio are fractions in [0, 1]")
+		}
+	}
+	if len(p.Cities) == 0 {
+		return fmt.Errorf("no cities")
+	}
+	for code, c := range p.Cities {
+		if len(c.Tiers) == 0 {
+			return fmt.Errorf("city %s quotes no tiers", code)
+		}
+		for _, tier := range c.Tiers {
+			if _, ok := p.Rule(code, tier); !ok {
+				return fmt.Errorf("city %s quotes %s with no fare table %s/%s", code, tier, code, tier)
+			}
+		}
+		if c.EmergencyCapX10 < 10 || c.TopupRatio < 1 {
+			return fmt.Errorf("city %s: EmergencyCapX10 must be at least 10 (1.0×) and TopupRatio at least 1", code)
+		}
+		for i, pt := range c.Curve {
+			if pt.X10 < 10 || (i > 0 && (pt.Ratio <= c.Curve[i-1].Ratio || pt.X10 < c.Curve[i-1].X10)) {
+				return fmt.Errorf("city %s: the surge curve must rise from 1.0× with increasing ratios", code)
+			}
+		}
+	}
+	for key, r := range p.Rules {
+		if r.CommissionBP > 10_000 {
+			return fmt.Errorf("%s: CommissionBP above 10000 (100 %%)", key)
+		}
+		if r.SurgeCapX10 < 10 {
+			return fmt.Errorf("%s: SurgeCapX10 must be at least 10 (1.0×)", key)
+		}
+		if r.MinimumMinor <= 0 {
+			return fmt.Errorf("%s: MinimumMinor must be positive", key)
+		}
+	}
+	return nil
+}

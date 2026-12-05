@@ -220,6 +220,7 @@ func TestCompleteTripWaitsForTheFare(t *testing.T) {
 	go func() { _ = l.Run(ctx) }()
 	svc.Waiter = l
 	svc.Params.FareWait = 10 * time.Second
+	svc.Params.Ref = "trip@/v7"
 	time.Sleep(200 * time.Millisecond) // LISTEN is in place
 
 	tr := book(t, svc)
@@ -252,6 +253,10 @@ func TestCompleteTripWaitsForTheFare(t *testing.T) {
 	}
 	if time.Since(start) > 5*time.Second {
 		t.Fatalf("woke only after %s", time.Since(start))
+	}
+	// The fare's billable waiting records the parameter version behind it (ADR-0018).
+	if count(t, pool, "SELECT count(*) FROM trips WHERE id = $1 AND params_version = 'trip@/v7'", tr.ID) != 1 {
+		t.Fatal("the final fare did not record its parameter version")
 	}
 	if err := svc.FinalizeFare(ctx, tr.ID); err != nil ||
 		count(t, pool, "SELECT count(*) FROM outbox WHERE ce_type = 'rh.trip.v1.FareFinalized'") != 1 {

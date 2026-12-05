@@ -22,14 +22,18 @@ import (
 	"go.temporal.io/sdk/worker"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
+	paramsv1 "github.com/h2a26/go/gen/rh/params/v1"
 	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
+	"github.com/h2a26/go/internal/authn"
 	"github.com/h2a26/go/internal/clock"
 	"github.com/h2a26/go/internal/config"
 	"github.com/h2a26/go/internal/grpcx"
 	"github.com/h2a26/go/internal/kafkax"
 	"github.com/h2a26/go/internal/obs"
 	"github.com/h2a26/go/internal/outbox"
+	"github.com/h2a26/go/internal/params"
 	"github.com/h2a26/go/internal/pgdb"
+	"github.com/h2a26/go/internal/rpcpolicy"
 	"github.com/h2a26/go/internal/run"
 	"github.com/h2a26/go/services/payments/internal/app"
 	"github.com/h2a26/go/services/payments/internal/domain"
@@ -133,6 +137,10 @@ func migrate(ctx context.Context) error {
 }
 
 func serve(ctx context.Context, tel *obs.Telemetry) error {
+	if err := grpcx.SetupMesh(service); err != nil {
+		return err
+	}
+	kafkax.UseProducers(rpcpolicy.EventProducers)
 	s, err := load()
 	if err != nil {
 		return err
@@ -168,9 +176,21 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		return err
 	}
 
+	// Parameter sets (ADR-0018): seeded from the code defaults, then changed only through
+	// ops-bff with four-eyes approval.
+	paramStore := &params.Store{Pool: pool, Service: service, Clock: clock.System{}, Emit: params.Outbox(service)}
+	paramSet := params.Register(paramStore, params.Def[domain.Params]{Name: service, FourEyes: true,
+		Default: domain.DefaultParams, Validate: params.Validator(domain.Params.Validate),
+		Override: s.override,
+		Stamp:    func(p *domain.Params, v params.Version) { p.Ref = v.Ref },
+	})
+	if err := paramStore.Start(ctx); err != nil {
+		producer.Close()
+		return err
+	}
 	psp := devpsp.New(s.devPSPURL)
 	svc := &app.Service{Store: store.Store{Pool: pool}, PSP: psp, Workflows: workflows.Starter{C: tc},
-		Ledger: ledgerclient.New(ledgerConn), Clock: clock.System{}, Params: s.params}
+		Ledger: ledgerclient.New(ledgerConn), Clock: clock.System{}, ParamSet: paramSet}
 
 	w := worker.New(tc, workflows.TaskQueue, worker.Options{})
 	workflows.Register(w, &workflows.Activities{App: svc})
@@ -190,8 +210,10 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		return err
 	}
 
-	srv := grpcx.NewServer(grpcx.ServerOptions{Service: "payments.rh", Reflection: s.env == "local"})
+	srv := grpcx.NewServer(grpcx.ServerOptions{Service: "payments.rh", Policy: rpcpolicy.For(service),
+		Interceptors: authn.ServerInterceptors(config.FromOS(), "PAYMENTS", nil, rpcpolicy.SubjectsFor(service)), Reflection: s.env == "local"})
 	paymentsv1.RegisterPaymentsServiceServer(srv.Server, &grpcapi.Server{App: svc})
+	paramsv1.RegisterParamsServiceServer(srv.Server, &params.Server{Store: paramStore})
 	srv.Health.SetServingStatus(paymentsv1.PaymentsService_ServiceDesc.ServiceName, healthpb.HealthCheckResponse_SERVING)
 	ln, err := net.Listen("tcp", s.grpcAddr)
 	if err != nil {
@@ -206,6 +228,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	pspSrv := &http.Server{Handler: psp.Handler(), ReadHeaderTimeout: 5 * time.Second}
 
 	lc := run.New(0)
+	lc.Go("params", paramStore.Run)
 	admin, adminLn, err := lc.AdminServer(s.adminAddr)
 	if err != nil {
 		producer.Close()
@@ -251,4 +274,21 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	slog.InfoContext(ctx, "payments serving", "grpc", s.grpcAddr, "admin", s.adminAddr, "devpsp", s.devPSPURL,
 		"capture_schedule", fmt.Sprint(s.params.Schedule))
 	return lc.Run(ctx)
+}
+
+// override applies the local knobs that are set in the environment over every loaded
+// parameter version (params.Def.Override); payments serves ENV=local only.
+func (s settings) override(p *domain.Params) {
+	if _, ok := os.LookupEnv("PAYMENTS_CAPTURE_SCHEDULE"); ok {
+		p.Schedule = s.params.Schedule
+	}
+	if _, ok := os.LookupEnv("PAYMENTS_DEBT_LIMIT_MINOR"); ok {
+		p.DebtLimit = s.params.DebtLimit
+	}
+	if _, ok := os.LookupEnv("PAYMENTS_DEBT_BLOCK_AFTER"); ok {
+		p.DebtBlock = s.params.DebtBlock
+	}
+	if _, ok := os.LookupEnv("PAYMENTS_CARRIED_LIMIT_MINOR"); ok {
+		p.CarriedLimit = s.params.CarriedLimit
+	}
 }

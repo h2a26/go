@@ -9,12 +9,18 @@ import (
 	"math/rand/v2"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 	"github.com/uber/h3-go/v4"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/h2a26/go/gen/openapi/driverapi"
@@ -22,6 +28,10 @@ import (
 	"github.com/h2a26/go/gen/openapi/riderapi"
 	devicev1 "github.com/h2a26/go/gen/rh/device/v1"
 	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
+	"github.com/h2a26/go/internal/geo"
+	"github.com/h2a26/go/internal/grpcx"
+	"github.com/h2a26/go/internal/rpcpolicy"
+	"github.com/h2a26/go/internal/valhalla"
 )
 
 const (
@@ -74,6 +84,12 @@ func TestBookingPath(t *testing.T) {
 	a, d := rand.Float64()*2*math.Pi, rand.Float64()*0.11
 	r.pickup = [2]float64{round6(3.1390 + d*math.Sin(a)), round6(101.6869 + d*math.Cos(a))}
 	r.dropoff = [2]float64{round6(r.pickup[0] - 0.0013), round6(r.pickup[1] - 0.0013)}
+	// Both on the road, as the apps place them, so the ride's trace map-matches well enough
+	// (PRC-P-17) for the final fare to come from the matched distance.
+	route := roadRoute(t, r.pickup, r.dropoff)
+	first, last := route[0], route[len(route)-1]
+	r.pickup = [2]float64{round6(first.Lat), round6(first.Lng)}
+	r.dropoff = [2]float64{round6(last.Lat), round6(last.Lng)}
 
 	step(t, "driver signs up and onboards", r.driverSignsUp)
 	step(t, "ops approves the documents", r.opsApproves)
@@ -87,7 +103,9 @@ func TestBookingPath(t *testing.T) {
 	step(t, "the card is charged and the driver earns", r.paidAndEarned)
 	step(t, "a failed capture blocks the rider until paid", r.unpaidBlocks)
 	step(t, "ops suspends and reactivates the driver", r.opsEnforces)
+	step(t, "a parameter change needs a second admin", r.paramsFourEyes)
 	step(t, "ops writes are audited before and after", r.auditRecorded)
+	step(t, "services refuse callers not on their allowlist", r.callersChecked)
 	step(t, "the booking is one trace", r.oneTrace)
 	step(t, "service logs carry the trace and no PII", r.logsClean)
 }
@@ -303,7 +321,7 @@ func (r *run) otherRiderRefused(t *testing.T) {
 }
 
 func (r *run) driverCompletes(t *testing.T) {
-	r.fare = r.drive(t, r.tripID, r.dropoff)
+	r.fare = r.drive(t, r.tripID, r.dropoff, true)
 	var v riderapi.TripView
 	r.rider.do(t, http.MethodGet, "/trips/"+r.tripID, nil).expect(t, http.StatusOK, &v)
 	if v.State != "COMPLETED" || v.FinalFareMinor == nil || *v.FinalFareMinor != r.fare {
@@ -312,19 +330,23 @@ func (r *run) driverCompletes(t *testing.T) {
 }
 
 // drive takes an assigned trip through arrival and start to the drop-off and completes it
-// there with the last point the gateway took; it returns the final fare.
-func (r *run) drive(t *testing.T, tripID string, to [2]float64) int64 {
+// there with the last point the gateway took; it returns the final fare. onRoad follows the
+// road route from maps, so the trace map-matches and the fare is from the matched distance;
+// otherwise it drives a straight line.
+func (r *run) drive(t *testing.T, tripID string, to [2]float64, onRoad bool) int64 {
 	t.Helper()
 	r.driver.do(t, http.MethodPost, "/trips/"+tripID+"/arrived", nil).expect(t, http.StatusNoContent, nil)
 	r.driver.do(t, http.MethodPost, "/trips/"+tripID+"/start", driverapi.StartRequest{}).expect(t, http.StatusNoContent, nil)
+	cur := *r.driverApp.pos.Load()
+	path := []geo.Point{{Lat: cur[0], Lng: cur[1]}}
+	if onRoad {
+		path = append(path, roadRoute(t, cur, to)...)
+	}
+	path = append(path, geo.Point{Lat: to[0], Lng: to[1]})
 	// At a believable speed: location takes a jump faster than 200 km/h for a spoofed position
 	// and keeps the driver out of dispatch for ten minutes. 20 m a report is at most ~150 km/h.
-	cur := *r.driverApp.pos.Load()
-	dy, dx := (to[0]-cur[0])*111_320, (to[1]-cur[1])*111_320*math.Cos(cur[0]*math.Pi/180)
-	steps := max(1, int(math.Ceil(math.Hypot(dx, dy)/20)))
-	for i := 1; i <= steps; i++ {
-		f := float64(i) / float64(steps)
-		r.driverApp.moveTo(cur[0]+(to[0]-cur[0])*f, cur[1]+(to[1]-cur[1])*f)
+	for _, p := range geo.Densify(path, 20)[1:] {
+		r.driverApp.moveTo(p.Lat, p.Lng)
 		r.driverApp.awaitAcks(t, 1)
 	}
 	r.driverApp.awaitAcks(t, 2) // one surely sent from the drop-off
@@ -363,7 +385,7 @@ func (r *run) unpaidBlocks(t *testing.T) {
 	var b riderapi.Booking
 	r.book(t, r.dropoff, r.dropoff2, broke).expect(t, http.StatusCreated, &b)
 	r.acceptOffer(t, b.TripId)
-	fare := r.drive(t, b.TripId, r.dropoff2)
+	fare := r.drive(t, b.TripId, r.dropoff2, false)
 
 	var p riderapi.TripPayment
 	if err := eventually(context.Background(), 30*time.Second, func() error {
@@ -559,4 +581,105 @@ func refresh(t *testing.T, a *app, token string) {
 	a.do(t, http.MethodPost, "/auth/refresh", riderapi.RefreshRequest{RefreshToken: token, DeviceId: a.device, Attestation: &att}).
 		expect(t, http.StatusOK, &s)
 	a.token = s.AccessToken
+}
+
+// roadRoute is Valhalla's driving route between two points, as the path a driver follows:
+// the same road network maps routes and matches on.
+func roadRoute(t *testing.T, from, to [2]float64) []geo.Point {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	rt, err := valhalla.NewClient(st.env["MAPS_VALHALLA_URL"], 1).Route(ctx,
+		[]geo.Point{{Lat: from[0], Lng: from[1]}, {Lat: to[0], Lng: to[1]}}, "auto", time.Time{})
+	if err != nil || len(rt.Shape) < 2 {
+		t.Fatalf("route: %v", err)
+	}
+	return rt.Shape
+}
+
+// callersChecked calls trip as services and people it does not allow (ADR-0017): maps,
+// which never calls trip; driver-bff with forged staff metadata; and a plaintext client.
+func (r *run) callersChecked(t *testing.T) {
+	dir := filepath.Join(st.root, st.env["MESH_CERT_DIR"])
+	tripAddr := "localhost" + st.env["TRIP_GRPC_ADDR"]
+	call := func(as string, md ...string) error {
+		m, err := grpcx.NewMesh(dir, as, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		grpcx.UseMesh(m)
+		defer grpcx.UseMesh(nil)
+		cc, err := grpcx.Dial(tripAddr, grpcx.ClientOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer cc.Close()
+		ctx := metadata.AppendToOutgoingContext(context.Background(), md...)
+		_, err = tripv1.NewTripServiceClient(cc).GetTrip(ctx, &tripv1.GetTripRequest{TripId: r.tripID})
+		return err
+	}
+	if err := call(rpcpolicy.Maps); status.Code(err) != codes.PermissionDenied {
+		t.Errorf("maps reading a trip: %v", err)
+	}
+	if err := call(rpcpolicy.DriverBFF, "x-staff-id", "s1", "x-staff-roles", "cs_l1"); status.Code(err) != codes.PermissionDenied {
+		t.Errorf("driver-bff posing as staff: %v", err)
+	}
+	cc, err := grpc.NewClient(tripAddr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cc.Close()
+	if _, err := tripv1.NewTripServiceClient(cc).GetTrip(context.Background(), &tripv1.GetTripRequest{TripId: r.tripID}); status.Code(err) != codes.Unavailable {
+		t.Errorf("plaintext call: %v", err)
+	}
+}
+
+// paramsFourEyes changes a dispatch parameter through ops-bff (ADR-0018): city ops may
+// read but not propose, the proposer cannot approve their own four-eyes change, and a
+// second admin's approval activates it in the service.
+func (r *run) paramsFourEyes(t *testing.T) {
+	cityops, admin, admin2 := signInStaff(t, "cityops"), signInStaff(t, "admin"), signInStaff(t, "admin2")
+	var list opsapi.ParamSetList
+	cityops.do(t, http.MethodGet, "/params/dispatch", nil).expect(t, http.StatusOK, &list)
+	if len(list.Sets) == 0 || list.Sets[0].Name != "dispatch" {
+		t.Fatalf("sets: %+v", list)
+	}
+	// Identity's sign-in limits are a four-eyes set too.
+	var ids opsapi.ParamSetList
+	cityops.do(t, http.MethodGet, "/params/identity", nil).expect(t, http.StatusOK, &ids)
+	if len(ids.Sets) == 0 || ids.Sets[0].Name != "identity" || !ids.Sets[0].FourEyes {
+		t.Fatalf("identity sets: %+v", ids)
+	}
+	admin.do(t, http.MethodPost, "/params/identity/identity/proposals", opsapi.ParamProposal{
+		Patch: map[string]any{"AccessTTL": "2h"}, Note: "e2e: tokens longer than revocation covers"}).
+		refused(t, http.StatusUnprocessableEntity, "https://errors.identity.rh/PARAMS_INVALID")
+	proposal := opsapi.ParamProposal{Patch: map[string]any{"RetryEmpty": "6s"}, Note: "e2e: retry empty searches later"}
+	cityops.do(t, http.MethodPost, "/params/dispatch/dispatch/proposals", proposal).
+		refused(t, http.StatusForbidden, "https://errors.ops-bff.rh/ROLE_REQUIRED")
+	admin.do(t, http.MethodPost, "/params/dispatch/dispatch/proposals", opsapi.ParamProposal{
+		Patch: map[string]any{"Countdown": "1h"}, Note: "e2e: an invalid set"}).
+		refused(t, http.StatusUnprocessableEntity, "https://errors.dispatch.rh/PARAMS_INVALID")
+
+	var proposed opsapi.ParamResult
+	admin.do(t, http.MethodPost, "/params/dispatch/dispatch/proposals", proposal).expect(t, http.StatusOK, &proposed)
+	r.audits = append(r.audits, proposed.AuditId)
+	v := proposed.Set.Version
+	if proposed.Set.State != opsapi.PENDINGAPPROVAL || !proposed.Set.FourEyes {
+		t.Fatalf("proposal: %+v", proposed.Set)
+	}
+	path := fmt.Sprintf("/params/dispatch/dispatch/versions/%d", v)
+	admin.do(t, http.MethodPost, path+"/approve", opsapi.ParamDecision{Note: "approving my own"}).
+		refused(t, http.StatusForbidden, "https://errors.dispatch.rh/PARAMS_FOUR_EYES_REQUIRED")
+	var approved opsapi.ParamResult
+	admin2.do(t, http.MethodPost, path+"/approve", opsapi.ParamDecision{Note: "e2e: second pair of eyes"}).
+		expect(t, http.StatusOK, &approved)
+	r.audits = append(r.audits, approved.AuditId)
+	if approved.Set.State != opsapi.ACTIVE || approved.Set.VersionRef != fmt.Sprintf("dispatch@/v%d", v) {
+		t.Fatalf("approval: %+v", approved.Set)
+	}
+	var active opsapi.ParamSet
+	cityops.do(t, http.MethodGet, "/params/dispatch/dispatch/versions/0", nil).expect(t, http.StatusOK, &active)
+	if active.Version != v || active.Body == nil || (*active.Body)["RetryEmpty"] != float64(6*time.Second) {
+		t.Fatalf("active: %+v", active)
+	}
 }

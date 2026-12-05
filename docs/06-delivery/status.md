@@ -1,0 +1,126 @@
+# Delivery status: what is built, what is left
+
+| | |
+|---|---|
+| As of | 2026-12-05, after [hardening round 1](hardening.md) |
+| Sources | Each TSD's implementation-status section (the detail lives there), [ADR index](../adr/README.md), [threat model §9](../05-cross-cutting/threat-model.md) |
+| Next | The Android apps, `go-android` (§6) |
+
+This page is the one place that says where the system stands. It summarises; when it disagrees with a TSD's
+implementation-status section, the TSD is right and this page is stale.
+
+## 1. Summary
+The booking path runs end to end on the local Docker stack (ADR-0015): a driver onboards and goes online, a rider
+signs in, sees nearby cars, adds a card, gets a quote over real roads, books; dispatch offers the trip over the
+device gateway's stream; the driver drives it, trip map-matches the trace and finalises the fare; payments captures
+the card and the ledger posts balanced journals; ops can review, suspend and change parameters, every write audited
+first. `make e2e` exercises all of it through the BFFs, with every service on mTLS and default-deny allowlists.
+
+What is not built falls in four groups: product features the FSDs specify but no service has yet (§3), the
+production half of controls that need AWS (§4), measurements on AWS (§5), and the mobile apps (§6).
+
+## 2. Built
+
+### 2.1 Services (14 deployables)
+| Service | Built | Key gaps (TSD §12) |
+|---|---|---|
+| trip | Lifecycle, cancellations and fees, arrival geofence, fare finalisation from the map-matched trace, payment blocks, object-level authorisation, `trip` parameter set recorded on each trip | TRP-BR-04, PIN, destination change, ratings, `ListTrips` |
+| identity | Phone OTP with phone/device/IP limits and a prefix alarm, tokens, refresh families, JWKS, device confirmation, `identity` parameter set | `ResendOtp`, risk scoring, consents, deletion, key rotation, step-up |
+| driver-supply | Onboarding, documents (no upload), liveness (stand-in vendor), online/offline, enforcement, debt flags, `driver-supply` parameter set recorded on sessions and actions | Uploads/S3, OCR/KYC, appeals, quality, risk consumer |
+| location | Ingest, geo index, traces, viewport, reconciler, supply sampler | Trace archive, suspect-ping reports, break-glass writes |
+| maps | Routes, ETA matrices, map matching over Valhalla, zones, `maps` parameter set | Places and autocomplete, pickup points, ETA model, toll list |
+| pricing | Signed quotes and ranges, surge, promos, tolls, final fares by recorded version, `pricing` parameter set | Re-quote on change, promo campaign approval, emergency-cap API, carried fees |
+| dispatch | Region actors, sequential offers, scoring, timeouts, auto-offline, explain, `dispatch` parameter set | Trust-safety blocks, zone rules and airport queue, batching |
+| device-gateway, push-router | HTTP/3 and HTTP/2 streams, delivery with acks, drain, sync | Break-glass mode, QUIC per-IP limits |
+| ledger | Double-entry journals, insert-only by trigger and grants, earnings and positions | Hash chain, payouts, reconciliation |
+| payments | Stand-in card provider, holds, captures with retries (Temporal), unpaid balances, debt evaluation, `payments` parameter set recorded on charges and debt status | Refunds, payouts, chargebacks, real PSP, e-invoices |
+| rider-bff, driver-bff, ops-bff | The apps' and console's HTTP APIs (OpenAPI), idempotency, rate classes, version gate, staff OIDC and audit, parameter endpoints | Endpoints for unbuilt domains (places, receipts, refunds, cases) |
+
+Not started: **notification** and **trust-safety** (TSDs drafted; no service).
+
+### 2.2 Platform kit (`internal/`)
+`obs` (OTel traces, metrics, logs; no PII), `config`, `run` (lifecycle, health), `grpcx` (servers, clients, error
+mapping, mTLS and allowlists), `authn` (token verification, subject rules), `rpcpolicy` (the call graph, ownership
+rules, event producers), `params` (parameter store), `outbox`, `kafkax` (consumers with DLQ and producer checks),
+`pgdb` (migrations, transactions, leader-elected jobs), `valkeyx`, `idem`, `bffkit`, `devca`, `valhalla`,
+`mapmatch`, `geo`, `fieldcrypt`, `driverstate`, `edge`, `clock`, `apperr`.
+
+### 2.3 Hardening round 1 (H1–H9)
+All nine controls are built in their local form and tested ([hardening.md §5](hardening.md)). The deliberate
+local-only stand-ins (dev CA, local secrets in `.env.example`, the dev attestation and OTP code) are refused or
+inert outside `ENV=local`.
+
+### 2.4 Quality gates
+- Unit and property tests (`make test`), integration tests on the stack (`make test-integration`), the end-to-end
+  booking test (`make e2e`).
+- CI workflows and `make ci` (ADR-0019): `make ci` passes locally with every checker (gofmt, vet, golangci-lint,
+  generated code, `buf lint` and `buf breaking`, unit tests, govulncheck, gitleaks), and the service image builds;
+  the workflows have not run on GitHub (§3.1).
+
+## 3. Left — backend
+
+### 3.1 Close out round 1
+Done: `make ci` with every checker; one image built from `deploy/docker/service.Dockerfile` (trip: arm64,
+distroless, 45 MB, runs as `nonroot`, 52 s cold); identity's parameter set; `params_version` on the decision rows
+of trip, payments and driver-supply (ADR-0018 "As built"). Location's parameters stay code (no database).
+
+Left, both outward-facing and the owner's call:
+1. Push, and see the workflows pass on GitHub; check the Actions minutes against the private-repository quota
+   (ADR-0019 cost note). Branch protection needs a paid plan on a private repository.
+2. Tag the first contract release `api/v1.0.0` so `go-android` can pin it (ADR-0016 D1).
+
+### 3.2 Product features (FSD scope not yet built)
+In the agreed order: **trust and safety** (service, SOS, cases, blocks into dispatch and
+pricing), then **payments phase 2** (refunds, payouts, reconciliation, chargebacks; needs a scoping discussion
+first). Alongside: **notification** (push, SMS and WhatsApp through one service), maps places and pickup points,
+receipts. The apps need some of these to be complete products (§6.3).
+
+### 3.3 Docs
+- Drafts that predate the build and still describe intent, not what exists: HLA flows and C4 diagrams (no parameter
+  store, mesh mode or CI in them), the capacity and cost models.
+- Phase 5 (cross-cutting) is deferred; the threat model now records what is built (§9 there).
+- ADRs 0001–0016 are `Proposed`. The local build exercises most of them; their gates (spikes, reviews, sign-offs
+  in the [ADR index](../adr/README.md)) move them to `Accepted`.
+
+## 4. Left — the AWS deployment phase
+Everything in [hardening.md §3](hardening.md): Istio ambient with the generated policies, IRSA, MSK IAM ACLs, KMS and
+Secrets Manager, WAF and CloudFront, backups and vault lock, Terraform, image signing and admission, ArgoCD, and the
+real attestation verifiers. Every service refuses `ENV` other than `local` until then.
+
+## 5. Left — measurements
+The spikes (S-00 region and services check, S-01 connection plane, S-02 Valhalla, S-03 Valkey + H3, S-04 dispatch
+simulation) have harnesses in `tools/` and run on AWS in short windows (ADR-0015 D3). No SLO is measured under load.
+
+## 6. Next: the Android apps (`go-android`)
+
+### 6.1 Decided
+- Product name **Go**. One repository, `github.com/h2a26/go-android`, cloned beside this one in the workspace
+  (`/Users/heinhtetaung/work/go/go-android`), holding the **rider** and **driver** apps (ADR-0016 D1).
+- **Pure native Kotlin and Jetpack Compose**, for the best performance and platform fit on Android. Not Kotlin
+  Multiplatform: iOS will be native Swift and SwiftUI in `go-ios`, later.
+- Platform decisions the apps inherit: Cronet for HTTP/3 to the device gateway with connect-kotlin (ADR-0001);
+  Google Maps SDK (ADR-0002 D1); BFF HTTP/JSON APIs from `api/openapi` (ADR-0006); W3C trace context on every call
+  (ADR-0014); attestation through Play Integrity (TM-03); contracts pinned to a backend tag (ADR-0016 D1).
+
+### 6.2 Docs to write first (docs-as-code, in `go-android/docs/`)
+Like the backend: decisions as ADRs before code, one technical spec per app, each linking to the platform FSDs and
+ADRs rather than copying them.
+
+| Doc | Decides |
+|---|---|
+| `adr/0001` App architecture | Single activity, Compose navigation, unidirectional data flow (ViewModel + `StateFlow`, immutable UI state), layers `ui → domain → data`, error and loading model |
+| `adr/0002` Modules and build | `:app-rider`, `:app-driver`, `:core:*` (network, design system, data, testing), `:feature:*`; Gradle version catalog and convention plugins; min/target SDK |
+| `adr/0003` Dependency injection | Hilt versus manual or Koin |
+| `adr/0004` Networking and contracts | Generated clients from `api/openapi` and `api/proto` at a tag; Cronet; idempotency keys, version headers, auth refresh, Problem handling |
+| `adr/0005` Local data | Room and DataStore; what survives process death (the active trip, the driver's online session) |
+| `adr/0006` Driver background work | Foreground service while online, location sampling and batching, battery budget (≤ 8 % an hour, ADR-0001) |
+| `adr/0007` Security | Token storage in the Keystore, Play Integrity, no PII in logs, R8, release signing |
+| `adr/0008` Observability | OpenTelemetry and trace propagation, crash reporting, performance budgets (cold start, jank) |
+| `adr/0009` Testing and CI | Unit, Compose UI and screenshot tests, end-to-end against the local stack; GitHub Actions on Linux runners; Renovate with the 14-day rule |
+| `tsd/rider.md`, `tsd/driver.md` | Screens and flows mapped to the rider and driver FSDs, the BFF calls each makes, offline and error behaviour |
+
+### 6.3 Backend gaps the apps will meet
+Places and autocomplete, pickup points, receipts, push notifications (notification service), in-app chat and masked
+calls, SOS (trust and safety), and the real attestation verifiers. The first app milestones can use what exists
+(sign-in, nearby cars, quote, book, track, pay by card or cash, driver onboarding, online, offers, trip, earnings);
+each gap gets a backend task when an app screen needs it.

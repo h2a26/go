@@ -7,6 +7,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"github.com/h2a26/go/internal/params"
 	"log/slog"
 	"time"
 
@@ -48,8 +49,9 @@ type CollectInput struct {
 	Amount int64
 	// FeePayer is RIDER or PLATFORM for a cancellation.
 	FeePayer string
-	// Schedule is PAY-P-02 as it was when the workflow started.
-	Schedule []time.Duration
+	// Schedule is PAY-P-02 as it was when the workflow started, from ParamsVersion.
+	Schedule      []time.Duration
+	ParamsVersion string
 	// Traceparent continues the event's trace in the activities.
 	Traceparent string
 }
@@ -81,6 +83,8 @@ type Service struct {
 	Ledger    Ledger
 	Clock     clock.Clock
 	Params    domain.Params
+	// ParamSet, when set, is the parameter store (ADR-0018); Params is then unused.
+	ParamSet *params.Set[domain.Params]
 }
 
 func (s *Service) now() time.Time { return s.Clock.Now().UTC() }
@@ -135,8 +139,9 @@ func (s *Service) FareFinalized(ctx context.Context, tripID, method string, tota
 	if method == Cash || method == "" {
 		return nil
 	}
-	return s.Workflows.Collect(ctx, CollectInput{TripID: tripID, Kind: CollectTrip, Amount: total, Schedule: s.Params.Schedule,
-		Traceparent: obs.Traceparent(ctx)})
+	p := s.params()
+	return s.Workflows.Collect(ctx, CollectInput{TripID: tripID, Kind: CollectTrip, Amount: total, Schedule: p.Schedule,
+		ParamsVersion: p.Ref, Traceparent: obs.Traceparent(ctx)})
 }
 
 // TripCancelled releases a cashless trip's hold and collects its fee (TSD §5.4). Carried
@@ -148,8 +153,9 @@ func (s *Service) TripCancelled(ctx context.Context, tripID, method string, fee 
 		}
 		return nil
 	}
+	p := s.params()
 	return s.Workflows.Collect(ctx, CollectInput{TripID: tripID, Kind: CollectCancel, Amount: fee, FeePayer: payer,
-		Schedule: s.Params.Schedule, Traceparent: obs.Traceparent(ctx)})
+		Schedule: p.Schedule, ParamsVersion: p.Ref, Traceparent: obs.Traceparent(ctx)})
 }
 
 // Authorise is the AuthoriseWorkflow's activity: hold PAY-P-01 × the upfront total.
@@ -168,10 +174,12 @@ func (s *Service) Authorise(ctx context.Context, tripID string) error {
 	case !m.Caps.PreAuth:
 		res = psp.Result{OK: true} // charged in full at capture
 	default:
-		hold := s.Params.Hold(c.Requested)
+		p := s.params()
+		hold := p.Hold(c.Requested)
 		if res, err = s.PSP.Authorise(ctx, m.Token, hold, c.Key); err != nil {
 			return err
 		}
+		c.ParamsVersion = p.Ref
 		if res.OK {
 			c.Authorised, c.PSPRef, c.AuthExpires = hold, res.Ref, res.ExpiresAt
 		}
@@ -285,7 +293,7 @@ func (s *Service) collectTrip(ctx context.Context, in CollectInput, trip *store.
 	// The fare is above the hold: charge the difference (TSD §5.3).
 	diff, err := store.Ensure(ctx, s.Store.Pool, store.Charge{TripID: trip.TripID, RiderID: trip.RiderID, MethodID: trip.MethodID,
 		Purpose: domain.PurposeTripDiff, State: domain.Capturing, Final: in.Amount - trip.Captured,
-		Key: "trip:" + trip.TripID + ":diff", PSP: s.PSP.Name()}, now)
+		Key: "trip:" + trip.TripID + ":diff", PSP: s.PSP.Name(), ParamsVersion: in.ParamsVersion}, now)
 	if err != nil || diff.State.Final() {
 		return CollectResult{Done: err == nil}, err
 	}
@@ -367,7 +375,7 @@ func (s *Service) collectCancel(ctx context.Context, in CollectInput, trip *stor
 	}
 	fee, err := store.Ensure(ctx, s.Store.Pool, store.Charge{TripID: trip.TripID, RiderID: trip.RiderID, MethodID: trip.MethodID,
 		Purpose: domain.PurposeCancelFee, State: domain.Capturing, Final: in.Amount, Key: "trip:" + trip.TripID + ":cancel-fee",
-		PSP: s.PSP.Name()}, now)
+		PSP: s.PSP.Name(), ParamsVersion: in.ParamsVersion}, now)
 	if err != nil {
 		return CollectResult{}, err
 	}
@@ -382,7 +390,7 @@ func (s *Service) collectCancel(ctx context.Context, in CollectInput, trip *stor
 	if err != nil {
 		return CollectResult{}, err
 	}
-	if hadHold && !(res.OK && op == "CAPTURE") {
+	if hadHold && (!res.OK || op != "CAPTURE") {
 		// The hold could not pay the fee: release it before charging the card directly.
 		if err := s.PSP.Void(ctx, trip.PSPRef, "trip:"+trip.TripID+":void"); err != nil {
 			return CollectResult{}, err
@@ -459,7 +467,7 @@ func (s *Service) outstandingChanged(ctx context.Context, tx pgx.Tx, riderID str
 	if err != nil {
 		return err
 	}
-	blocked, blocking := s.Params.Blocking(items)
+	blocked, blocking := s.params().Blocking(items)
 	e := &paymentsv1.RiderOutstandingChanged{RiderId: riderID, Blocked: blocked, BlockingMinor: blocking, AtMs: now.UnixMilli()}
 	for _, it := range items {
 		e.Items = append(e.Items, &paymentsv1.OutstandingEntry{TripId: it.TripID, Kind: it.Kind, AmountMinor: it.Amount})
@@ -469,14 +477,14 @@ func (s *Service) outstandingChanged(ctx context.Context, tx pgx.Tx, riderID str
 
 // Outstanding is what a rider owes.
 func (s *Service) Outstanding(ctx context.Context, riderID string) ([]domain.Item, bool, int64, error) {
-	if _, err := uuid.Parse(riderID); err != nil {
-		return nil, false, 0, nil
+	if uuid.Validate(riderID) != nil {
+		return nil, false, 0, nil //nolint:nilerr // an id we never issued owes nothing
 	}
 	items, err := store.OpenItems(ctx, s.Store.Pool, riderID)
 	if err != nil {
 		return nil, false, 0, err
 	}
-	blocked, blocking := s.Params.Blocking(items)
+	blocked, blocking := s.params().Blocking(items)
 	return items, blocked, blocking, nil
 }
 
@@ -588,4 +596,13 @@ func decodePay(b []byte, err error) (*paymentsv1.PayOutstandingResponse, error) 
 	}
 	out := &paymentsv1.PayOutstandingResponse{}
 	return out, proto.Unmarshal(b, out)
+}
+
+// params is the active parameter set: the store's when there is one, else Params. Read
+// it once per decision so the decision and the version it records agree.
+func (s *Service) params() domain.Params {
+	if s.ParamSet != nil {
+		return s.ParamSet.Value()
+	}
+	return s.Params
 }

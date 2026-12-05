@@ -190,7 +190,25 @@ Times below assume the PDPA 2024 amendments as currently understood (to be confi
 Supporting design: access logs for P1/P0 reads, the audit topic, and per-domain KMS keys (revoking one key cuts off
 one data domain).
 
-## 9. Open questions
+## 9. Controls built so far
+Hardening round 1 ([hardening.md](../06-delivery/hardening.md)) built every control that does not need AWS. The
+rest are recorded there (§3) for the deployment phase.
+
+| Threat | Built (local stack, CI) | Still to build |
+|---|---|---|
+| TM-02 | Per-phone, per-device and per-IP OTP limits (the BFFs forward the client IP); per-prefix velocity alarm | Attestation-based risk, WhatsApp-only mode, spend alarm |
+| TM-07 | Object-level authorisation in trip, payments, dispatch, pricing, ledger and driver-supply; a test calls every user RPC as a second user | Receipts and chat (not built yet) follow the same rules |
+| TM-13 | The role claim is checked again in the domain service (`authn.Subject.Role`) | — |
+| TM-20 | mTLS with SPIFFE identities from a dev CA; per-RPC allowlists, default deny, in every service | Istio ambient and the generated policies on EKS |
+| TM-22 | Consumers dead-letter an event whose CloudEvents `source` is not an expected producer of the topic | MSK IAM produce ACLs |
+| TM-23 | Staff metadata refused unless the caller is ops-bff; staff roles checked per RPC in the service | — (mesh mode adds a waypoint DENY policy) |
+| TM-31 | Ledger insert-only by trigger and by grants (`UPDATE`, `DELETE`, `TRUNCATE` revoked) | Daily hash chain to S3 Object Lock |
+| TM-41 | Four-eyes parameter changes through ops-bff, audited before they are sent | Role limits, JIT elevation, bulk-action four-eyes |
+| TM-50 | `govulncheck` in CI (Go 1.26.11: 0 reachable vulnerabilities), Renovate with a 14-day minimum age, distroless images with SBOM | SCA beyond Go; the workflows have not run on GitHub yet |
+| TM-51 | Actions pinned by SHA, read-only workflow tokens | Branch protection (paid on private repositories), cosign and Kyverno, ArgoCD |
+| TM-52 | gitleaks on every push (`make secrets`) | GitHub OIDC to AWS |
+
+## 10. Open questions
 1. Location-history retention period and anonymisation method (REG-03) — drives TM-34.
 2. Whether the Cybersecurity Act 2024 designates us later (REG-13) — would add reporting duties.
 3. Whether biometric selfies may be processed by a vendor outside Malaysia (driver-supply open question 2).

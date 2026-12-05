@@ -55,6 +55,7 @@ func setup(t *testing.T) *env {
 	t.Cleanup(e.page.Close)
 	e.svc = &app.Service{Store: store.Store{Pool: pool}, PSP: psp, Workflows: e.wf, Ledger: e.led, Clock: e.clk,
 		Params: domain.DefaultParams()}
+	e.svc.Params.Ref = "payments@/v5"
 	return e
 }
 
@@ -83,6 +84,16 @@ func (e *env) addCard(t *testing.T, owner, number string) string {
 		t.Fatalf("confirm: %v %+v", err, m)
 	}
 	return m.ID
+}
+
+// versioned counts rows of table recorded under the test's parameter version (ADR-0018).
+func versioned(t *testing.T, pool *pgxpool.Pool, table string) int {
+	t.Helper()
+	var n int
+	if err := pool.QueryRow(context.Background(), "SELECT count(*) FROM "+table+" WHERE params_version = 'payments@/v5'").Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
 }
 
 func count(t *testing.T, pool *pgxpool.Pool, typ string) int {
@@ -126,8 +137,12 @@ func TestCardTripIsHeldThenCaptured(t *testing.T) {
 	if err := e.svc.Authorise(ctx, trip); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.svc.FareFinalized(ctx, trip, card, 1860); err != nil || len(e.wf.collects) != 1 {
-		t.Fatalf("no collection started: %v", err)
+	if versioned(t, e.pool, "charges") != 1 {
+		t.Fatal("the hold did not record its parameter version")
+	}
+	if err := e.svc.FareFinalized(ctx, trip, card, 1860); err != nil || len(e.wf.collects) != 1 ||
+		e.wf.collects[0].ParamsVersion != "payments@/v5" {
+		t.Fatalf("no collection started, or without its schedule's version: %v", err)
 	}
 	e.collect(t, e.wf.collects[0])
 	e.collect(t, e.wf.collects[0]) // a replayed workflow changes nothing
@@ -214,6 +229,9 @@ func TestDebtStatusFollowsTheLedger(t *testing.T) {
 	e.led.receivable = 12_000
 	if err := e.svc.DriverPositionChanged(ctx, driver, txn()); err != nil {
 		t.Fatal(err)
+	}
+	if versioned(t, e.pool, "driver_debt_status") != 1 {
+		t.Fatal("the debt status did not record its parameter version")
 	}
 	old := txn()
 	e.clk.Advance(73 * time.Hour)

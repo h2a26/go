@@ -1,0 +1,252 @@
+// Package rpcpolicy is who may call which RPC (ADR-0017, threat model TM-20/23): one
+// table for the whole system, so the call graph is reviewed in one place. Each service
+// enforces its own part with grpcx (mtls mode); tools/meshpolicy turns the same tables
+// into Istio AuthorizationPolicy for the mesh. An RPC that is not listed is denied.
+//
+// Callers are service names (their SPIFFE service accounts). Staff lists the staff roles
+// that may make the call through ops-bff (FSD Ops Console §1, ops-bff's route table).
+package rpcpolicy
+
+import (
+	"maps"
+	"slices"
+
+	devicev1 "github.com/h2a26/go/gen/rh/device/v1"
+	dispatchv1 "github.com/h2a26/go/gen/rh/dispatch/v1"
+	supplyv1 "github.com/h2a26/go/gen/rh/driversupply/v1"
+	identityv1 "github.com/h2a26/go/gen/rh/identity/v1"
+	ledgerv1 "github.com/h2a26/go/gen/rh/ledger/v1"
+	locationv1 "github.com/h2a26/go/gen/rh/location/v1"
+	mapsv1 "github.com/h2a26/go/gen/rh/maps/v1"
+	paramsv1 "github.com/h2a26/go/gen/rh/params/v1"
+	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
+	pricingv1 "github.com/h2a26/go/gen/rh/pricing/v1"
+	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
+	"github.com/h2a26/go/internal/authn"
+	"github.com/h2a26/go/internal/grpcx"
+)
+
+// Services.
+const (
+	Trip          = "trip"
+	Identity      = "identity"
+	DriverSupply  = "driver-supply"
+	Location      = "location"
+	Maps          = "maps"
+	Pricing       = "pricing"
+	Dispatch      = "dispatch"
+	DeviceGateway = "device-gateway"
+	PushRouter    = "push-router"
+	Ledger        = "ledger"
+	Payments      = "payments"
+	RiderBFF      = "rider-bff"
+	DriverBFF     = "driver-bff"
+	OpsBFF        = grpcx.OpsBFF
+)
+
+// Staff roles (FSD Ops Console §1).
+const (
+	CSL1       = "cs_l1"
+	CSL2       = "cs_l2"
+	Onboarding = "onboarding_reviewer"
+	Safety     = "safety_agent"
+	Finance    = "finance"
+	CityOps    = "city_ops"
+	Admin      = "admin"
+)
+
+func callers(c ...string) grpcx.Rule { return grpcx.Rule{Callers: c} }
+
+// tripReaders may open a trip in the ops console.
+var tripReaders = []string{CSL1, CSL2, Safety, Finance, CityOps}
+
+var tables = map[string]grpcx.Policy{
+	Trip: {
+		tripv1.TripService_CreateTrip_FullMethodName:          callers(RiderBFF),
+		tripv1.TripService_CancelPreview_FullMethodName:       callers(RiderBFF),
+		tripv1.TripService_GetTrip_FullMethodName:             {Callers: []string{RiderBFF, DriverBFF, DeviceGateway, Dispatch, Location}, Staff: tripReaders},
+		tripv1.TripService_GetActiveTrip_FullMethodName:       callers(RiderBFF, DriverBFF, DeviceGateway),
+		tripv1.TripService_GetActiveAssignment_FullMethodName: callers(Location),
+		tripv1.TripService_CancelTrip_FullMethodName:          {Callers: []string{RiderBFF, DriverBFF}, Staff: []string{CSL2, Safety}},
+		tripv1.TripService_AssignDriver_FullMethodName:        callers(Dispatch),
+		tripv1.TripService_MarkArrived_FullMethodName:         callers(DriverBFF),
+		tripv1.TripService_StartTrip_FullMethodName:           callers(DriverBFF),
+		tripv1.TripService_CompleteTrip_FullMethodName:        callers(DriverBFF),
+	},
+	Identity: {
+		identityv1.IdentityService_StartOtp_FullMethodName:      callers(RiderBFF, DriverBFF),
+		identityv1.IdentityService_VerifyOtp_FullMethodName:     callers(RiderBFF, DriverBFF),
+		identityv1.IdentityService_Refresh_FullMethodName:       callers(RiderBFF, DriverBFF),
+		identityv1.IdentityService_Logout_FullMethodName:        callers(RiderBFF, DriverBFF),
+		identityv1.IdentityService_ConfirmDevice_FullMethodName: callers(DriverSupply),
+	},
+	DriverSupply: {
+		supplyv1.DriverSupplyService_UpsertProfile_FullMethodName:    callers(DriverBFF),
+		supplyv1.DriverSupplyService_SubmitDocument_FullMethodName:   callers(DriverBFF),
+		supplyv1.DriverSupplyService_AddVehicle_FullMethodName:       callers(DriverBFF),
+		supplyv1.DriverSupplyService_ListVehicles_FullMethodName:     callers(DriverBFF),
+		supplyv1.DriverSupplyService_AcceptTerms_FullMethodName:      callers(DriverBFF),
+		supplyv1.DriverSupplyService_CompleteTraining_FullMethodName: callers(DriverBFF),
+		supplyv1.DriverSupplyService_SubmitForReview_FullMethodName:  callers(DriverBFF),
+		supplyv1.DriverSupplyService_StartLiveness_FullMethodName:    callers(DriverBFF),
+		supplyv1.DriverSupplyService_CompleteLiveness_FullMethodName: callers(DriverBFF),
+		supplyv1.DriverSupplyService_SetPreferences_FullMethodName:   callers(DriverBFF),
+		supplyv1.DriverSupplyService_GoOnline_FullMethodName:         callers(DriverBFF),
+		supplyv1.DriverSupplyService_GoOffline_FullMethodName:        callers(DriverBFF),
+		supplyv1.DriverSupplyService_GetDriver_FullMethodName:        {Callers: []string{DriverBFF}, Staff: []string{CSL1, CSL2, Onboarding, Safety}},
+		supplyv1.DriverSupplyService_GetDriverCard_FullMethodName:    {Callers: []string{RiderBFF}, Staff: []string{CSL1, CSL2, Onboarding, Safety, Finance, CityOps}},
+		supplyv1.DriverSupplyService_GetOnlineStatus_FullMethodName:  callers(Dispatch, Location, DeviceGateway),
+		supplyv1.DriverSupplyService_SetOffline_FullMethodName:       callers(Dispatch),
+		supplyv1.DriverSupplyService_ListReviewQueue_FullMethodName:  {Staff: []string{Onboarding}},
+		supplyv1.DriverSupplyService_ReviewDocument_FullMethodName:   {Staff: []string{Onboarding}},
+		supplyv1.DriverSupplyService_SuspendDriver_FullMethodName:    {Staff: []string{Safety}},
+		supplyv1.DriverSupplyService_DeactivateDriver_FullMethodName: {Staff: []string{Safety}},
+		supplyv1.DriverSupplyService_ReactivateDriver_FullMethodName: {Staff: []string{Safety}},
+	},
+	Location: {
+		locationv1.LocationService_Nearby_FullMethodName:       callers(Dispatch),
+		locationv1.LocationService_NearbySupply_FullMethodName: callers(Pricing),
+		locationv1.LocationService_GetPosition_FullMethodName:  callers(Trip),
+		locationv1.LocationService_GetTrace_FullMethodName:     callers(Trip),
+		locationv1.LocationService_GetViewport_FullMethodName:  callers(RiderBFF),
+	},
+	Maps: {
+		mapsv1.MapsService_Route_FullMethodName:         callers(Pricing),
+		mapsv1.MapsService_Matrix_FullMethodName:        callers(Pricing, Dispatch),
+		mapsv1.MapsService_MatchTrace_FullMethodName:    callers(Trip),
+		mapsv1.MapsService_LookupZones_FullMethodName:   callers(Pricing),
+		mapsv1.MapsService_ListCityCells_FullMethodName: callers(Pricing),
+	},
+	Pricing: {
+		pricingv1.PricingService_CreateQuotes_FullMethodName:   callers(RiderBFF),
+		pricingv1.PricingService_ClaimQuote_FullMethodName:     callers(Trip),
+		pricingv1.PricingService_GetQuoteKeys_FullMethodName:   callers(Trip),
+		pricingv1.PricingService_FinalizeFare_FullMethodName:   callers(Trip),
+		pricingv1.PricingService_GetFeeSchedule_FullMethodName: callers(Trip),
+		pricingv1.PricingService_GetSurgeMap_FullMethodName:    {Callers: []string{DriverBFF}, Staff: []string{CityOps, Safety}},
+	},
+	Dispatch: {
+		dispatchv1.DispatchService_AcceptOffer_FullMethodName:    callers(DriverBFF),
+		dispatchv1.DispatchService_DeclineOffer_FullMethodName:   callers(DriverBFF),
+		dispatchv1.DispatchService_GetActiveOffer_FullMethodName: callers(DriverBFF, DeviceGateway),
+		dispatchv1.DispatchService_ExplainJob_FullMethodName:     {Staff: tripReaders},
+	},
+	DeviceGateway: {
+		devicev1.GatewayInternalService_Deliver_FullMethodName:    callers(PushRouter, DeviceGateway),
+		devicev1.GatewayInternalService_Disconnect_FullMethodName: callers(DeviceGateway),
+	},
+	Ledger: {
+		ledgerv1.LedgerService_GetEarnings_FullMethodName:       callers(DriverBFF),
+		ledgerv1.LedgerService_GetDriverPosition_FullMethodName: callers(DriverBFF, Payments),
+	},
+	Payments: {
+		paymentsv1.PaymentsService_CreateSetupSession_FullMethodName: callers(RiderBFF),
+		paymentsv1.PaymentsService_ConfirmMethod_FullMethodName:      callers(RiderBFF),
+		paymentsv1.PaymentsService_ListMethods_FullMethodName:        callers(RiderBFF),
+		paymentsv1.PaymentsService_RemoveMethod_FullMethodName:       callers(RiderBFF),
+		paymentsv1.PaymentsService_GetTripPayment_FullMethodName:     callers(RiderBFF),
+		paymentsv1.PaymentsService_GetOutstanding_FullMethodName:     callers(RiderBFF),
+		paymentsv1.PaymentsService_PayOutstanding_FullMethodName:     callers(RiderBFF),
+	},
+}
+
+// ParamsOwners serve rh.params.v1.ParamsService for their parameter sets (ADR-0018).
+var ParamsOwners = []string{Trip, DriverSupply, Maps, Pricing, Dispatch, Payments, Identity}
+
+// Parameter sets are read by the roles that tune or audit them and changed only by admin,
+// through ops-bff; four-eyes is enforced in the owning service (internal/params).
+func init() {
+	read := grpcx.Rule{Staff: []string{Admin, CityOps, Finance}}
+	write := grpcx.Rule{Staff: []string{Admin}}
+	for _, svc := range ParamsOwners {
+		tables[svc][paramsv1.ParamsService_ListSets_FullMethodName] = read
+		tables[svc][paramsv1.ParamsService_GetSet_FullMethodName] = read
+		tables[svc][paramsv1.ParamsService_Propose_FullMethodName] = write
+		tables[svc][paramsv1.ParamsService_Approve_FullMethodName] = write
+		tables[svc][paramsv1.ParamsService_Reject_FullMethodName] = write
+	}
+}
+
+// For returns the service's policy; a service without gRPC methods gets an empty one.
+func For(service string) grpcx.Policy {
+	p := grpcx.Policy{}
+	maps.Copy(p, tables[service])
+	return p
+}
+
+// Services lists the services with tables, sorted.
+func Services() []string { return slices.Sorted(maps.Keys(tables)) }
+
+// Roles of end users in access tokens.
+const (
+	Rider  = "rider"
+	Driver = "driver"
+)
+
+func rider(field, notFound string) authn.Subject {
+	return authn.Subject{Field: field, Role: Rider, NotFound: notFound}
+}
+func driver(field, notFound string) authn.Subject {
+	return authn.Subject{Field: field, Role: Driver, NotFound: notFound}
+}
+
+// subjects say whose each user-facing RPC is (conventions §5.1, authn.Subject). An RPC
+// with an empty Field checks the resource in the service (GetTrip: the rider or the
+// current driver; GetTripPayment: the charge's rider).
+var subjects = map[string]authn.Subjects{
+	Trip: {
+		tripv1.TripService_CreateTrip_FullMethodName:    rider("rider_id", "TRIP_NOT_FOUND"),
+		tripv1.TripService_CancelPreview_FullMethodName: rider("rider_id", "TRIP_NOT_FOUND"),
+		tripv1.TripService_CancelTrip_FullMethodName:    {Field: "user_id", NotFound: "TRIP_NOT_FOUND"},
+		tripv1.TripService_GetActiveTrip_FullMethodName: {Field: "user_id", NotFound: "TRIP_NOT_FOUND"},
+		tripv1.TripService_GetTrip_FullMethodName:       {NotFound: "TRIP_NOT_FOUND"},
+		tripv1.TripService_MarkArrived_FullMethodName:   driver("driver_id", "TRIP_NOT_FOUND"),
+		tripv1.TripService_StartTrip_FullMethodName:     driver("driver_id", "TRIP_NOT_FOUND"),
+		tripv1.TripService_CompleteTrip_FullMethodName:  driver("driver_id", "TRIP_NOT_FOUND"),
+	},
+	DriverSupply: {
+		supplyv1.DriverSupplyService_UpsertProfile_FullMethodName:    driver("driver_id", "DRIVER_NOT_FOUND"),
+		supplyv1.DriverSupplyService_SubmitDocument_FullMethodName:   driver("driver_id", "DRIVER_NOT_FOUND"),
+		supplyv1.DriverSupplyService_AddVehicle_FullMethodName:       driver("driver_id", "DRIVER_NOT_FOUND"),
+		supplyv1.DriverSupplyService_ListVehicles_FullMethodName:     driver("driver_id", "DRIVER_NOT_FOUND"),
+		supplyv1.DriverSupplyService_AcceptTerms_FullMethodName:      driver("driver_id", "DRIVER_NOT_FOUND"),
+		supplyv1.DriverSupplyService_CompleteTraining_FullMethodName: driver("driver_id", "DRIVER_NOT_FOUND"),
+		supplyv1.DriverSupplyService_SubmitForReview_FullMethodName:  driver("driver_id", "DRIVER_NOT_FOUND"),
+		supplyv1.DriverSupplyService_StartLiveness_FullMethodName:    driver("driver_id", "DRIVER_NOT_FOUND"),
+		supplyv1.DriverSupplyService_SetPreferences_FullMethodName:   driver("driver_id", "DRIVER_NOT_FOUND"),
+		supplyv1.DriverSupplyService_GoOnline_FullMethodName:         driver("driver_id", "DRIVER_NOT_FOUND"),
+		supplyv1.DriverSupplyService_GoOffline_FullMethodName:        driver("driver_id", "DRIVER_NOT_FOUND"),
+		supplyv1.DriverSupplyService_GetDriver_FullMethodName:        driver("driver_id", "DRIVER_NOT_FOUND"),
+		// The liveness session is the caller's own: driver-supply checks it.
+		supplyv1.DriverSupplyService_CompleteLiveness_FullMethodName: {Role: Driver},
+	},
+	Payments: {
+		paymentsv1.PaymentsService_CreateSetupSession_FullMethodName: rider("owner_id", "PAYMENT_METHOD_NOT_FOUND"),
+		paymentsv1.PaymentsService_ConfirmMethod_FullMethodName:      rider("owner_id", "SETUP_SESSION_NOT_FOUND"),
+		paymentsv1.PaymentsService_ListMethods_FullMethodName:        rider("owner_id", "PAYMENT_METHOD_NOT_FOUND"),
+		paymentsv1.PaymentsService_RemoveMethod_FullMethodName:       rider("owner_id", "PAYMENT_METHOD_NOT_FOUND"),
+		paymentsv1.PaymentsService_GetTripPayment_FullMethodName:     rider("", "CHARGE_NOT_FOUND"),
+		paymentsv1.PaymentsService_GetOutstanding_FullMethodName:     rider("rider_id", "CHARGE_NOT_FOUND"),
+		paymentsv1.PaymentsService_PayOutstanding_FullMethodName:     rider("rider_id", "CHARGE_NOT_FOUND"),
+	},
+	Ledger: {
+		ledgerv1.LedgerService_GetEarnings_FullMethodName:       driver("driver_id", "DRIVER_NOT_FOUND"),
+		ledgerv1.LedgerService_GetDriverPosition_FullMethodName: driver("driver_id", "DRIVER_NOT_FOUND"),
+	},
+	Dispatch: {
+		dispatchv1.DispatchService_AcceptOffer_FullMethodName:    driver("driver_id", "OFFER_NOT_FOUND"),
+		dispatchv1.DispatchService_DeclineOffer_FullMethodName:   driver("driver_id", "OFFER_NOT_FOUND"),
+		dispatchv1.DispatchService_GetActiveOffer_FullMethodName: driver("driver_id", "OFFER_NOT_FOUND"),
+	},
+	Pricing: {
+		pricingv1.PricingService_CreateQuotes_FullMethodName: rider("rider_id", "QUOTE_NOT_FOUND"),
+		pricingv1.PricingService_GetSurgeMap_FullMethodName:  {Role: Driver},
+	},
+}
+
+// SubjectsFor returns the service's user rules.
+func SubjectsFor(service string) authn.Subjects {
+	out := authn.Subjects{}
+	maps.Copy(out, subjects[service])
+	return out
+}

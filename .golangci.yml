@@ -1,0 +1,27 @@
+# golangci-lint v2 (make lint, ci.yaml). The standard set plus a few cheap, low-noise
+# checks for bugs this codebase could have; style is gofmt's job.
+version: "2"
+
+run:
+  build-tags: [e2e]
+  timeout: 10m
+
+linters:
+  default: standard # errcheck, govet, ineffassign, staticcheck, unused
+  enable:
+    - bodyclose   # HTTP bodies left open
+    - nilerr      # returning nil after checking err != nil
+    - unconvert   # needless conversions
+    - errorlint   # == on wrapped errors
+    - copyloopvar
+  settings:
+    errorlint:
+      errorf: false # %v in messages is deliberate where the chain is not part of the API
+  exclusions:
+    generated: strict
+    presets: [std-error-handling, common-false-positives]
+    paths:
+      - ^gen/
+
+formatters:
+  enable: [gofmt]

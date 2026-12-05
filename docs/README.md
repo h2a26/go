@@ -8,13 +8,15 @@ Everything that matters before the first line of production code lives here and 
 | Phase | Area | Status |
 |---|---|---|
 | 0 | Foundations: business scope, regulatory register, glossary, NFRs, capacity model | **Draft** |
-| 1 | Architecture Decision Records (ADRs) | **Drafted** — 0001–0016 all `Proposed`; see gates in [adr/README.md](adr/README.md) |
+| 1 | Architecture Decision Records (ADRs) | **Drafted** — 0001–0016 `Proposed` (gates in [adr/README.md](adr/README.md)); 0017–0019 (service identity, parameter store, CI/CD) `Accepted` and built |
 | 2 | High-Level Architecture (C4 L1/L2, context map, AWS topology, key flows) | **Draft** — see [02-hla/](02-hla/README.md) |
 | 3 | Functional Specification (FSD) per domain | **Draft** — 8 specs in [03-fsd/](03-fsd/README.md); amounts are placeholders |
 | 4 | Low-Level Architecture / Technical Specification (TSD) per service | **Draft** — conventions + 12 TSDs covering all 16 deployables in [04-tsd/](04-tsd/README.md) |
 | 5 | Cross-cutting: threat model, observability, DR, cost, test strategy | **Deferred** — drafts kept for reference in [05-cross-cutting/](05-cross-cutting/README.md); essentials the build needs moved into ADR-0014, NFR §7 and the conventions |
 | 6 | Validation spikes (region check, connection plane, Valhalla, Valkey+H3, dispatch sim) | **Planned** — 5 spike plans in [spikes/](spikes/README.md); harnesses built in [/tools](../tools/README.md); AWS runs happen in short measurement windows after the local build ([ADR-0015](adr/0015-local-development-docker.md) D3) |
-| 7 | Build: platform kit and booking-path services on the local Docker stack | **Next** — order in [ADR-0015](adr/0015-local-development-docker.md) D4 |
+| 7 | Build: platform kit and booking-path services on the local Docker stack | **Built** — 14 deployables, booking to payment end to end (`make e2e`); gaps per TSD §12 |
+| 8 | Delivery: hardening, status, CI/CD | **Round 1 done** — [06-delivery/hardening.md](06-delivery/hardening.md); what is built and what is left in [06-delivery/status.md](06-delivery/status.md) |
+| 9 | Mobile: `go-android` (Kotlin, Jetpack Compose) | **Next** — plan in [status.md §6](06-delivery/status.md#6-next-the-android-apps-go-android) |
 
 **Source of truth.** The core documents are ADRs, `00-business`, `01-requirements`, `02-hla`, `03-fsd` and `04-tsd`.
 ADRs decide and NFRs set targets; HLA, FSDs and TSDs must agree with them, and a change to a decision starts with
@@ -36,7 +38,10 @@ go.mod  Makefile  README.md
 ├── services/<name>/ one deployable per folder: cmd/, internal/{domain,app,adapters}, migrations/
 ├── e2e/             end-to-end test of the booking path (`make e2e`)
 ├── tools/           spike harnesses and test tools
-└── deploy/local/    Docker Compose stack for local development (ADR-0015)
+├── deploy/local/    Docker Compose stack for local development (ADR-0015)
+├── deploy/docker/   the service image (distroless, non-root, arm64; ADR-0019)
+├── deploy/k8s/mesh/ Istio AuthorizationPolicy generated from internal/rpcpolicy (ADR-0017)
+└── .github/         CI workflows (ADR-0019); renovate.json, .golangci.yml, .gitleaks.toml at the root
 ```
 
 docs/

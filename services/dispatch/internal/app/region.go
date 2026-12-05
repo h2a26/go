@@ -108,7 +108,7 @@ func (r *Region) Touch(ctx context.Context, jobID string) error {
 		cur.trace = sc
 	}
 	if o != nil && o.State == domain.OfferAccepting && cur.repairAt.IsZero() {
-		cur.repairAt = o.AcceptingAt.Add(r.s.Params.RepairAccepting)
+		cur.repairAt = o.AcceptingAt.Add(r.s.params().RepairAccepting)
 	}
 	if o == nil || o.State != domain.OfferAccepting {
 		cur.repairAt = time.Time{}
@@ -147,7 +147,7 @@ func (r *Region) Advance(ctx context.Context) time.Time {
 
 // step moves one job on and returns when it next needs attention.
 func (r *Region) step(ctx context.Context, j *run) time.Time {
-	p, now := r.s.Params, r.s.now()
+	p, now := r.s.params(), r.s.now()
 	ctx = trace.ContextWithRemoteSpanContext(ctx, j.trace)
 	if o := j.offer; o != nil {
 		switch {
@@ -193,7 +193,7 @@ func (r *Region) tracked(j *run) bool { return r.jobs[j.job.ID] == j }
 func (r *Region) offerNext(ctx context.Context, j *run) {
 	ctx, span := tracer.Start(ctx, "dispatch offer")
 	defer span.End()
-	p, now := r.s.Params, r.s.now()
+	p, now := r.s.params(), r.s.now()
 	if len(j.cands) == 0 || j.sinceRefresh >= p.RefreshAfterOffers || now.Sub(j.searchedAt) >= p.RefreshAfter {
 		if err := r.search(ctx, j); err != nil {
 			slog.WarnContext(ctx, "search failed", obs.TripID(j.job.ID), "region", r.ID, obs.Err(err))
@@ -224,7 +224,7 @@ func (r *Region) offerNext(ctx context.Context, j *run) {
 func (r *Region) search(ctx context.Context, j *run) error {
 	ctx, span := tracer.Start(ctx, "dispatch search", trace.WithAttributes(attribute.Int("search_round", int(j.job.Round))))
 	defer span.End()
-	p, now := r.s.Params, r.s.now()
+	p, now := r.s.params(), r.s.now()
 	cs, err := r.s.Supply.Nearby(ctx, NearbyQuery{Pickup: j.job.Pickup, Tier: j.job.Tier, Limit: p.Candidates,
 		MaxAge: p.MaxPingAge, RadiusM: p.MaxRadiusM, CashOnly: j.job.PaymentIsCash})
 	if err != nil {
@@ -278,7 +278,7 @@ func (r *Region) etas(ctx context.Context, pickup geo.Point, cs []domain.Candida
 	r.s.m.fallback.Add(ctx, 1)
 	out := make([]int, len(cs))
 	for i, c := range cs {
-		out[i] = r.s.Params.EstimateETAS(float64(c.DistanceM))
+		out[i] = r.s.params().EstimateETAS(float64(c.DistanceM))
 	}
 	return out, true
 }
@@ -286,7 +286,7 @@ func (r *Region) etas(ctx context.Context, pickup geo.Point, cs []domain.Candida
 // offer locks the driver and records the offer with its frames (TSD §5.2). done false
 // means this driver could not be offered and the next one should be tried.
 func (r *Region) offer(ctx context.Context, j *run, c domain.Scored) (done bool, err error) {
-	p := r.s.Params
+	p := r.s.params()
 	lockVer, ok, err := r.s.Locks.Lock(ctx, c.DriverID, c.StateVer, p.LockTTL)
 	if err != nil || !ok {
 		return false, err // taken or changed since the search
@@ -354,7 +354,7 @@ func (r *Region) offerCreated(j domain.Job, o domain.Offer, now time.Time) *devi
 	}
 	return &devicev1.OfferCreated{OfferId: o.ID, TripId: j.ID, PickupLatE7: pick.LatE7, PickupLngE7: pick.LngE7,
 		PickupEtaS: uint32(o.PickupETAS), EstEarningsSen: j.EstEarningsSen, HardCapAtMs: o.HardCapAt.UnixMilli(),
-		CountdownS: uint32(r.s.Params.Countdown.Seconds()), ServerTimeMs: now.UnixMilli(), Tier: j.Tier,
+		CountdownS: uint32(r.s.params().Countdown.Seconds()), ServerTimeMs: now.UnixMilli(), Tier: j.Tier,
 		PaymentIsCash: j.PaymentIsCash, DropoffAreaLatE7: drop.LatE7, DropoffAreaLngE7: drop.LngE7,
 		TripDistanceM: uint32(max(j.DistanceM, 0)), TripDurationS: uint32(max(j.DurationS, 0)), SurgeMultiplier: surge}
 }
@@ -371,7 +371,7 @@ func (r *Region) expire(ctx context.Context, j *run) {
 			return err
 		}
 		now := r.s.now()
-		if o.State != domain.OfferOffered || !now.After(r.s.Params.Closes(o.ExpiresAt)) {
+		if o.State != domain.OfferOffered || !now.After(r.s.params().Closes(o.ExpiresAt)) {
 			o = nil // accepted, declined or extended meanwhile
 			return nil
 		}
@@ -405,7 +405,7 @@ func (r *Region) timedOut(ctx context.Context, o *domain.Offer) {
 		slogWarn(ctx, "timeout not counted", o, err)
 		return
 	}
-	if n < r.s.Params.TimeoutsToOffline {
+	if n < r.s.params().TimeoutsToOffline {
 		return
 	}
 	if err := r.s.Drivers.SetOffline(ctx, o.DriverID, ReasonConsecutiveTimeouts); err != nil {
@@ -428,7 +428,7 @@ func (r *Region) repair(ctx context.Context, j *run) {
 	st, err := r.s.Trips.Status(ctx, o.JobID)
 	if err != nil && apperr.KindOf(err) != apperr.NotFound {
 		slogWarn(ctx, "accept repair: trip unavailable", o, err)
-		j.repairAt = r.s.now().Add(r.s.Params.RepairAccepting)
+		j.repairAt = r.s.now().Add(r.s.params().RepairAccepting)
 		return
 	}
 	r.s.m.repairs.Add(ctx, 1)
@@ -441,7 +441,7 @@ func (r *Region) repair(ctx context.Context, j *run) {
 	}
 	if err != nil {
 		slogWarn(ctx, "accept repair failed", o, err)
-		j.repairAt = r.s.now().Add(r.s.Params.RepairAccepting)
+		j.repairAt = r.s.now().Add(r.s.params().RepairAccepting)
 		return
 	}
 	j.repairAt = time.Time{}

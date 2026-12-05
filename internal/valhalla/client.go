@@ -12,7 +12,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/h2a26/go/tools/internal/geo"
+	"github.com/h2a26/go/internal/geo"
 )
 
 // Client talks to one Valhalla pool over HTTP/1.1 keep-alive.
@@ -157,6 +157,7 @@ func parseMatrix(raw json.RawMessage) (*MatrixResult, error) {
 type RouteResult struct {
 	LengthKm float64
 	TimeS    float64
+	HasToll  bool
 	Shape    []geo.Point
 }
 
@@ -170,8 +171,9 @@ func (c *Client) Route(ctx context.Context, points []geo.Point, costing string, 
 	var raw struct {
 		Trip struct {
 			Summary struct {
-				Length float64 `json:"length"`
-				Time   float64 `json:"time"`
+				Length  float64 `json:"length"`
+				Time    float64 `json:"time"`
+				HasToll bool    `json:"has_toll"`
 			} `json:"summary"`
 			Legs []struct {
 				Shape string `json:"shape"`
@@ -181,7 +183,7 @@ func (c *Client) Route(ctx context.Context, points []geo.Point, costing string, 
 	if err := c.post(ctx, "/route", body, &raw); err != nil {
 		return nil, err
 	}
-	res := &RouteResult{LengthKm: raw.Trip.Summary.Length, TimeS: raw.Trip.Summary.Time}
+	res := &RouteResult{LengthKm: raw.Trip.Summary.Length, TimeS: raw.Trip.Summary.Time, HasToll: raw.Trip.Summary.HasToll}
 	for _, leg := range raw.Trip.Legs {
 		pts, err := geo.DecodePolyline(leg.Shape, 6)
 		if err != nil {
@@ -277,4 +279,45 @@ func (c *Client) TraceAttributes(ctx context.Context, pts []TracePoint, costing 
 		return nil, err
 	}
 	return &TraceResult{Edges: raw.Edges, Shape: shapePts, Matched: raw.Matched}, nil
+}
+
+// EdgeWalk returns the edges along an exact road shape, such as a route's (/trace_attributes
+// with shape_match=edge_walk): the way IDs a route passes, for its tolls.
+func (c *Client) EdgeWalk(ctx context.Context, shape []geo.Point, costing string) ([]Edge, error) {
+	body := map[string]any{
+		"encoded_polyline": geo.EncodePolyline(shape, 6), "costing": costing, "shape_match": "edge_walk",
+		"units":   "kilometers",
+		"filters": map[string]any{"action": "include", "attributes": []string{"edge.length", "edge.way_id", "edge.toll"}},
+	}
+	var raw struct {
+		Edges []Edge `json:"edges"`
+	}
+	if err := c.post(ctx, "/trace_attributes", body, &raw); err != nil {
+		return nil, err
+	}
+	return raw.Edges, nil
+}
+
+// Status is Valhalla's /status: its version and when its tiles were built.
+type Status struct {
+	Version             string `json:"version"`
+	TilesetLastModified int64  `json:"tileset_last_modified"`
+}
+
+// Status calls /status.
+func (c *Client) Status(ctx context.Context) (*Status, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.BaseURL+"/status", nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := c.HTTP.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, &Error{Status: resp.StatusCode, Message: "status"}
+	}
+	var st Status
+	return &st, json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&st)
 }

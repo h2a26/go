@@ -1,0 +1,17 @@
+# gitleaks (make secrets, ci.yaml): the default rules, plus the deliberate local-only key
+# material that the repository carries so `make up` works with no setup. Each value is
+# refused or meaningless outside ENV=local (deploy/local/.env.example says so), and
+# production keys come from KMS (ADR-0015). Anything else that matches is a finding.
+title = "go backend"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "local-only development keys and test fixtures"
+paths = [
+  '''(^|/)deploy/local/\.env\.example$''',
+  '''_test\.go$''',
+  '''(^|/)e2e/''',
+  '''(^|/)docs/''',
+]

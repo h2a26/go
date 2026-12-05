@@ -46,18 +46,22 @@ type Charge struct {
 	AuthExpires                            time.Time
 	Attempts, Version                      int
 	CreatedAt, UpdatedAt                   time.Time
+	// ParamsVersion is the parameter set version (payments@/v3) behind the charge's own
+	// decision: the hold of a TRIP charge, the retry schedule of a TRIP_DIFF or CANCEL_FEE.
+	ParamsVersion string
 }
 
 const chargeCols = `id::text, coalesce(trip_id::text, ''), rider_id::text, coalesce(method_id::text, ''), purpose, state,
 	requested_minor, authorised_minor, captured_minor, coalesce(final_minor, 0), idempotency_key, coalesce(psp, ''),
-	coalesce(psp_ref, ''), coalesce(failure_code, ''), auth_expires_at, attempts, version, created_at, updated_at`
+	coalesce(psp_ref, ''), coalesce(failure_code, ''), auth_expires_at, attempts, version, created_at, updated_at, coalesce(params_version, '')`
 
 func scanCharge(r pgx.Row) (*Charge, error) {
 	var c Charge
 	var state string
 	var exp *time.Time
 	err := r.Scan(&c.ID, &c.TripID, &c.RiderID, &c.MethodID, &c.Purpose, &state, &c.Requested, &c.Authorised, &c.Captured,
-		&c.Final, &c.Key, &c.PSP, &c.PSPRef, &c.FailureCode, &exp, &c.Attempts, &c.Version, &c.CreatedAt, &c.UpdatedAt)
+		&c.Final, &c.Key, &c.PSP, &c.PSPRef, &c.FailureCode, &exp, &c.Attempts, &c.Version, &c.CreatedAt, &c.UpdatedAt,
+		&c.ParamsVersion)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, apperr.New(apperr.NotFound, domain.ReasonChargeNotFound, "charge not found")
 	}
@@ -93,9 +97,9 @@ func Ensure(ctx context.Context, q Q, c Charge, now time.Time) (*Charge, error) 
 		return nil, err
 	}
 	if _, err := q.Exec(ctx, `INSERT INTO charges (id, trip_id, rider_id, method_id, purpose, state, requested_minor, final_minor,
-		idempotency_key, psp, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11)
+		idempotency_key, psp, created_at, updated_at, params_version) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $11, $12)
 		ON CONFLICT DO NOTHING`, id, null(c.TripID), c.RiderID, null(c.MethodID), c.Purpose, string(c.State), c.Requested,
-		c.Final, c.Key, null(c.PSP), now); err != nil {
+		c.Final, c.Key, null(c.PSP), now, null(c.ParamsVersion)); err != nil {
 		return nil, err
 	}
 	return scanCharge(q.QueryRow(ctx, "SELECT "+chargeCols+" FROM charges WHERE idempotency_key = $1", c.Key))
@@ -134,9 +138,10 @@ func Save(ctx context.Context, q Q, c *Charge, now time.Time, attempt *Attempt) 
 		c.Attempts++
 	}
 	tag, err := q.Exec(ctx, `UPDATE charges SET state = $3, authorised_minor = $4, captured_minor = $5, final_minor = $6,
-		psp = $7, psp_ref = $8, auth_expires_at = $9, attempts = $10, failure_code = $11, version = version + 1, updated_at = $12
+		psp = $7, psp_ref = $8, auth_expires_at = $9, attempts = $10, failure_code = $11, version = version + 1, updated_at = $12,
+		params_version = $13
 		WHERE id = $1 AND version = $2`, c.ID, c.Version, string(c.State), c.Authorised, c.Captured, c.Final, null(c.PSP),
-		null(c.PSPRef), nullTime(c.AuthExpires), c.Attempts, null(c.FailureCode), now)
+		null(c.PSPRef), nullTime(c.AuthExpires), c.Attempts, null(c.FailureCode), now, null(c.ParamsVersion))
 	if err != nil {
 		return err
 	}
@@ -330,9 +335,10 @@ func Debt(ctx context.Context, q Q, driverID string) (domain.Debt, string, error
 // SaveDebt writes a driver's debt status.
 func SaveDebt(ctx context.Context, q Q, driverID string, d domain.Debt, txn string, now time.Time) error {
 	_, err := q.Exec(ctx, `INSERT INTO driver_debt_status (driver_id, net_debt_minor, over_limit_since, cash_allowed, online_blocked,
-		ledger_txn_seen, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7)
+		ledger_txn_seen, updated_at, params_version) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 		ON CONFLICT (driver_id) DO UPDATE SET net_debt_minor = $2, over_limit_since = $3, cash_allowed = $4, online_blocked = $5,
-		ledger_txn_seen = $6, updated_at = $7`, driverID, d.NetDebt, nullTime(d.OverLimitSince), d.CashAllowed, d.OnlineBlocked, txn, now)
+		ledger_txn_seen = $6, updated_at = $7, params_version = $8`, driverID, d.NetDebt, nullTime(d.OverLimitSince), d.CashAllowed,
+		d.OnlineBlocked, txn, now, null(d.ParamsVersion))
 	return err
 }
 

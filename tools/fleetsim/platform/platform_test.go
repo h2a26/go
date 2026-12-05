@@ -14,11 +14,11 @@ import (
 	driversupplyv1 "github.com/h2a26/go/gen/rh/driversupply/v1"
 	pricingv1 "github.com/h2a26/go/gen/rh/pricing/v1"
 	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
+	"github.com/h2a26/go/internal/geo"
 	"github.com/h2a26/go/tools/devicesim/fakegw"
 	"github.com/h2a26/go/tools/fleetsim/demand"
 	"github.com/h2a26/go/tools/fleetsim/engine"
 	"github.com/h2a26/go/tools/fleetsim/roadgraph"
-	"github.com/h2a26/go/tools/internal/geo"
 	"github.com/h2a26/go/tools/internal/poi"
 	"github.com/h2a26/go/tools/internal/testjwt"
 )

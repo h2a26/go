@@ -82,8 +82,8 @@ func (s *Service) ConfirmMethod(ctx context.Context, sessionID, ownerID string) 
 
 // ListMethods lists an owner's active methods.
 func (s *Service) ListMethods(ctx context.Context, ownerID string) ([]*store.Method, error) {
-	if _, err := uuid.Parse(ownerID); err != nil {
-		return nil, nil
+	if uuid.Validate(ownerID) != nil {
+		return nil, nil //nolint:nilerr // an id we never issued has no methods
 	}
 	return store.Methods(ctx, s.Store.Pool, ownerID)
 }

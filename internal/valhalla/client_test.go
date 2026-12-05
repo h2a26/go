@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/h2a26/go/tools/internal/geo"
-	"github.com/h2a26/go/tools/internal/valhalla"
-	"github.com/h2a26/go/tools/internal/valhallafake"
+	"github.com/h2a26/go/internal/geo"
+	"github.com/h2a26/go/internal/valhalla"
+	"github.com/h2a26/go/internal/valhallafake"
 )
 
 var klcc = geo.Point{Lat: 3.1579, Lng: 101.7123}

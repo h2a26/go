@@ -70,7 +70,7 @@ func (v *validator) validate(r *http.Request, pattern string, params map[string]
 // fieldErrors flattens kin-openapi's error tree. Type switches, not errors.As: a schema
 // error's cause can itself wrap a MultiError, which errors.As would find first.
 func fieldErrors(err error) []FieldError {
-	switch e := err.(type) {
+	switch e := err.(type) { //nolint:errorlint // deliberate: see above
 	case openapi3.MultiError:
 		var out []FieldError
 		for _, x := range e {

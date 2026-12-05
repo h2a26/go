@@ -4,6 +4,7 @@
 package domain
 
 import (
+	"errors"
 	"strings"
 	"time"
 )
@@ -75,6 +76,9 @@ type Params struct {
 	NoSignal          time.Duration
 	TermsVersion      string
 	ExpiryReminders   []int // days before expiry
+	// Ref is the active version's reference (driver-supply@/v3), filled in by the
+	// parameter store and never stored in the set's body.
+	Ref string `json:"-"`
 }
 
 // DefaultParams are the FSD's illustrative defaults.
@@ -149,4 +153,17 @@ func NormalizePlate(p string) (string, bool) {
 	}
 	n := b.String()
 	return n, len(n) >= 2 && len(n) <= 10
+}
+
+// Validate refuses a set that would break onboarding or going online (ADR-0018).
+func (p Params) Validate() error {
+	switch {
+	case p.TermsVersion == "":
+		return errors.New("TermsVersion is required")
+	case p.RandomLivenessPct > 100:
+		return errors.New("RandomLivenessPct is a percentage")
+	case p.LivenessMax <= 0 || p.NoSignal <= 0 || p.AttestationMaxAge <= 0:
+		return errors.New("LivenessMax, NoSignal and AttestationMaxAge must be positive")
+	}
+	return nil
 }

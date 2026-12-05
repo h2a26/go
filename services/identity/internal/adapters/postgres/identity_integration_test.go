@@ -218,6 +218,27 @@ func TestOtpRateLimitPerPhone(t *testing.T) {
 	}
 }
 
+// IDN-P-03 per client network: many phones and devices from one /24 are refused after
+// 30 an hour; another network is not.
+func TestOtpRateLimitPerNetwork(t *testing.T) {
+	e := setup(t)
+	net := fmt.Sprintf("10.%d.%d", rand.IntN(250), rand.IntN(250))
+	for i := 1; i <= 31; i++ {
+		_, err := e.svc.StartOtp(context.Background(), app.StartOtp{Phone: phone(), Role: domain.Rider, DeviceID: uuid.NewString(),
+			ClientIP: fmt.Sprintf("%s.%d", net, i)})
+		if i <= 30 && err != nil {
+			t.Fatalf("request %d: %v", i, err)
+		}
+		if i == 31 && reason(err) != domain.ReasonOTPRateLimited {
+			t.Fatalf("request 31: %v", err)
+		}
+	}
+	if _, err := e.svc.StartOtp(context.Background(), app.StartOtp{Phone: phone(), Role: domain.Rider, DeviceID: uuid.NewString(),
+		ClientIP: net + "1.1"}); err != nil {
+		t.Fatalf("another network: %v", err)
+	}
+}
+
 func TestRiderDeviceCap(t *testing.T) {
 	e := setup(t)
 	ph := phone()

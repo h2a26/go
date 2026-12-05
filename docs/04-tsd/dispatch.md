@@ -171,8 +171,10 @@ Built in `services/dispatch` (`dispatch serve | migrate`; gRPC `:9600`, admin `:
   deadline (at most 1 s), and reloads a job from the database whenever something changes it. A new owner loads
   `SEARCHING` jobs and jobs with an open offer.
 - **Matching:** §5.2 without step 2's trust-safety blocks and zone rules. Candidates come from `location.Nearby`
-  (cash rule passed as `cash_only`); the idle bonus uses `NearbyDriver.state_since_ms`. With no maps service, every
-  ETA is the straight-line fallback (×1.3 at 25 km/h) and `rh_dispatch_matrix_fallback_total` counts each search.
+  (cash rule passed as `cash_only`); the idle bonus uses `NearbyDriver.state_since_ms`. Pickup ETAs come from
+  `maps.Matrix` (`DISPATCH_MAPS_ADDR`; split into 50-driver calls; a driver with no road gets an ETA past every max
+  so ranking filters them). Without maps, or when it fails, every ETA is the straight-line fallback (×1.3 at
+  25 km/h) and `rh_dispatch_matrix_fallback_total` counts each search.
   Candidates are searched again after 3 offers or 20 s (DSP-FR-05), and every 5 s while nobody is eligible. A driver
   is offered a job at most once per round.
 - **Offers:** the `OfferCreated` frame carries the pickup as its res-8 area centre and the destination as its res-7
@@ -201,9 +203,12 @@ Deviations from the sections above:
 - **Accept** reads the driver's vehicle from `driver-supply.GetOnlineStatus` (150 ms budget; on failure trip records
   the assignment without it).
 
-Not built yet: trust-safety blocks, zone rules and the airport queue, `maps.Matrix`, the `SYNTHETIC` tier, the
-parameter store (parameters are `domain.DefaultParams`), batched matching, per-region queue depth metric, caller
-authorisation by SPIFFE ID, and the device gateway (locally, offers expire at the 20 s hard cap unless something
+Built in hardening round 1 (`docs/06-delivery/hardening.md`): caller allowlists by SPIFFE ID, `AcceptOffer`/`DeclineOffer`
+only for the offered driver's own token, and the DSP-P parameters as the `dispatch` set in `internal/params`
+(four-eyes; offers record the set's version number in `params_version`).
+
+Not built yet: trust-safety blocks, zone rules and the airport queue, the `SYNTHETIC` tier, batched matching,
+per-region queue depth metric, and the device gateway (locally, offers expire at the 20 s hard cap unless something
 produces `DeliveryAcked`). The SLOs (§7) are not measured under load; locally, booking to offer sent takes ~10 ms and
 `AcceptOffer` with trip's `AssignDriver` ~4 ms.
 

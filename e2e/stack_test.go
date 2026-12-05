@@ -23,6 +23,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/h2a26/go/internal/devca"
 )
 
 // service is one deployable: its binary, the env prefix of its addresses, and whether it has a
@@ -38,6 +40,7 @@ var services = []service{
 	{"driver-supply", "SUPPLY", true},
 	{"trip", "TRIP", true},
 	{"location", "LOCATION", false},
+	{"maps", "MAPS", true},
 	{"pricing", "PRICING", true},
 	{"dispatch", "DISPATCH", true},
 	{"device-gateway", "GATEWAY", false},
@@ -102,9 +105,19 @@ func (s *stack) start() error {
 	if s.external {
 		return s.waitReady(30 * time.Second)
 	}
+	// Routes and the final fare's map matching need Valhalla with Malaysia's tiles.
+	if res, err := http.Get(s.env["MAPS_VALHALLA_URL"] + "/status"); err != nil || res.StatusCode != http.StatusOK {
+		return fmt.Errorf("valhalla is not answering at %s: run `make maps-tiles` once, then `make up`", s.env["MAPS_VALHALLA_URL"])
+	} else {
+		_ = res.Body.Close()
+	}
 	if busy := s.busyPorts(); len(busy) > 0 {
 		return fmt.Errorf("ports already in use: %s; stop the services running there (make run-*) or set E2E_EXTERNAL=1 to test them",
 			strings.Join(busy, ", "))
+	}
+	// Every service serves and calls over mTLS with its own identity (ADR-0017).
+	if err := devca.Ensure(filepath.Join(root, s.env["MESH_CERT_DIR"]), false, devca.Names...); err != nil {
+		return err
 	}
 	if s.bin, err = os.MkdirTemp("", "rh-e2e-bin-"); err != nil {
 		return err

@@ -20,8 +20,8 @@ import (
 	"math"
 	"sort"
 
+	"github.com/h2a26/go/internal/geo"
 	"github.com/h2a26/go/tools/fleetsim/engine"
-	"github.com/h2a26/go/tools/internal/geo"
 )
 
 // Options tune the evaluator.

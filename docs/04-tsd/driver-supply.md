@@ -278,8 +278,14 @@ consumers, the risk consumer (`safety.case.lifecycle.v1`; its contract does not 
 read but nothing writes it), forcing an online driver offline on `online_blocked` (the debt consumer, group
 `driver-supply-debt` rather than `sup-debt`, keeps `driver_debt` and recomputes `cash_ok`; `online_blocked` stops the
 next `GoOnline`), the CheckRisk
-client, accrual of open sessions' hours every 15 min, the §9 metrics, selfie storage and deletion, and caller
-authorisation of the ops RPCs by SPIFFE ID.
+client, accrual of open sessions' hours every 15 min, the §9 metrics, and selfie storage and deletion.
+
+Built in hardening round 1 (`docs/06-delivery/hardening.md`): callers are checked by SPIFFE ID over mTLS against
+`internal/rpcpolicy` (the ops RPCs only from ops-bff, with the staff role checked per RPC); every driver RPC refuses a
+token whose subject is not the `driver_id` (`DRIVER_NOT_FOUND`); and the DRV-P parameters are the `driver-supply`
+set in `internal/params` (four-eyes, changed through ops-bff). `online_sessions.params_version` records the version
+whose eligibility and liveness rules let the session start; `driver_actions.params_version` the one whose appeal
+window (DRV-P-09) a suspension or deactivation carries.
 
 ## 13. Open questions
 1. Fleet operators (one owner, many drivers) — affects `vehicles` ownership and payouts (FSD open question 3).

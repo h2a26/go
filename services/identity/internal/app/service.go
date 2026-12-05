@@ -19,6 +19,7 @@ import (
 	"github.com/h2a26/go/internal/authn"
 	"github.com/h2a26/go/internal/clock"
 	"github.com/h2a26/go/internal/obs"
+	"github.com/h2a26/go/internal/params"
 	"github.com/h2a26/go/services/identity/internal/domain"
 )
 
@@ -37,7 +38,9 @@ type Deps struct {
 	Sender Sender
 	Codes  Codes
 	Clock  clock.Clock
-	Params domain.Params
+	// Params are used when ParamSet is nil (tests); ParamSet holds the active version.
+	Params   domain.Params
+	ParamSet *params.Set[domain.Params]
 	// Issuer is the iss claim.
 	Issuer string
 }
@@ -51,6 +54,14 @@ func New(d Deps) *Service {
 		d.Clock = clock.System{}
 	}
 	return &Service{d}
+}
+
+// params is the active parameter version (ADR-0018).
+func (s *Service) params() domain.Params {
+	if s.ParamSet != nil {
+		return s.ParamSet.Value()
+	}
+	return s.Params
 }
 
 // Session is what a successful sign-in or refresh returns.
@@ -67,6 +78,8 @@ type Session struct {
 // StartOtp is the StartOtp request.
 type StartOtp struct {
 	Phone, Role, DeviceID, Attestation, ChannelPref, Lang string
+	// ClientIP is the app's address as the BFF saw it; empty when unknown.
+	ClientIP string
 }
 
 // Challenge is StartOtp's answer.
@@ -75,9 +88,10 @@ type Challenge struct {
 	ExpiresAt, ResendAfter time.Time
 }
 
-// StartOtp runs the abuse checks and sends a code (identity TSD §5.1). Risk scoring and
-// IP and number-prefix limits need the BFF's client IP and are not built yet.
+// StartOtp runs the abuse checks and sends a code (identity TSD §5.1): per phone, device,
+// client network and number prefix (IDN-P-03). Risk scoring is not built yet.
 func (s *Service) StartOtp(ctx context.Context, r StartOtp) (Challenge, error) {
+	p := s.params() // one version for the whole decision
 	if r.Role != domain.Rider && r.Role != domain.Driver {
 		return Challenge{}, apperr.New(apperr.Invalid, "", "role must be RIDER or DRIVER")
 	}
@@ -93,13 +107,27 @@ func (s *Service) StartOtp(ctx context.Context, r StartOtp) (Challenge, error) {
 		return Challenge{}, lockedOr(err)
 	}
 	b64 := base64.RawURLEncoding
-	for _, l := range []struct {
-		key   string
-		limit int
-	}{{"rl:otp:phone:" + b64.EncodeToString(bidx), s.Params.OTPPerPhoneHour}, {"rl:otp:device:" + r.DeviceID, s.Params.OTPPerDeviceHour}} {
+	type limit struct {
+		dim, key string
+		limit    int
+	}
+	limits := []limit{{"phone", "rl:otp:phone:" + b64.EncodeToString(bidx), p.OTPPerPhoneHour},
+		{"device", "rl:otp:device:" + r.DeviceID, p.OTPPerDeviceHour},
+		{"prefix", "rl:otp:prefix:" + domain.NumberPrefix(phone), p.OTPPerPrefixHour}}
+	if n := domain.IPNetwork(r.ClientIP); n != "" {
+		limits = append(limits, limit{"ip", "rl:otp:ip:" + n, p.OTPPerIPHour})
+	}
+	for _, l := range limits {
 		ok, err := s.Edge.Allow(ctx, l.key, l.limit, time.Hour)
 		if err != nil {
 			return Challenge{}, err
+		}
+		if !ok && l.dim == "prefix" {
+			// A number range asking for codes fast is the SMS-pumping signature (threat
+			// model TM-02). IDN-P-03 makes it an alarm, not a refusal: a busy carrier
+			// range is legitimate, and risk scoring decides.
+			slog.WarnContext(ctx, "OTP prefix velocity exceeded", "prefix_limit", l.limit)
+			continue
 		}
 		if !ok {
 			return Challenge{}, apperr.New(apperr.FailedPrecondition, domain.ReasonOTPRateLimited, "too many codes requested; try later")
@@ -121,15 +149,15 @@ func (s *Service) StartOtp(ctx context.Context, r StartOtp) (Challenge, error) {
 	}
 	c := domain.Challenge{ID: id, CodeMAC: s.Crypto.OTPMAC(id, code), PhoneBidx: bidx, PhoneEnc: enc, Role: r.Role,
 		DeviceID: r.DeviceID, Attestation: verdict(r.Attestation), Lang: r.Lang, Channel: channel, SentAt: now,
-		ExpiresAt: now.Add(s.Params.OTPValidity)}
-	if err := s.Edge.SaveChallenge(ctx, c, s.Params.OTPValidity); err != nil {
+		ExpiresAt: now.Add(p.OTPValidity)}
+	if err := s.Edge.SaveChallenge(ctx, c, p.OTPValidity); err != nil {
 		return Challenge{}, err
 	}
 	if err := s.Sender.SendOTP(ctx, phone, code, channel, r.Lang); err != nil {
 		return Challenge{}, apperr.Wrap(apperr.Unavailable, "", err)
 	}
 	slog.InfoContext(ctx, "otp sent", "channel", channel, "role", r.Role)
-	return Challenge{ID: id, Channel: channel, ExpiresAt: c.ExpiresAt, ResendAfter: now.Add(s.Params.ResendAfter)}, nil
+	return Challenge{ID: id, Channel: channel, ExpiresAt: c.ExpiresAt, ResendAfter: now.Add(p.ResendAfter)}, nil
 }
 
 func lockedOr(err error) error {
@@ -157,6 +185,7 @@ type VerifyOtp struct {
 // device and opens a token family. A driver on a device that liveness has not confirmed
 // gets a token with dev_ok=false (§5.4).
 func (s *Service) VerifyOtp(ctx context.Context, r VerifyOtp) (Session, error) {
+	p := s.params() // one version for the whole decision
 	c, ok, err := s.Edge.Challenge(ctx, r.ChallengeID)
 	if err != nil {
 		return Session{}, err
@@ -169,12 +198,12 @@ func (s *Service) VerifyOtp(ctx context.Context, r VerifyOtp) (Session, error) {
 	}
 	now := s.Clock.Now()
 	match := hmac.Equal(s.Crypto.OTPMAC(c.ID, r.Code), c.CodeMAC)
-	switch c.Answer(match, r.DeviceID, s.Params, now) {
+	switch c.Answer(match, r.DeviceID, p, now) {
 	case domain.OTPExpired:
 		return Session{}, apperr.New(apperr.FailedPrecondition, domain.ReasonOTPExpired, "code expired; request a new one")
 	case domain.OTPWrongAndLock:
 		_, _ = s.Edge.ConsumeChallenge(ctx, c.ID)
-		if err := s.Edge.Lock(ctx, c.PhoneBidx, s.Params.OTPLock); err != nil {
+		if err := s.Edge.Lock(ctx, c.PhoneBidx, p.OTPLock); err != nil {
 			return Session{}, err
 		}
 		return Session{}, apperr.New(apperr.FailedPrecondition, domain.ReasonOTPLocked, "too many wrong codes; try again later")
@@ -239,7 +268,7 @@ func (s *Service) VerifyOtp(ctx context.Context, r VerifyOtp) (Session, error) {
 			keep = append(keep, f)
 		}
 		if u.Role == domain.Rider {
-			for len(keep) >= s.Params.MaxRiderDevices {
+			for len(keep) >= p.MaxRiderDevices {
 				revoked, keep = append(revoked, keep[0].ID), keep[1:]
 			}
 		}
@@ -248,7 +277,7 @@ func (s *Service) VerifyOtp(ctx context.Context, r VerifyOtp) (Session, error) {
 				return err
 			}
 		}
-		f := domain.Family{ID: uuid.NewString(), UserID: u.ID, DeviceID: d.ID, CreatedAt: now, ExpiresAt: now.Add(s.Params.FamilyLifetime)}
+		f := domain.Family{ID: uuid.NewString(), UserID: u.ID, DeviceID: d.ID, CreatedAt: now, ExpiresAt: now.Add(p.FamilyLifetime)}
 		if err := tx.CreateFamily(ctx, f); err != nil {
 			return err
 		}
@@ -276,7 +305,7 @@ func (s *Service) issue(ctx context.Context, tx Tx, u User, d Device, f domain.F
 	if err := tx.InsertRefresh(ctx, domain.Refresh{Hash: h[:], FamilyID: f.ID, IssuedAt: now, ExpiresAt: f.ExpiresAt}, parent); err != nil {
 		return Session{}, err
 	}
-	exp := now.Add(s.Params.AccessTTL)
+	exp := now.Add(s.params().AccessTTL)
 	attAt := int64(0)
 	if !d.AttestedAt.IsZero() {
 		attAt = d.AttestedAt.Unix()
@@ -307,7 +336,7 @@ func (s *Service) revoke(ctx context.Context, tx Tx, userID, familyID, reason st
 // tokens stay valid until they expire (identity TSD §6); that is logged, not fatal.
 func (s *Service) deny(ctx context.Context, userID string, families []string, now time.Time) {
 	for _, sid := range families {
-		if err := s.Edge.Deny(ctx, userID, sid, now, s.Params.DenyTTL()); err != nil {
+		if err := s.Edge.Deny(ctx, userID, sid, now, s.params().DenyTTL()); err != nil {
 			slog.WarnContext(ctx, "deny-list write failed; revocation relies on token expiry", "sid", sid, obs.Err(err))
 		}
 	}
@@ -480,7 +509,7 @@ func (s *Service) RevokeSessions(ctx context.Context, userID, reason string, loc
 	if err != nil {
 		return 0, err
 	}
-	if derr := s.Edge.Deny(ctx, userID, "", now, s.Params.DenyTTL()); derr != nil {
+	if derr := s.Edge.Deny(ctx, userID, "", now, s.params().DenyTTL()); derr != nil {
 		slog.WarnContext(ctx, "deny-list write failed; revocation relies on token expiry", "user_id", userID, obs.Err(derr))
 	}
 	return n, nil

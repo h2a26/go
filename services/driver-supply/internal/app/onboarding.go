@@ -81,7 +81,7 @@ func (s *Service) advance(ctx context.Context, tx Tx, d *domain.Driver, v *Drive
 		return err
 	}
 	before := d.Status
-	d.Status = domain.Advance(*d, domain.DocFacts(docs, d.ActiveVehicleID, domain.Today(now)), s.Params)
+	d.Status = domain.Advance(*d, domain.DocFacts(docs, d.ActiveVehicleID, domain.Today(now)), s.params())
 	if err := tx.UpdateDriver(ctx, *d, now); err != nil {
 		return err
 	}
@@ -256,8 +256,8 @@ func (s *Service) CompleteTraining(ctx context.Context, driverID string, passed 
 // AcceptTerms records the current terms version.
 func (s *Service) AcceptTerms(ctx context.Context, driverID, version string) (DriverView, error) {
 	return s.update(ctx, driverID, func(d *domain.Driver) error {
-		if version != s.Params.TermsVersion {
-			return apperr.New(apperr.FailedPrecondition, "", "terms version is not current: "+s.Params.TermsVersion)
+		if version != s.params().TermsVersion {
+			return apperr.New(apperr.FailedPrecondition, "", "terms version is not current: "+s.params().TermsVersion)
 		}
 		d.TermsVersion = version
 		return nil

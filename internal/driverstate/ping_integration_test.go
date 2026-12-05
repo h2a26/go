@@ -75,7 +75,9 @@ func TestPingUpdate(t *testing.T) {
 	if r, _ := s.CAS(ctx, id, driverstate.CAS{From: []driverstate.State{driverstate.Unknown}, To: driverstate.Available}); !r.OK {
 		t.Fatalf("cas: %+v", r)
 	}
-	s.IndexPing(ctx, ping(id, 12, 31579200, 1017116000, t0.Add(12*time.Second), cellB), l, false)
+	if _, err := s.IndexPing(ctx, ping(id, 12, 31579200, 1017116000, t0.Add(12*time.Second), cellB), l, false); err != nil {
+		t.Fatal(err)
+	}
 	if ps, _ = s.Positions(ctx, []string{id}); ps[0].State != driverstate.Available || ps[0].Ver != 1 {
 		t.Fatalf("ping touched state: %+v", ps[0])
 	}
@@ -88,7 +90,9 @@ func TestPingDeviceChange(t *testing.T) {
 	l := driverstate.DefaultPingLimits()
 	id, cell := uuid.NewString(), "t-"+uuid.NewString()
 	t0 := time.Now()
-	s.IndexPing(ctx, ping(id, 500, 31579000, 1017116000, t0, cell), l, false)
+	if _, err := s.IndexPing(ctx, ping(id, 500, 31579000, 1017116000, t0, cell), l, false); err != nil {
+		t.Fatal(err)
+	}
 	p2 := ping(id, 1, 31579000, 1017116000, t0.Add(-time.Second), cell)
 	p2.DeviceID = "dev-2"
 	if r, _ := s.IndexPing(ctx, p2, l, false); r.Status != driverstate.PingStale {
@@ -112,7 +116,9 @@ func TestPingSuspect(t *testing.T) {
 	l := driverstate.DefaultPingLimits()
 	id, cell := uuid.NewString(), "t-"+uuid.NewString()
 	t0 := time.Now()
-	s.IndexPing(ctx, ping(id, 1, 31579000, 1017116000, t0, cell), l, false)
+	if _, err := s.IndexPing(ctx, ping(id, 1, 31579000, 1017116000, t0, cell), l, false); err != nil {
+		t.Fatal(err)
+	}
 	// 60 m in 4 s (54 km/h): fine.
 	if r, _ := s.IndexPing(ctx, ping(id, 2, 31584400, 1017116000, t0.Add(4*time.Second), cell), l, false); r.Suspect != "" {
 		t.Fatalf("normal speed flagged: %+v", r)
@@ -127,7 +133,9 @@ func TestPingSuspect(t *testing.T) {
 		t.Fatalf("suspect until %v, want %v", ps[0].SuspectUntil, want)
 	}
 	// The flag holds after a normal ping (a spoof does not clear itself).
-	s.IndexPing(ctx, ping(id, 4, 32034400, 1017116000, t0.Add(12*time.Second), cell), l, false)
+	if _, err := s.IndexPing(ctx, ping(id, 4, 32034400, 1017116000, t0.Add(12*time.Second), cell), l, false); err != nil {
+		t.Fatal(err)
+	}
 	if ps, _ = s.Positions(ctx, []string{id}); !ps[0].SuspectUntil.After(t0.Add(time.Minute)) {
 		t.Fatalf("suspect cleared: %+v", ps[0])
 	}

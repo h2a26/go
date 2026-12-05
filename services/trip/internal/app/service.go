@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/base32"
 	"fmt"
+	"github.com/h2a26/go/internal/params"
 	"log/slog"
 	"math"
 	"slices"
@@ -17,21 +18,25 @@ import (
 
 	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
 	"github.com/h2a26/go/internal/apperr"
+	"github.com/h2a26/go/internal/authn"
 	"github.com/h2a26/go/internal/clock"
 	"github.com/h2a26/go/internal/obs"
 	"github.com/h2a26/go/services/trip/internal/domain"
 )
 
-// Deps are the service's collaborators. Positions and Waiter may be nil.
+// Deps are the service's collaborators. Positions, Actuals and Waiter may be nil.
 type Deps struct {
 	Store     Store
 	Quotes    Quotes
 	Fees      Fees
 	Fares     Fares
+	Actuals   Actuals
 	Positions Positions
 	Waiter    FareWaiter
 	Clock     clock.Clock
 	Params    domain.Params
+	// ParamSet, when set, is the parameter store (ADR-0018); Params is then unused.
+	ParamSet *params.Set[domain.Params]
 }
 
 // Service implements the trip use cases.
@@ -235,7 +240,7 @@ func (s *Service) MarkArrived(ctx context.Context, tripID, driverID string) (*do
 		}
 		pos, at, err := s.Positions.Position(ctx, driverID)
 		if err == nil && s.Clock.Now().Sub(at) <= positionFresh {
-			if d := distanceM(pos, cur.Quote.Pickup); d > s.Params.ArrivalRadiusM {
+			if d := distanceM(pos, cur.Quote.Pickup); d > s.params().ArrivalRadiusM {
 				return nil, apperr.New(apperr.FailedPrecondition, domain.ReasonNotAtPickup,
 					fmt.Sprintf("driver is %.0f m from pickup", d))
 			}
@@ -284,7 +289,7 @@ func (s *Service) CompleteTrip(ctx context.Context, tripID, driverID string, fin
 	select {
 	case <-settled:
 		return s.Store.Trip(ctx, tripID)
-	case <-time.After(s.Params.FareWait):
+	case <-time.After(s.params().FareWait):
 		return t, nil
 	case <-ctx.Done():
 		return t, nil // the trip is complete; only the fare is not known yet
@@ -329,11 +334,11 @@ func (s *Service) CancelPreview(ctx context.Context, tripID, riderID string) (fe
 	now := s.Clock.Now()
 	t := *cur
 	t.ReviewFlags = slices.Clone(cur.ReviewFlags)
-	if _, err := t.CancelByRider(domain.RiderCancel{FeeSen: full}, s.Params, now); err != nil {
+	if _, err := t.CancelByRider(domain.RiderCancel{FeeSen: full}, s.params(), now); err != nil {
 		return 0, time.Time{}, err
 	}
 	if t.CancelFeeSen == 0 && !cur.AssignedAt.IsZero() {
-		if end := cur.AssignedAt.Add(s.Params.FreeCancelWindow); end.After(now) {
+		if end := cur.AssignedAt.Add(s.params().FreeCancelWindow); end.After(now) {
 			freeUntil = end
 		}
 	}
@@ -362,12 +367,12 @@ func (s *Service) CancelTrip(ctx context.Context, tripID, actor, userID, reason 
 			}
 			// ETA growth and movement need location history (TRP-BR-04); until location is
 			// wired in, they are unknown and the rule cannot make a cancel free.
-			changed, err := t.CancelByRider(domain.RiderCancel{Reason: reason, FeeSen: fee}, s.Params, now)
+			changed, err := t.CancelByRider(domain.RiderCancel{Reason: reason, FeeSen: fee}, s.params(), now)
 			if err != nil || !changed {
 				return false, nil, err
 			}
 		case domain.ActorDriver:
-			r, err := t.CancelByDriver(userID, reason, fee, s.Params, now)
+			r, err := t.CancelByDriver(userID, reason, fee, s.params(), now)
 			if err != nil || !r.Changed {
 				return false, nil, err
 			}
@@ -424,8 +429,15 @@ func (s *Service) NoDriverFound(ctx context.Context, tripID string, round int) e
 }
 
 // GetTrip reads a trip.
+//
+// An end user sees only a trip they ride or drive (conventions §5.1); anyone else gets
+// TRIP_NOT_FOUND, as for a trip that does not exist.
 func (s *Service) GetTrip(ctx context.Context, tripID string) (*domain.Trip, error) {
-	return s.Store.Trip(ctx, tripID)
+	t, err := s.Store.Trip(ctx, tripID)
+	if err == nil && !authn.Owns(ctx, t.RiderID, t.DriverID) {
+		return nil, apperr.New(apperr.NotFound, domain.ReasonTripNotFound, "trip not found")
+	}
+	return t, err
 }
 
 // GetActiveAssignment returns the trip holding the driver, or "".
@@ -452,4 +464,13 @@ func distanceM(a, b domain.LatLng) float64 {
 	dLat, dLng := rad(b.LatE7)-rad(a.LatE7), rad(b.LngE7)-rad(a.LngE7)
 	h := math.Sin(dLat/2)*math.Sin(dLat/2) + math.Cos(rad(a.LatE7))*math.Cos(rad(b.LatE7))*math.Sin(dLng/2)*math.Sin(dLng/2)
 	return 2 * r * math.Asin(math.Sqrt(h))
+}
+
+// params is the active parameter set: the store's when there is one, else Params. Read
+// it once per decision so the decision and the version it records agree.
+func (s *Service) params() domain.Params {
+	if s.ParamSet != nil {
+		return s.ParamSet.Value()
+	}
+	return s.Params
 }

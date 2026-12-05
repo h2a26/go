@@ -82,8 +82,8 @@ func TestOutboxToKafkaKeepsOrderAndTrace(t *testing.T) {
 	}
 	defer producer.Close()
 	relay := &outbox.Relay{Pool: pool, Producer: producer, Source: "test", Poll: 100 * time.Millisecond}
-	go relay.Run(ctx)
-	defer relay.Stop(context.Background())
+	go func() { _ = relay.Run(ctx) }()
+	defer func() { _ = relay.Stop(context.Background()) }()
 
 	var mu sync.Mutex
 	var seen []got
@@ -110,8 +110,8 @@ func TestOutboxToKafkaKeepsOrderAndTrace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	go consumer.Run(ctx)
-	defer consumer.Stop(context.Background())
+	go func() { _ = consumer.Run(ctx) }()
+	defer func() { _ = consumer.Stop(context.Background()) }()
 
 	select {
 	case <-done:

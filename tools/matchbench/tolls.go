@@ -1,38 +1,19 @@
 package main
 
 import (
-	"encoding/csv"
-	"fmt"
 	"io"
 	"os"
-	"strconv"
-	"strings"
 
-	"github.com/h2a26/go/tools/internal/valhalla"
+	"github.com/h2a26/go/internal/mapmatch"
 )
 
 // Tolls maps OSM ways to toll plazas, as the toll_plazas table does (maps TSD §3), and
-// knows each plaza's charging system (pricing TSD toll_rates):
-//
-//   - OPEN: a flat toll at the plaza; each crossing is one charge, named by the plaza.
-//   - CLOSED: entry and exit plazas of one network (PLUS-operated highways such as the
-//     North–South Expressway, NKVE and ELITE). The driver crosses a plaza on entry and
-//     another on exit and pays once for the pair; the charge is named "ENTRY>EXIT".
-//
-// Drives record tolls paid with the same names (Touch 'n Go statements show both
-// plazas of a closed-system trip).
-type Tolls struct {
-	way    map[int64]string
-	plazas map[string]plaza
-}
+// knows each plaza's charging system: open plazas charge once each; closed-system plazas
+// (PLUS-operated highways such as the North–South Expressway, NKVE and ELITE) charge once
+// per entry and exit pair, named "ENTRY>EXIT". Drives record tolls paid with the same names.
+type Tolls = mapmatch.Tolls
 
-type plaza struct {
-	network string
-	closed  bool
-}
-
-// loadTolls reads id,network,osm_way_ids[,system] with way IDs separated by semicolons
-// and system OPEN (default) or CLOSED.
+// loadTolls reads a toll file: id,network,osm_way_ids[,system].
 func loadTolls(path string) (*Tolls, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -42,93 +23,7 @@ func loadTolls(path string) (*Tolls, error) {
 	return readTolls(f)
 }
 
-func readTolls(r io.Reader) (*Tolls, error) {
-	cr := csv.NewReader(r)
-	cr.Comment = '#'
-	cr.FieldsPerRecord = -1
-	recs, err := cr.ReadAll()
-	if err != nil {
-		return nil, err
-	}
-	t := &Tolls{way: map[int64]string{}, plazas: map[string]plaza{}}
-	for i, rec := range recs {
-		if i == 0 && rec[0] == "id" {
-			continue
-		}
-		if len(rec) < 3 {
-			return nil, fmt.Errorf("tolls line %d: want id,network,osm_way_ids[,system]", i+1)
-		}
-		p := plaza{network: rec[1]}
-		if len(rec) > 3 {
-			switch strings.ToUpper(strings.TrimSpace(rec[3])) {
-			case "", "OPEN":
-			case "CLOSED":
-				p.closed = true
-			default:
-				return nil, fmt.Errorf("tolls line %d: system %q is not OPEN or CLOSED", i+1, rec[3])
-			}
-		}
-		if old, dup := t.plazas[rec[0]]; dup && old != p {
-			return nil, fmt.Errorf("tolls: plaza %s listed twice with different network or system", rec[0])
-		}
-		t.plazas[rec[0]] = p
-		for w := range strings.SplitSeq(rec[2], ";") {
-			id, err := strconv.ParseInt(strings.TrimSpace(w), 10, 64)
-			if err != nil {
-				return nil, fmt.Errorf("tolls line %d: way id %q", i+1, w)
-			}
-			if other, dup := t.way[id]; dup && other != rec[0] {
-				return nil, fmt.Errorf("tolls: way %d belongs to %s and %s", id, other, rec[0])
-			}
-			t.way[id] = rec[0]
-		}
-	}
-	return t, nil
-}
-
-// crossings appends the plazas the matched edges pass, in order. A plaza counts once per
-// pass: consecutive edges on the same plaza (several ways, or a chunk boundary) are one.
-func (t *Tolls) crossings(acc []string, edges []valhalla.Edge) []string {
-	for _, e := range edges {
-		p, ok := t.way[e.WayID]
-		if !ok {
-			continue
-		}
-		if n := len(acc); n > 0 && acc[n-1] == p {
-			continue
-		}
-		acc = append(acc, p)
-	}
-	return acc
-}
-
-// charges turns plaza crossings into the tolls a driver pays: open plazas one each,
-// closed-system plazas paired entry>exit within their network. An entry with no exit
-// (the drive ended on the highway) is reported as "ENTRY>?" and never matches a payment.
-func (t *Tolls) charges(crossed []string) []string {
-	var out []string
-	entry := map[string]string{} // network → entry plaza of the open ticket
-	for _, id := range crossed {
-		p := t.plazas[id]
-		if !p.closed {
-			out = append(out, id)
-			continue
-		}
-		if in, ok := entry[p.network]; ok {
-			out = append(out, in+">"+id)
-			delete(entry, p.network)
-			continue
-		}
-		entry[p.network] = id
-	}
-	for _, id := range crossed { // unpaired entries, in crossing order
-		if in, ok := entry[t.plazas[id].network]; ok && in == id {
-			out = append(out, id+">?")
-			delete(entry, t.plazas[id].network)
-		}
-	}
-	return out
-}
+func readTolls(r io.Reader) (*Tolls, error) { return mapmatch.ReadTolls(r) }
 
 // TollScore compares detected charges with tolls actually paid (criterion 6).
 type TollScore struct {

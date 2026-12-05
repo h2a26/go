@@ -1,0 +1,100 @@
+// Parameter store admin API (ADR-0018, conventions §7). Every service that owns FSD
+// parameters serves it; only ops-bff calls it, with the staff member's identity
+// (x-staff-id, x-staff-roles) in metadata, and the service enforces four-eyes itself.
+syntax = "proto3";
+
+package rh.params.v1;
+
+service ParamsService {
+  // The service's parameter sets: per (name, scope), the active version and any proposals.
+  rpc ListSets(ListSetsRequest) returns (ListSetsResponse);
+  // One version of a set; version 0 is the active one.
+  rpc GetSet(GetSetRequest) returns (GetSetResponse);
+  // A new version, PENDING_APPROVAL. The body is a JSON merge patch (RFC 7396) on the
+  // active version, durations as "90s" strings or nanoseconds; the merged set must pass
+  // the owning service's validation.
+  rpc Propose(ProposeRequest) returns (ProposeResponse);
+  // Approves a proposal: ACTIVE now, or SCHEDULED until activate_at. For a four-eyes set
+  // the approver must not be the proposer (OPS-BR-01).
+  rpc Approve(ApproveRequest) returns (ApproveResponse);
+  rpc Reject(RejectRequest) returns (RejectResponse);
+}
+
+message ParamSet {
+  string name = 1;
+  // "" for the whole service, or a city code.
+  string scope = 2;
+  int32 version = 3;
+  // PENDING_APPROVAL, SCHEDULED, ACTIVE, SUPERSEDED or REJECTED.
+  string state = 4;
+  // The set's parameters as JSON (durations in nanoseconds).
+  string body_json = 5;
+  bool four_eyes = 6;
+  string proposed_by = 7;
+  int64 proposed_at_ms = 8;
+  string reason = 9;
+  string decided_by = 10;
+  int64 decided_at_ms = 11;
+  int64 activate_at_ms = 12;
+  int64 activated_at_ms = 13;
+  // "<name>@<scope>/v<version>": what decisions record.
+  string version_ref = 14;
+  // Why the set was rejected (or "superseded before activation" when a newer version
+  // became active first).
+  string decision_reason = 15;
+  // The active version the proposal was made against; approving it after another version
+  // became active is refused (PARAMS_PROPOSAL_STALE), so a change is never silently undone.
+  int32 base_version = 16;
+}
+
+message ListSetsRequest {}
+
+message ListSetsResponse {
+  // The active version and every PENDING_APPROVAL or SCHEDULED one, bodies omitted.
+  repeated ParamSet sets = 1;
+}
+
+message GetSetRequest {
+  string name = 1;
+  string scope = 2;
+  int32 version = 3;
+}
+
+message GetSetResponse {
+  ParamSet set = 1;
+}
+
+message ProposeRequest {
+  string name = 1;
+  string scope = 2;
+  string body_json = 3;
+  // Why: shown to the approver and audited.
+  string reason = 4;
+  // 0 activates on approval.
+  int64 activate_at_ms = 5;
+}
+
+message ProposeResponse {
+  ParamSet set = 1;
+}
+
+message ApproveRequest {
+  string name = 1;
+  string scope = 2;
+  int32 version = 3;
+}
+
+message ApproveResponse {
+  ParamSet set = 1;
+}
+
+message RejectRequest {
+  string name = 1;
+  string scope = 2;
+  int32 version = 3;
+  string reason = 4;
+}
+
+message RejectResponse {
+  ParamSet set = 1;
+}

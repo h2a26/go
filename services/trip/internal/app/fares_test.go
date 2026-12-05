@@ -8,8 +8,12 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
+	"github.com/golang-jwt/jwt/v5"
 	pricingv1 "github.com/h2a26/go/gen/rh/pricing/v1"
 	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
+
+	"github.com/h2a26/go/internal/apperr"
+	"github.com/h2a26/go/internal/authn"
 	"github.com/h2a26/go/services/trip/internal/domain"
 )
 
@@ -166,5 +170,85 @@ func TestUnpriceableTripIsParkedForOps(t *testing.T) {
 	}
 	if ids, _ := st.PendingFares(ctx, clk.Now(), 10); len(ids) != 0 {
 		t.Fatalf("still swept: %v", ids)
+	}
+}
+
+// fakeActuals answers Actuals with a or err and records what it was asked.
+type fakeActuals struct {
+	a        *pricingv1.Actuals
+	err      error
+	finalSeq int64
+	started  time.Time
+}
+
+func (f *fakeActuals) Actuals(_ context.Context, _ string, finalSeq int64, startedAt time.Time) (*pricingv1.Actuals, error) {
+	f.finalSeq, f.started = finalSeq, startedAt
+	return f.a, f.err
+}
+
+// The matched trace goes to pricing; a matching pool that is down is retried, and any
+// other failure finalises without actuals (the upfront fare).
+func TestFareUsesTheMatchedTrace(t *testing.T) {
+	ctx := context.Background()
+	matched := &pricingv1.Actuals{MatchedDistanceM: 4200, MatchedDurationS: 600, MatchConfidence: 0.95, TileVersion: "t1"}
+	for _, c := range []struct {
+		name    string
+		err     error
+		wantErr bool
+		want    *pricingv1.Actuals
+	}{
+		{"matched", nil, false, matched},
+		{"maps down", apperr.New(apperr.Unavailable, "", "maps down"), true, nil},
+		{"location refused", apperr.New(apperr.Internal, "", "bad trace"), false, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s, _, clk := newService()
+			var sent []*pricingv1.Actuals
+			s.Fares = fakeFares{sent: &sent}
+			act := &fakeActuals{a: matched, err: c.err}
+			if c.err != nil {
+				act.a = nil
+			}
+			s.Actuals = act
+			tr := completed(t, s, clk, 0)
+			cur, _ := s.GetTrip(ctx, tr.ID)
+			err := s.FinalizeFare(ctx, tr.ID)
+			if (err != nil) != c.wantErr {
+				t.Fatal(err)
+			}
+			if act.finalSeq != cur.FinalSeq || !act.started.Equal(cur.StartedAt) || cur.StartedAt.IsZero() {
+				t.Fatalf("asked for seq %d from %v, trip has %d from %v", act.finalSeq, act.started, cur.FinalSeq, cur.StartedAt)
+			}
+			got, _ := s.GetTrip(ctx, tr.ID)
+			if c.wantErr {
+				if len(sent) != 0 || got.State != domain.CompletedPendingFare {
+					t.Fatalf("priced while maps was down: %s, %d calls", got.State, len(sent))
+				}
+				return
+			}
+			if len(sent) != 1 || sent[0] != c.want || got.State != domain.Completed {
+				t.Fatalf("sent %v, want %v; %s", sent, c.want, got.State)
+			}
+		})
+	}
+}
+
+// A user sees only a trip they ride or drive (conventions §5.1).
+func TestGetTripAsASecondUser(t *testing.T) {
+	s, _, clk := newService()
+	tr := completed(t, s, clk, 0)
+	as := func(sub string) context.Context {
+		return authn.WithClaims(context.Background(), &authn.Claims{RegisteredClaims: jwt.RegisteredClaims{Subject: sub}})
+	}
+	for _, who := range []string{tr.RiderID, tr.DriverID} {
+		if _, err := s.GetTrip(as(who), tr.ID); err != nil {
+			t.Fatalf("%s on the trip: %v", who, err)
+		}
+	}
+	if _, err := s.GetTrip(as("someone-else"), tr.ID); apperr.ReasonOf(err) != domain.ReasonTripNotFound {
+		t.Fatalf("second user: %v", err)
+	}
+	if _, err := s.GetTrip(context.Background(), tr.ID); err != nil {
+		t.Fatalf("service call: %v", err)
 	}
 }

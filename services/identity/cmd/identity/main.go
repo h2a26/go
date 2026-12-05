@@ -22,6 +22,7 @@ import (
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
 	identityv1 "github.com/h2a26/go/gen/rh/identity/v1"
+	paramsv1 "github.com/h2a26/go/gen/rh/params/v1"
 	"github.com/h2a26/go/internal/authn"
 	"github.com/h2a26/go/internal/clock"
 	"github.com/h2a26/go/internal/config"
@@ -29,7 +30,9 @@ import (
 	"github.com/h2a26/go/internal/kafkax"
 	"github.com/h2a26/go/internal/obs"
 	"github.com/h2a26/go/internal/outbox"
+	"github.com/h2a26/go/internal/params"
 	"github.com/h2a26/go/internal/pgdb"
+	"github.com/h2a26/go/internal/rpcpolicy"
 	"github.com/h2a26/go/internal/run"
 	"github.com/h2a26/go/internal/valkeyx"
 	"github.com/h2a26/go/services/identity/internal/adapters/devotp"
@@ -118,6 +121,9 @@ func migrate(ctx context.Context) error {
 }
 
 func serve(ctx context.Context, tel *obs.Telemetry) error {
+	if err := grpcx.SetupMesh(service); err != nil {
+		return err
+	}
 	s, err := load()
 	if err != nil {
 		return err
@@ -166,8 +172,21 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		return err
 	}
 
+	// Parameter sets (ADR-0018): seeded from the code defaults, then changed only through
+	// ops-bff with four-eyes approval.
+	paramStore := &params.Store{Pool: pool, Service: service, Clock: clock.System{}, Emit: params.Outbox(service)}
+	paramSet := params.Register(paramStore, params.Def[domain.Params]{Name: service, FourEyes: true,
+		Default: domain.DefaultParams, Validate: params.Validator(domain.Params.Validate),
+	})
+	if err := paramStore.Start(ctx); err != nil {
+		producer.Close()
+		vk.Close()
+		pool.Close()
+		return err
+	}
+
 	svc := app.New(app.Deps{Store: postgres.Store{Pool: pool}, Edge: edge.Edge{Client: vk}, Crypto: crypto, Signer: keys,
-		Sender: devotp.Sender{}, Codes: devotp.Codes{Fixed: s.devOTP}, Clock: clock.System{}, Params: domain.DefaultParams(),
+		Sender: devotp.Sender{}, Codes: devotp.Codes{Fixed: s.devOTP}, Clock: clock.System{}, ParamSet: paramSet,
 		Issuer: s.issuer})
 
 	// Identity verifies its own token on Logout, which may end only the caller's session.
@@ -181,10 +200,11 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	verifier := &authn.Verifier{Issuer: s.issuer, Keys: &authn.KeySet{URL: s.jwksURL, Fallback: fallback},
 		Deny: authn.ValkeyDeny{Client: vk}}
 
-	srv := grpcx.NewServer(grpcx.ServerOptions{Service: "identity.rh", Reflection: s.env == "local",
+	srv := grpcx.NewServer(grpcx.ServerOptions{Service: "identity.rh", Policy: rpcpolicy.For(service), Reflection: s.env == "local",
 		Interceptors: []grpc.UnaryServerInterceptor{claimsFor(authn.UnaryServerInterceptor(verifier, nil),
 			identityv1.IdentityService_Logout_FullMethodName)}})
 	identityv1.RegisterIdentityServiceServer(srv.Server, &grpcapi.Server{App: svc})
+	paramsv1.RegisterParamsServiceServer(srv.Server, &params.Server{Store: paramStore})
 	srv.Health.SetServingStatus(identityv1.IdentityService_ServiceDesc.ServiceName, healthpb.HealthCheckResponse_SERVING)
 	ln, err := net.Listen("tcp", s.grpcAddr)
 	if err != nil {
@@ -199,6 +219,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	}
 
 	lc := run.New(0)
+	lc.Go("params", paramStore.Run)
 	admin, adminLn, err := lc.AdminServer(s.adminAddr)
 	if err != nil {
 		return err

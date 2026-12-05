@@ -14,8 +14,10 @@ the spikes are not kept.
 | [`devidp`](devidp/main.go) | local dev | Stand-in staff IdP for ops-bff (`make run-devidp`, `:8400`): OIDC discovery, JWKS, an authorize page listing one user per staff role (or `login_hint`), PKCE (S256) and nonce required, single-use codes, ES256 ID tokens with `roles` and `acr=mfa`. A fresh signing key at every start; ops-bff refetches the JWKS on an unknown `kid` |
 | [`fleetsim`](fleetsim/main.go) | S-03, S-04 | KL fleet simulator: drivers on a road graph, layered demand, scenarios (including the KLIA airport queue), an in-process reference dispatcher or the platform prototypes over gRPC, pings to Kafka, parameter sweeps, and the batched-matching (v2) comparison |
 
-Shared code is in [`internal/`](internal): latency histogram, open-loop rate scheduler, geometry, Valhalla client and
-fake, trace synthesis and degradation, test JWTs. The protocols (device, plus the pricing, trip, dispatch and driver-supply
+Shared code is in [`internal/`](internal): latency histogram, open-loop rate scheduler, trace synthesis and
+degradation, test JWTs. Geometry, the Valhalla client and fake, and map matching moved to the platform kit
+([`/internal/geo`](../internal/geo), [`valhalla`](../internal/valhalla), [`valhallafake`](../internal/valhallafake),
+[`mapmatch`](../internal/mapmatch)) when the maps service started using them. The protocols (device, plus the pricing, trip, dispatch and driver-supply
 subsets fleetsim calls) are in [`/api/proto`](../api/proto) and generated into `/gen`. [`scripts/build-kv-data.sh`](scripts/build-kv-data.sh)
 builds the Klang Valley road graph and place layer from the Geofabrik extract (needs `osmium-tool`; downloads about
 300 MB, so it runs in CI or on a workstation, and its outputs go to the ignored `data/` folder).

@@ -17,15 +17,20 @@ import (
 
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
+	paramsv1 "github.com/h2a26/go/gen/rh/params/v1"
 	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
+	"github.com/h2a26/go/internal/authn"
 	"github.com/h2a26/go/internal/clock"
 	"github.com/h2a26/go/internal/config"
 	"github.com/h2a26/go/internal/grpcx"
 	"github.com/h2a26/go/internal/kafkax"
 	"github.com/h2a26/go/internal/obs"
 	"github.com/h2a26/go/internal/outbox"
+	"github.com/h2a26/go/internal/params"
 	"github.com/h2a26/go/internal/pgdb"
+	"github.com/h2a26/go/internal/rpcpolicy"
 	"github.com/h2a26/go/internal/run"
+	"github.com/h2a26/go/services/trip/internal/adapters/actuals"
 	"github.com/h2a26/go/services/trip/internal/adapters/devpricing"
 	"github.com/h2a26/go/services/trip/internal/adapters/events"
 	"github.com/h2a26/go/services/trip/internal/adapters/grpcapi"
@@ -75,6 +80,7 @@ type settings struct {
 	devRegions     int
 	locationAddr   string
 	pricingAddr    string
+	mapsAddr       string
 	quoteKeys      string
 }
 
@@ -91,6 +97,7 @@ func load() (settings, error) {
 		locationAddr: e.String("TRIP_LOCATION_ADDR", ""),
 		// Empty: the devpricing stand-in prices every quote as a fixed ride.
 		pricingAddr: e.String("TRIP_PRICING_ADDR", ""),
+		mapsAddr:    e.String("TRIP_MAPS_ADDR", ""),
 		quoteKeys:   e.String("TRIP_QUOTE_KEYS", ""),
 	}
 	s.migrateOnStart = e.Bool("TRIP_MIGRATE_ON_START", s.env == "local")
@@ -111,14 +118,18 @@ func migrate(ctx context.Context) error {
 }
 
 func serve(ctx context.Context, tel *obs.Telemetry) error {
+	if err := grpcx.SetupMesh(service); err != nil {
+		return err
+	}
+	kafkax.UseProducers(rpcpolicy.EventProducers)
 	s, err := load()
 	if err != nil {
 		return err
 	}
 	if s.env != "local" {
-		// The pricing parameter store, caller authorisation and map matching are not built
-		// yet; trip must not book real rides.
-		return errors.New("trip: only ENV=local is supported until pricing's parameter store and caller authorisation exist")
+		// Production needs the AWS phase (docs/06-delivery/hardening.md §3): mesh
+		// certificates from the CA, secrets from KMS, and the deployment itself.
+		return errors.New("trip: only ENV=local is supported until the AWS phase (hardening.md §3)")
 	}
 	pool, err := pgdb.Open(ctx, s.databaseURL, pgdb.Options{})
 	if err != nil {
@@ -143,7 +154,19 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 
 	clk := clock.System{}
 	fares := &postgres.FareListener{Pool: pool}
-	deps := app.Deps{Store: store, Waiter: fares, Clock: clk, Params: domain.DefaultParams()}
+	deps := app.Deps{Store: store, Waiter: fares, Clock: clk}
+	// Parameter sets (ADR-0018): seeded from the code defaults, then changed only through
+	// ops-bff with four-eyes approval.
+	paramStore := &params.Store{Pool: pool, Service: service, Clock: clk, Emit: params.Outbox(service)}
+	deps.ParamSet = params.Register(paramStore, params.Def[domain.Params]{Name: service, FourEyes: true,
+		Default: domain.DefaultParams, Validate: params.Validator(domain.Params.Validate),
+		Stamp: func(p *domain.Params, v params.Version) { p.Version, p.Ref = int(v.Number), v.Ref },
+	})
+	if err := paramStore.Start(ctx); err != nil {
+		producer.Close()
+		pool.Close()
+		return err
+	}
 	var pricing *pricingclient.Client
 	if s.pricingAddr == "" {
 		prices := devpricing.Pricing{Clock: clk, Regions: s.devRegions}
@@ -172,6 +195,17 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		}
 		defer conn.Close()
 		deps.Positions = locationclient.New(conn)
+		if s.mapsAddr != "" {
+			mconn, err := grpcx.Dial(s.mapsAddr, grpcx.ClientOptions{})
+			if err != nil {
+				producer.Close()
+				pool.Close()
+				return err
+			}
+			defer mconn.Close()
+			// Fares from the map-matched trace; needs location for the trace.
+			deps.Actuals = actuals.New(conn, mconn)
+		}
 	}
 	svc := app.New(deps)
 
@@ -200,8 +234,10 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		return err
 	}
 
-	srv := grpcx.NewServer(grpcx.ServerOptions{Service: "trip.rh", Reflection: s.env == "local"})
+	srv := grpcx.NewServer(grpcx.ServerOptions{Service: "trip.rh", Policy: rpcpolicy.For(service),
+		Interceptors: authn.ServerInterceptors(config.FromOS(), "TRIP", nil, rpcpolicy.SubjectsFor(service)), Reflection: s.env == "local"})
 	tripv1.RegisterTripServiceServer(srv.Server, &grpcapi.Server{App: svc})
+	paramsv1.RegisterParamsServiceServer(srv.Server, &params.Server{Store: paramStore})
 	srv.Health.SetServingStatus(tripv1.TripService_ServiceDesc.ServiceName, healthpb.HealthCheckResponse_SERVING)
 	ln, err := net.Listen("tcp", s.grpcAddr)
 	if err != nil {
@@ -209,6 +245,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	}
 
 	lc := run.New(0)
+	lc.Go("params", paramStore.Run)
 	admin, adminLn, err := lc.AdminServer(s.adminAddr)
 	if err != nil {
 		return err

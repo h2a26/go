@@ -2,7 +2,10 @@
 // and when an offer and a search end (DSP-BR-03, TRP-BR-08). No I/O.
 package domain
 
-import "time"
+import (
+	"errors"
+	"time"
+)
 
 // Params are the dispatch parameters (dispatch FSD §5), one set per city until the
 // parameter store exists (conventions §7).
@@ -76,4 +79,24 @@ func (p Params) MaxETA(tier string) time.Duration {
 		return d
 	}
 	return p.DefaultMaxPickupETA
+}
+
+// Validate refuses a set that would break offers (ADR-0018: an invalid set never
+// becomes active).
+func (p Params) Validate() error {
+	switch {
+	case p.Candidates <= 0 || p.MaxRadiusM <= 0:
+		return errors.New("candidates and max radius must be positive")
+	case p.Countdown <= 0 || p.Countdown > p.HardCap:
+		return errors.New("countdown must be positive and at most the hard cap (DSP-P-05, DSP-P-06)")
+	case p.LockTTL < p.HardCap+p.Grace:
+		return errors.New("LockTTL must cover HardCap + Grace, or a driver could get two offers")
+	case p.SearchTimeout <= 0 || p.DefaultMaxPickupETA <= 0:
+		return errors.New("SearchTimeout and DefaultMaxPickupETA must be positive")
+	case p.TimeoutsToOffline <= 0 || p.RefreshAfterOffers <= 0:
+		return errors.New("TimeoutsToOffline and RefreshAfterOffers must be positive")
+	case p.RoadFactor < 1 || p.SpeedMps <= 0:
+		return errors.New("RoadFactor must be at least 1 and SpeedMps positive")
+	}
+	return nil
 }

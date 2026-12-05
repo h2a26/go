@@ -65,6 +65,16 @@ services:
     command: ["server", "start-dev", "--ip", "0.0.0.0", "--ui-ip", "0.0.0.0", "--namespace", "rh"]
     ports: ["7233:7233", "8233:8233"]
 
+  valhalla: # one Valhalla for both pools (routing and matching, maps TSD §1); tiles from `make maps-tiles`
+    image: ghcr.io/valhalla/valhalla:3.9.3
+    entrypoint: ["valhalla_service", "/data/valhalla.json", "4"]
+    volumes: ["../../data/maps:/data:ro"]
+    ports: ["8002:8002"]
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8002/status"]
+      interval: 5s
+      retries: 30
+
   lgtm: # OpenTelemetry collector + Loki (logs) + Tempo (traces) + Prometheus (metrics) + Grafana on :3000
     image: grafana/otel-lgtm:0.40.0
     ports: ["3000:3000", "4317:4317", "4318:4318"]

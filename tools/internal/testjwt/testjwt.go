@@ -154,7 +154,11 @@ func NewVerifier(set JWKS) (*Verifier, error) {
 		if err1 != nil || err2 != nil {
 			return nil, fmt.Errorf("testjwt: bad key %s", j.Kid)
 		}
-		v.keys[j.Kid] = &ecdsa.PublicKey{Curve: elliptic.P256(), X: new(big.Int).SetBytes(x), Y: new(big.Int).SetBytes(y)}
+		pub, err := ecdsa.ParseUncompressedPublicKey(elliptic.P256(), append(append([]byte{4}, x...), y...))
+		if err != nil {
+			return nil, fmt.Errorf("testjwt: bad key %s: %w", j.Kid, err)
+		}
+		v.keys[j.Kid] = pub
 	}
 	if len(v.keys) == 0 {
 		return nil, errors.New("testjwt: no usable keys")

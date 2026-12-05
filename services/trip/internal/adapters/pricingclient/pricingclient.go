@@ -204,13 +204,13 @@ func (c *Client) Schedule(ctx context.Context, city, tier string) (app.FeeSchedu
 	return sched, nil
 }
 
-// Finalize implements app.Fares: pricing.FinalizeFare on the stored snapshot. No actuals
-// are sent until map matching exists, so pricing keeps the upfront fare (PRC-BR-04).
-func (c *Client) Finalize(ctx context.Context, snapshot []byte, billableWaiting time.Duration) (*pricingv1.FareBreakdown, error) {
+// Finalize implements app.Fares: pricing.FinalizeFare on the stored snapshot and the
+// trip's actuals; without actuals pricing keeps the upfront fare (PRC-BR-04).
+func (c *Client) Finalize(ctx context.Context, snapshot []byte, billableWaiting time.Duration, actuals *pricingv1.Actuals) (*pricingv1.FareBreakdown, error) {
 	fctx, cancel := context.WithTimeout(ctx, FinalizeTimeout)
 	defer cancel()
 	r, err := c.C.FinalizeFare(fctx, &pricingv1.FinalizeFareRequest{QuoteSnapshot: snapshot,
-		BillableWaitingS: int32(billableWaiting / time.Second)})
+		BillableWaitingS: int32(billableWaiting / time.Second), Actuals: actuals})
 	if err != nil {
 		return nil, grpcx.FromStatus(err)
 	}

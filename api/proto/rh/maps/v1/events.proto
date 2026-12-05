@@ -1,0 +1,27 @@
+// Events on maps.trace.matched.v1, key trip_id. CloudEvents type = full message name.
+// Source of truth: docs/04-tsd/maps.md §4. No rider or driver IDs: the traffic pipeline
+// works on pseudonymous data (TSD §10).
+syntax = "proto3";
+
+package rh.maps.v1;
+
+import "rh/maps/v1/maps.proto";
+
+// One matched road edge run of a trace, for traffic-builder (TSD §5.6).
+message MatchedSegment {
+  int64 way_id = 1;
+  int32 length_m = 2;
+  // When the trace reached it.
+  int64 entry_at_ms = 3;
+}
+
+// A trace was matched (TSD §5.4 step 5). A retried finaliser can produce it twice;
+// traffic-builder keeps the latest per trip.
+message TraceMatched {
+  string trip_id = 1;
+  repeated MatchedSegment segments = 2;
+  int32 matched_distance_m = 3;
+  double confidence = 4;
+  Versions versions = 5;
+  int64 matched_at_ms = 6;
+}

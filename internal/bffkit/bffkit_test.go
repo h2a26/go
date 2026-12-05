@@ -73,7 +73,7 @@ func newHarness(t *testing.T, vk valkey.Client, routes Routes) *harness {
 	return h
 }
 
-func (h *harness) do(t *testing.T, method, path, body string, hdr map[string]string) (*http.Response, map[string]any) {
+func (h *harness) do(t *testing.T, method, path, body string, hdr map[string]string) (*httptest.ResponseRecorder, map[string]any) {
 	t.Helper()
 	var rd io.Reader
 	if body != "" {
@@ -92,10 +92,9 @@ func (h *harness) do(t *testing.T, method, path, body string, hdr map[string]str
 	}
 	w := httptest.NewRecorder()
 	h.kit.Mux().ServeHTTP(w, r)
-	res := w.Result()
 	var m map[string]any
-	_ = json.NewDecoder(res.Body).Decode(&m)
-	return res, m
+	_ = json.Unmarshal(w.Body.Bytes(), &m)
+	return w, m
 }
 
 var testRoutes = Routes{
@@ -108,11 +107,11 @@ var testRoutes = Routes{
 func TestGateRefusesRoutesWithoutPolicy(t *testing.T) {
 	h := newHarness(t, nil, testRoutes)
 	res, m := h.do(t, "GET", "/v1/unlisted", "", nil)
-	if res.StatusCode != 404 || m["type"] != "https://errors.test-bff.rh/NO_SUCH_ROUTE" {
-		t.Fatalf("%d %v", res.StatusCode, m)
+	if res.Code != 404 || m["type"] != "https://errors.test-bff.rh/NO_SUCH_ROUTE" {
+		t.Fatalf("%d %v", res.Code, m)
 	}
-	if res.Header.Get("Content-Type") != "application/problem+json" || m["trace_id"] == nil && m["instance"] != "/v1/unlisted" {
-		t.Fatalf("problem shape %v %v", res.Header, m)
+	if res.Header().Get("Content-Type") != "application/problem+json" || m["trace_id"] == nil && m["instance"] != "/v1/unlisted" {
+		t.Fatalf("problem shape %v %v", res.Header(), m)
 	}
 }
 
@@ -120,38 +119,38 @@ func TestVersionGate(t *testing.T) {
 	h := newHarness(t, nil, testRoutes)
 	auth := map[string]string{"Authorization": "Bearer u1", "Idempotency-Key": "k-12345678"}
 	res, m := h.do(t, "POST", "/v1/things", "{}", map[string]string{"X-App-Version": "1.9.9", "Authorization": "Bearer u1"})
-	if res.StatusCode != http.StatusUpgradeRequired || m["min_version"] != "2.0.0" {
-		t.Fatalf("old app: %d %v", res.StatusCode, m)
+	if res.Code != http.StatusUpgradeRequired || m["min_version"] != "2.0.0" {
+		t.Fatalf("old app: %d %v", res.Code, m)
 	}
-	if res, m = h.do(t, "POST", "/v1/things", "{}", map[string]string{"X-Platform": ""}); res.StatusCode != 400 {
-		t.Fatalf("no platform: %d %v", res.StatusCode, m)
+	if res, m = h.do(t, "POST", "/v1/things", "{}", map[string]string{"X-Platform": ""}); res.Code != 400 {
+		t.Fatalf("no platform: %d %v", res.Code, m)
 	}
-	if res, _ = h.do(t, "POST", "/v1/things", "{}", auth); res.StatusCode != 201 {
-		t.Fatalf("current app: %d", res.StatusCode)
+	if res, _ = h.do(t, "POST", "/v1/things", "{}", auth); res.Code != 201 {
+		t.Fatalf("current app: %d", res.Code)
 	}
 	// Safety routes work from an outdated app.
-	if res, _ = h.do(t, "GET", "/v1/sos", "", map[string]string{"X-App-Version": "0.1"}); res.StatusCode != 204 {
-		t.Fatalf("sos from an old app: %d", res.StatusCode)
+	if res, _ = h.do(t, "GET", "/v1/sos", "", map[string]string{"X-App-Version": "0.1"}); res.Code != 204 {
+		t.Fatalf("sos from an old app: %d", res.Code)
 	}
 }
 
 func TestAuthAndIdempotencyKeyRequired(t *testing.T) {
 	h := newHarness(t, nil, testRoutes)
 	res, m := h.do(t, "POST", "/v1/things", "{}", map[string]string{"Idempotency-Key": "k-12345678"})
-	if res.StatusCode != 401 || m["type"] != "https://errors.identity.rh/TOKEN_MISSING" {
-		t.Fatalf("no token: %d %v", res.StatusCode, m)
+	if res.Code != 401 || m["type"] != "https://errors.identity.rh/TOKEN_MISSING" {
+		t.Fatalf("no token: %d %v", res.Code, m)
 	}
 	res, m = h.do(t, "POST", "/v1/things", "{}", map[string]string{"Authorization": "Bearer u1"})
-	if res.StatusCode != 422 || m["type"] != "https://errors.test-bff.rh/IDEMPOTENCY_KEY_REQUIRED" {
-		t.Fatalf("no key: %d %v", res.StatusCode, m)
+	if res.Code != 422 || m["type"] != "https://errors.test-bff.rh/IDEMPOTENCY_KEY_REQUIRED" {
+		t.Fatalf("no key: %d %v", res.Code, m)
 	}
 	if h.calls.Load() != 0 {
 		t.Fatal("handler ran for a refused request")
 	}
 	// Without Valkey the key still reaches the domain as request_id.
 	res, m = h.do(t, "POST", "/v1/things", "{}", map[string]string{"Authorization": "Bearer u1", "Idempotency-Key": "k-12345678"})
-	if res.StatusCode != 201 || m["request_id"] != "k-12345678" || m["user"] != "u1" {
-		t.Fatalf("%d %v", res.StatusCode, m)
+	if res.Code != 201 || m["request_id"] != "k-12345678" || m["user"] != "u1" {
+		t.Fatalf("%d %v", res.Code, m)
 	}
 }
 
@@ -171,17 +170,17 @@ func TestIdempotentReplay(t *testing.T) {
 	hdr := map[string]string{"Authorization": "Bearer " + user, "Idempotency-Key": key}
 	res1, m1 := h.do(t, "POST", "/v1/things", `{"a":1}`, hdr)
 	res2, m2 := h.do(t, "POST", "/v1/things", `{"a":1}`, hdr)
-	if res1.StatusCode != 201 || res2.StatusCode != 201 || m1["n"] != m2["n"] || h.calls.Load() != 1 {
-		t.Fatalf("replay: %d %v / %d %v (calls %d)", res1.StatusCode, m1, res2.StatusCode, m2, h.calls.Load())
+	if res1.Code != 201 || res2.Code != 201 || m1["n"] != m2["n"] || h.calls.Load() != 1 {
+		t.Fatalf("replay: %d %v / %d %v (calls %d)", res1.Code, m1, res2.Code, m2, h.calls.Load())
 	}
-	if res2.Header.Get("Idempotent-Replayed") != "true" || res1.Header.Get("Idempotent-Replayed") != "" {
+	if res2.Header().Get("Idempotent-Replayed") != "true" || res1.Header().Get("Idempotent-Replayed") != "" {
 		t.Fatal("replay header")
 	}
-	if res, m := h.do(t, "POST", "/v1/things", `{"a":2}`, hdr); res.StatusCode != 422 || m["type"] != "https://errors.test-bff.rh/IDEMPOTENCY_KEY_REUSED" {
-		t.Fatalf("other body: %d %v", res.StatusCode, m)
+	if res, m := h.do(t, "POST", "/v1/things", `{"a":2}`, hdr); res.Code != 422 || m["type"] != "https://errors.test-bff.rh/IDEMPOTENCY_KEY_REUSED" {
+		t.Fatalf("other body: %d %v", res.Code, m)
 	}
 	// Keys are per user: another user's same key is a new request.
-	if res, _ := h.do(t, "POST", "/v1/things", `{"a":1}`, map[string]string{"Authorization": "Bearer other-" + user, "Idempotency-Key": key}); res.StatusCode != 201 || h.calls.Load() != 2 {
+	if res, _ := h.do(t, "POST", "/v1/things", `{"a":1}`, map[string]string{"Authorization": "Bearer other-" + user, "Idempotency-Key": key}); res.Code != 201 || h.calls.Load() != 2 {
 		t.Fatal("key shared across users")
 	}
 }
@@ -192,13 +191,13 @@ func TestIdempotencyInFlightAndFailures(t *testing.T) {
 	hdr := map[string]string{"Authorization": "Bearer u-" + uuid.NewString(), "Idempotency-Key": "k-" + uuid.NewString()[:12]}
 	h.block = make(chan struct{})
 	done := make(chan int)
-	go func() { res, _ := h.do(t, "POST", "/v1/things", `{}`, hdr); done <- res.StatusCode }()
+	go func() { res, _ := h.do(t, "POST", "/v1/things", `{}`, hdr); done <- res.Code }()
 	for h.calls.Load() == 0 {
 		time.Sleep(time.Millisecond)
 	}
 	res, m := h.do(t, "POST", "/v1/things", `{}`, hdr)
-	if res.StatusCode != 409 || res.Header.Get("Retry-After") != "1" || m["type"] != "https://errors.test-bff.rh/REQUEST_IN_PROGRESS" {
-		t.Fatalf("in flight: %d %v", res.StatusCode, m)
+	if res.Code != 409 || res.Header().Get("Retry-After") != "1" || m["type"] != "https://errors.test-bff.rh/REQUEST_IN_PROGRESS" {
+		t.Fatalf("in flight: %d %v", res.Code, m)
 	}
 	close(h.block)
 	if s := <-done; s != 201 {
@@ -208,12 +207,12 @@ func TestIdempotencyInFlightAndFailures(t *testing.T) {
 	// A 5xx is not kept: the retry runs again.
 	hdr["Idempotency-Key"] = "k-" + uuid.NewString()[:12]
 	h.fail.Store(true)
-	if res, _ := h.do(t, "POST", "/v1/things", `{}`, hdr); res.StatusCode != 503 {
+	if res, _ := h.do(t, "POST", "/v1/things", `{}`, hdr); res.Code != 503 {
 		t.Fatal("want 503")
 	}
 	h.fail.Store(false)
 	before := h.calls.Load()
-	if res, _ := h.do(t, "POST", "/v1/things", `{}`, hdr); res.StatusCode != 201 || h.calls.Load() != before+1 {
+	if res, _ := h.do(t, "POST", "/v1/things", `{}`, hdr); res.Code != 201 || h.calls.Load() != before+1 {
 		t.Fatal("retry after 5xx did not run")
 	}
 }
@@ -224,11 +223,11 @@ func TestRateLimit(t *testing.T) {
 	user := "u-" + uuid.NewString()
 	for i := range 3 {
 		res, m := h.do(t, "POST", "/v1/limited", `{}`, map[string]string{"Authorization": "Bearer " + user, "Idempotency-Key": fmt.Sprintf("k-%d-%s", i, user[:8])})
-		if i < 2 && res.StatusCode != 201 {
-			t.Fatalf("request %d: %d %v", i, res.StatusCode, m)
+		if i < 2 && res.Code != 201 {
+			t.Fatalf("request %d: %d %v", i, res.Code, m)
 		}
-		if i == 2 && (res.StatusCode != 429 || res.Header.Get("Retry-After") == "" || m["type"] != "https://errors.test-bff.rh/RATE_LIMITED") {
-			t.Fatalf("third: %d %v", res.StatusCode, m)
+		if i == 2 && (res.Code != 429 || res.Header().Get("Retry-After") == "" || m["type"] != "https://errors.test-bff.rh/RATE_LIMITED") {
+			t.Fatalf("third: %d %v", res.Code, m)
 		}
 	}
 	// Valkey gone: fail open.
@@ -239,13 +238,13 @@ func TestRateLimit(t *testing.T) {
 	dead.Close()
 	h2 := newHarness(t, dead, testRoutes)
 	res, _ := h2.do(t, "POST", "/v1/limited", `{}`, map[string]string{"Authorization": "Bearer " + user, "Idempotency-Key": "k-" + uuid.NewString()[:12]})
-	if res.StatusCode != 201 {
-		t.Fatalf("valkey down: %d", res.StatusCode)
+	if res.Code != 201 {
+		t.Fatalf("valkey down: %d", res.Code)
 	}
 }
 
 func TestValidationAgainstSpec(t *testing.T) {
-	spec, err := riderapi.GetSwagger()
+	spec, err := riderapi.GetSpec()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -254,8 +253,8 @@ func TestValidationAgainstSpec(t *testing.T) {
 	h := &harness{kit: k}
 	res, m := h.do(t, "POST", "/v1/quotes", `{"pickup":{"lat":"x","lng":1},"dropoff":{"lat":1,"lng":2,"z":1},"tiers":["boat"]}`,
 		map[string]string{"Authorization": "Bearer u1", "Idempotency-Key": "k-12345678"})
-	if res.StatusCode != 422 {
-		t.Fatalf("%d %v", res.StatusCode, m)
+	if res.Code != 422 {
+		t.Fatalf("%d %v", res.Code, m)
 	}
 	fields := map[string]bool{}
 	for _, e := range m["errors"].([]any) {
@@ -268,14 +267,14 @@ func TestValidationAgainstSpec(t *testing.T) {
 	}
 	res, _ = h.do(t, "POST", "/v1/quotes", `{"pickup":{"lat":3.1,"lng":101.6},"dropoff":{"lat":3.2,"lng":101.7}}`,
 		map[string]string{"Authorization": "Bearer u1", "Idempotency-Key": "k-12345678"})
-	if res.StatusCode != 200 {
-		t.Fatalf("valid body refused: %d", res.StatusCode)
+	if res.Code != 200 {
+		t.Fatalf("valid body refused: %d", res.Code)
 	}
 }
 
 // format: uuid is checked (kin-openapi skips it unless the format is defined).
 func TestValidationChecksUUIDs(t *testing.T) {
-	spec, err := riderapi.GetSwagger()
+	spec, err := riderapi.GetSpec()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -283,12 +282,12 @@ func TestValidationChecksUUIDs(t *testing.T) {
 	k.Mux().Get("/v1/trips/{tripId}", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(200) })
 	h := &harness{kit: k}
 	res, m := h.do(t, "GET", "/v1/trips/SAF-77", "", map[string]string{"Authorization": "Bearer u1"})
-	if res.StatusCode != 422 {
-		t.Fatalf("non-UUID trip id: %d %v", res.StatusCode, m)
+	if res.Code != 422 {
+		t.Fatalf("non-UUID trip id: %d %v", res.Code, m)
 	}
 	res, _ = h.do(t, "GET", "/v1/trips/"+uuid.NewString(), "", map[string]string{"Authorization": "Bearer u1"})
-	if res.StatusCode != 200 {
-		t.Fatalf("UUID trip id refused: %d", res.StatusCode)
+	if res.Code != 200 {
+		t.Fatalf("UUID trip id refused: %d", res.Code)
 	}
 }
 

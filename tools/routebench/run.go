@@ -12,9 +12,9 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/h2a26/go/internal/valhalla"
 	"github.com/h2a26/go/tools/internal/rate"
 	"github.com/h2a26/go/tools/internal/stats"
-	"github.com/h2a26/go/tools/internal/valhalla"
 )
 
 // Load is the schedule for one request kind against one Valhalla pool.

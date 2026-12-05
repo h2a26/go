@@ -105,9 +105,19 @@ type Fees interface {
 	Schedule(ctx context.Context, city, tier string) (FeeSchedule, error)
 }
 
-// Fares finalises a fare (pricing.FinalizeFare) from the stored quote snapshot.
+// Fares finalises a fare (pricing.FinalizeFare) from the stored quote snapshot and, when
+// the trace was matched, the trip's actuals (nil: pricing keeps the upfront fare).
 type Fares interface {
-	Finalize(ctx context.Context, snapshot []byte, billableWaiting time.Duration) (*pricingv1.FareBreakdown, error)
+	Finalize(ctx context.Context, snapshot []byte, billableWaiting time.Duration, actuals *pricingv1.Actuals) (*pricingv1.FareBreakdown, error)
+}
+
+// Actuals map-matches a trip's GPS trace for its final fare (trip TSD §5.3 step 2):
+// location.GetTrace up to the final seq, the points from the start of the ride, then
+// maps.MatchTrace. nil and no error means the trace cannot be matched (too sparse, no
+// road, never complete) and the fare stays upfront (PRC-BR-04). An Unavailable error is
+// retried by the consumer; the sweeper falls back after TRP-P-08.
+type Actuals interface {
+	Actuals(ctx context.Context, tripID string, finalSeq int64, startedAt time.Time) (*pricingv1.Actuals, error)
 }
 
 // FareWaiter lets CompleteTrip wait for the fare (trip TSD §5.3 step 3). Optional.

@@ -109,6 +109,7 @@ func TestStateMachineProperties(t *testing.T) {
 
 func TestRiderCancelFees(t *testing.T) {
 	p := DefaultParams()
+	p.Ref = "trip@/v4"
 	assigned := func() *Trip {
 		tr, _ := New("t1", "C", quote(), "CASH", t0)
 		_, _ = tr.Assign(1, "d1", "v1", t0)
@@ -131,8 +132,8 @@ func TestRiderCancelFees(t *testing.T) {
 		if _, err := tr.CancelByRider(c.c, p, t0.Add(c.after)); err != nil {
 			t.Fatal(c.name, err)
 		}
-		if tr.CancelFeeSen != c.fee || slices.Contains(tr.ReviewFlags, FlagDriverETAGrew) != c.flag {
-			t.Errorf("%s: fee %d flags %v", c.name, tr.CancelFeeSen, tr.ReviewFlags)
+		if tr.CancelFeeSen != c.fee || slices.Contains(tr.ReviewFlags, FlagDriverETAGrew) != c.flag || tr.ParamsVersion != "trip@/v4" {
+			t.Errorf("%s: fee %d flags %v params %q", c.name, tr.CancelFeeSen, tr.ReviewFlags, tr.ParamsVersion)
 		}
 	}
 	tr, _ := New("t1", "C", quote(), "CASH", t0)

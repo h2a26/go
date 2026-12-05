@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/h2a26/go/tools/internal/geo"
+	"github.com/h2a26/go/internal/geo"
 )
 
 var kl = geo.Point{Lat: 3.1390, Lng: 101.6869}

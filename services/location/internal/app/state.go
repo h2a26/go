@@ -71,7 +71,7 @@ func (s *Service) ApplyTripEvent(ctx context.Context, e TripEvent) error {
 			// let the reconciler ask trip.
 			return s.queue(ctx, e.DriverID, "applier_busy")
 		}
-		if !res.OK && res.State != tr.To && !(e.Phase == domain.PhaseEnded && res.State == driverstate.Offline) {
+		if !res.OK && res.State != tr.To && (e.Phase != domain.PhaseEnded || res.State != driverstate.Offline) {
 			s.m.conflicts.Add(ctx, 1, kv("phase", string(e.Phase)))
 			slog.WarnContext(ctx, "driver state conflict", obs.DriverID(e.DriverID), obs.TripID(e.TripID),
 				"phase", string(e.Phase), "state", string(res.State))

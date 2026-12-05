@@ -5,8 +5,6 @@ import (
 	"crypto/ed25519"
 	"time"
 
-	"google.golang.org/protobuf/proto"
-
 	pricingv1 "github.com/h2a26/go/gen/rh/pricing/v1"
 	"github.com/h2a26/go/internal/apperr"
 )
@@ -74,14 +72,4 @@ func (s *Service) QuoteKeys(ctx context.Context, includeRetired bool) ([]QuoteKe
 
 func verifySig(pub ed25519.PublicKey, msg, sig []byte) bool {
 	return len(pub) == ed25519.PublicKeySize && ed25519.Verify(pub, msg, sig)
-}
-
-// decodeSigned returns the quote inside a SignedQuote without verifying it.
-func decodeSigned(signed []byte) (*pricingv1.Quote, error) {
-	var sq pricingv1.SignedQuote
-	if err := proto.Unmarshal(signed, &sq); err != nil {
-		return nil, err
-	}
-	var q pricingv1.Quote
-	return &q, proto.Unmarshal(sq.GetQuote(), &q)
 }

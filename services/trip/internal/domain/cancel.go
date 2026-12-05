@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"errors"
 	"time"
 
 	"github.com/h2a26/go/internal/apperr"
@@ -9,7 +10,10 @@ import (
 // Params are the TRP-P parameters a decision uses (FSD Trip Lifecycle §4). A decision
 // records the version it used.
 type Params struct {
-	Version          int
+	Version int
+	// Ref is the active version's reference (trip@/v3), filled in by the parameter
+	// store and never stored in the set's body.
+	Ref              string        `json:"-"`
 	FreeCancelWindow time.Duration // TRP-P-02
 	ETAGrowthFree    time.Duration // TRP-P-03
 	WaitingGrace     time.Duration // TRP-P-04
@@ -59,6 +63,7 @@ func (t *Trip) CancelByRider(c RiderCancel, p Params, now time.Time) (bool, erro
 	default:
 		return false, illegal(t, "rider cancel")
 	}
+	t.ParamsVersion = p.Ref
 	t.cancelled(CancelledByRider, ActorRider, c.Reason, fee, now)
 	return true, nil
 }
@@ -91,6 +96,7 @@ func (t *Trip) CancelByDriver(driverID, reason string, feeSen int64, p Params, n
 		if now.Sub(t.WaitingStartedAt) < p.NoShowWait {
 			return DriverCancelResult{}, apperr.New(apperr.FailedPrecondition, ReasonIllegalTransition, "no-show wait has not passed")
 		}
+		t.ParamsVersion = p.Ref
 		t.cancelled(NoShow, ActorDriver, reason, feeSen, now)
 		return DriverCancelResult{Changed: true}, nil
 	}
@@ -121,4 +127,12 @@ func (t *Trip) CancelByOps(actor, reason string, now time.Time) (bool, error) {
 func (t *Trip) cancelled(s State, actor, reason string, fee int64, now time.Time) {
 	t.CancelActor, t.CancelReason, t.CancelFeeSen = actor, reason, fee
 	t.changed(s, now)
+}
+
+// Validate refuses a set that would break the trip rules (ADR-0018).
+func (p Params) Validate() error {
+	if p.ArrivalRadiusM <= 0 || p.SearchLimit <= 0 || p.FarePendingMax <= 0 || p.FareWait <= 0 {
+		return errors.New("ArrivalRadiusM, SearchLimit, FarePendingMax and FareWait must be positive")
+	}
+	return nil
 }

@@ -109,7 +109,7 @@ type env struct {
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
-	spec, err := driverapi.GetSwagger()
+	spec, err := driverapi.GetSpec()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +119,7 @@ func newEnv(t *testing.T) *env {
 	return e
 }
 
-func (e *env) do(t *testing.T, method, path, token, body string) (*http.Response, map[string]any) {
+func (e *env) do(t *testing.T, method, path, token, body string) (*httptest.ResponseRecorder, map[string]any) {
 	t.Helper()
 	var rd io.Reader
 	if body != "" {
@@ -132,12 +132,12 @@ func (e *env) do(t *testing.T, method, path, token, body string) (*http.Response
 	w := httptest.NewRecorder()
 	e.h.ServeHTTP(w, r)
 	var m map[string]any
-	_ = json.NewDecoder(w.Result().Body).Decode(&m)
-	return w.Result(), m
+	_ = json.Unmarshal(w.Body.Bytes(), &m)
+	return w, m
 }
 
 func TestEveryOperationHasAPolicy(t *testing.T) {
-	spec, _ := driverapi.GetSwagger()
+	spec, _ := driverapi.GetSpec()
 	if bad := bffkit.CheckRoutes(spec, Routes()); len(bad) > 0 {
 		t.Fatal(bad)
 	}
@@ -145,23 +145,23 @@ func TestEveryOperationHasAPolicy(t *testing.T) {
 
 func TestUnconfirmedDeviceOnlyManagesTheAccount(t *testing.T) {
 	e := newEnv(t)
-	if res, m := e.do(t, "GET", "/v1/me", "d1,unconfirmed", ""); res.StatusCode != 200 || m["driver_id"] != "d1" {
-		t.Fatalf("me: %d %v", res.StatusCode, m)
+	if res, m := e.do(t, "GET", "/v1/me", "d1,unconfirmed", ""); res.Code != 200 || m["driver_id"] != "d1" {
+		t.Fatalf("me: %d %v", res.Code, m)
 	}
 	res, m := e.do(t, "POST", "/v1/online", "d1,unconfirmed", `{"vehicle_id":"22222222-2222-2222-2222-222222222222"}`)
-	if res.StatusCode != 403 || m["type"] != "https://errors.identity.rh/DEVICE_NOT_CONFIRMED" || e.supply.online != 0 {
-		t.Fatalf("online before liveness: %d %v", res.StatusCode, m)
+	if res.Code != 403 || m["type"] != "https://errors.identity.rh/DEVICE_NOT_CONFIRMED" || e.supply.online != 0 {
+		t.Fatalf("online before liveness: %d %v", res.Code, m)
 	}
-	if res, _ := e.do(t, "POST", "/v1/online", "d1", `{"vehicle_id":"22222222-2222-2222-2222-222222222222"}`); res.StatusCode != 200 {
-		t.Fatalf("online: %d", res.StatusCode)
+	if res, _ := e.do(t, "POST", "/v1/online", "d1", `{"vehicle_id":"22222222-2222-2222-2222-222222222222"}`); res.Code != 200 {
+		t.Fatalf("online: %d", res.Code)
 	}
 }
 
 func TestAcceptOfferIsTheDriversWithinTheCountdown(t *testing.T) {
 	e := newEnv(t)
 	res, m := e.do(t, "POST", "/v1/offers/33333333-3333-3333-3333-333333333333/accept", "d1", "")
-	if res.StatusCode != 200 || m["trip_id"] != "t1" {
-		t.Fatalf("%d %v", res.StatusCode, m)
+	if res.Code != 200 || m["trip_id"] != "t1" {
+		t.Fatalf("%d %v", res.Code, m)
 	}
 	a := e.dispatch.accept
 	if a.GetDriverId() != "d1" || a.GetRequestId() != "key-0000001" || a.GetOfferId() != "33333333-3333-3333-3333-333333333333" {

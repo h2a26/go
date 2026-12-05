@@ -11,9 +11,9 @@ import (
 	"math/rand/v2"
 	"time"
 
+	"github.com/h2a26/go/internal/geo"
 	"github.com/h2a26/go/tools/fleetsim/demand"
 	"github.com/h2a26/go/tools/fleetsim/roadgraph"
-	"github.com/h2a26/go/tools/internal/geo"
 	"github.com/h2a26/go/tools/internal/poi"
 )
 

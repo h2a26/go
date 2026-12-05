@@ -1,0 +1,51 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "ADR-0019: weekly, grouped updates; nothing younger than 14 days; actions and images pinned by digest.",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests", "docker:pinDigests"],
+  "timezone": "Asia/Kuala_Lumpur",
+  "schedule": ["before 9am on monday"],
+  "minimumReleaseAge": "14 days",
+  "internalChecksFilter": "strict",
+  "prConcurrentLimit": 5,
+  "postUpdateOptions": ["gomodTidy"],
+  "labels": ["dependencies"],
+  "packageRules": [
+    {
+      "description": "Go modules, minor and patch: one PR a week.",
+      "matchManagers": ["gomod"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "go modules"
+    },
+    {
+      "description": "GitHub Actions: one PR a week.",
+      "matchManagers": ["github-actions"],
+      "groupName": "github actions"
+    },
+    {
+      "description": "Base images and the local stack's containers.",
+      "matchManagers": ["dockerfile", "docker-compose"],
+      "groupName": "container images"
+    },
+    {
+      "description": "The code generators must move with their runtime libraries in go.mod (buf.gen.yaml).",
+      "matchPackageNames": ["google.golang.org/protobuf", "google.golang.org/grpc", "connectrpc.com/connect"],
+      "groupName": "protobuf runtime and generators"
+    }
+  ],
+  "customManagers": [
+    {
+      "description": "Tools pinned in the Makefile: go install <module>/cmd/...@vX.",
+      "customType": "regex",
+      "managerFilePatterns": ["/^Makefile$/"],
+      "matchStrings": ["go install (?<depName>[^@\\s]+?)(?:/cmd/[^@\\s]+)?@(?<currentValue>v[0-9][^\\s]*)"],
+      "datasourceTemplate": "go"
+    },
+    {
+      "description": "The Valhalla image in the Makefile.",
+      "customType": "regex",
+      "managerFilePatterns": ["/^Makefile$/"],
+      "matchStrings": ["VALHALLA_IMAGE\\s*:=\\s*(?<depName>[^:\\s]+):(?<currentValue>[^\\s]+)"],
+      "datasourceTemplate": "docker"
+    }
+  ]
+}

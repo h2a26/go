@@ -86,7 +86,7 @@ func (w *RecoWorker) Run(ctx context.Context) error {
 		}
 		if err != nil {
 			if ctx.Err() != nil {
-				return nil
+				return nil //nolint:nilerr // shutting down: the read failed because ctx ended
 			}
 			slog.WarnContext(ctx, "reconcile queue read failed", obs.Err(err))
 			select {

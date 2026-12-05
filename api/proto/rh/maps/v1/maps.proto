@@ -1,0 +1,140 @@
+// Maps API: routing, ETA matrices, map matching and zones over self-hosted Valhalla
+// (maps TSD §2, ADR-0002). Places, pickup points and saved places are not here yet.
+// Positions in MatchTrace are P1 personal data: only trip calls it, and maps does not log
+// them (TSD §10).
+syntax = "proto3";
+
+package rh.maps.v1;
+
+import "rh/common/v1/geo.proto";
+
+service MapsService {
+  // Driving route with ETA p50/p90 and the tolls on it, for quotes (TSD §5.1, §5.3).
+  rpc Route(RouteRequest) returns (RouteResponse);
+  // Durations from each source to each target, at most 50 × 1 or 1 × 50 (dispatch pickup
+  // ETAs, pricing's pickup ETA).
+  rpc Matrix(MatrixRequest) returns (MatrixResponse);
+  // Billing distance and time of a trip's GPS trace (TSD §5.4, ADR-0002 D5).
+  rpc MatchTrace(MatchTraceRequest) returns (MatchTraceResponse);
+  // City, service area, dispatch region and zones of each point (TSD §5.5).
+  rpc LookupZones(LookupZonesRequest) returns (LookupZonesResponse);
+  // The H3 cells covering a city's service area, for surge (pricing TSD §5.4).
+  rpc ListCityCells(ListCityCellsRequest) returns (ListCityCellsResponse);
+}
+
+// Which data answered: copied into quotes and fares so they can be replayed (NFR §3
+// invariant 5).
+message Versions {
+  string tile_version = 1;
+  string speed_version = 2;
+  string eta_model_version = 3;
+}
+
+message RouteRequest {
+  rh.common.v1.LatLng origin = 1;
+  rh.common.v1.LatLng destination = 2;
+  repeated rh.common.v1.LatLng waypoints = 3;
+  // auto (default); motorcycle and motor_scooter are reserved (REG-07).
+  string costing = 4;
+  // For the ETA band; 0 = now.
+  int64 depart_at_ms = 5;
+}
+
+// A toll the route or trace pays: an open plaza (exit empty) or a closed-system pair.
+message TollCharge {
+  string entry_plaza_id = 1;
+  string exit_plaza_id = 2;
+  // When the trace completed the charge; 0 on a route.
+  int64 at_ms = 3;
+}
+
+message RouteResponse {
+  int32 distance_m = 1;
+  // Valhalla's duration before ETA correction.
+  int32 duration_s = 2;
+  int32 eta_p50_s = 3;
+  int32 eta_p90_s = 4;
+  // Encoded polyline, precision 6.
+  string polyline = 5;
+  repeated TollCharge tolls = 6;
+  // Probability that the actual duration lands within ±20% of eta_p50 (TSD §5.3).
+  double confidence = 7;
+  // Straight-line fallback: Valhalla was unavailable (TSD §6); confidence is 0.
+  bool degraded = 8;
+  Versions versions = 9;
+}
+
+message MatrixRequest {
+  repeated rh.common.v1.LatLng sources = 1;
+  repeated rh.common.v1.LatLng targets = 2;
+  string costing = 3;
+}
+
+message MatrixResponse {
+  // Row-major, sources × targets; -1 where there is no route.
+  repeated int32 durations_s = 1;
+  repeated int32 distances_m = 2;
+  bool degraded = 3;
+  Versions versions = 4;
+}
+
+message TracePoint {
+  rh.common.v1.LatLng position = 1;
+  int64 at_ms = 2;
+  uint32 accuracy_m = 3;
+}
+
+message MatchTraceRequest {
+  string trip_id = 1;
+  repeated TracePoint points = 2;
+  string costing = 3;
+}
+
+// Errors: FAILED_PRECONDITION TRACE_TOO_SPARSE (pricing keeps the upfront fare),
+// UNAVAILABLE when the matching pool is down (trip retries, then falls back).
+message MatchTraceResponse {
+  int32 matched_distance_m = 1;
+  int32 matched_duration_s = 2;
+  // Compared with PRC-P-17 by pricing (TSD §5.4 step 4).
+  double confidence = 3;
+  // Raw GPS length: an anomaly signal only, never billed.
+  int32 raw_distance_m = 4;
+  repeated TollCharge tolls = 5;
+  Versions versions = 6;
+}
+
+message LookupZonesRequest {
+  // 1..10 points, e.g. pickup and dropoff.
+  repeated rh.common.v1.LatLng points = 1;
+}
+
+message Zone {
+  string id = 1;
+  // AIRPORT, RESTRICTED_PICKUP, SURCHARGE or HOLDING_AREA.
+  string kind = 2;
+}
+
+message PointZones {
+  // Empty outside every city.
+  string city = 1;
+  bool in_service_area = 2;
+  // Dispatch region (DISPATCH_REGION); -1 outside the service area.
+  int32 dispatch_region = 3;
+  repeated Zone zones = 4;
+}
+
+message LookupZonesResponse {
+  // One per request point, in order.
+  repeated PointZones results = 1;
+  string zones_version = 2;
+}
+
+message ListCityCellsRequest {
+  string city = 1;
+  // H3 resolution, 5..9.
+  int32 resolution = 2;
+}
+
+message ListCityCellsResponse {
+  repeated string cells = 1;
+}

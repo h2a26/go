@@ -401,8 +401,8 @@ func Listen(addr string, tlsConf *tls.Config, h http.Handler) (*Servers, error) 
 	h2tls := tlsConf.Clone()
 	h2tls.NextProtos = []string{"h2"}
 	s.H2 = &http.Server{Handler: h, TLSConfig: h2tls, ReadHeaderTimeout: 5 * time.Second}
-	go s.H3.Serve(udp)
-	go s.H2.ServeTLS(tcp, "", "")
+	go func() { _ = s.H3.Serve(udp) }()
+	go func() { _ = s.H2.ServeTLS(tcp, "", "") }()
 	return s, nil
 }
 

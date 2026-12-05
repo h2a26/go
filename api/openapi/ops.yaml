@@ -128,6 +128,68 @@ paths:
       responses:
         '200': { description: The map, content: { application/json: { schema: { $ref: '#/components/schemas/OpsMap' } } } }
         default: { $ref: '#/components/responses/Problem' }
+  /params/{service}:
+    get:
+      operationId: listParamSets
+      summary: "A service's parameter sets, the active version and any proposals (ADR-0018)"
+      parameters: [{ $ref: '#/components/parameters/ParamService' }]
+      responses:
+        '200': { description: The sets, bodies omitted, content: { application/json: { schema: { $ref: '#/components/schemas/ParamSetList' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /params/{service}/{name}/versions/{version}:
+    get:
+      operationId: getParamSet
+      summary: One version of a set with its body; version 0 is the active one
+      parameters:
+        - { $ref: '#/components/parameters/ParamService' }
+        - { $ref: '#/components/parameters/ParamName' }
+        - { $ref: '#/components/parameters/ParamScope' }
+        - { name: version, in: path, required: true, schema: { type: integer, format: int32, minimum: 0 } }
+      responses:
+        '200': { description: The version, content: { application/json: { schema: { $ref: '#/components/schemas/ParamSet' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /params/{service}/{name}/proposals:
+    post:
+      operationId: proposeParamSet
+      summary: Propose a new version; the owning service validates it, and a four-eyes set needs another admin to approve
+      parameters:
+        - { $ref: '#/components/parameters/ParamService' }
+        - { $ref: '#/components/parameters/ParamName' }
+        - { $ref: '#/components/parameters/ParamScope' }
+        - { $ref: '#/components/parameters/CSRF' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ParamProposal' } } } }
+      responses:
+        '200': { description: Proposed, content: { application/json: { schema: { $ref: '#/components/schemas/ParamResult' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /params/{service}/{name}/versions/{version}/approve:
+    post:
+      operationId: approveParamSet
+      parameters:
+        - { $ref: '#/components/parameters/ParamService' }
+        - { $ref: '#/components/parameters/ParamName' }
+        - { $ref: '#/components/parameters/ParamScope' }
+        - { name: version, in: path, required: true, schema: { type: integer, format: int32, minimum: 1 } }
+        - { $ref: '#/components/parameters/CSRF' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ParamDecision' } } } }
+      responses:
+        '200': { description: Approved (ACTIVE or SCHEDULED), content: { application/json: { schema: { $ref: '#/components/schemas/ParamResult' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /params/{service}/{name}/versions/{version}/reject:
+    post:
+      operationId: rejectParamSet
+      parameters:
+        - { $ref: '#/components/parameters/ParamService' }
+        - { $ref: '#/components/parameters/ParamName' }
+        - { $ref: '#/components/parameters/ParamScope' }
+        - { name: version, in: path, required: true, schema: { type: integer, format: int32, minimum: 1 } }
+        - { $ref: '#/components/parameters/CSRF' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ParamDecision' } } } }
+      responses:
+        '200': { description: Rejected, content: { application/json: { schema: { $ref: '#/components/schemas/ParamResult' } } } }
+        default: { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
     staffSession: { type: apiKey, in: cookie, name: __Host-rh_ops }
@@ -145,6 +207,19 @@ components:
       schema: { type: string }
     TripId: { name: tripId, in: path, required: true, schema: { type: string, format: uuid } }
     DriverId: { name: driverId, in: path, required: true, schema: { type: string, format: uuid } }
+    ParamService:
+      name: service
+      in: path
+      required: true
+      description: The service that owns the set (internal/rpcpolicy ParamsOwners)
+      schema: { type: string, enum: [trip, dispatch, pricing, driver-supply, payments, maps, identity] }
+    ParamName: { name: name, in: path, required: true, schema: { type: string, pattern: '^[a-z][a-z0-9.-]{1,40}$' } }
+    ParamScope:
+      name: scope
+      in: query
+      required: false
+      description: '"" (the default) for the whole service, or a city code'
+      schema: { type: string, pattern: '^[A-Z]{0,3}$', default: '' }
   responses:
     Problem:
       description: RFC 9457 problem
@@ -318,3 +393,52 @@ components:
             properties:
               cell: { type: string }
               multiplier: { type: number, format: double }
+    ParamSet:
+      type: object
+      required: [name, scope, version, state, version_ref, four_eyes, proposed_by, proposed_at_ms]
+      properties:
+        name: { type: string }
+        scope: { type: string }
+        version: { type: integer, format: int32 }
+        state: { type: string, enum: [PENDING_APPROVAL, SCHEDULED, ACTIVE, SUPERSEDED, REJECTED] }
+        version_ref: { type: string, description: '"<name>@<scope>/v<version>", what decisions record' }
+        body: { type: object, additionalProperties: true, description: The parameters (durations in nanoseconds); absent in lists }
+        four_eyes: { type: boolean }
+        base_version: { type: integer, format: int32 }
+        proposed_by: { type: string }
+        proposed_at_ms: { type: integer, format: int64 }
+        reason: { type: string }
+        decided_by: { type: string }
+        decided_at_ms: { type: integer, format: int64 }
+        decision_reason: { type: string }
+        activate_at_ms: { type: integer, format: int64 }
+        activated_at_ms: { type: integer, format: int64 }
+    ParamSetList:
+      type: object
+      required: [sets]
+      properties:
+        sets: { type: array, items: { $ref: '#/components/schemas/ParamSet' } }
+    ParamProposal:
+      type: object
+      additionalProperties: false
+      required: [patch, note]
+      properties:
+        patch:
+          type: object
+          additionalProperties: true
+          description: JSON merge patch (RFC 7396) on the active version; durations as "90s" or nanoseconds
+        note: { type: string, minLength: 3, maxLength: 1000, description: Why; shown to the approver and audited }
+        activate_at_ms: { type: integer, format: int64, description: Activate at this time once approved; absent activates on approval }
+        case_id: { type: string, format: uuid }
+    ParamDecision:
+      type: object
+      additionalProperties: false
+      required: [note]
+      properties:
+        note: { type: string, minLength: 3, maxLength: 1000 }
+    ParamResult:
+      type: object
+      required: [audit_id, set]
+      properties:
+        audit_id: { type: string }
+        set: { $ref: '#/components/schemas/ParamSet' }

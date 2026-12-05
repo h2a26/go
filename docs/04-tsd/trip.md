@@ -215,17 +215,25 @@ the quote, so a retry after the quote expired still returns the trip. Trips keep
 send them in `JobRequested` (fields 14–17), so dispatch can show the driver what the trip is worth (DSP-FR-04).
 Dispatch (`services/dispatch`) consumes the job events and calls `AssignDriver`; trip's `NoDriverFound` consumer
 ends rounds it gives up on.
-The fare finaliser (§5.3): the `trip-fare` group calls `pricing.FinalizeFare` (2 s budget) for each
-`TripCompleted`; `CompleteTrip` waits up to 5 s for the result through Postgres `LISTEN trip_fare` and answers
+The fare finaliser (§5.3): for each `TripCompleted` the `trip-fare` group map-matches the ride
+(`adapters/actuals`, when `TRIP_MAPS_ADDR` and `TRIP_LOCATION_ADDR` are set): `location.GetTrace` up to the final seq
+(waiting up to 5 s), the points from `StartedAt` on, then `maps.MatchTrace` (10 s budget). A trace that never reaches
+the final seq, is too sparse or matches no road finalises without actuals (upfront fare); maps unavailable is retried
+like pricing. It then calls `pricing.FinalizeFare` (2 s budget) with the actuals; `CompleteTrip` waits up to 5 s for the result through Postgres `LISTEN trip_fare` and answers
 `COMPLETED` with the fare, or `COMPLETED_PENDING_FARE`. A sweeper settles trips still pending after TRP-P-08 at the
 upfront fare plus waiting, flagged `FARE_FALLBACK`. A snapshot pricing refuses (`QUOTE_INVALID`) falls back at
 once; one that cannot be priced at all (only a corrupt row: the quote is verified at booking) is flagged
 `FARE_UNPRICED` for ops and left out of the sweep. The `trip-payment-blocks` group keeps `rider_payment_blocks` from
 `RiderOutstandingChanged`, and `CreateTrip` refuses a blocked rider with `UNPAID_BALANCE` (PAY-BR-05).
 Not built yet: TRP-BR-04 (it needs
-location history through `GetTrace`), map-matched actuals for the final fare (pricing keeps the upfront fare,
-`LOW_MATCH_CONFIDENCE`), the PIN check, `PaymentMethodChanged` after a failed authorisation, ratings, destination change, ListTrips, caller authorisation (conventions §5.1; `GetTrip` returns any
-trip, so rider-bff checks the rider itself, BFF TSD §13) and the parameter store.
+location history through `GetTrace`), the PIN check, `PaymentMethodChanged` after a failed authorisation, ratings, destination change and ListTrips.
+
+Built in hardening round 1 (`docs/06-delivery/hardening.md`): caller allowlists by SPIFFE ID; object-level authorisation in trip
+itself (conventions §5.1: `GetTrip` answers `TRIP_NOT_FOUND` unless the token's subject is the trip's rider or
+driver, and every rider or driver RPC refuses a request for another user); and the TRP-P parameters as the `trip`
+set in `internal/params` with four-eyes. `trips.params_version` records the version behind the trip's last
+parameter-dependent decision: the cancellation fee window (TRP-P-02, 03), the no-show wait (TRP-P-05) or the
+billable waiting in the final fare (TRP-P-04).
 
 ## 13. Open questions
 1. Keep ratings in `trip` or move to a separate reputation context when incentives arrive?

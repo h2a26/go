@@ -6,7 +6,10 @@ import (
 	"context"
 
 	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
+	"github.com/h2a26/go/internal/apperr"
+	"github.com/h2a26/go/internal/authn"
 	"github.com/h2a26/go/services/payments/internal/app"
+	"github.com/h2a26/go/services/payments/internal/domain"
 )
 
 // Server implements paymentsv1.PaymentsServiceServer.
@@ -55,6 +58,10 @@ func (s *Server) GetTripPayment(ctx context.Context, r *paymentsv1.GetTripPaymen
 	}
 	out := &paymentsv1.GetTripPaymentResponse{TripId: r.GetTripId(), Status: status, PaymentMethod: app.Cash}
 	for _, c := range cs {
+		// Another rider's trip is not found (conventions §5.1).
+		if !authn.Owns(ctx, c.RiderID) {
+			return nil, apperr.New(apperr.NotFound, domain.ReasonChargeNotFound, "trip not found")
+		}
 		out.Charges = append(out.Charges, app.ToProto(c))
 		out.RiderId, out.PaymentMethod = c.RiderID, c.MethodID
 	}

@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/twmb/franz-go/pkg/kgo"
@@ -193,7 +195,9 @@ func (c *Consumer) handle(ctx context.Context, r *kgo.Record) error {
 	attempts := 0
 	for backoff := c.o.Backoff; ; backoff *= 2 {
 		attempts++
-		err = c.h(ctx, r)
+		if err = checkSource(r); err == nil {
+			err = c.h(ctx, r)
+		}
 		if err == nil || attempts >= c.o.Attempts || apperr.KindOf(err) == apperr.Invalid || ctx.Err() != nil {
 			break
 		}
@@ -255,4 +259,27 @@ func (c *Consumer) toDLQ(ctx context.Context, r *kgo.Record, cause error) error 
 	pctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
 	return c.dlq.ProduceSync(pctx, d).FirstErr()
+}
+
+var producers atomic.Pointer[map[string][]string]
+
+// UseProducers sets, for every consumer in the process, which CloudEvents sources each
+// topic accepts (threat model TM-22, internal/rpcpolicy.EventProducers). A record from
+// another source, or on a topic that is not listed, goes to the DLQ unapplied. Without
+// it (tests) every source is accepted.
+func UseProducers(m map[string][]string) { producers.Store(&m) }
+
+// ReasonSourceNotAllowed marks a dead-lettered event from an unexpected producer.
+const ReasonSourceNotAllowed = "EVENT_SOURCE_NOT_ALLOWED"
+
+func checkSource(r *kgo.Record) error {
+	p := producers.Load()
+	if p == nil {
+		return nil
+	}
+	src := Header(r, HeaderSource)
+	if !slices.Contains((*p)[r.Topic], src) {
+		return apperr.New(apperr.Invalid, ReasonSourceNotAllowed, fmt.Sprintf("%s does not accept events from %q", r.Topic, src))
+	}
+	return nil
 }

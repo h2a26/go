@@ -16,6 +16,7 @@ import (
 	dispatchv1 "github.com/h2a26/go/gen/rh/dispatch/v1"
 	supplyv1 "github.com/h2a26/go/gen/rh/driversupply/v1"
 	opsv1 "github.com/h2a26/go/gen/rh/ops/v1"
+	paramsv1 "github.com/h2a26/go/gen/rh/params/v1"
 	pricingv1 "github.com/h2a26/go/gen/rh/pricing/v1"
 	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
 	"github.com/h2a26/go/internal/bffkit"
@@ -33,6 +34,8 @@ type Clients struct {
 	Supply   supplyv1.DriverSupplyServiceClient
 	Dispatch dispatchv1.DispatchServiceClient
 	Pricing  pricingv1.PricingServiceClient
+	// Params are the parameter stores, by owning service (ADR-0018).
+	Params map[string]paramsv1.ParamsServiceClient
 }
 
 // API implements opsapi.StrictServerInterface.
@@ -294,7 +297,7 @@ func (a *API) CancelTrip(ctx context.Context, r opsapi.CancelTripRequestObject) 
 		}
 		t, err := a.Trip.GetTrip(ctx, &tripv1.GetTripRequest{TripId: id})
 		if err != nil {
-			return nil, nil // cancelled; the new state is read later
+			return nil, nil //nolint:nilerr // the cancel succeeded; only the follow-up read failed
 		}
 		out.TripState = opt(t.GetTrip().GetState())
 		return map[string]string{"state": t.GetTrip().GetState()}, nil
@@ -471,13 +474,6 @@ func (a *API) GetOpsMap(ctx context.Context, r opsapi.GetOpsMapRequestObject) (o
 func document(d *supplyv1.Document, driverID string) opsapi.Document {
 	return opsapi.Document{DocumentId: d.GetDocumentId(), DriverId: driverID, Kind: d.GetKind(), State: d.GetState(),
 		VehicleId: opt(d.GetVehicleId()), ExpiresOn: opt(d.GetExpiresOn()), RejectReasonCode: opt(d.GetRejectReasonCode())}
-}
-
-func str(p *string) string {
-	if p == nil {
-		return ""
-	}
-	return *p
 }
 
 func opt(s string) *string {

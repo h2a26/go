@@ -72,7 +72,7 @@ func main() {
 			AccuracyM: 6, HeadingDeg: 90, SpeedDmps: 80, RecordedAtMs: now.UnixMilli(), IsMock: *mock}
 		v, _ := proto.Marshal(&locationv1.LocationPing{DriverId: *driver, DeviceId: *device, Point: pt, GwReceivedAtMs: now.UnixMilli(), Proto: "pingsend"})
 		rec := &kgo.Record{Topic: "location.driver.ping.v1", Key: []byte(*driver), Value: v, Partition: kafkax.AutoPartition}
-		kafkax.SetCloudEvent(rec, uuid.NewString(), "rh.location.v1.LocationPing", "pingsend", now)
+		kafkax.SetCloudEvent(rec, uuid.NewString(), "rh.location.v1.LocationPing", "device-gateway", now) // as the gateway (TM-22 producer check)
 		kafkax.SetHeader(rec, "gw_received_at", strconv.FormatInt(now.UnixMilli(), 10))
 		kafkax.SetHeader(rec, "device_id", *device)
 		kafkax.SetHeader(rec, "proto", "pingsend")

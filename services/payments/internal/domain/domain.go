@@ -4,6 +4,7 @@
 package domain
 
 import (
+	"errors"
 	"fmt"
 	"time"
 
@@ -77,6 +78,9 @@ type Params struct {
 	DebtLimit     int64           // PAY-P-05, sen
 	DebtBlock     time.Duration   // PAY-P-06
 	CarriedLimit  int64           // PAY-P-08, sen
+	// Ref is the active version's reference (payments@/v3), filled in by the parameter
+	// store and never stored in the set's body.
+	Ref string `json:"-"`
 }
 
 // DefaultParams are the FSD's values.
@@ -94,6 +98,8 @@ type Debt struct {
 	OverLimitSince time.Time
 	CashAllowed    bool
 	OnlineBlocked  bool
+	// ParamsVersion is the parameter set version the limits came from (ADR-0018).
+	ParamsVersion string
 }
 
 // NoDebt is the status of a driver payments has never seen.
@@ -103,7 +109,7 @@ var NoDebt = Debt{CashAllowed: true}
 // limit, and going online stops once the debt has stayed above it for PAY-P-06. changed
 // is true when a flag the other services act on changed.
 func (p Params) Evaluate(prev Debt, payable, receivable int64, now time.Time) (next Debt, changed bool) {
-	next.NetDebt = max(0, receivable-payable)
+	next.NetDebt, next.ParamsVersion = max(0, receivable-payable), p.Ref
 	next.CashAllowed = next.NetDebt <= p.DebtLimit
 	if !next.CashAllowed {
 		next.OverLimitSince = prev.OverLimitSince
@@ -148,4 +154,18 @@ func (p Params) Blocking(items []Item) (blocked bool, blocking int64) {
 		return true, failed + carried
 	}
 	return anyFailed, failed
+}
+
+// Validate refuses a set that would break collection (ADR-0018): the hold covers the
+// upfront total, and there is at least one capture attempt, the first without a wait.
+func (p Params) Validate() error {
+	switch {
+	case p.HoldBufferPct < 100:
+		return errors.New("HoldBufferPct below 100 would hold less than the upfront total")
+	case len(p.Schedule) == 0 || p.Schedule[0] != 0:
+		return errors.New("the capture schedule needs at least one attempt, the first at 0s (PAY-P-02)")
+	case p.DebtLimit <= 0 || p.DebtBlock <= 0:
+		return errors.New("DebtLimit and DebtBlock must be positive")
+	}
+	return nil
 }

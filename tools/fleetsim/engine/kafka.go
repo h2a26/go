@@ -14,7 +14,7 @@ import (
 
 	devicev1 "github.com/h2a26/go/gen/rh/device/v1"
 	locationv1 "github.com/h2a26/go/gen/rh/location/v1"
-	"github.com/h2a26/go/tools/internal/geo"
+	"github.com/h2a26/go/internal/geo"
 )
 
 // KafkaSink produces pings to location.driver.ping.v1 as the gateway would (gateway TSD
@@ -111,7 +111,7 @@ func (k *KafkaSink) Ping(p Ping) error {
 		{Key: "gw_received_at", Value: []byte(strconv.FormatInt(now.UnixMilli(), 10))},
 		{Key: "proto", Value: []byte("sim")},
 		{Key: "ce_type", Value: []byte("rh.location.v1.LocationPing")},
-		{Key: "ce_source", Value: []byte("fleetsim")},
+		{Key: "ce_source", Value: []byte("device-gateway")}, /* stands in for the gateway (TM-22 producer check) */
 	}}
 	k.cl.Produce(context.Background(), rec, func(_ *kgo.Record, err error) {
 		if err != nil && k.failed.Add(1) == 1 {

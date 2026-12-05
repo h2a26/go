@@ -35,8 +35,9 @@ func (s *Service) surgeAt(city, tier, cell string, now time.Time) (int, string) 
 // second: one HGET per city and tier, a full read only on a new version.
 func (s *Service) RefreshSurge(ctx context.Context) error {
 	now := s.now()
-	for _, city := range slices.Sorted(maps.Keys(s.Params.Cities)) {
-		for _, tier := range s.Params.Cities[city].Tiers {
+	p := s.params()
+	for _, city := range slices.Sorted(maps.Keys(p.Cities)) {
+		for _, tier := range p.Cities[city].Tiers {
 			key := city + "/" + tier
 			ver, err := s.Surges.SurgeVersion(ctx, city, tier)
 			if err != nil {
@@ -66,7 +67,7 @@ func (s *Service) RefreshSurge(ctx context.Context) error {
 // SurgeCells returns a city and tier's surging cells (multiplier >= 1.1) as quoting sees
 // them, for the driver heat map (DRV-FR-12).
 func (s *Service) SurgeCells(city, tier string) (SurgeMap, error) {
-	if _, ok := s.Params.Rule(city, tier); !ok {
+	if _, ok := s.params().Rule(city, tier); !ok {
 		return SurgeMap{}, apperr.New(apperr.Invalid, "", "unknown city or tier")
 	}
 	s.surgeMu.RLock()
@@ -117,7 +118,7 @@ type SurgeResult struct {
 // neighbours, through the surge curve, stepped at most ±0.2 from the current map, capped;
 // then each tier's map is replaced in one MULTI and SurgeUpdated is produced.
 func (s *Service) ComputeSurge(ctx context.Context, cityCode string) (SurgeResult, error) {
-	city, ok := s.Params.City(cityCode)
+	city, ok := s.params().City(cityCode)
 	if !ok {
 		return SurgeResult{}, apperr.New(apperr.Invalid, "", "unknown city "+cityCode)
 	}
@@ -154,7 +155,7 @@ func (s *Service) ComputeSurge(ctx context.Context, cityCode string) (SurgeResul
 	res := SurgeResult{Surging: map[string]int{}, Changed: map[string]int{}}
 	ver := strconv.FormatInt(now.UnixMilli(), 10)
 	for _, tier := range city.Tiers {
-		rule, _ := s.Params.Rule(cityCode, tier)
+		rule, _ := s.params().Rule(cityCode, tier)
 		demand, supply := map[string]float64{}, map[string]float64{}
 		for _, c := range cc.cells {
 			demand[c] = city.Demand(domain.CellWindow{Bookings: float64(w.Bookings[c][tier]),

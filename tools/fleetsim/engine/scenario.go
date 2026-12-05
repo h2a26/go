@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/h2a26/go/tools/internal/geo"
+	"github.com/h2a26/go/internal/geo"
 )
 
 // Stage volumes for the Klang Valley. Launch and Year 1 are from the capacity model;

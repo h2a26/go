@@ -32,7 +32,7 @@ func completion(t *testing.T, rider, driver, method string) (postings.Journal, s
 }
 
 func TestPostingIsIdempotentBalancedAndOrderFree(t *testing.T) {
-	pool := pgtest.Pool(t, migrations.FS)
+	pool := pgtest.ServicePool(t, migrations.FS)
 	s := store.Store{Pool: pool}
 	ctx := context.Background()
 	rider, driver := uuid.NewString(), uuid.NewString()
@@ -108,7 +108,7 @@ func TestPostingIsIdempotentBalancedAndOrderFree(t *testing.T) {
 }
 
 func TestCashTripPutsTheDriverInDebt(t *testing.T) {
-	pool := pgtest.Pool(t, migrations.FS)
+	pool := pgtest.ServicePool(t, migrations.FS)
 	s := store.Store{Pool: pool}
 	ctx := context.Background()
 	driver := uuid.NewString()
@@ -122,7 +122,7 @@ func TestCashTripPutsTheDriverInDebt(t *testing.T) {
 }
 
 func TestEntriesAreInsertOnlyAndBalanced(t *testing.T) {
-	pool := pgtest.Pool(t, migrations.FS)
+	pool := pgtest.ServicePool(t, migrations.FS)
 	s := store.Store{Pool: pool}
 	ctx := context.Background()
 	j, _ := completion(t, uuid.NewString(), uuid.NewString(), "pm-1")
@@ -134,6 +134,9 @@ func TestEntriesAreInsertOnlyAndBalanced(t *testing.T) {
 	}
 	if _, err := pool.Exec(ctx, "DELETE FROM journal_refs"); err == nil {
 		t.Fatal("ref deleted")
+	}
+	if _, err := pool.Exec(ctx, "TRUNCATE ledger_entries, journal_transactions, journal_refs"); err == nil {
+		t.Fatal("journal truncated")
 	}
 	// A one-sided entry fails at commit, whatever wrote it.
 	_, err := pool.Exec(ctx, `WITH t AS (INSERT INTO journal_transactions (id, external_ref, type, template_version, occurred_at, posted_at)

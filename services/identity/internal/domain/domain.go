@@ -4,6 +4,8 @@
 package domain
 
 import (
+	"errors"
+	"net/netip"
 	"strings"
 	"time"
 
@@ -43,6 +45,8 @@ type Params struct {
 	OTPLock          time.Duration // lock after IDN-P-02 failures
 	OTPPerPhoneHour  int           // IDN-P-03
 	OTPPerDeviceHour int           // IDN-P-03
+	OTPPerIPHour     int           // IDN-P-03, per IPv4 /24 or IPv6 /48
+	OTPPerPrefixHour int           // IDN-P-03, per number prefix: SMS-pumping velocity alarm
 	FamilyLifetime   time.Duration // IDN-P-04
 	IncidentGrace    time.Duration // IDN-P-05, sizes the deny-list TTL
 	MaxRiderDevices  int           // IDN-P-06
@@ -53,13 +57,39 @@ type Params struct {
 // DefaultParams are the TSD defaults.
 func DefaultParams() Params {
 	return Params{OTPValidity: 5 * time.Minute, OTPAttempts: 5, OTPLock: 15 * time.Minute, OTPPerPhoneHour: 5,
-		OTPPerDeviceHour: 10, FamilyLifetime: 60 * 24 * time.Hour, IncidentGrace: 2 * time.Hour, MaxRiderDevices: 3,
+		OTPPerDeviceHour: 10, OTPPerIPHour: 30, OTPPerPrefixHour: 100, FamilyLifetime: 60 * 24 * time.Hour, IncidentGrace: 2 * time.Hour, MaxRiderDevices: 3,
 		AccessTTL: 15 * time.Minute, ResendAfter: 30 * time.Second}
 }
 
 // DenyTTL is how long a revocation must be remembered: longer than any token accepted
 // after it, including under incident grace (identity TSD §3).
 func (p Params) DenyTTL() time.Duration { return p.AccessTTL + p.IncidentGrace + 5*time.Minute }
+
+// MaxAccessTTL caps IDN-P access-token lifetimes. With IncidentGrace at least this long, a
+// revocation written after AccessTTL is shortened still outlives every token issued under
+// the longer value (DenyTTL), so a parameter change never reopens a revoked session.
+const MaxAccessTTL = time.Hour
+
+// Validate refuses a set that would weaken sign-in or revocation (ADR-0018).
+func (p Params) Validate() error {
+	switch {
+	case p.OTPValidity <= 0 || p.OTPLock <= 0 || p.ResendAfter <= 0 || p.FamilyLifetime <= 0:
+		return errors.New("OTPValidity, OTPLock, ResendAfter and FamilyLifetime must be positive")
+	case p.OTPAttempts < 1 || p.OTPPerPhoneHour < 1 || p.OTPPerDeviceHour < 1 || p.OTPPerIPHour < 1 || p.OTPPerPrefixHour < 1:
+		return errors.New("OTPAttempts and the OTP rate limits must be at least 1 (IDN-P-02, IDN-P-03)")
+	case p.MaxRiderDevices < 1:
+		return errors.New("MaxRiderDevices must be at least 1 (IDN-P-06)")
+	case p.ResendAfter >= p.OTPValidity:
+		return errors.New("ResendAfter must be shorter than OTPValidity")
+	case p.AccessTTL <= 0 || p.AccessTTL > MaxAccessTTL:
+		return errors.New("AccessTTL must be positive and at most 1h")
+	case p.AccessTTL >= p.FamilyLifetime:
+		return errors.New("AccessTTL must be shorter than FamilyLifetime")
+	case p.IncidentGrace < MaxAccessTTL:
+		return errors.New("IncidentGrace must be at least 1h so revocations outlive tokens (IDN-P-05)")
+	}
+	return nil
+}
 
 // NormalizePhone returns the E.164 form of a Malaysian mobile number. At launch only
 // +60 1x mobile numbers may sign in (identity TSD §5.1): landlines, premium and toll-free
@@ -178,4 +208,34 @@ func DecideRefresh(t Refresh, f Family, deviceID string, cached bool, now time.T
 		return Expired
 	}
 	return Rotate
+}
+
+// IPNetwork is the rate-limit key of an address: its IPv4 /24 or IPv6 /48 (IDN-P-03), so
+// one carrier NAT pool or one host's addresses share a limit. "" for no or a bad address.
+func IPNetwork(addr string) string {
+	ip, err := netip.ParseAddr(addr)
+	if err != nil {
+		return ""
+	}
+	ip = ip.Unmap()
+	bits := 24
+	if ip.Is6() {
+		bits = 48
+	}
+	p, err := ip.Prefix(bits)
+	if err != nil {
+		return ""
+	}
+	return p.String()
+}
+
+// NumberPrefix is the E.164 number's country code and first four national digits for
+// Malaysia (+60 1234…), or its first six digits elsewhere: SMS pumping walks number
+// ranges, which a prefix counter sees (IDN-P-03).
+func NumberPrefix(e164 string) string {
+	d := strings.TrimPrefix(e164, "+")
+	if len(d) < 6 {
+		return d
+	}
+	return d[:6]
 }

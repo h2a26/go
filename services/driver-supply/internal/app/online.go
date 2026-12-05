@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"strings"
 	"time"
@@ -52,6 +53,7 @@ func (s *Service) GoOnline(ctx context.Context, r GoOnline) (Online, error) {
 			sess, existing = open, true
 			return nil
 		}
+		p := s.params() // one version decides eligibility and liveness, and the session records it
 		e := domain.Eligibility{Driver: d, Attestation: r.Attestation, AttestedAt: r.AttestedAt, Now: now}
 		if e.Documents, err = tx.Documents(ctx, d.ID); err != nil {
 			return err
@@ -73,17 +75,17 @@ func (s *Service) GoOnline(ctx context.Context, r GoOnline) (Online, error) {
 			return err
 		}
 		e.Risk = s.checkRisk(ctx, d.ID, r.DeviceID)
-		if reasons := domain.Eligible(e, s.Params); len(reasons) > 0 {
+		if reasons := domain.Eligible(e, p); len(reasons) > 0 {
 			return apperr.New(apperr.FailedPrecondition, reasons[0], "cannot go online: "+strings.Join(reasons, ", "))
 		}
 		n, err := tx.SessionsStartedOn(ctx, d.ID, domain.Today(now))
 		if err != nil {
 			return err
 		}
-		if purpose := domain.LivenessDue(d, r.DeviceConfirmed, n, now, s.Params, s.LivenessSecret); purpose != "" {
+		if purpose := domain.LivenessDue(d, r.DeviceConfirmed, n, now, p, s.LivenessSecret); purpose != "" {
 			skip, graced := false, false
 			if !s.Vendor.Up(ctx) {
-				skip, graced = domain.LivenessOutage(purpose, d, now, s.Params)
+				skip, graced = domain.LivenessOutage(purpose, d, now, p)
 				slog.WarnContext(ctx, "liveness vendor down", "driver_id", d.ID, "purpose", purpose, "skipped", skip, "graced", graced)
 			}
 			if !skip {
@@ -98,7 +100,7 @@ func (s *Service) GoOnline(ctx context.Context, r GoOnline) (Online, error) {
 		if d.Status != domain.Active {
 			return apperr.New(apperr.FailedPrecondition, domain.ReasonNotActive, "cannot go online: "+domain.ReasonNotActive)
 		}
-		sess = Session{ID: uuid.NewString(), DriverID: d.ID, VehicleID: e.Vehicle.ID, DeviceID: r.DeviceID,
+		sess = Session{ID: uuid.NewString(), DriverID: d.ID, VehicleID: e.Vehicle.ID, DeviceID: r.DeviceID, ParamsVersion: p.Ref,
 			TierMask: e.Vehicle.TierMask(), CashOK: d.AcceptCash && debt.CashAllowed, StartedAt: now}
 		var inserted bool
 		if sess, inserted, err = tx.InsertSession(ctx, sess); err != nil || !inserted {
@@ -108,7 +110,8 @@ func (s *Service) GoOnline(ctx context.Context, r GoOnline) (Online, error) {
 		return tx.Publish(ctx, Event{d.ID, &supplyv1.DriverWentOnline{DriverId: d.ID, SessionId: sess.ID, VehicleId: sess.VehicleID,
 			TierMask: sess.TierMask, CashOk: sess.CashOK, City: d.City, AtMs: now.UnixMilli()}})
 	})
-	if lr, ok := err.(livenessRequired); ok {
+	var lr livenessRequired
+	if errors.As(err, &lr) {
 		return Online{LivenessPurpose: lr.purpose}, nil
 	}
 	if err != nil {
@@ -156,7 +159,7 @@ func (s *Service) makeAvailable(ctx context.Context, sess Session) error {
 	for range 3 {
 		res, err = s.State.CAS(ctx, sess.DriverID, driverstate.CAS{
 			From: []driverstate.State{driverstate.Offline, driverstate.Unknown}, To: driverstate.Available,
-			CreateTTL: s.Params.NoSignal, Attrs: attrs})
+			CreateTTL: s.params().NoSignal, Attrs: attrs})
 		if err == nil {
 			break
 		}

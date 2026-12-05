@@ -65,7 +65,7 @@ generated from the same files (ADR-0006). All paths under `/v1`.
 | Refunds | `GET /refunds/queue`, `POST /refunds/{id}/review`, `POST /trips/{id}/refunds` | payments |
 | Drivers | review queue, document viewer, suspend / reactivate / deactivate, appeals | driver-supply |
 | Safety | case queue, `GET /cases/{id}/live` (P1 view), assign, resolve, actions | trust-safety, location, notification (dial-out) |
-| Config | `GET/POST /params/{service}/{set}` propose, approve, schedule, roll back; zones and pickup-point editor; emergency cap | every owning service through `rh.params.v1.ParamsAdmin`; maps; pricing |
+| Config | `GET /params/{service}`, `GET …/{name}/versions/{v}`, `POST …/{name}/proposals`, `…/versions/{v}/approve`, `…/reject`; zones and pickup-point editor; emergency cap | every owning service through `rh.params.v1.ParamsService` (ADR-0018); maps; pricing |
 | Live ops map | `GET /ops-map?city=&tier=` | location (supply), pricing (surge, demand) |
 | Finance | payout batches, holds, recon breaks, chargebacks | payments, ledger |
 | Broadcasts | `POST /broadcasts` | notification |
@@ -265,9 +265,18 @@ Deviations from the sections above:
 - **Attestation is a stand-in.** The Play Integrity / App Attest verifiers are not built: the BFFs send identity the
   verdict `UNKNOWN`, and driver-supply then refuses to put a driver online. `<PREFIX>_DEV_ATTESTATION=true` (local
   only, logged as a warning at start) maps the attestation `dev-passed` to `PASSED` and `dev-failed` to `FAILED`.
-- **Trip ownership is checked in the BFF.** trip's `GetTrip` does not check the caller yet (trip TSD §12), so
-  rider-bff compares the trip's rider with the token's subject and answers `trip.rh/TRIP_NOT_FOUND` for anyone
-  else's trip. Domain services do not yet check `x-staff-roles` either; ops-bff's route roles are the only check.
+- **Ownership is checked twice.** rider-bff still compares the trip's rider with the token's subject, and since
+  hardening round 1 trip, payments, dispatch, pricing, ledger and driver-supply check it themselves (conventions
+  §5.1), so a call that skips the BFF gets the same `NOT_FOUND`. Domain services also check `x-staff-roles` per RPC
+  and accept staff metadata only from ops-bff's certificate (ADR-0017), so ops-bff's route roles are no longer the
+  only check.
+- **The client IP reaches identity.** The BFFs forward it as `x-client-ip` (the address the rate limiter used), and
+  identity limits OTPs per network (identity TSD §12).
+- **Parameter sets** (ADR-0018): `GET /params/{service}`, `GET /params/{service}/{name}/versions/{version}` (0 is the
+  active one; `admin`, `city_ops`, `finance`), and `POST …/proposals`, `…/versions/{v}/approve`, `…/reject`
+  (`admin`, audited). A proposal is a JSON merge patch on the active version; the owning service validates it and
+  refuses the proposer's own approval of a four-eyes set (`PARAMS_FOUR_EYES_REQUIRED`). Schedule is
+  `activate_at_ms` on the proposal; roll back is a new proposal of the old values.
 - **ops `admin` is not given every action.** Each write lists the roles that may make it (cancel: `cs_l2`,
   `safety_agent`; enforcement: `safety_agent`; reviews: `onboarding_reviewer`); `admin` is for configuration, which
   is not built.

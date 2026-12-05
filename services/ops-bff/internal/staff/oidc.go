@@ -4,7 +4,6 @@ package staff
 
 import (
 	"context"
-	"crypto/ecdsa"
 	"crypto/rsa"
 	"encoding/base64"
 	"encoding/json"
@@ -202,7 +201,7 @@ func parseJWK(raw []byte) (string, any, error) {
 			return "", nil, err
 		}
 		pub, err := ec.Key()
-		return k.Kid, (*ecdsa.PublicKey)(pub), err
+		return k.Kid, pub, err
 	case "RSA":
 		n, err1 := base64.RawURLEncoding.DecodeString(k.N)
 		e, err2 := base64.RawURLEncoding.DecodeString(k.E)

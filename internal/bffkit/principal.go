@@ -6,6 +6,7 @@ package bffkit
 
 import (
 	"context"
+	"github.com/h2a26/go/internal/grpcx"
 	"strings"
 
 	"google.golang.org/grpc"
@@ -68,6 +69,9 @@ func WithStaffAction(ctx context.Context, a StaffAction) context.Context {
 // `x-staff-roles`, `x-reason` and `x-case-id` (BFF TSD §5.5, conventions §5.1).
 func Forward() grpc.UnaryClientInterceptor {
 	return func(ctx context.Context, method string, req, reply any, cc *grpc.ClientConn, invoker grpc.UnaryInvoker, opts ...grpc.CallOption) error {
+		if ip, _ := ctx.Value(clientIPKey{}).(string); ip != "" {
+			ctx = metadata.AppendToOutgoingContext(ctx, grpcx.ClientIPHeader, ip)
+		}
 		if p := PrincipalFrom(ctx); p != nil {
 			switch {
 			case p.Token != "":
@@ -93,3 +97,10 @@ const (
 	RoleDriver = "driver"
 	RoleStaff  = "staff"
 )
+
+type clientIPKey struct{}
+
+// WithClientIP returns ctx carrying the client's address (tests).
+func WithClientIP(ctx context.Context, ip string) context.Context {
+	return context.WithValue(ctx, clientIPKey{}, ip)
+}

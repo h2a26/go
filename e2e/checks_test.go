@@ -153,6 +153,7 @@ func (r *run) logsClean(t *testing.T) {
 	}
 	pii = append(pii, strings.TrimPrefix(r.driverPhone, "+"), strings.TrimPrefix(r.riderPhone, "+"))
 	inTrace := map[string]bool{}
+	matched := 0.0 // the ride's match confidence
 	for _, sv := range append(slices.Clone(services), service{name: "devidp"}) {
 		f, err := os.Open(filepath.Join(st.logs, sv.name+".log"))
 		if err != nil {
@@ -187,6 +188,11 @@ func (r *run) logsClean(t *testing.T) {
 			if !strings.Contains(line, r.tripID) {
 				continue
 			}
+			if sv.name == "trip" && l.Msg == "trace matched" {
+				var m struct{ Confidence float64 }
+				_ = json.Unmarshal([]byte(line), &m)
+				matched = m.Confidence
+			}
 			if !traceIDRe.MatchString(l.TraceID) {
 				t.Errorf("%s:%d mentions the trip without a trace_id: %.300s", sv.name, n, line)
 				continue
@@ -198,6 +204,10 @@ func (r *run) logsClean(t *testing.T) {
 			}
 		}
 		_ = f.Close()
+	}
+	// pricing bills the matched distance from PRC-P-17 (0.7) up.
+	if matched < 0.7 {
+		t.Errorf("the ride's trace matched with confidence %.2f: its fare is not from the map-matched distance", matched)
 	}
 	for _, s := range tracePath {
 		if !inTrace[s] {

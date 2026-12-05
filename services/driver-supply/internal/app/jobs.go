@@ -43,7 +43,7 @@ func (s *Service) Sweep(ctx context.Context) (SweepResult, error) {
 				last = sess.StartedAt // online but no ping yet
 			}
 			switch {
-			case snap.State == driverstate.Missing && now.Sub(sess.StartedAt) > s.Params.NoSignal:
+			case snap.State == driverstate.Missing && now.Sub(sess.StartedAt) > s.params().NoSignal:
 				res.Closed++
 				s.closeLogged(ctx, sess, domain.OfflineNoSignal)
 			case snap.State == driverstate.Offline:
@@ -53,7 +53,7 @@ func (s *Service) Sweep(ctx context.Context) (SweepResult, error) {
 				}
 				res.Closed++
 				s.closeLogged(ctx, sess, reason)
-			case snap.State == driverstate.Available && now.Sub(last) > s.Params.NoSignal:
+			case snap.State == driverstate.Available && now.Sub(last) > s.params().NoSignal:
 				r, err := s.State.CAS(ctx, sess.DriverID, driverstate.CAS{From: []driverstate.State{driverstate.Available},
 					To: driverstate.Offline, Ver: snap.Ver})
 				if err != nil || !r.OK {
@@ -109,7 +109,7 @@ func (s *Service) ExpireDocuments(ctx context.Context) (ExpiryResult, error) {
 	now := s.now()
 	today := domain.Today(now)
 	var res ExpiryResult
-	for _, days := range s.Params.ExpiryReminders {
+	for _, days := range s.params().ExpiryReminders {
 		docs, err := s.Store.DocumentsExpiringOn(ctx, today.AddDays(days))
 		if err != nil {
 			return res, err

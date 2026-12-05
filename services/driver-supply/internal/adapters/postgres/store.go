@@ -81,6 +81,14 @@ func val(t *time.Time) time.Time {
 	return *t
 }
 
+// text is NULL for an empty string.
+func text(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
 func ptr(t time.Time) *time.Time {
 	if t.IsZero() {
 		return nil
@@ -251,8 +259,8 @@ func (x txn) InsertAction(ctx context.Context, a domain.Action) error {
 		resolves = &a.Resolves
 	}
 	_, err := x.tx.Exec(ctx, `INSERT INTO driver_actions (id, driver_id, action, reason_code, evidence_category, case_id,
-		actor, appeal_until, resolves_action_id, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-		a.ID, a.DriverID, string(a.Kind), a.Reason, a.Evidence, caseID, a.Actor, ptr(a.AppealUntil), resolves, a.At)
+		actor, appeal_until, resolves_action_id, created_at, params_version) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+		a.ID, a.DriverID, string(a.Kind), a.Reason, a.Evidence, caseID, a.Actor, ptr(a.AppealUntil), resolves, a.At, text(a.ParamsVersion))
 	if pgdb.UniqueViolation(err, "driver_actions_resolves") {
 		return apperr.New(apperr.FailedPrecondition, domain.ReasonActionNotFound, "suspension already resolved")
 	}
@@ -280,9 +288,9 @@ func (x txn) OpenSession(ctx context.Context, driverID string) (app.Session, boo
 }
 
 func (x txn) InsertSession(ctx context.Context, s app.Session) (app.Session, bool, error) {
-	tag, err := x.tx.Exec(ctx, `INSERT INTO online_sessions (id, driver_id, vehicle_id, device_id, tier_mask, cash_ok, started_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (driver_id) WHERE ended_at IS NULL DO NOTHING`,
-		s.ID, s.DriverID, s.VehicleID, s.DeviceID, int32(s.TierMask), s.CashOK, s.StartedAt)
+	tag, err := x.tx.Exec(ctx, `INSERT INTO online_sessions (id, driver_id, vehicle_id, device_id, tier_mask, cash_ok, started_at,
+		params_version) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (driver_id) WHERE ended_at IS NULL DO NOTHING`,
+		s.ID, s.DriverID, s.VehicleID, s.DeviceID, int32(s.TierMask), s.CashOK, s.StartedAt, text(s.ParamsVersion))
 	if err != nil {
 		return s, false, err
 	}

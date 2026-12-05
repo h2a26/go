@@ -47,6 +47,7 @@ var users = []user{
 	{"finance", "Finance", []string{"finance"}},
 	{"cityops", "City ops manager", []string{"city_ops"}},
 	{"admin", "Admin", []string{"admin"}},
+	{"admin2", "Second admin (four-eyes approvals)", []string{"admin"}},
 	{"lead", "Shift lead (safety + onboarding)", []string{"safety_agent", "onboarding_reviewer"}},
 	{"nobody", "No console role", []string{"marketing"}},
 }

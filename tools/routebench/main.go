@@ -24,9 +24,9 @@ import (
 	"os/signal"
 	"time"
 
+	"github.com/h2a26/go/internal/valhallafake"
 	"github.com/h2a26/go/tools/internal/poi"
 	"github.com/h2a26/go/tools/internal/rate"
-	"github.com/h2a26/go/tools/internal/valhallafake"
 )
 
 func main() {
