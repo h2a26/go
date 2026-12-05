@@ -90,7 +90,11 @@ stateDiagram-v2
 | DRV-P-11 | Liveness grace when the vendor is down | 24 h |
 
 ## 5. Device and app behaviour
-- Foreground service while online (Android); background location permission "always" required to go online.
+- Location only while online, through a foreground service started by Go online, with its ongoing notification
+  and a Go offline action (Android: service type `location`). The app asks for location **while in use**, never
+  "always": a service started from the driver's own action keeps receiving location behind other apps, and the
+  app avoids Google Play's background-location review. Amended 2026-12-06 with product's agreement
+  (go-android AND-0006 D2); iOS decides its equivalent in `go-ios`.
 - Offline buffer of up to 10 min of points; flushed before trip completion (ADR-0001).
 - Battery and data budgets per NFR §8; low-battery warning at 15%.
 - Mock-location or rooted/jailbroken device → cannot go online; case opened ([Safety](07-safety.md)).

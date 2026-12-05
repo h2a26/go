@@ -71,7 +71,7 @@ friction listed above. A service can still be built, tested and deployed on its 
 | Repository | Contents | Local folder |
 |---|---|---|
 | `github.com/h2a26/go` | Go module `github.com/h2a26/go`: all backend services, the platform kit, tools, generated Go code; **the architecture docs**; **the API contracts** (`api/proto`, `api/openapi`); the local Docker stack | `go/` |
-| `github.com/h2a26/go-android` | Driver and rider Android apps (Kotlin, Jetpack Compose) | `go-android/` (later) |
+| `github.com/h2a26/go-android` | Driver and rider Android apps (Kotlin, Jetpack Compose), with their own ADRs (`AND-NNNN`) and specs in `docs/` | `go-android/` |
 | `github.com/h2a26/go-ios` | iOS apps | `go-ios/` (later) |
 
 - The local workspace (`/Users/heinhtetaung/work/go`, where development sessions start) is a plain folder, not a
@@ -83,6 +83,8 @@ friction listed above. A service can still be built, tested and deployed on its 
   tag: Buf can read a Git input directly (`https://github.com/h2a26/go.git#subdir=api/proto,tag=api/v1.4.0`); a Buf
   Schema Registry module can replace this later without changing the apps' code. Contract releases are tagged
   `api/vX.Y.Z`; `buf breaking` against the last tag runs on every backend pull request.
+  `go-android` vendors the files of a tag into its `contracts/` folder with their checksums (its AND-0004 D1), so its
+  CI builds without access to this private repository.
 
 ### D2. Go layout of the backend repository
 

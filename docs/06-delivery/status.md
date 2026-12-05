@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| As of | 2026-12-05, after [hardening round 1](hardening.md) |
+| As of | 2026-12-06, after [hardening round 1](hardening.md) and the `go-android` docs |
 | Sources | Each TSD's implementation-status section (the detail lives there), [ADR index](../adr/README.md), [threat model §9](../05-cross-cutting/threat-model.md) |
-| Next | The Android apps, `go-android` (§6) |
+| Next | The Android apps, `go-android` (§6): docs written, spikes and walking skeleton next |
 
 This page is the one place that says where the system stands. It summarises; when it disagrees with a TSD's
 implementation-status section, the TSD is right and this page is stale.
@@ -107,25 +107,35 @@ simulation) have harnesses in `tools/` and run on AWS in short windows (ADR-0015
   Google Maps SDK (ADR-0002 D1); BFF HTTP/JSON APIs from `api/openapi` (ADR-0006); W3C trace context on every call
   (ADR-0014); attestation through Play Integrity (TM-03); contracts pinned to a backend tag (ADR-0016 D1).
 
-### 6.2 Docs to write first (docs-as-code, in `go-android/docs/`)
+### 6.2 Docs (written 2026-12-06, in `go-android/docs/`)
 Like the backend: decisions as ADRs before code, one technical spec per app, each linking to the platform FSDs and
-ADRs rather than copying them.
+ADRs rather than copying them. Android records are numbered `AND-NNNN` so they never collide with these. All are
+`Proposed`; their gates are spikes A-1 to A-4 and a walking skeleton (go-android's ADR index).
 
 | Doc | Decides |
 |---|---|
-| `adr/0001` App architecture | Single activity, Compose navigation, unidirectional data flow (ViewModel + `StateFlow`, immutable UI state), layers `ui → domain → data`, error and loading model |
-| `adr/0002` Modules and build | `:app-rider`, `:app-driver`, `:core:*` (network, design system, data, testing), `:feature:*`; Gradle version catalog and convention plugins; min/target SDK |
-| `adr/0003` Dependency injection | Hilt versus manual or Koin |
-| `adr/0004` Networking and contracts | Generated clients from `api/openapi` and `api/proto` at a tag; Cronet; idempotency keys, version headers, auth refresh, Problem handling |
-| `adr/0005` Local data | Room and DataStore; what survives process death (the active trip, the driver's online session) |
-| `adr/0006` Driver background work | Foreground service while online, location sampling and batching, battery budget (≤ 8 % an hour, ADR-0001) |
-| `adr/0007` Security | Token storage in the Keystore, Play Integrity, no PII in logs, R8, release signing |
-| `adr/0008` Observability | OpenTelemetry and trace propagation, crash reporting, performance budgets (cold start, jank) |
-| `adr/0009` Testing and CI | Unit, Compose UI and screenshot tests, end-to-end against the local stack; GitHub Actions on Linux runners; Renovate with the 14-day rule |
-| `tsd/rider.md`, `tsd/driver.md` | Screens and flows mapped to the rider and driver FSDs, the BFF calls each makes, offline and error behaviour |
+| AND-0001 App architecture | Single activity, Compose, Navigation 3 with app-owned back stacks; `ui → domain → data`; one immutable `StateFlow<UiState>` per screen; the server is the truth (`Sync()`, `GET …/active`); `Outcome` and `AppError` mapped from Problem `type` |
+| AND-0002 Modules and build | `:app:rider`, `:app:driver`, `:core:*`, `:feature:*` (features never depend on each other); convention plugins and a version catalog; minSdk 29, target and compile SDK 37; flavors `local`, `staging`, `prod`; application ids `com.h2a26.go.rider` and `com.h2a26.go.driver` (agreed); each app versioned and released on its own |
+| AND-0003 Dependency injection | Hilt with KSP; a session scope dropped at sign-out |
+| AND-0004 Networking and contracts | Contracts vendored from a tag with checksums; OkHttp with the Cronet interceptor for HTTP/3 (spike A-1 on streaming); openapi-generator (spike A-2 on 3.1) and connect-kotlin; header, auth, idempotency and retry rules; H3 cell on the device (spike A-4) |
+| AND-0005 Local data | Room for the 600-point location buffer and pending trip actions; Proto DataStore for session, sequence counters and cached state; nothing backed up |
+| AND-0006 Driver background work | A `location` foreground service exactly while online; while-in-use permission only (Driver FSD §5 amended to match, with product's agreement); server-tuned intervals; battery and data budgets (spike A-3) |
+| AND-0007 Security | Access token in memory, refresh token under Tink and the Keystore; Play Integrity standard requests; SPKI pins on Cronet and OkHttp; no PII in logs; R8; Play App Signing |
+| AND-0008 Observability | OpenTelemetry spans per user action with `traceparent`; offer accept continues the offer's trace; Crashlytics with `trace_id`; cold start, jank and ANR budgets |
+| AND-0009 Testing and CI | JVM-first tests (unit, Room, Compose, Roborazzi screenshots), instrumented and end-to-end on an emulator against the local stack; GitHub-owned actions only; Renovate 14 days; minutes shared with this repository's quota |
+| `tsd/rider.md`, `tsd/driver.md` | Screens and navigation, flows mapped to FSD IDs and BFF calls, stream handling, state, offline and error behaviour, permissions, the M1 scope and the backend gaps per screen |
+
+The repository is on GitHub (`h2a26/go-android`, private). The owner approved read-only CI access from it to this
+repository for the apps' end-to-end run (a deploy key, created with that workflow; AND-0009 D3). Next: spikes A-1
+to A-4, then the walking skeleton (AND-0002 Validation), which opens the code phase.
 
 ### 6.3 Backend gaps the apps will meet
 Places and autocomplete, pickup points, receipts, push notifications (notification service), in-app chat and masked
 calls, SOS (trust and safety), and the real attestation verifiers. The first app milestones can use what exists
 (sign-in, nearby cars, quote, book, track, pay by card or cash, driver onboarding, online, offers, trip, earnings);
 each gap gets a backend task when an app screen needs it.
+
+The app specs add: document upload URLs and the liveness vendor (driver-supply), a push to wake a frozen driver app
+for an offer (notification), and an OTLP endpoint for app spans (platform); each TSD's §8 lists the gaps per
+screen. Driver FSD §5 no longer asks for "always" location: a foreground service with while-in-use permission
+meets its aim (AND-0006), agreed with product on 2026-12-06.
