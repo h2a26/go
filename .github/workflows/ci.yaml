@@ -1,11 +1,15 @@
-# CI (ADR-0019): every pull request and every push to main. `make ci` runs the same
-# checks locally. Actions are pinned by commit SHA (TM-50); tools by version in the Makefile.
+# CI (ADR-0019): every pull request and every push to main that changes more than docs.
+# `make ci` runs the same checks locally. Actions are pinned by commit SHA (TM-50); tools by
+# version in the Makefile. A docs-only change skips this (about 20 billed minutes): nothing
+# here checks prose, and gitleaks allowlists docs/.
 name: ci
 
 on:
   pull_request:
+    paths-ignore: ['docs/**', '**.md']
   push:
     branches: [main]
+    paths-ignore: ['docs/**', '**.md']
 
 permissions:
   contents: read

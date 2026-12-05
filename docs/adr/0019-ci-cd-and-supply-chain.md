@@ -47,6 +47,14 @@ GitHub caught a `toolchain` line that setup-go ignored: CI ran 1.26.0 until the 
 not, the options are making the repository public (free minutes, but the code and docs become public) or a
 self-hosted runner; that choice is the owner's.
 
+Measured on the first green runs (2026-12-05, Linux runners, each job billed in whole minutes, cold caches):
+`ci` about 20 minutes (check 7, unit tests 6, govulncheck 4, gitleaks 3), `integration` 8, `images` about 2–3
+per changed service (34 for all 14 on the first push). A change touching every service costs about 62 minutes; a
+typical change about 30; a docs-only change nothing (`ci` ignores `docs/**` and `*.md`). Against the 2,000 free
+minutes a month of a private repository, that is roughly 50 typical changes, less the nightly e2e, which has not
+run on GitHub yet: its first run sets that number. Warm caches should shorten `check`, whose first run spent most
+of its time compiling the pinned tools.
+
 **CD (designed now, built with AWS)**
 - Images pushed to ECR by `images.yaml` through GitHub OIDC (no access keys, TM-52), signed with cosign; admission
   verifies signatures (TM-51).

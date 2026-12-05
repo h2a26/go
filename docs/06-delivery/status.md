@@ -55,7 +55,7 @@ inert outside `ENV=local`.
   booking test (`make e2e`).
 - CI workflows and `make ci` (ADR-0019): `make ci` passes locally with every checker (gofmt, vet, golangci-lint,
   generated code, `buf lint` and `buf breaking`, unit tests, govulncheck, gitleaks), and the service image builds;
-  the workflows have not run on GitHub (§3.1).
+  on GitHub, `ci`, `integration` and `images` pass; the nightly e2e has not run there yet (§3.1).
 
 ## 3. Left — backend
 
@@ -64,10 +64,15 @@ Done: `make ci` with every checker; one image built from `deploy/docker/service.
 distroless, 45 MB, runs as `nonroot`, 52 s cold); identity's parameter set; `params_version` on the decision rows
 of trip, payments and driver-supply (ADR-0018 "As built"). Location's parameters stay code (no database).
 
-Left, both outward-facing and the owner's call:
-1. Push, and see the workflows pass on GitHub; check the Actions minutes against the private-repository quota
-   (ADR-0019 cost note). Branch protection needs a paid plan on a private repository.
-2. Tag the first contract release `api/v1.0.0` so `go-android` can pin it (ADR-0016 D1).
+Also done: pushed to `main`, and `ci`, `integration` and `images` pass on GitHub; the first contract release is
+tagged `api/v1.0.0` for `go-android` (ADR-0016 D1). The first GitHub run caught CI using Go 1.26.0 (setup-go
+ignored the `toolchain` line); the `go` line now pins 1.26.11.
+
+Left:
+1. The nightly e2e's first run on GitHub (scheduled; or start it by hand), and its minutes against the quota.
+   Measured so far: about 30 billed minutes for a typical change (ADR-0019 cost note). Account-level usage is on
+   GitHub's billing page (the CLI token here lacks the `user` scope to read it).
+2. Branch protection needs a paid plan on a private repository: the owner's call.
 
 ### 3.2 Product features (FSD scope not yet built)
 In the agreed order: **trust and safety** (service, SOS, cases, blocks into dispatch and

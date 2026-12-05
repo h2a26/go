@@ -76,6 +76,6 @@ decision rows, the image): all pass again, and the e2e databases hold `trip@/v1`
 | H9 | `.github/workflows/{ci,integration,e2e,images}.yaml`, `make ci`, Renovate, gitleaks and golangci-lint configs, `deploy/docker/service.Dockerfile`; Go toolchain 1.26.3 → 1.26.11 | `govulncheck`: 23 reachable standard-library vulnerabilities before the toolchain bump, 0 after; golangci-lint found 55 issues on its first run (unchecked errors, unclosed test responses, unused code, errors compared without `errors.Is`), all fixed or annotated with the reason; `make ci` passes locally (gitleaks: no leaks in history or in the tree to be committed) |
 
 ### 5.2 Open items
-- `make ci` passes locally with every checker and the image builds (trip: arm64, distroless, 45 MB, `nonroot`), but
-  the workflows have not run on GitHub. Until they have, acceptance 5 is met only in part.
+- Acceptance 5 is met: `make ci` passes locally, the image builds (trip: arm64, distroless, 45 MB, `nonroot`), and
+  `ci`, `integration` and `images` pass on GitHub. The nightly e2e has not run there yet.
 - Location's parameters stay code (it has no database).
