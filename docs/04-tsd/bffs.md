@@ -293,7 +293,7 @@ Deviations from the sections above:
   that are not built (payments-ledger TSD §12): places, pickup points, receipts, refunds, debt detail, bank accounts,
   payouts, SOS and the other safety routes, chat
   and calls, push tokens, share page); rider `/me`, trip history and rating; driver documents upload URL, `cash-collected`,
-  `no-show`, quality and appeals; ops search, PII reveal, refunds, safety cases, parameters, finance, broadcasts and the
+  `no-show`, quality and appeals; ops search, PII reveal, refunds, safety cases, finance, broadcasts and the
   audit viewer; just-in-time elevation and OPS-BR-05 self-action checks; bulk actions (`bulk:{id}`); the audit sink to
   Iceberg; AppConfig (minimum versions, deadlines and limits are environment variables); CloudFront, the edge
   function and WAF in front of nearby vehicles (rider-bff sends `Cache-Control: public, max-age=3` and keeps the 1 s

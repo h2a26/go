@@ -4,8 +4,8 @@
 |---|---|
 | Status | Draft — 24/7 safety staffing model open (SAF open question 1) |
 | FSD | [Safety and trust](../03-fsd/07-safety.md), [Dispatch](../03-fsd/03-dispatch.md) (blocks), [Driver](../03-fsd/06-driver.md) (suspensions), [Payments](../03-fsd/04-payments.md) (holds, refund abuse) |
-| ADRs | 0002 D5, 0003, 0013 |
-| Stores | Aurora `platform`, schema `safety`; `valkey-edge` (share links, block cache); Kafka consumers; lake (batch fraud jobs) |
+| ADRs | 0002 D5, 0003, 0013, 0017 (callers), 0018 (parameters) |
+| Stores | Aurora `platform`, schema `trust_safety` (role and schema exist in the local stack); `valkey-edge` (share links, block cache); Kafka consumers; lake (batch fraud jobs) |
 
 ## 1. Responsibilities
 **Does:** SOS; safety and fraud cases with priorities and SLA timers; the data behind the live P1 view; share-trip
@@ -228,3 +228,21 @@ Alerts: any SOS not acked within `SAF-P-05` (page); ride-check consumer lag > 30
 2. Retention of case data and chat [REG-03].
 3. Whether ride check should use maps' matched route instead of the planned polyline (fewer false deviations on
    reasonable alternative roads).
+
+## 13. Build readiness (checked against the conventions, 2026-12-15)
+
+Not built. Before code, in the docs-first order:
+1. **FSD decisions:** SAF open questions 1 (staffing) and 2 (retention, REG-03) shape the case SLA timers and the
+   deletion jobs; the FSD index lists them for the owner.
+2. **Contracts to write:** `rh.safety.v1` (service and events) does not exist yet. `safety.case.lifecycle.v1`,
+   `safety.ridecheck.trips.v1` and `safety.sos.fallback.v1` need protos, entries in `internal/rpcpolicy.EventProducers`
+   (trust-safety; the BFFs for the fallback topic), and trust-safety added as a producer of `device.outbound.v1`.
+3. **Caller allowlists:** every RPC in §2 gets its callers in `internal/rpcpolicy` (the mesh policy is generated from
+   it); trust-safety becomes an allowed caller of `trip.GetTrip`, `location.GetPosition` and
+   `identity.RevokeSessions` (the last is not built in identity yet).
+4. **Parameters:** `SAF-P-01..05` as a `trust-safety` set with `internal/params` (its `param_sets` migration makes
+   eight owners; `TestSchemaIsEveryServicesMigration` counts them). The risk rule set is a second, four-eyes set.
+5. **Dependencies not built elsewhere:** payments' `Refunded` and `ChargebackOpened` (consumed by `ts-pay`), the
+   driver-supply risk consumer that applies `RiskFlagged` (its table `risk_flags_local` exists), dispatch's call to
+   `GetBlocks`, and notification for SOS contacts. Today driver-supply calls a stand-in `CheckRisk` that allows
+   everyone.

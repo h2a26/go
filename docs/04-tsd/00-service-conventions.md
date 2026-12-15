@@ -172,6 +172,9 @@ from them without it is refused (`USER_TOKEN_REQUIRED`).
 - Retries: 3 in-process with backoff, then DLQ topic `<topic>.dlq.<consumer>`; alert on any DLQ message.
 - Handlers are idempotent: natural (version/seq checks) or `processed_events`.
 - Ordering assumptions are stated per consumer (per key only — never across keys).
+- **Producer check (TM-22):** a consumer accepts a record only if its CloudEvents source is listed for the topic in
+  `internal/rpcpolicy.EventProducers`; anything else goes to the DLQ unapplied. A new topic or producer is added there
+  in the same change that adds the producer.
 
 ## 7. Business parameters (`internal/params`)
 FSD parameters live in the **owning** service's database as versioned sets (ADR-0018):
@@ -190,11 +193,25 @@ copy the version into the struct, call `Store.Start` before serving and run `Sto
 `rh.params.v1.ParamsService`, and read the set once per decision (`Set.Get`), recording the version in the decision's
 row (`params_version`; ADR-0018 "As built" lists them).
 
+Checks against the active version or another service's data go in `Def.Change`, which runs only on a proposal and
+its approval; `Validate` runs on every stored version too, so it must not depend on anything that can change after
+the version was approved. A stored version must always load (ADR-0020 r2: a set naming a service type the registry
+no longer has still loads, and the type is skipped).
+
+**Configuration owned by another service** is read in the background, never on a request path: at start with a short
+budget, then polled by every pod, keeping the last good answer, or a built-in default at a cold start, when the owner
+cannot be reached (`internal/svctypes.Reader` is the pattern). Activation events go to one pod per consumer group, so
+they cannot replace the poll.
+
 ## 8. Runtime and deployment
 - Distroless arm64 images; one process per container; `GOMEMLIMIT` set from the container limit.
 - Graceful shutdown order: fail readiness → stop consuming → drain RPCs (deadline 20 s) → flush producers → close pools.
 - HPA on CPU and RPS; PodDisruptionBudget `maxUnavailable: 1`; topology spread across 3 AZs.
 - Health: `grpc.health.v1` + `/livez`, `/readyz`; readiness fails when a hard dependency (own DB) is unreachable.
+- **Periodic jobs** (sweepers, expiry, weekly runs, the outbox relay) run on one pod at a time: `pgdb.Periodic` with a
+  Postgres advisory lock, or `valkeyx.Periodic` with a Valkey lease for services without a database. A job that must
+  not be skipped (document expiry, the weekly service-type run) checks what is due rather than assuming it ran on
+  time, so a missed run catches up. Jobs stop before the pools close.
 
 ## 9. Observability baseline
 [ADR-0014](../adr/0014-observability-trace-context-logging.md) is the rule set; [NFR §7](../01-requirements/nfr.md)

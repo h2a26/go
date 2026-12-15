@@ -4,8 +4,8 @@
 |---|---|
 | Status | Draft — messaging vendors not chosen (SMS ×2, WhatsApp BSP, CPaaS for masked calls); adapters keep the design vendor-neutral |
 | FSD | [Rider](../03-fsd/05-rider.md) (masked contact, receipts), [Driver](../03-fsd/06-driver.md) (reminders, broadcasts), [Safety](../03-fsd/07-safety.md) (SOS contacts, chat), [Ops console](../03-fsd/08-ops-console.md) (broadcasts) |
-| ADRs | 0001 (wake-ups), 0013 (OTP channels) |
-| Stores | Aurora `platform`, schema `notify`; `valkey-edge` (dedupe, rate limits, call-session lookups); SES, FCM, APNs, SMS, WhatsApp and CPaaS vendors |
+| ADRs | 0001 (wake-ups), 0013 (OTP channels), 0017 (callers), 0018 (parameters) |
+| Stores | Aurora `platform`, schema `notification` (role and schema exist in the local stack); `valkey-edge` (dedupe, rate limits, call-session lookups); SES, FCM, APNs, SMS, WhatsApp and CPaaS vendors |
 
 ## 1. Responsibilities
 **Does:** wake-up pushes for the connection plane; OTP delivery for identity; user-visible notifications (push,
@@ -196,3 +196,18 @@ Alerts: critical-lane p99 > 5 s; OTP delivery ratio < 90%; any SOS-contact send 
    chosen (the HLA catalog flagged this).
 2. Chat retention period (SAF open question 2, REG-03).
 3. In-app VoIP vs proxy numbers for masked calls (cost and call quality on mobile data).
+
+## 13. Build readiness (checked against the conventions, 2026-12-15)
+
+Not built. Stand-ins today: push-router's `LogWaker` logs the wake-up it would send, and identity's `devotp` sends no
+OTP (a fixed code locally). Before code, in the docs-first order:
+1. **Vendors** (SMS ×2, WhatsApp BSP, CPaaS) are not chosen; the first build can use FCM/APNs and a local stand-in
+   adapter for each channel, so the decision does not block the service.
+2. **Contracts to write:** `rh.notify.v1` (service and `notify.delivery.v1`), an entry for `notify.delivery.v1` in
+   `internal/rpcpolicy.EventProducers`, and notification added as a producer of `device.outbound.v1`.
+3. **Caller allowlists:** `SendWakeup` (push-router), `SendOtp` (identity), the BFF and ops-bff RPCs in §2, in
+   `internal/rpcpolicy`; notification as a caller of `identity.GetContactPoints` (not built in identity yet).
+4. **Configuration:** templates, channel policies, quiet hours and caps are "versioned config" in §8; under the
+   conventions that means `internal/params` sets (four-eyes for marketing templates), with its `param_sets` migration.
+5. **Dependencies not built elsewhere:** `payment.payout.lifecycle.v1`, the `safety.*` topics, and driver-supply's
+   `DriverQualityFlagged` (`DocumentExpiring` exists); the first slice is wake-ups, OTP and trip notices.

@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Status | Draft — all 12 service TSDs written; Phase 5 cross-cutting docs drafted; Phase 6 spike plans written, to be run |
-| Last updated | 2026-12-03 |
+| Status | Draft — all 12 service TSDs written; 10 built locally and kept to as-built in their §12; notification and trust-safety not built |
+| Last updated | 2026-12-15 |
 | Inputs | [ADRs](../adr/README.md), [HLA](../02-hla/README.md), [FSD](../03-fsd/README.md), [NFRs](../01-requirements/nfr.md) |
 
 A TSD says **how** one service meets its FSD rules and NFRs: API, data model, events, concurrency, failure
@@ -14,21 +14,21 @@ only records where a service differs or adds detail.
 
 Riskiest first: the booking path and the device connection plane, where correctness and latency are decided.
 
-| # | TSD | Services | Status |
+| # | TSD | Services | Status (2026-12-15) |
 |---|---|---|---|
-| 0 | [Service conventions](00-service-conventions.md) | all | Draft |
-| 1 | [Trip](trip.md) | `trip` | Draft |
-| 2 | [Dispatch](dispatch.md) | `dispatch` | Draft |
-| 3 | [Location](location.md) | `location` | Draft |
-| 4 | [Device gateway and push router](device-gateway-push-router.md) | `device-gateway`, `push-router` | Draft |
-| 5 | [Pricing](pricing.md) | `pricing` | Draft |
-| 6 | [Maps](maps.md) | `maps`, Valhalla pools, `tile-builder`, `traffic-builder` | Draft |
-| 7 | [Payments and ledger](payments-ledger.md) | `payments`, `ledger` | Draft |
-| 8 | [Identity](identity.md) | `identity` (incl. HLA gap F14) | Draft |
-| 9 | [Driver supply](driver-supply.md) | `driver-supply` | Draft |
-| 10 | [BFFs](bffs.md) | `rider-bff`, `driver-bff`, `ops-bff` | Draft |
-| 11 | [Notification](notification.md) | `notification` | Draft |
-| 12 | [Trust & safety](trust-safety.md) | `trust-safety` | Draft |
+| 0 | [Service conventions](00-service-conventions.md) | all | Draft; the platform kit is built |
+| 1 | [Trip](trip.md) | `trip` | Draft; built locally (§12) |
+| 2 | [Dispatch](dispatch.md) | `dispatch` | Draft; built locally (§12) |
+| 3 | [Location](location.md) | `location` | Draft; built locally (§12) |
+| 4 | [Device gateway and push router](device-gateway-push-router.md) | `device-gateway`, `push-router` | Draft; built locally (§12) |
+| 5 | [Pricing](pricing.md) | `pricing` | Draft; built locally (§12) |
+| 6 | [Maps](maps.md) | `maps`, Valhalla pools, `tile-builder`, `traffic-builder` | Draft; `maps` built locally (§12); the builders not |
+| 7 | [Payments and ledger](payments-ledger.md) | `payments`, `ledger` | Draft; built locally, phase 1 (§12) |
+| 8 | [Identity](identity.md) | `identity` (incl. HLA gap F14) | Draft; built locally (§12) |
+| 9 | [Driver supply](driver-supply.md) | `driver-supply` | Draft; built locally (§12) |
+| 10 | [BFFs](bffs.md) | `rider-bff`, `driver-bff`, `ops-bff` | Draft; built locally (§12) |
+| 11 | [Notification](notification.md) | `notification` | Draft; not built (stand-ins in push-router and identity); readiness in §13 |
+| 12 | [Trust & safety](trust-safety.md) | `trust-safety` | Draft; not built; readiness in §13 |
 
 ## TSD template (sections every service TSD has)
 
@@ -43,4 +43,6 @@ Riskiest first: the booking path and the device connection plane, where correctn
 9. Observability (metrics, traces, logs, alerts)
 10. Security and privacy
 11. Testing strategy specific to the service
+12. Implementation status: what is built, deviations from the sections above, what is not built (kept current with
+    the code; the FSD index and `status.md` summarise it)
 12. Open questions
