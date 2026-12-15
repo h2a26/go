@@ -100,6 +100,19 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/NearbyVehicles' }
         default: { $ref: '#/components/responses/Problem' }
+  /service-types:
+    get:
+      operationId: getServiceTypes
+      summary: The service types a city offers, in order, with names and car pictures (SVC-FR-01)
+      description: Give the city, or the pickup point when the city is not known yet. Cached by catalog_version.
+      parameters:
+        - { name: city, in: query, required: false, schema: { type: string, pattern: '^[A-Z]{3}$' } }
+        - { name: lat, in: query, required: false, schema: { type: number, format: double, minimum: -90, maximum: 90 } }
+        - { name: lng, in: query, required: false, schema: { type: number, format: double, minimum: -180, maximum: 180 } }
+        - { name: lang, in: query, required: false, schema: { type: string, enum: [en, ms, zh] } }
+      responses:
+        '200': { description: The catalog, content: { application/json: { schema: { $ref: '#/components/schemas/ServiceTypeCatalog' } } } }
+        default: { $ref: '#/components/responses/Problem' }
   /quotes:
     post:
       operationId: createQuotes
@@ -319,7 +332,36 @@ components:
             properties:
               field: { type: string, description: JSON pointer into the request }
               message: { type: string }
-    Tier: { type: string, enum: [car, car_xl, bike] }
+    Tier:
+      type: string
+      pattern: '^[a-z][a-z0-9_]{1,30}$'
+      description: A service type's wire ID (ADR-0020), e.g. car (Just Go), car_plus, car_xl. Not an enum, so a new type needs no app release; GET /service-types lists a city's types.
+    ServiceType:
+      type: object
+      required: [tier, name, family, promise, seats, lead_picture_key, pictured]
+      properties:
+        tier: { $ref: '#/components/schemas/Tier' }
+        name: { type: string }
+        family: { type: string, description: standard (premium later) }
+        promise: { type: string }
+        seats: { type: integer }
+        lead_picture_key: { type: string, description: 'Car picture key (cars/v1/<key>/<view>-<colour>.png); the app bundles the same pictures' }
+        pictured:
+          type: array
+          items:
+            type: object
+            required: [picture_key, name]
+            properties:
+              picture_key: { type: string }
+              name: { type: string }
+    ServiceTypeCatalog:
+      type: object
+      required: [city, default_tier, types, catalog_version]
+      properties:
+        city: { type: string }
+        default_tier: { $ref: '#/components/schemas/Tier' }
+        types: { type: array, items: { $ref: '#/components/schemas/ServiceType' } }
+        catalog_version: { type: string }
     LatLng:
       type: object
       additionalProperties: false
@@ -476,6 +518,8 @@ components:
         make: { type: string }
         model: { type: string }
         colour: { type: string }
+        colour_code: { type: string, description: 'WHITE, SILVER, ... or OTHER' }
+        picture_key: { type: string, description: Car picture key; absent means show no picture (SVC-FR-08) }
     CancelRequest:
       type: object
       additionalProperties: false

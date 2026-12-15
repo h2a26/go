@@ -23,27 +23,31 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	DriverSupplyService_GoOnline_FullMethodName         = "/rh.driversupply.v1.DriverSupplyService/GoOnline"
-	DriverSupplyService_GoOffline_FullMethodName        = "/rh.driversupply.v1.DriverSupplyService/GoOffline"
-	DriverSupplyService_SetOffline_FullMethodName       = "/rh.driversupply.v1.DriverSupplyService/SetOffline"
-	DriverSupplyService_GetOnlineStatus_FullMethodName  = "/rh.driversupply.v1.DriverSupplyService/GetOnlineStatus"
-	DriverSupplyService_GetDriver_FullMethodName        = "/rh.driversupply.v1.DriverSupplyService/GetDriver"
-	DriverSupplyService_GetDriverCard_FullMethodName    = "/rh.driversupply.v1.DriverSupplyService/GetDriverCard"
-	DriverSupplyService_UpsertProfile_FullMethodName    = "/rh.driversupply.v1.DriverSupplyService/UpsertProfile"
-	DriverSupplyService_AddVehicle_FullMethodName       = "/rh.driversupply.v1.DriverSupplyService/AddVehicle"
-	DriverSupplyService_ListVehicles_FullMethodName     = "/rh.driversupply.v1.DriverSupplyService/ListVehicles"
-	DriverSupplyService_SetPreferences_FullMethodName   = "/rh.driversupply.v1.DriverSupplyService/SetPreferences"
-	DriverSupplyService_SubmitDocument_FullMethodName   = "/rh.driversupply.v1.DriverSupplyService/SubmitDocument"
-	DriverSupplyService_SubmitForReview_FullMethodName  = "/rh.driversupply.v1.DriverSupplyService/SubmitForReview"
-	DriverSupplyService_CompleteTraining_FullMethodName = "/rh.driversupply.v1.DriverSupplyService/CompleteTraining"
-	DriverSupplyService_AcceptTerms_FullMethodName      = "/rh.driversupply.v1.DriverSupplyService/AcceptTerms"
-	DriverSupplyService_StartLiveness_FullMethodName    = "/rh.driversupply.v1.DriverSupplyService/StartLiveness"
-	DriverSupplyService_CompleteLiveness_FullMethodName = "/rh.driversupply.v1.DriverSupplyService/CompleteLiveness"
-	DriverSupplyService_ListReviewQueue_FullMethodName  = "/rh.driversupply.v1.DriverSupplyService/ListReviewQueue"
-	DriverSupplyService_ReviewDocument_FullMethodName   = "/rh.driversupply.v1.DriverSupplyService/ReviewDocument"
-	DriverSupplyService_SuspendDriver_FullMethodName    = "/rh.driversupply.v1.DriverSupplyService/SuspendDriver"
-	DriverSupplyService_ReactivateDriver_FullMethodName = "/rh.driversupply.v1.DriverSupplyService/ReactivateDriver"
-	DriverSupplyService_DeactivateDriver_FullMethodName = "/rh.driversupply.v1.DriverSupplyService/DeactivateDriver"
+	DriverSupplyService_GoOnline_FullMethodName            = "/rh.driversupply.v1.DriverSupplyService/GoOnline"
+	DriverSupplyService_GoOffline_FullMethodName           = "/rh.driversupply.v1.DriverSupplyService/GoOffline"
+	DriverSupplyService_SetOffline_FullMethodName          = "/rh.driversupply.v1.DriverSupplyService/SetOffline"
+	DriverSupplyService_GetOnlineStatus_FullMethodName     = "/rh.driversupply.v1.DriverSupplyService/GetOnlineStatus"
+	DriverSupplyService_GetDriver_FullMethodName           = "/rh.driversupply.v1.DriverSupplyService/GetDriver"
+	DriverSupplyService_GetDriverCard_FullMethodName       = "/rh.driversupply.v1.DriverSupplyService/GetDriverCard"
+	DriverSupplyService_UpsertProfile_FullMethodName       = "/rh.driversupply.v1.DriverSupplyService/UpsertProfile"
+	DriverSupplyService_AddVehicle_FullMethodName          = "/rh.driversupply.v1.DriverSupplyService/AddVehicle"
+	DriverSupplyService_ListVehicles_FullMethodName        = "/rh.driversupply.v1.DriverSupplyService/ListVehicles"
+	DriverSupplyService_SetPreferences_FullMethodName      = "/rh.driversupply.v1.DriverSupplyService/SetPreferences"
+	DriverSupplyService_SubmitDocument_FullMethodName      = "/rh.driversupply.v1.DriverSupplyService/SubmitDocument"
+	DriverSupplyService_SubmitForReview_FullMethodName     = "/rh.driversupply.v1.DriverSupplyService/SubmitForReview"
+	DriverSupplyService_CompleteTraining_FullMethodName    = "/rh.driversupply.v1.DriverSupplyService/CompleteTraining"
+	DriverSupplyService_AcceptTerms_FullMethodName         = "/rh.driversupply.v1.DriverSupplyService/AcceptTerms"
+	DriverSupplyService_StartLiveness_FullMethodName       = "/rh.driversupply.v1.DriverSupplyService/StartLiveness"
+	DriverSupplyService_CompleteLiveness_FullMethodName    = "/rh.driversupply.v1.DriverSupplyService/CompleteLiveness"
+	DriverSupplyService_ListReviewQueue_FullMethodName     = "/rh.driversupply.v1.DriverSupplyService/ListReviewQueue"
+	DriverSupplyService_ReviewDocument_FullMethodName      = "/rh.driversupply.v1.DriverSupplyService/ReviewDocument"
+	DriverSupplyService_SuspendDriver_FullMethodName       = "/rh.driversupply.v1.DriverSupplyService/SuspendDriver"
+	DriverSupplyService_ReactivateDriver_FullMethodName    = "/rh.driversupply.v1.DriverSupplyService/ReactivateDriver"
+	DriverSupplyService_DeactivateDriver_FullMethodName    = "/rh.driversupply.v1.DriverSupplyService/DeactivateDriver"
+	DriverSupplyService_GetServiceTypes_FullMethodName     = "/rh.driversupply.v1.DriverSupplyService/GetServiceTypes"
+	DriverSupplyService_SetServiceTypeOff_FullMethodName   = "/rh.driversupply.v1.DriverSupplyService/SetServiceTypeOff"
+	DriverSupplyService_SearchVehicleModels_FullMethodName = "/rh.driversupply.v1.DriverSupplyService/SearchVehicleModels"
+	DriverSupplyService_ListColours_FullMethodName         = "/rh.driversupply.v1.DriverSupplyService/ListColours"
 )
 
 // DriverSupplyServiceClient is the client API for DriverSupplyService service.
@@ -83,6 +87,14 @@ type DriverSupplyServiceClient interface {
 	SuspendDriver(ctx context.Context, in *SuspendDriverRequest, opts ...grpc.CallOption) (*SuspendDriverResponse, error)
 	ReactivateDriver(ctx context.Context, in *ReactivateDriverRequest, opts ...grpc.CallOption) (*ReactivateDriverResponse, error)
 	DeactivateDriver(ctx context.Context, in *DeactivateDriverRequest, opts ...grpc.CallOption) (*DeactivateDriverResponse, error)
+	// Service types (SVC FSD, ADR-0020, TSD §5.7). Every type the city's rules know, held or
+	// not, with the rules a driver misses.
+	GetServiceTypes(ctx context.Context, in *GetServiceTypesRequest, opts ...grpc.CallOption) (*GetServiceTypesResponse, error)
+	// Switch a held type off or on again; Just Go cannot be switched off (CANNOT_SWITCH_OFF).
+	SetServiceTypeOff(ctx context.Context, in *SetServiceTypeOffRequest, opts ...grpc.CallOption) (*SetServiceTypeOffResponse, error)
+	// Model and colour pickers for AddVehicle (SVC-FR-04).
+	SearchVehicleModels(ctx context.Context, in *SearchVehicleModelsRequest, opts ...grpc.CallOption) (*SearchVehicleModelsResponse, error)
+	ListColours(ctx context.Context, in *ListColoursRequest, opts ...grpc.CallOption) (*ListColoursResponse, error)
 }
 
 type driverSupplyServiceClient struct {
@@ -303,6 +315,46 @@ func (c *driverSupplyServiceClient) DeactivateDriver(ctx context.Context, in *De
 	return out, nil
 }
 
+func (c *driverSupplyServiceClient) GetServiceTypes(ctx context.Context, in *GetServiceTypesRequest, opts ...grpc.CallOption) (*GetServiceTypesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetServiceTypesResponse)
+	err := c.cc.Invoke(ctx, DriverSupplyService_GetServiceTypes_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *driverSupplyServiceClient) SetServiceTypeOff(ctx context.Context, in *SetServiceTypeOffRequest, opts ...grpc.CallOption) (*SetServiceTypeOffResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SetServiceTypeOffResponse)
+	err := c.cc.Invoke(ctx, DriverSupplyService_SetServiceTypeOff_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *driverSupplyServiceClient) SearchVehicleModels(ctx context.Context, in *SearchVehicleModelsRequest, opts ...grpc.CallOption) (*SearchVehicleModelsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SearchVehicleModelsResponse)
+	err := c.cc.Invoke(ctx, DriverSupplyService_SearchVehicleModels_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *driverSupplyServiceClient) ListColours(ctx context.Context, in *ListColoursRequest, opts ...grpc.CallOption) (*ListColoursResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListColoursResponse)
+	err := c.cc.Invoke(ctx, DriverSupplyService_ListColours_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // DriverSupplyServiceServer is the server API for DriverSupplyService service.
 // All implementations must embed UnimplementedDriverSupplyServiceServer
 // for forward compatibility.
@@ -340,6 +392,14 @@ type DriverSupplyServiceServer interface {
 	SuspendDriver(context.Context, *SuspendDriverRequest) (*SuspendDriverResponse, error)
 	ReactivateDriver(context.Context, *ReactivateDriverRequest) (*ReactivateDriverResponse, error)
 	DeactivateDriver(context.Context, *DeactivateDriverRequest) (*DeactivateDriverResponse, error)
+	// Service types (SVC FSD, ADR-0020, TSD §5.7). Every type the city's rules know, held or
+	// not, with the rules a driver misses.
+	GetServiceTypes(context.Context, *GetServiceTypesRequest) (*GetServiceTypesResponse, error)
+	// Switch a held type off or on again; Just Go cannot be switched off (CANNOT_SWITCH_OFF).
+	SetServiceTypeOff(context.Context, *SetServiceTypeOffRequest) (*SetServiceTypeOffResponse, error)
+	// Model and colour pickers for AddVehicle (SVC-FR-04).
+	SearchVehicleModels(context.Context, *SearchVehicleModelsRequest) (*SearchVehicleModelsResponse, error)
+	ListColours(context.Context, *ListColoursRequest) (*ListColoursResponse, error)
 	mustEmbedUnimplementedDriverSupplyServiceServer()
 }
 
@@ -412,6 +472,18 @@ func (UnimplementedDriverSupplyServiceServer) ReactivateDriver(context.Context, 
 }
 func (UnimplementedDriverSupplyServiceServer) DeactivateDriver(context.Context, *DeactivateDriverRequest) (*DeactivateDriverResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeactivateDriver not implemented")
+}
+func (UnimplementedDriverSupplyServiceServer) GetServiceTypes(context.Context, *GetServiceTypesRequest) (*GetServiceTypesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetServiceTypes not implemented")
+}
+func (UnimplementedDriverSupplyServiceServer) SetServiceTypeOff(context.Context, *SetServiceTypeOffRequest) (*SetServiceTypeOffResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetServiceTypeOff not implemented")
+}
+func (UnimplementedDriverSupplyServiceServer) SearchVehicleModels(context.Context, *SearchVehicleModelsRequest) (*SearchVehicleModelsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SearchVehicleModels not implemented")
+}
+func (UnimplementedDriverSupplyServiceServer) ListColours(context.Context, *ListColoursRequest) (*ListColoursResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListColours not implemented")
 }
 func (UnimplementedDriverSupplyServiceServer) mustEmbedUnimplementedDriverSupplyServiceServer() {}
 func (UnimplementedDriverSupplyServiceServer) testEmbeddedByValue()                             {}
@@ -812,6 +884,78 @@ func _DriverSupplyService_DeactivateDriver_Handler(srv interface{}, ctx context.
 	return interceptor(ctx, in, info, handler)
 }
 
+func _DriverSupplyService_GetServiceTypes_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetServiceTypesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DriverSupplyServiceServer).GetServiceTypes(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DriverSupplyService_GetServiceTypes_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DriverSupplyServiceServer).GetServiceTypes(ctx, req.(*GetServiceTypesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DriverSupplyService_SetServiceTypeOff_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetServiceTypeOffRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DriverSupplyServiceServer).SetServiceTypeOff(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DriverSupplyService_SetServiceTypeOff_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DriverSupplyServiceServer).SetServiceTypeOff(ctx, req.(*SetServiceTypeOffRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DriverSupplyService_SearchVehicleModels_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SearchVehicleModelsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DriverSupplyServiceServer).SearchVehicleModels(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DriverSupplyService_SearchVehicleModels_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DriverSupplyServiceServer).SearchVehicleModels(ctx, req.(*SearchVehicleModelsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DriverSupplyService_ListColours_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListColoursRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DriverSupplyServiceServer).ListColours(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DriverSupplyService_ListColours_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DriverSupplyServiceServer).ListColours(ctx, req.(*ListColoursRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // DriverSupplyService_ServiceDesc is the grpc.ServiceDesc for DriverSupplyService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -902,6 +1046,22 @@ var DriverSupplyService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeactivateDriver",
 			Handler:    _DriverSupplyService_DeactivateDriver_Handler,
+		},
+		{
+			MethodName: "GetServiceTypes",
+			Handler:    _DriverSupplyService_GetServiceTypes_Handler,
+		},
+		{
+			MethodName: "SetServiceTypeOff",
+			Handler:    _DriverSupplyService_SetServiceTypeOff_Handler,
+		},
+		{
+			MethodName: "SearchVehicleModels",
+			Handler:    _DriverSupplyService_SearchVehicleModels_Handler,
+		},
+		{
+			MethodName: "ListColours",
+			Handler:    _DriverSupplyService_ListColours_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

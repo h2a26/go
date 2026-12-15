@@ -115,11 +115,15 @@ func within(found []Candidate, coverM float64, ok func(Candidate) bool) int {
 // Nearby returns the available drivers of a tier nearest a point (TSD §5.2): fresh,
 // not suspect, cash-accepting if asked, within the radius, nearest first.
 func (s *Service) Nearby(ctx context.Context, q NearbyQuery) ([]Candidate, int, error) {
-	if !q.Point.Valid() || driverstate.TierMask(q.Tier) == 0 {
-		return nil, 0, apperr.New(apperr.Invalid, "", "nearby needs a valid point and a known tier")
+	if !q.Point.Valid() || q.Tier == "" {
+		return nil, 0, apperr.New(apperr.Invalid, "", "nearby needs a valid point and a tier")
+	}
+	reg := s.types()
+	if !reg.Active(q.Tier) {
+		return nil, 0, nil // a type this registry does not have matches no driver (SVC-BR-09)
 	}
 	accept := func(p driverstate.Position) bool {
-		return p.State == driverstate.Available && driverstate.HasTier(p.TierMask, q.Tier) && (!q.CashOnly || p.CashOK)
+		return p.State == driverstate.Available && reg.Has(p.TierMask, q.Tier) && (!q.CashOnly || p.CashOK)
 	}
 	found, k, err := s.gather(ctx, q.Point, q.MaxAge, q.RadiusM, accept, func(f []Candidate, cover float64) bool {
 		return within(f, cover, func(Candidate) bool { return true }) >= q.Limit
@@ -139,17 +143,19 @@ func (s *Service) NearbySupply(ctx context.Context, pt geo.Point, tiers []string
 	if !pt.Valid() {
 		return nil, apperr.New(apperr.Invalid, "", "nearby supply needs a valid point")
 	}
+	reg := s.types()
 	if len(tiers) == 0 {
-		tiers = driverstate.Tiers
+		tiers = reg.IDs()
 	}
-	mask := driverstate.TierMask(tiers...)
+	tiers = slices.DeleteFunc(slices.Clone(tiers), func(t string) bool { return !reg.Active(t) })
+	mask := reg.Mask(tiers...)
 	if mask == 0 {
-		return nil, apperr.New(apperr.Invalid, "", "no known tier")
+		return map[string][]Candidate{}, nil // no type this registry has: no supply (SVC-BR-09)
 	}
 	accept := func(p driverstate.Position) bool { return p.State == driverstate.Available && p.TierMask&mask != 0 }
 	found, _, err := s.gather(ctx, pt, s.Params.FreshFor, radiusM, accept, func(f []Candidate, cover float64) bool {
 		for _, t := range tiers {
-			if within(f, cover, func(c Candidate) bool { return driverstate.HasTier(c.TierMask, t) }) < perTier {
+			if within(f, cover, func(c Candidate) bool { return reg.Has(c.TierMask, t) }) < perTier {
 				return false
 			}
 		}
@@ -161,7 +167,7 @@ func (s *Service) NearbySupply(ctx context.Context, pt geo.Point, tiers []string
 	out := map[string][]Candidate{}
 	for _, t := range tiers {
 		for _, c := range found {
-			if driverstate.HasTier(c.TierMask, t) && len(out[t]) < perTier {
+			if reg.Has(c.TierMask, t) && len(out[t]) < perTier {
 				out[t] = append(out[t], c)
 			}
 		}
@@ -205,8 +211,11 @@ func (s *Service) Trace(ctx context.Context, tripID string, untilSeq uint64, wai
 // vp8:{cell}:{tier} when cached. On a miss one caller builds it under a 2 s lock; the
 // others poll the cache briefly, then build without caching rather than show nothing.
 func (s *Service) Viewport(ctx context.Context, cell8, tier string) (*locationv1.Viewport, error) {
-	if !geo.ValidCell(cell8, geo.ResViewport) || driverstate.TierMask(tier) == 0 {
-		return nil, apperr.New(apperr.Invalid, "", "viewport needs an H3 res-8 cell and a known tier")
+	if !geo.ValidCell(cell8, geo.ResViewport) || tier == "" {
+		return nil, apperr.New(apperr.Invalid, "", "viewport needs an H3 res-8 cell and a tier")
+	}
+	if !s.types().Active(tier) {
+		return &locationv1.Viewport{}, nil // matches no driver (SVC-BR-09)
 	}
 	if v, ok, err := s.cachedViewport(ctx, cell8, tier); err != nil || ok {
 		return v, err
@@ -286,7 +295,7 @@ func (s *Service) buildViewport(ctx context.Context, cell8, tier string) (*locat
 			break
 		}
 		if !p.HasPosition() || now.Sub(p.At) > s.Params.FreshFor || p.SuspectUntil.After(now) ||
-			p.State != driverstate.Available || !driverstate.HasTier(p.TierMask, tier) {
+			p.State != driverstate.Available || !s.types().Has(p.TierMask, tier) {
 			continue
 		}
 		j := geo.Jitter(geo.Point{LatE7: p.LatE7, LngE7: p.LngE7}, s.Params.ViewportJitterM, rnd)

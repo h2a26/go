@@ -69,43 +69,22 @@ func (e StartOtpRequestChannel) Valid() bool {
 
 // Defines values for StartOtpRequestLang.
 const (
-	En StartOtpRequestLang = "en"
-	Ms StartOtpRequestLang = "ms"
-	Ta StartOtpRequestLang = "ta"
-	Zh StartOtpRequestLang = "zh"
+	StartOtpRequestLangEn StartOtpRequestLang = "en"
+	StartOtpRequestLangMs StartOtpRequestLang = "ms"
+	StartOtpRequestLangTa StartOtpRequestLang = "ta"
+	StartOtpRequestLangZh StartOtpRequestLang = "zh"
 )
 
 // Valid indicates whether the value is a known member of the StartOtpRequestLang enum.
 func (e StartOtpRequestLang) Valid() bool {
 	switch e {
-	case En:
+	case StartOtpRequestLangEn:
 		return true
-	case Ms:
+	case StartOtpRequestLangMs:
 		return true
-	case Ta:
+	case StartOtpRequestLangTa:
 		return true
-	case Zh:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for Tier.
-const (
-	Bike  Tier = "bike"
-	Car   Tier = "car"
-	CarXl Tier = "car_xl"
-)
-
-// Valid indicates whether the value is a known member of the Tier enum.
-func (e Tier) Valid() bool {
-	switch e {
-	case Bike:
-		return true
-	case Car:
-		return true
-	case CarXl:
+	case StartOtpRequestLangZh:
 		return true
 	default:
 		return false
@@ -124,6 +103,27 @@ func (e VerifyOtpRequestDevicePlatform) Valid() bool {
 	case Android:
 		return true
 	case Ios:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetServiceTypesParamsLang.
+const (
+	GetServiceTypesParamsLangEn GetServiceTypesParamsLang = "en"
+	GetServiceTypesParamsLangMs GetServiceTypesParamsLang = "ms"
+	GetServiceTypesParamsLangZh GetServiceTypesParamsLang = "zh"
+)
+
+// Valid indicates whether the value is a known member of the GetServiceTypesParamsLang enum.
+func (e GetServiceTypesParamsLang) Valid() bool {
+	switch e {
+	case GetServiceTypesParamsLangEn:
+		return true
+	case GetServiceTypesParamsLangMs:
+		return true
+	case GetServiceTypesParamsLangZh:
 		return true
 	default:
 		return false
@@ -196,11 +196,17 @@ type ConfirmCardRequest struct {
 
 // DriverCard defines model for DriverCard.
 type DriverCard struct {
-	Colour      *string `json:"colour,omitempty"`
+	Colour *string `json:"colour,omitempty"`
+
+	// ColourCode WHITE, SILVER, ... or OTHER
+	ColourCode  *string `json:"colour_code,omitempty"`
 	DisplayName string  `json:"display_name"`
 	Make        *string `json:"make,omitempty"`
 	Model       *string `json:"model,omitempty"`
-	Plate       string  `json:"plate"`
+
+	// PictureKey Car picture key; absent means show no picture (SVC-FR-08)
+	PictureKey *string `json:"picture_key,omitempty"`
+	Plate      string  `json:"plate"`
 }
 
 // LatLng defines model for LatLng.
@@ -337,6 +343,35 @@ type RefreshRequest struct {
 	RefreshToken string  `json:"refresh_token"`
 }
 
+// ServiceType defines model for ServiceType.
+type ServiceType struct {
+	// Family standard (premium later)
+	Family string `json:"family"`
+
+	// LeadPictureKey Car picture key (cars/v1/<key>/<view>-<colour>.png); the app bundles the same pictures
+	LeadPictureKey string `json:"lead_picture_key"`
+	Name           string `json:"name"`
+	Pictured       []struct {
+		Name       string `json:"name"`
+		PictureKey string `json:"picture_key"`
+	} `json:"pictured"`
+	Promise string `json:"promise"`
+	Seats   int    `json:"seats"`
+
+	// Tier A service type's wire ID (ADR-0020), e.g. car (Just Go), car_plus, car_xl. Not an enum, so a new type needs no app release; GET /service-types lists a city's types.
+	Tier Tier `json:"tier"`
+}
+
+// ServiceTypeCatalog defines model for ServiceTypeCatalog.
+type ServiceTypeCatalog struct {
+	CatalogVersion string `json:"catalog_version"`
+	City           string `json:"city"`
+
+	// DefaultTier A service type's wire ID (ADR-0020), e.g. car (Just Go), car_plus, car_xl. Not an enum, so a new type needs no app release; GET /service-types lists a city's types.
+	DefaultTier Tier          `json:"default_tier"`
+	Types       []ServiceType `json:"types"`
+}
+
 // Session defines model for Session.
 type Session struct {
 	AccessExpiresAtMs  int64  `json:"access_expires_at_ms"`
@@ -364,8 +399,8 @@ type StartOtpRequestChannel string
 // StartOtpRequestLang defines model for StartOtpRequest.Lang.
 type StartOtpRequestLang string
 
-// Tier defines model for Tier.
-type Tier string
+// Tier A service type's wire ID (ADR-0020), e.g. car (Just Go), car_plus, car_xl. Not an enum, so a new type needs no app release; GET /service-types lists a city's types.
+type Tier = string
 
 // TripPayment defines model for TripPayment.
 type TripPayment struct {
@@ -477,6 +512,17 @@ type CreateQuotesParams struct {
 	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
 }
 
+// GetServiceTypesParams defines parameters for GetServiceTypes.
+type GetServiceTypesParams struct {
+	City *string                    `form:"city,omitempty" json:"city,omitempty"`
+	Lat  *float64                   `form:"lat,omitempty" json:"lat,omitempty"`
+	Lng  *float64                   `form:"lng,omitempty" json:"lng,omitempty"`
+	Lang *GetServiceTypesParamsLang `form:"lang,omitempty" json:"lang,omitempty"`
+}
+
+// GetServiceTypesParamsLang defines parameters for GetServiceTypes.
+type GetServiceTypesParamsLang string
+
 // BookTripParams defines parameters for BookTrip.
 type BookTripParams struct {
 	// IdempotencyKey One per user action; the same key on a retry returns the first answer.
@@ -551,6 +597,9 @@ type ServerInterface interface {
 	// CreateQuotes Price a ride for each tier
 	// (POST /quotes)
 	CreateQuotes(w http.ResponseWriter, r *http.Request, params CreateQuotesParams)
+	// GetServiceTypes The service types a city offers, in order, with names and car pictures (SVC-FR-01)
+	// (GET /service-types)
+	GetServiceTypes(w http.ResponseWriter, r *http.Request, params GetServiceTypesParams)
 	// BookTrip Book a ride from a quote
 	// (POST /trips)
 	BookTrip(w http.ResponseWriter, r *http.Request, params BookTripParams)
@@ -644,6 +693,12 @@ func (_ Unimplemented) RemovePaymentMethod(w http.ResponseWriter, r *http.Reques
 // CreateQuotes Price a ride for each tier
 // (POST /quotes)
 func (_ Unimplemented) CreateQuotes(w http.ResponseWriter, r *http.Request, params CreateQuotesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetServiceTypes The service types a city offers, in order, with names and car pictures (SVC-FR-01)
+// (GET /service-types)
+func (_ Unimplemented) GetServiceTypes(w http.ResponseWriter, r *http.Request, params GetServiceTypesParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1180,6 +1235,78 @@ func (siw *ServerInterfaceWrapper) CreateQuotes(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// GetServiceTypes operation middleware
+func (siw *ServerInterfaceWrapper) GetServiceTypes(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetServiceTypesParams
+
+	// ------------- Optional query parameter "city" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "city", r.URL.Query(), &params.City, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "city"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "city", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "lat" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "lat", r.URL.Query(), &params.Lat, runtime.BindQueryParameterOptions{Type: "number", Format: "double"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "lat"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "lat", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "lng" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "lng", r.URL.Query(), &params.Lng, runtime.BindQueryParameterOptions{Type: "number", Format: "double"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "lng"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "lng", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "lang" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "lang", r.URL.Query(), &params.Lang, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "lang"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "lang", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetServiceTypes(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // BookTrip operation middleware
 func (siw *ServerInterfaceWrapper) BookTrip(w http.ResponseWriter, r *http.Request) {
 
@@ -1498,6 +1625,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/nearby-vehicles", wrapper.GetNearbyVehicles)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/service-types", wrapper.GetServiceTypes)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/quotes", wrapper.CreateQuotes)
@@ -2015,6 +2145,45 @@ func (response CreateQuotesdefaultApplicationProblemPlusJSONResponse) VisitCreat
 	return err
 }
 
+type GetServiceTypesRequestObject struct {
+	Params GetServiceTypesParams
+}
+
+type GetServiceTypesResponseObject interface {
+	VisitGetServiceTypesResponse(w http.ResponseWriter) error
+}
+
+type GetServiceTypes200JSONResponse ServiceTypeCatalog
+
+func (response GetServiceTypes200JSONResponse) VisitGetServiceTypesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetServiceTypesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetServiceTypesdefaultApplicationProblemPlusJSONResponse) VisitGetServiceTypesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type BookTripRequestObject struct {
 	Params BookTripParams
 	Body   *BookTripJSONRequestBody
@@ -2289,6 +2458,9 @@ type StrictServerInterface interface {
 	// CreateQuotes Price a ride for each tier
 	// (POST /quotes)
 	CreateQuotes(ctx context.Context, request CreateQuotesRequestObject) (CreateQuotesResponseObject, error)
+	// GetServiceTypes The service types a city offers, in order, with names and car pictures (SVC-FR-01)
+	// (GET /service-types)
+	GetServiceTypes(ctx context.Context, request GetServiceTypesRequestObject) (GetServiceTypesResponseObject, error)
 	// BookTrip Book a ride from a quote
 	// (POST /trips)
 	BookTrip(ctx context.Context, request BookTripRequestObject) (BookTripResponseObject, error)
@@ -2699,6 +2871,32 @@ func (sh *strictHandler) CreateQuotes(w http.ResponseWriter, r *http.Request, pa
 	}
 }
 
+// GetServiceTypes operation middleware
+func (sh *strictHandler) GetServiceTypes(w http.ResponseWriter, r *http.Request, params GetServiceTypesParams) {
+	var request GetServiceTypesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetServiceTypes(ctx, request.(GetServiceTypesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetServiceTypes")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetServiceTypesResponseObject); ok {
+		if err := validResponse.VisitGetServiceTypesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // BookTrip operation middleware
 func (sh *strictHandler) BookTrip(w http.ResponseWriter, r *http.Request, params BookTripParams) {
 	var request BookTripRequestObject
@@ -2873,71 +3071,80 @@ func (sh *strictHandler) GetTripPayment(w http.ResponseWriter, r *http.Request, 
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"1kgUNwVDzQ8oeDs3e97tt9t/BwAA//8=",
+	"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",
+	"efj/AAAA//8=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

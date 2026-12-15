@@ -43,6 +43,15 @@ service DriverSupplyService {
   rpc SuspendDriver(SuspendDriverRequest) returns (SuspendDriverResponse);
   rpc ReactivateDriver(ReactivateDriverRequest) returns (ReactivateDriverResponse);
   rpc DeactivateDriver(DeactivateDriverRequest) returns (DeactivateDriverResponse);
+
+  // Service types (SVC FSD, ADR-0020, TSD §5.7). Every type the city's rules know, held or
+  // not, with the rules a driver misses.
+  rpc GetServiceTypes(GetServiceTypesRequest) returns (GetServiceTypesResponse);
+  // Switch a held type off or on again; Just Go cannot be switched off (CANNOT_SWITCH_OFF).
+  rpc SetServiceTypeOff(SetServiceTypeOffRequest) returns (SetServiceTypeOffResponse);
+  // Model and colour pickers for AddVehicle (SVC-FR-04).
+  rpc SearchVehicleModels(SearchVehicleModelsRequest) returns (SearchVehicleModelsResponse);
+  rpc ListColours(ListColoursRequest) returns (ListColoursResponse);
 }
 
 message GoOnlineRequest {
@@ -122,6 +131,10 @@ message GetDriverCardResponse {
   string make = 3;
   string model = 4;
   string colour = 5;
+  // Car picture (SVC-FR-08): a key from design/cars/models.json, or empty for no picture.
+  string picture_key = 6;
+  // WHITE, SILVER, ... or OTHER; empty for vehicles added before the colour list.
+  string colour_code = 7;
 }
 
 message UpsertProfileRequest {
@@ -145,16 +158,25 @@ message Vehicle {
   repeated string tiers = 8;
   // PENDING, ACTIVE or INACTIVE.
   string state = 9;
+  string model_id = 10;
+  string colour_code = 11;
+  // Car picture key (SVC-FR-08), or empty.
+  string picture_key = 12;
 }
 
 message AddVehicleRequest {
   string driver_id = 1;
   string plate = 2;
+  // Typed by the driver only when the model is not listed; with model_id they come from
+  // the catalog.
   string make = 3;
   string model = 4;
   string colour = 5;
   int32 year = 6;
+  // Passenger seats with belts; may be 0 when the model has one seat option.
   int32 seats = 7;
+  string model_id = 8;
+  string colour_code = 9;
 }
 
 message AddVehicleResponse {
@@ -328,4 +350,67 @@ message ReactivateDriverResponse {
 message DeactivateDriverResponse {
   DriverAction action = 1;
   string driver_status = 2;
+}
+
+message GetServiceTypesRequest {
+  string driver_id = 1;
+}
+
+message RuleFailure {
+  // NO_VEHICLE, VEHICLE_AGE, SEATS, BODY, MODEL, RATED_TRIPS, RATING or CANCEL_RATE.
+  string rule = 1;
+  string needed = 2;
+  string actual = 3;
+}
+
+message DriverServiceType {
+  // The wire ID (tier): car, car_plus, car_xl.
+  string tier = 1;
+  bool held = 2;
+  bool switched_off = 3;
+  bool can_switch_off = 4;
+  repeated RuleFailure failing = 5;
+}
+
+message GetServiceTypesResponse {
+  repeated DriverServiceType types = 1;
+  // When driver rules are next re-assessed (SVC-P-08).
+  int64 next_check_at_ms = 2;
+  string rules_version = 3;
+}
+
+message SetServiceTypeOffRequest {
+  string driver_id = 1;
+  string tier = 2;
+  bool off = 3;
+}
+
+message SetServiceTypeOffResponse {
+  GetServiceTypesResponse service_types = 1;
+}
+
+message SearchVehicleModelsRequest {
+  // Words of make and model; empty lists the catalog.
+  string query = 1;
+  int32 limit = 2;
+}
+
+message VehicleModel {
+  string model_id = 1;
+  string make = 2;
+  string model = 3;
+  // SEDAN, HATCH, MPV, SUV, PICKUP or VAN.
+  string body = 4;
+  repeated int32 seat_options = 5;
+  bool has_picture = 6;
+}
+
+message SearchVehicleModelsResponse {
+  repeated VehicleModel models = 1;
+}
+
+message ListColoursRequest {}
+
+message ListColoursResponse {
+  repeated string colours = 1;
 }

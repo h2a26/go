@@ -22,7 +22,7 @@ service LocationService {
 
 message NearbyRequest {
   rh.common.v1.LatLng point = 1;
-  // car, car_plus or car_xl (driverstate.Tiers).
+  // A service type ID from pricing's registry (ADR-0020 r2); an unknown one matches no driver.
   string tier = 2;
   // 1..100; default 20 (DSP-P-01).
   int32 limit = 3;

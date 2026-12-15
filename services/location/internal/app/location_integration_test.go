@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"context"
+	"github.com/h2a26/go/internal/svctypes"
 	"math/rand/v2"
 	"sync"
 	"testing"
@@ -127,7 +128,7 @@ func (e *env) ping(t *testing.T, id string, p geo.Point) uint64 {
 // online makes id available with tiers, as driver-supply's GoOnline does.
 func (e *env) online(t *testing.T, id string, cash bool, tiers ...string) {
 	t.Helper()
-	m := driverstate.TierMask(tiers...)
+	m := svctypes.Default().Mask(tiers...)
 	r, err := e.store.CAS(context.Background(), id, driverstate.CAS{From: []driverstate.State{driverstate.Offline, driverstate.Unknown}, To: driverstate.Available,
 		CreateTTL: time.Minute, Attrs: driverstate.Attrs{TierMask: &m, CashOK: &cash}})
 	if err != nil || !r.OK {
@@ -210,8 +211,12 @@ func TestNearby(t *testing.T) {
 	if cs, _, _ = e.svc.Nearby(ctx, q); len(cs) != 1 || cs[0].DriverID != xl {
 		t.Fatalf("xl: %v", ids(cs))
 	}
-	if _, _, err := e.svc.Nearby(ctx, app.NearbyQuery{Point: e.origin, Tier: "boat", Limit: 1, MaxAge: time.Second, RadiusM: 100}); apperr.KindOf(err) != apperr.Invalid {
-		t.Fatalf("unknown tier: %v", err)
+	// A type the registry does not have matches no driver, without an error (SVC-BR-09).
+	if cs, _, err := e.svc.Nearby(ctx, app.NearbyQuery{Point: e.origin, Tier: "boat", Limit: 1, MaxAge: time.Second, RadiusM: 6000}); err != nil || len(cs) != 0 {
+		t.Fatalf("unknown tier: %v %v", ids(cs), err)
+	}
+	if _, _, err := e.svc.Nearby(ctx, app.NearbyQuery{Point: e.origin, Limit: 1, MaxAge: time.Second, RadiusM: 100}); apperr.KindOf(err) != apperr.Invalid {
+		t.Fatalf("no tier: %v", err)
 	}
 
 	sup, err := e.svc.NearbySupply(ctx, e.origin, nil, 5, 6000)
@@ -456,7 +461,7 @@ func TestCacheLossReconciles(t *testing.T) {
 		if p.State != want {
 			t.Errorf("%s: %s, want %s", id, p.State, want)
 		}
-		if want != driverstate.Offline && p.TierMask != driverstate.TierMask("car", "car_plus") {
+		if want != driverstate.Offline && p.TierMask != svctypes.Default().Mask("car", "car_plus") {
 			t.Errorf("%s: tier mask %d not restored", id, p.TierMask)
 		}
 	}

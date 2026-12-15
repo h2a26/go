@@ -29,7 +29,7 @@ const (
 type NearbyRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Point *v1.LatLng             `protobuf:"bytes,1,opt,name=point,proto3" json:"point,omitempty"`
-	// car, car_plus or car_xl (driverstate.Tiers).
+	// A service type ID from pricing's registry (ADR-0020 r2); an unknown one matches no driver.
 	Tier string `protobuf:"bytes,2,opt,name=tier,proto3" json:"tier,omitempty"`
 	// 1..100; default 20 (DSP-P-01).
 	Limit int32 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`

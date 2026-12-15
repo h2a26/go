@@ -100,8 +100,17 @@ func (s *Service) GoOnline(ctx context.Context, r GoOnline) (Online, error) {
 		if d.Status != domain.Active {
 			return apperr.New(apperr.FailedPrecondition, domain.ReasonNotActive, "cannot go online: "+domain.ReasonNotActive)
 		}
+		rows, _, err := s.assess(ctx, tx, d, false, now) // no session yet, so no mask to follow
+		if err != nil {
+			return err
+		}
+		mask := domain.HeldMask(rows, e.Vehicle.Tiers, s.types())
+		if mask == 0 {
+			return apperr.New(apperr.FailedPrecondition, domain.ReasonVehicleNotEligible,
+				"cannot go online: no service type held with this vehicle")
+		}
 		sess = Session{ID: uuid.NewString(), DriverID: d.ID, VehicleID: e.Vehicle.ID, DeviceID: r.DeviceID, ParamsVersion: p.Ref,
-			TierMask: e.Vehicle.TierMask(), CashOK: d.AcceptCash && debt.CashAllowed, StartedAt: now}
+			TierMask: mask, CashOK: d.AcceptCash && debt.CashAllowed, StartedAt: now}
 		var inserted bool
 		if sess, inserted, err = tx.InsertSession(ctx, sess); err != nil || !inserted {
 			existing = !inserted
@@ -125,7 +134,7 @@ func (s *Service) GoOnline(ctx context.Context, r GoOnline) (Online, error) {
 	}
 	if !existing {
 		slog.InfoContext(ctx, "driver online", "driver_id", sess.DriverID, "session_id", sess.ID, "vehicle_id", sess.VehicleID,
-			"tiers", strings.Join(driverstate.TierNames(sess.TierMask), ","), obs.City(city))
+			"tiers", strings.Join(s.types().Names(sess.TierMask), ","), obs.City(city))
 	}
 	return Online{SessionID: sess.ID}, nil
 }

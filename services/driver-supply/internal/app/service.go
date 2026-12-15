@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"github.com/h2a26/go/internal/params"
+	"github.com/h2a26/go/internal/svctypes"
 	"time"
 
 	"github.com/h2a26/go/internal/apperr"
@@ -27,6 +28,12 @@ type Deps struct {
 	ParamSet *params.Set[domain.Params]
 	// LivenessSecret keys the random liveness draw (TSD §5.5).
 	LivenessSecret []byte
+	// Rules are the service-type rules (SVC); RuleSet, when set, is the parameter store's.
+	Rules   domain.ServiceRules
+	RuleSet *params.Set[domain.ServiceRules]
+	// Types is the service type registry, read from pricing (ADR-0020 r2); nil means the
+	// launch registry.
+	Types *svctypes.Reader
 }
 
 // Service implements the use cases.
@@ -80,6 +87,7 @@ func view(ctx context.Context, tx Tx, id string, lock bool) (DriverView, error) 
 type Card struct {
 	DisplayName string
 	Vehicle     domain.Vehicle
+	Model       *domain.VehicleModel // nil when the vehicle has no catalog model
 }
 
 // GetDriverCard returns the driver's name and the vehicle of the open session (or the
@@ -99,18 +107,38 @@ func (s *Service) GetDriverCard(ctx context.Context, id string) (Card, error) {
 			vid = sess.VehicleID
 		}
 		vs, err := tx.Vehicles(ctx, id)
+		if err != nil {
+			return err
+		}
 		for _, v := range vs {
 			if v.ID == vid {
 				c.Vehicle = v
 			}
 		}
-		return err
+		if c.Vehicle.ModelID != "" {
+			m, ok, err := tx.VehicleModel(ctx, c.Vehicle.ModelID)
+			if ok {
+				c.Model = &m
+			}
+			return err
+		}
+		return nil
 	})
 	return c, err
 }
 
 // params is the active parameter set: the store's when there is one, else Params. Read
 // it once per decision so the decision and the version it records agree.
+func (s *Service) rules() domain.ServiceRules {
+	if s.RuleSet != nil {
+		return s.RuleSet.Value()
+	}
+	if s.Rules.Cities == nil {
+		return domain.DefaultServiceRules()
+	}
+	return s.Rules
+}
+
 func (s *Service) params() domain.Params {
 	if s.ParamSet != nil {
 		return s.ParamSet.Value()

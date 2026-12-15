@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/h2a26/go/internal/svctypes"
 	"math/rand/v2"
 	"sync"
 	"testing"
@@ -99,6 +100,12 @@ func (e env) count(t *testing.T, sql string, args ...any) int {
 // onboard takes a new driver to ACTIVE and returns the driver and vehicle ids.
 func (e env) onboard(t *testing.T, expires domain.Date) (string, string) {
 	t.Helper()
+	return e.onboardWith(t, expires, app.NewVehicle{Make: "Perodua", Model: "Myvi", Colour: "Silver", Year: 2023, Seats: 4})
+}
+
+// onboardWith is onboard with the given vehicle (DriverID and Plate are filled in).
+func (e env) onboardWith(t *testing.T, expires domain.Date, nv app.NewVehicle) (string, string) {
+	t.Helper()
 	ctx := context.Background()
 	id := uuid.NewString()
 	if err := e.svc.EnsureDriver(ctx, id); err != nil {
@@ -106,8 +113,8 @@ func (e env) onboard(t *testing.T, expires domain.Date) (string, string) {
 	}
 	must[app.DriverView](t)(e.svc.UpsertProfile(ctx, app.Profile{DriverID: id, DisplayName: "Aminah", City: "kul",
 		LegalName: "Aminah binti Ali", ICNumber: fmt.Sprintf("%012d", rand.Int64N(1e12))}))
-	v := must[domain.Vehicle](t)(e.svc.AddVehicle(ctx, app.NewVehicle{DriverID: id, Plate: fmt.Sprintf("T %d", rand.IntN(1e8)),
-		Make: "Perodua", Model: "Myvi", Colour: "Silver", Year: 2023, Seats: 4}))
+	nv.DriverID, nv.Plate = id, fmt.Sprintf("T %d", rand.IntN(1e8))
+	v := must[domain.Vehicle](t)(e.svc.AddVehicle(ctx, nv))
 	var docs []domain.Document
 	for _, k := range domain.Required(v.ID) {
 		n := app.NewDocument{DriverID: id, Kind: k, Number: "X123"}
@@ -162,7 +169,7 @@ func TestOnboardingToActive(t *testing.T) {
 	ctx := context.Background()
 	id, vid := e.onboard(t, domain.Today(e.clock.Now()).AddDays(365))
 	vs := must[[]domain.Vehicle](t)(e.svc.ListVehicles(ctx, id))
-	if len(vs) != 1 || vs[0].ID != vid || vs[0].State != domain.VehicleActive || len(vs[0].Tiers) != 2 {
+	if len(vs) != 1 || vs[0].ID != vid || vs[0].State != domain.VehicleActive || len(vs[0].Tiers) != 1 {
 		t.Fatalf("vehicle: %+v", vs)
 	}
 	if n := e.count(t, `SELECT count(*) FROM outbox WHERE ce_type = 'rh.driversupply.v1.DriverApproved'`); n != 1 {
@@ -215,7 +222,7 @@ func TestGoOnlineOffline(t *testing.T) {
 		t.Fatal("the session did not record its parameter version")
 	}
 	snap := must[driverstate.Snapshot](t)(e.state.Get(ctx, id))
-	if snap.State != driverstate.Available || !driverstate.HasTier(snap.TierMask, "car_plus") || !snap.CashOK {
+	if snap.State != driverstate.Available || !svctypes.Default().Has(snap.TierMask, "car") || svctypes.Default().Has(snap.TierMask, "car_plus") || !snap.CashOK {
 		t.Fatalf("driver state: %+v", snap)
 	}
 	if st := must[app.OnlineStatus](t)(e.svc.GetOnlineStatus(ctx, id)); !st.Online || st.Session.VehicleID != vid {

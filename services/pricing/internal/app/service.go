@@ -5,6 +5,7 @@ package app
 import (
 	"context"
 	"github.com/h2a26/go/internal/params"
+	"github.com/h2a26/go/internal/svctypes"
 	"sync"
 	"time"
 
@@ -35,6 +36,14 @@ type Deps struct {
 	// disputes (default: the in-code versions, domain.ParamsVersion).
 	ParamsVersion func(context.Context, string) (domain.Params, error)
 	Budgets       Budgets
+	// Catalog is the service-type catalog (ADR-0020); CatalogSet, when set, is the
+	// parameter store's. Empty means domain.DefaultCatalog.
+	Catalog    domain.Catalog
+	CatalogSet *params.Set[domain.Catalog]
+	// Registry is the service type registry (ADR-0020 r2, SVC-P-11); RegistrySet, when
+	// set, is the parameter store's. Empty means svctypes.Default.
+	Registry    svctypes.Registry
+	RegistrySet *params.Set[svctypes.Registry]
 }
 
 // Budgets are the latency budgets of CreateQuotes' dependencies (TSD §5.1).
@@ -154,6 +163,27 @@ func (s *Service) campaign(ctx context.Context, code string) (domain.Campaign, b
 
 // params is the active parameter set: the store's when there is one, else Params. Read
 // it once per decision so the decision and the version it records agree.
+// ServiceTypes is the active service type registry.
+func (s *Service) ServiceTypes() svctypes.Registry {
+	if s.RegistrySet != nil {
+		return s.RegistrySet.Value()
+	}
+	if s.Registry.Types == nil {
+		return svctypes.Default()
+	}
+	return s.Registry
+}
+
+func (s *Service) catalog() domain.Catalog {
+	if s.CatalogSet != nil {
+		return s.CatalogSet.Value()
+	}
+	if s.Catalog.Cities == nil {
+		return domain.DefaultCatalog()
+	}
+	return s.Catalog
+}
+
 func (s *Service) params() domain.Params {
 	if s.ParamSet != nil {
 		return s.ParamSet.Value()

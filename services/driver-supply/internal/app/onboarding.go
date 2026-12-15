@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -101,7 +102,11 @@ func (s *Service) advance(ctx context.Context, tx Tx, d *domain.Driver, v *Drive
 // NewVehicle is AddVehicle's input.
 type NewVehicle struct {
 	DriverID, Plate, Make, Model, Colour string
-	Year, Seats                          int
+	// ModelID and ColourCode come from the catalog and the colour list (SVC-FR-04). Make
+	// and Model are then taken from the catalog; without a model ID they are the driver's
+	// "not listed" text.
+	ModelID, ColourCode string
+	Year, Seats         int
 }
 
 // AddVehicle records a vehicle as PENDING; it becomes ACTIVE when its documents are
@@ -111,9 +116,24 @@ func (s *Service) AddVehicle(ctx context.Context, n NewVehicle) (domain.Vehicle,
 	if !ok {
 		return domain.Vehicle{}, apperr.New(apperr.Invalid, "", "plate must be 2–10 letters and digits")
 	}
+	if n.ColourCode != "" && !domain.ValidColour(n.ColourCode) {
+		return domain.Vehicle{}, apperr.New(apperr.Invalid, "", "colour must be one of the colour list")
+	}
+	colour := n.Colour
+	if colour == "" {
+		colour = domain.ColourName(n.ColourCode)
+	}
+	if colour == "" {
+		return domain.Vehicle{}, apperr.New(apperr.Invalid, "", "colour is required")
+	}
+	if n.ModelID == "" && (n.Make == "" || n.Model == "" || n.Seats <= 0) {
+		// "Not listed" (SVC-FR-04): the driver types make, model and seats; ops adds the model.
+		return domain.Vehicle{}, apperr.New(apperr.Invalid, "", "choose a model, or give make, model and seats")
+	}
+	now := s.now()
 	v := domain.Vehicle{ID: uuid.NewString(), DriverID: n.DriverID, Plate: plate, Make: n.Make, Model: n.Model,
-		Colour: n.Colour, Year: n.Year, Seats: n.Seats, State: domain.VehiclePending,
-		Tiers: domain.VehicleTiers(n.Year, n.Seats, domain.Today(s.now()))}
+		Colour: colour, ModelID: n.ModelID, ColourCode: n.ColourCode, Year: n.Year, Seats: n.Seats, State: domain.VehiclePending}
+	var mc *maskChange
 	err := s.Store.Tx(ctx, func(tx Tx) error {
 		d, err := tx.Driver(ctx, n.DriverID, true)
 		if err != nil {
@@ -122,15 +142,41 @@ func (s *Service) AddVehicle(ctx context.Context, n NewVehicle) (domain.Vehicle,
 		if d.Status == domain.Deactivated || d.Status == domain.Rejected {
 			return illegal("account is closed")
 		}
+		var model *domain.VehicleModel
+		if n.ModelID != "" {
+			m, ok, err := tx.VehicleModel(ctx, n.ModelID)
+			if err != nil {
+				return err
+			}
+			if !ok {
+				return apperr.New(apperr.Invalid, ReasonUnknownModel, "unknown vehicle model")
+			}
+			if v.Seats == 0 && len(m.SeatOptions) == 1 {
+				v.Seats = m.SeatOptions[0]
+			}
+			if !slices.Contains(m.SeatOptions, v.Seats) {
+				return apperr.New(apperr.Invalid, "", "seats do not match the model")
+			}
+			v.Make, v.Model, model = m.Make, m.Model, &m
+			v.PictureKey = domain.PictureKey(&m, v.ColourCode)
+		}
+		rules := s.rules()
+		v.Tiers, v.RulesVersion = domain.CarTiers(rules.For(d.City), s.types(), v.Facts(model), domain.Today(now)), rules.Ref
 		if err := tx.InsertVehicle(ctx, v); err != nil {
 			return err
 		}
 		if d.ActiveVehicleID == "" {
 			d.ActiveVehicleID = v.ID
-			return tx.UpdateDriver(ctx, d, s.now())
+			if err := tx.UpdateDriver(ctx, d, now); err != nil {
+				return err
+			}
 		}
-		return nil
+		_, mc, err = s.assess(ctx, tx, d, false, now)
+		return err
 	})
+	if err == nil {
+		s.applyMask(ctx, mc)
+	}
 	return v, err
 }
 
@@ -141,10 +187,29 @@ func (s *Service) ListVehicles(ctx context.Context, driverID string) ([]domain.V
 		if _, err = tx.Driver(ctx, driverID, false); err != nil {
 			return err
 		}
-		vs, err = tx.Vehicles(ctx, driverID)
-		return err
+		if vs, err = tx.Vehicles(ctx, driverID); err != nil {
+			return err
+		}
+		for i := range vs {
+			if vs[i].PictureKey, err = s.pictureKey(ctx, tx, vs[i]); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	return vs, err
+}
+
+// pictureKey is a vehicle's car picture (SVC-FR-08).
+func (s *Service) pictureKey(ctx context.Context, tx Tx, v domain.Vehicle) (string, error) {
+	if v.ModelID == "" {
+		return "", nil
+	}
+	m, ok, err := tx.VehicleModel(ctx, v.ModelID)
+	if err != nil || !ok {
+		return "", err
+	}
+	return domain.PictureKey(&m, v.ColourCode), nil
 }
 
 // NewDocument is SubmitDocument's input.

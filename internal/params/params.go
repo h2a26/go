@@ -106,6 +106,10 @@ type Def[T any] struct {
 	Default func() T
 	// Validate refuses a proposal (and a stored version at load) that must never be used.
 	Validate func(T) error
+	// Change, when set, refuses a proposal as a change from the version this process has
+	// active (for example an append-only list). It runs on Propose and Approve only, never
+	// on stored versions, which are older than the active one by design.
+	Change func(active, next T) error
 	// Stamp, when set, copies the version into the value, for code that already carries
 	// a version field.
 	Stamp func(*T, Version)
@@ -224,6 +228,11 @@ func (s *Set[T]) check(body []byte) ([]byte, error) {
 	}
 	if s.def.Validate != nil {
 		if err := s.def.Validate(v); err != nil {
+			return nil, apperr.Wrap(apperr.Invalid, ReasonInvalid, err)
+		}
+	}
+	if l := s.cur.Load(); s.def.Change != nil && l != nil {
+		if err := s.def.Change(l.v, v); err != nil {
 			return nil, apperr.Wrap(apperr.Invalid, ReasonInvalid, err)
 		}
 	}

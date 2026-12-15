@@ -124,7 +124,7 @@ paths:
       summary: Live surge by H3 cell
       parameters:
         - { name: city, in: query, required: true, schema: { type: string, enum: [KUL, PEN, JHB] } }
-        - { name: tier, in: query, required: true, schema: { type: string, enum: [car, car_xl, bike] } }
+        - { name: tier, in: query, required: true, schema: { type: string, pattern: '^[a-z][a-z0-9_]{1,30}$' } }
       responses:
         '200': { description: The map, content: { application/json: { schema: { $ref: '#/components/schemas/OpsMap' } } } }
         default: { $ref: '#/components/responses/Problem' }

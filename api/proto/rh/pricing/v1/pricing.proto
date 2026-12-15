@@ -23,6 +23,12 @@ service PricingService {
   rpc GetSurgeMap(GetSurgeMapRequest) returns (GetSurgeMapResponse);
   // Eligibility when a rider types a promo code. Caller: rider-bff.
   rpc CheckPromo(CheckPromoRequest) returns (CheckPromoResponse);
+  // The service types a city offers, in order, with what the apps show (SVC-FR-01,
+  // ADR-0020). Callers: rider-bff, driver-bff.
+  rpc GetCatalog(GetCatalogRequest) returns (GetCatalogResponse);
+  // Every service type that exists, with its tier_mask bit (SVC-P-11, ADR-0020 r2).
+  // Callers: driver-supply, location (the BFFs get families through GetCatalog).
+  rpc GetServiceTypeRegistry(GetServiceTypeRegistryRequest) returns (GetServiceTypeRegistryResponse);
 }
 
 message CreateQuotesRequest {
@@ -287,4 +293,56 @@ message CheckPromoRequest {
 message CheckPromoResponse {
   PromoTerms terms = 1;
   int64 ends_at_ms = 2;
+}
+
+message GetCatalogRequest {
+  // The city, or a point inside it (the rider's pickup). OUT_OF_SERVICE_AREA otherwise.
+  string city = 1;
+  rh.common.v1.LatLng point = 2;
+  // en, ms or zh; names fall back to English.
+  string language = 3;
+}
+
+message ServiceTypeDisplay {
+  // Wire ID (tier).
+  string tier = 1;
+  string name = 2;
+  // Grouping in the list, from the service type registry.
+  string family = 3;
+  string promise = 4;
+  int32 seats = 5;
+  // Car picture keys (design/cars/models.json); the lead is drawn in the ride list.
+  string lead_picture_key = 6;
+  repeated string pictured_keys = 7;
+  // "Honda Civic", ... in the order of pictured_keys, for the about sheet.
+  repeated string pictured_names = 8;
+}
+
+message GetCatalogResponse {
+  string city = 1;
+  string default_tier = 2;
+  repeated ServiceTypeDisplay types = 3;
+  // pricing.catalog@/vN, for caching.
+  string catalog_version = 4;
+}
+
+message GetServiceTypeRegistryRequest {}
+
+message RegisteredServiceType {
+  // Wire ID (tier).
+  string id = 1;
+  // tier_mask bit, 0..31; never reused.
+  int32 bit = 2;
+  // Behaviour class the code implements: car.
+  string class = 3;
+  string family = 4;
+  // Kept for its bit; never offered or served.
+  bool retired = 5;
+}
+
+message GetServiceTypeRegistryResponse {
+  repeated RegisteredServiceType types = 1;
+  repeated string families = 2;
+  // pricing.service_types@/vN.
+  string version = 3;
 }

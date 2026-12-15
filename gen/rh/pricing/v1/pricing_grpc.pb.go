@@ -22,13 +22,15 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	PricingService_CreateQuotes_FullMethodName   = "/rh.pricing.v1.PricingService/CreateQuotes"
-	PricingService_ClaimQuote_FullMethodName     = "/rh.pricing.v1.PricingService/ClaimQuote"
-	PricingService_GetQuoteKeys_FullMethodName   = "/rh.pricing.v1.PricingService/GetQuoteKeys"
-	PricingService_FinalizeFare_FullMethodName   = "/rh.pricing.v1.PricingService/FinalizeFare"
-	PricingService_GetFeeSchedule_FullMethodName = "/rh.pricing.v1.PricingService/GetFeeSchedule"
-	PricingService_GetSurgeMap_FullMethodName    = "/rh.pricing.v1.PricingService/GetSurgeMap"
-	PricingService_CheckPromo_FullMethodName     = "/rh.pricing.v1.PricingService/CheckPromo"
+	PricingService_CreateQuotes_FullMethodName           = "/rh.pricing.v1.PricingService/CreateQuotes"
+	PricingService_ClaimQuote_FullMethodName             = "/rh.pricing.v1.PricingService/ClaimQuote"
+	PricingService_GetQuoteKeys_FullMethodName           = "/rh.pricing.v1.PricingService/GetQuoteKeys"
+	PricingService_FinalizeFare_FullMethodName           = "/rh.pricing.v1.PricingService/FinalizeFare"
+	PricingService_GetFeeSchedule_FullMethodName         = "/rh.pricing.v1.PricingService/GetFeeSchedule"
+	PricingService_GetSurgeMap_FullMethodName            = "/rh.pricing.v1.PricingService/GetSurgeMap"
+	PricingService_CheckPromo_FullMethodName             = "/rh.pricing.v1.PricingService/CheckPromo"
+	PricingService_GetCatalog_FullMethodName             = "/rh.pricing.v1.PricingService/GetCatalog"
+	PricingService_GetServiceTypeRegistry_FullMethodName = "/rh.pricing.v1.PricingService/GetServiceTypeRegistry"
 )
 
 // PricingServiceClient is the client API for PricingService service.
@@ -51,6 +53,12 @@ type PricingServiceClient interface {
 	GetSurgeMap(ctx context.Context, in *GetSurgeMapRequest, opts ...grpc.CallOption) (*GetSurgeMapResponse, error)
 	// Eligibility when a rider types a promo code. Caller: rider-bff.
 	CheckPromo(ctx context.Context, in *CheckPromoRequest, opts ...grpc.CallOption) (*CheckPromoResponse, error)
+	// The service types a city offers, in order, with what the apps show (SVC-FR-01,
+	// ADR-0020). Callers: rider-bff, driver-bff.
+	GetCatalog(ctx context.Context, in *GetCatalogRequest, opts ...grpc.CallOption) (*GetCatalogResponse, error)
+	// Every service type that exists, with its tier_mask bit (SVC-P-11, ADR-0020 r2).
+	// Callers: driver-supply, location (the BFFs get families through GetCatalog).
+	GetServiceTypeRegistry(ctx context.Context, in *GetServiceTypeRegistryRequest, opts ...grpc.CallOption) (*GetServiceTypeRegistryResponse, error)
 }
 
 type pricingServiceClient struct {
@@ -131,6 +139,26 @@ func (c *pricingServiceClient) CheckPromo(ctx context.Context, in *CheckPromoReq
 	return out, nil
 }
 
+func (c *pricingServiceClient) GetCatalog(ctx context.Context, in *GetCatalogRequest, opts ...grpc.CallOption) (*GetCatalogResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetCatalogResponse)
+	err := c.cc.Invoke(ctx, PricingService_GetCatalog_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *pricingServiceClient) GetServiceTypeRegistry(ctx context.Context, in *GetServiceTypeRegistryRequest, opts ...grpc.CallOption) (*GetServiceTypeRegistryResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetServiceTypeRegistryResponse)
+	err := c.cc.Invoke(ctx, PricingService_GetServiceTypeRegistry_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // PricingServiceServer is the server API for PricingService service.
 // All implementations must embed UnimplementedPricingServiceServer
 // for forward compatibility.
@@ -151,6 +179,12 @@ type PricingServiceServer interface {
 	GetSurgeMap(context.Context, *GetSurgeMapRequest) (*GetSurgeMapResponse, error)
 	// Eligibility when a rider types a promo code. Caller: rider-bff.
 	CheckPromo(context.Context, *CheckPromoRequest) (*CheckPromoResponse, error)
+	// The service types a city offers, in order, with what the apps show (SVC-FR-01,
+	// ADR-0020). Callers: rider-bff, driver-bff.
+	GetCatalog(context.Context, *GetCatalogRequest) (*GetCatalogResponse, error)
+	// Every service type that exists, with its tier_mask bit (SVC-P-11, ADR-0020 r2).
+	// Callers: driver-supply, location (the BFFs get families through GetCatalog).
+	GetServiceTypeRegistry(context.Context, *GetServiceTypeRegistryRequest) (*GetServiceTypeRegistryResponse, error)
 	mustEmbedUnimplementedPricingServiceServer()
 }
 
@@ -181,6 +215,12 @@ func (UnimplementedPricingServiceServer) GetSurgeMap(context.Context, *GetSurgeM
 }
 func (UnimplementedPricingServiceServer) CheckPromo(context.Context, *CheckPromoRequest) (*CheckPromoResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CheckPromo not implemented")
+}
+func (UnimplementedPricingServiceServer) GetCatalog(context.Context, *GetCatalogRequest) (*GetCatalogResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetCatalog not implemented")
+}
+func (UnimplementedPricingServiceServer) GetServiceTypeRegistry(context.Context, *GetServiceTypeRegistryRequest) (*GetServiceTypeRegistryResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetServiceTypeRegistry not implemented")
 }
 func (UnimplementedPricingServiceServer) mustEmbedUnimplementedPricingServiceServer() {}
 func (UnimplementedPricingServiceServer) testEmbeddedByValue()                        {}
@@ -329,6 +369,42 @@ func _PricingService_CheckPromo_Handler(srv interface{}, ctx context.Context, de
 	return interceptor(ctx, in, info, handler)
 }
 
+func _PricingService_GetCatalog_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetCatalogRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PricingServiceServer).GetCatalog(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PricingService_GetCatalog_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PricingServiceServer).GetCatalog(ctx, req.(*GetCatalogRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PricingService_GetServiceTypeRegistry_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetServiceTypeRegistryRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PricingServiceServer).GetServiceTypeRegistry(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PricingService_GetServiceTypeRegistry_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PricingServiceServer).GetServiceTypeRegistry(ctx, req.(*GetServiceTypeRegistryRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // PricingService_ServiceDesc is the grpc.ServiceDesc for PricingService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -363,6 +439,14 @@ var PricingService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "CheckPromo",
 			Handler:    _PricingService_CheckPromo_Handler,
+		},
+		{
+			MethodName: "GetCatalog",
+			Handler:    _PricingService_GetCatalog_Handler,
+		},
+		{
+			MethodName: "GetServiceTypeRegistry",
+			Handler:    _PricingService_GetServiceTypeRegistry_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

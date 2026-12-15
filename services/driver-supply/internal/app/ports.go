@@ -47,6 +47,16 @@ type Store interface {
 	DocumentsExpiringOn(ctx context.Context, day domain.Date) ([]domain.Document, error)
 	// DocumentsExpiredBy lists approved tracked documents with expires_on ≤ day.
 	DocumentsExpiredBy(ctx context.Context, day domain.Date) ([]domain.Document, error)
+
+	// SearchVehicleModels finds active catalog models by make and model (SVC-FR-04).
+	SearchVehicleModels(ctx context.Context, q string, limit int) ([]domain.VehicleModel, error)
+	// ActiveDriversAfter pages ACTIVE driver IDs in ID order (the weekly run).
+	ActiveDriversAfter(ctx context.Context, after string, limit int) ([]string, error)
+	// StartRun records the weekly run for due; false when it already started.
+	StartRun(ctx context.Context, due, now time.Time) (bool, error)
+	FinishRun(ctx context.Context, due, now time.Time, drivers, changed int) error
+	// SetQuality stores a driver's quality figures (SVC-BR-03).
+	SetQuality(ctx context.Context, driverID string, q domain.Quality, now time.Time) error
 }
 
 // Tx is the work one use case does atomically.
@@ -65,6 +75,17 @@ type Tx interface {
 	InsertVehicle(ctx context.Context, v domain.Vehicle) error
 	// SetVehicleState fails with PLATE_TAKEN when activating a plate active elsewhere.
 	SetVehicleState(ctx context.Context, id string, s domain.VehicleState) error
+	SetVehicleTiers(ctx context.Context, id string, tiers []string, rulesVersion string) error
+	// VehicleModel reads an active catalog model; false when there is none.
+	VehicleModel(ctx context.Context, id string) (domain.VehicleModel, bool, error)
+
+	Quality(ctx context.Context, driverID string) (domain.Quality, error)
+	ServiceTypes(ctx context.Context, driverID string) ([]domain.Held, error)
+	// PutServiceTypes stores a driver's rows; true when any held value changed.
+	PutServiceTypes(ctx context.Context, driverID string, rows []domain.Held, now time.Time) (bool, error)
+	// SetSwitchedOff records the driver's choice; false when the driver has no such row.
+	SetSwitchedOff(ctx context.Context, driverID, tier string, off bool) (bool, error)
+	SetSessionTierMask(ctx context.Context, sessionID string, mask uint32) error
 
 	Documents(ctx context.Context, driverID string) ([]domain.Document, error)
 	Document(ctx context.Context, id string) (domain.Document, error)

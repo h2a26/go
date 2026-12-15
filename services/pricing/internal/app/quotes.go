@@ -23,6 +23,7 @@ import (
 const (
 	ReasonNoRoute            = "NO_ROUTE"
 	ReasonOutOfServiceArea   = "OUT_OF_SERVICE_AREA"
+	ReasonTierNotOffered     = "TIER_NOT_OFFERED"
 	ReasonRestrictedPickup   = "RESTRICTED_PICKUP"
 	ReasonQuoteExpired       = "QUOTE_EXPIRED"
 	ReasonQuoteInvalid       = "QUOTE_INVALID"
@@ -73,17 +74,18 @@ func (s *Service) CreateQuotes(ctx context.Context, q QuoteRequest) ([]Offer, st
 	if !ok {
 		return nil, "", apperr.New(apperr.FailedPrecondition, ReasonOutOfServiceArea, "no fares for city "+zones.City)
 	}
-	tiers := city.Tiers
-	if len(q.Tiers) > 0 {
-		tiers = nil
-		for _, t := range city.Tiers { // the city's order, not the caller's
-			if slices.Contains(q.Tiers, t) {
-				tiers = append(tiers, t)
-			}
+	offered, ok := s.catalog().Offered(zones.City, city, s.ServiceTypes()) // SVC-FR-01: catalog order
+	if !ok {
+		return nil, "", apperr.New(apperr.FailedPrecondition, ReasonOutOfServiceArea, "no service types for city "+zones.City)
+	}
+	var tiers []string
+	for _, t := range offered.Types {
+		if len(q.Tiers) == 0 || slices.Contains(q.Tiers, t.ID) {
+			tiers = append(tiers, t.ID)
 		}
-		if len(tiers) != len(slices.Compact(slices.Sorted(slices.Values(q.Tiers)))) {
-			return nil, "", apperr.New(apperr.Invalid, "", "unknown tier for "+zones.City)
-		}
+	}
+	if len(q.Tiers) > 0 && len(tiers) != len(slices.Compact(slices.Sorted(slices.Values(q.Tiers)))) {
+		return nil, "", apperr.New(apperr.Invalid, ReasonTierNotOffered, "service type not offered in "+zones.City)
 	}
 
 	// In parallel: route, supply + matrix, promo eligibility.

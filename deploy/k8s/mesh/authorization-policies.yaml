@@ -166,10 +166,14 @@ spec:
               - "/rh.driversupply.v1.DriverSupplyService/CompleteLiveness"
               - "/rh.driversupply.v1.DriverSupplyService/CompleteTraining"
               - "/rh.driversupply.v1.DriverSupplyService/GetDriver"
+              - "/rh.driversupply.v1.DriverSupplyService/GetServiceTypes"
               - "/rh.driversupply.v1.DriverSupplyService/GoOffline"
               - "/rh.driversupply.v1.DriverSupplyService/GoOnline"
+              - "/rh.driversupply.v1.DriverSupplyService/ListColours"
               - "/rh.driversupply.v1.DriverSupplyService/ListVehicles"
+              - "/rh.driversupply.v1.DriverSupplyService/SearchVehicleModels"
               - "/rh.driversupply.v1.DriverSupplyService/SetPreferences"
+              - "/rh.driversupply.v1.DriverSupplyService/SetServiceTypeOff"
               - "/rh.driversupply.v1.DriverSupplyService/StartLiveness"
               - "/rh.driversupply.v1.DriverSupplyService/SubmitDocument"
               - "/rh.driversupply.v1.DriverSupplyService/SubmitForReview"
@@ -599,7 +603,22 @@ spec:
       to:
         - operation:
             paths:
+              - "/rh.pricing.v1.PricingService/GetCatalog"
               - "/rh.pricing.v1.PricingService/GetSurgeMap"
+    - from:
+        - source:
+            principals: ["cluster.local/ns/rh/sa/driver-supply"]
+      to:
+        - operation:
+            paths:
+              - "/rh.pricing.v1.PricingService/GetServiceTypeRegistry"
+    - from:
+        - source:
+            principals: ["cluster.local/ns/rh/sa/location"]
+      to:
+        - operation:
+            paths:
+              - "/rh.pricing.v1.PricingService/GetServiceTypeRegistry"
     - from:
         - source:
             principals: ["cluster.local/ns/rh/sa/ops-bff"]
@@ -619,6 +638,7 @@ spec:
         - operation:
             paths:
               - "/rh.pricing.v1.PricingService/CreateQuotes"
+              - "/rh.pricing.v1.PricingService/GetCatalog"
     - from:
         - source:
             principals: ["cluster.local/ns/rh/sa/trip"]

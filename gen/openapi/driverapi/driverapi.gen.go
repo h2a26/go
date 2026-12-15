@@ -107,6 +107,42 @@ func (e DocumentRequestKind) Valid() bool {
 	}
 }
 
+// Defines values for DriverServiceTypeFailingRule.
+const (
+	BODY       DriverServiceTypeFailingRule = "BODY"
+	CANCELRATE DriverServiceTypeFailingRule = "CANCEL_RATE"
+	MODEL      DriverServiceTypeFailingRule = "MODEL"
+	NOVEHICLE  DriverServiceTypeFailingRule = "NO_VEHICLE"
+	RATEDTRIPS DriverServiceTypeFailingRule = "RATED_TRIPS"
+	RATING     DriverServiceTypeFailingRule = "RATING"
+	SEATS      DriverServiceTypeFailingRule = "SEATS"
+	VEHICLEAGE DriverServiceTypeFailingRule = "VEHICLE_AGE"
+)
+
+// Valid indicates whether the value is a known member of the DriverServiceTypeFailingRule enum.
+func (e DriverServiceTypeFailingRule) Valid() bool {
+	switch e {
+	case BODY:
+		return true
+	case CANCELRATE:
+		return true
+	case MODEL:
+		return true
+	case NOVEHICLE:
+		return true
+	case RATEDTRIPS:
+		return true
+	case RATING:
+		return true
+	case SEATS:
+		return true
+	case VEHICLEAGE:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LivenessRequestPurpose.
 const (
 	NEWDEVICE LivenessRequestPurpose = "NEW_DEVICE"
@@ -169,43 +205,91 @@ func (e StartOtpRequestChannel) Valid() bool {
 
 // Defines values for StartOtpRequestLang.
 const (
-	En StartOtpRequestLang = "en"
-	Ms StartOtpRequestLang = "ms"
-	Ta StartOtpRequestLang = "ta"
-	Zh StartOtpRequestLang = "zh"
+	StartOtpRequestLangEn StartOtpRequestLang = "en"
+	StartOtpRequestLangMs StartOtpRequestLang = "ms"
+	StartOtpRequestLangTa StartOtpRequestLang = "ta"
+	StartOtpRequestLangZh StartOtpRequestLang = "zh"
 )
 
 // Valid indicates whether the value is a known member of the StartOtpRequestLang enum.
 func (e StartOtpRequestLang) Valid() bool {
 	switch e {
-	case En:
+	case StartOtpRequestLangEn:
 		return true
-	case Ms:
+	case StartOtpRequestLangMs:
 		return true
-	case Ta:
+	case StartOtpRequestLangTa:
 		return true
-	case Zh:
+	case StartOtpRequestLangZh:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for Tier.
+// Defines values for VehicleModelBody.
 const (
-	Bike  Tier = "bike"
-	Car   Tier = "car"
-	CarXl Tier = "car_xl"
+	HATCH  VehicleModelBody = "HATCH"
+	MPV    VehicleModelBody = "MPV"
+	PICKUP VehicleModelBody = "PICKUP"
+	SEDAN  VehicleModelBody = "SEDAN"
+	SUV    VehicleModelBody = "SUV"
+	VAN    VehicleModelBody = "VAN"
 )
 
-// Valid indicates whether the value is a known member of the Tier enum.
-func (e Tier) Valid() bool {
+// Valid indicates whether the value is a known member of the VehicleModelBody enum.
+func (e VehicleModelBody) Valid() bool {
 	switch e {
-	case Bike:
+	case HATCH:
 		return true
-	case Car:
+	case MPV:
 		return true
-	case CarXl:
+	case PICKUP:
+		return true
+	case SEDAN:
+		return true
+	case SUV:
+		return true
+	case VAN:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for VehicleRequestColourCode.
+const (
+	VehicleRequestColourCodeBLACK  VehicleRequestColourCode = "BLACK"
+	VehicleRequestColourCodeBLUE   VehicleRequestColourCode = "BLUE"
+	VehicleRequestColourCodeBROWN  VehicleRequestColourCode = "BROWN"
+	VehicleRequestColourCodeGREEN  VehicleRequestColourCode = "GREEN"
+	VehicleRequestColourCodeGREY   VehicleRequestColourCode = "GREY"
+	VehicleRequestColourCodeOTHER  VehicleRequestColourCode = "OTHER"
+	VehicleRequestColourCodeRED    VehicleRequestColourCode = "RED"
+	VehicleRequestColourCodeSILVER VehicleRequestColourCode = "SILVER"
+	VehicleRequestColourCodeWHITE  VehicleRequestColourCode = "WHITE"
+)
+
+// Valid indicates whether the value is a known member of the VehicleRequestColourCode enum.
+func (e VehicleRequestColourCode) Valid() bool {
+	switch e {
+	case VehicleRequestColourCodeBLACK:
+		return true
+	case VehicleRequestColourCodeBLUE:
+		return true
+	case VehicleRequestColourCodeBROWN:
+		return true
+	case VehicleRequestColourCodeGREEN:
+		return true
+	case VehicleRequestColourCodeGREY:
+		return true
+	case VehicleRequestColourCodeOTHER:
+		return true
+	case VehicleRequestColourCodeRED:
+		return true
+	case VehicleRequestColourCodeSILVER:
+		return true
+	case VehicleRequestColourCodeWHITE:
 		return true
 	default:
 		return false
@@ -224,6 +308,48 @@ func (e VerifyOtpRequestDevicePlatform) Valid() bool {
 	case Android:
 		return true
 	case Ios:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetMyServiceTypesParamsLang.
+const (
+	GetMyServiceTypesParamsLangEn GetMyServiceTypesParamsLang = "en"
+	GetMyServiceTypesParamsLangMs GetMyServiceTypesParamsLang = "ms"
+	GetMyServiceTypesParamsLangZh GetMyServiceTypesParamsLang = "zh"
+)
+
+// Valid indicates whether the value is a known member of the GetMyServiceTypesParamsLang enum.
+func (e GetMyServiceTypesParamsLang) Valid() bool {
+	switch e {
+	case GetMyServiceTypesParamsLangEn:
+		return true
+	case GetMyServiceTypesParamsLangMs:
+		return true
+	case GetMyServiceTypesParamsLangZh:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SwitchServiceTypeParamsLang.
+const (
+	SwitchServiceTypeParamsLangEn SwitchServiceTypeParamsLang = "en"
+	SwitchServiceTypeParamsLangMs SwitchServiceTypeParamsLang = "ms"
+	SwitchServiceTypeParamsLangZh SwitchServiceTypeParamsLang = "zh"
+)
+
+// Valid indicates whether the value is a known member of the SwitchServiceTypeParamsLang enum.
+func (e SwitchServiceTypeParamsLang) Valid() bool {
+	switch e {
+	case SwitchServiceTypeParamsLangEn:
+		return true
+	case SwitchServiceTypeParamsLangMs:
+		return true
+	case SwitchServiceTypeParamsLangZh:
 		return true
 	default:
 		return false
@@ -272,6 +398,11 @@ type CancelRequest struct {
 
 // CancelRequestReason defines model for CancelRequest.Reason.
 type CancelRequestReason string
+
+// Colours defines model for Colours.
+type Colours struct {
+	Colours []string `json:"colours"`
+}
 
 // CompleteRequest defines model for CompleteRequest.
 type CompleteRequest struct {
@@ -335,6 +466,42 @@ type Driver struct {
 	Status       string  `json:"status"`
 	TermsVersion *string `json:"terms_version,omitempty"`
 	TrainingDone *bool   `json:"training_done,omitempty"`
+}
+
+// DriverServiceType defines model for DriverServiceType.
+type DriverServiceType struct {
+	// CanSwitchOff Whether the driver may switch this type off in their city (SVC-P-10; yes by default, Just Go included)
+	CanSwitchOff bool `json:"can_switch_off"`
+
+	// Failing The rules missed, shown as "needs X, you have Y" (SVC-FR-05)
+	Failing []struct {
+		Actual string                       `json:"actual"`
+		Needed string                       `json:"needed"`
+		Rule   DriverServiceTypeFailingRule `json:"rule"`
+	} `json:"failing"`
+
+	// Held The driver and their active vehicle meet every rule
+	Held           bool    `json:"held"`
+	LeadPictureKey *string `json:"lead_picture_key,omitempty"`
+	Name           string  `json:"name"`
+	Promise        *string `json:"promise,omitempty"`
+
+	// SwitchedOff Held but switched off by the driver (SVC-FR-06)
+	SwitchedOff bool `json:"switched_off"`
+
+	// Tier A service type's wire ID (ADR-0020), e.g. car (Just Go), car_plus, car_xl. Not an enum, so a new type needs no app release; GET /service-types lists a city's types.
+	Tier Tier `json:"tier"`
+}
+
+// DriverServiceTypeFailingRule defines model for DriverServiceType.Failing.Rule.
+type DriverServiceTypeFailingRule string
+
+// DriverServiceTypes defines model for DriverServiceTypes.
+type DriverServiceTypes struct {
+	// NextCheckAtMs When rating and cancellations are next re-checked
+	NextCheckAtMs int64               `json:"next_check_at_ms"`
+	RulesVersion  string              `json:"rules_version"`
+	Types         []DriverServiceType `json:"types"`
 }
 
 // Earnings defines model for Earnings.
@@ -463,6 +630,40 @@ type RefreshRequest struct {
 	RefreshToken string  `json:"refresh_token"`
 }
 
+// ServiceType defines model for ServiceType.
+type ServiceType struct {
+	// Family standard (premium later)
+	Family string `json:"family"`
+
+	// LeadPictureKey Car picture key (cars/v1/<key>/<view>-<colour>.png); the app bundles the same pictures
+	LeadPictureKey string `json:"lead_picture_key"`
+	Name           string `json:"name"`
+	Pictured       []struct {
+		Name       string `json:"name"`
+		PictureKey string `json:"picture_key"`
+	} `json:"pictured"`
+	Promise string `json:"promise"`
+	Seats   int    `json:"seats"`
+
+	// Tier A service type's wire ID (ADR-0020), e.g. car (Just Go), car_plus, car_xl. Not an enum, so a new type needs no app release; GET /service-types lists a city's types.
+	Tier Tier `json:"tier"`
+}
+
+// ServiceTypeCatalog defines model for ServiceTypeCatalog.
+type ServiceTypeCatalog struct {
+	CatalogVersion string `json:"catalog_version"`
+	City           string `json:"city"`
+
+	// DefaultTier A service type's wire ID (ADR-0020), e.g. car (Just Go), car_plus, car_xl. Not an enum, so a new type needs no app release; GET /service-types lists a city's types.
+	DefaultTier Tier          `json:"default_tier"`
+	Types       []ServiceType `json:"types"`
+}
+
+// ServiceTypeSwitch defines model for ServiceTypeSwitch.
+type ServiceTypeSwitch struct {
+	Off bool `json:"off"`
+}
+
 // Session defines model for Session.
 type Session struct {
 	AccessExpiresAtMs  int64  `json:"access_expires_at_ms"`
@@ -510,8 +711,8 @@ type TermsRequest struct {
 	Version string `json:"version"`
 }
 
-// Tier defines model for Tier.
-type Tier string
+// Tier A service type's wire ID (ADR-0020), e.g. car (Just Go), car_plus, car_xl. Not an enum, so a new type needs no app release; GET /service-types lists a city's types.
+type Tier = string
 
 // TrainingRequest defines model for TrainingRequest.
 type TrainingRequest struct {
@@ -535,26 +736,58 @@ type TripView struct {
 
 // Vehicle defines model for Vehicle.
 type Vehicle struct {
-	Colour    *string   `json:"colour,omitempty"`
-	Make      *string   `json:"make,omitempty"`
-	Model     *string   `json:"model,omitempty"`
-	Plate     string    `json:"plate"`
-	Seats     *int      `json:"seats,omitempty"`
-	State     string    `json:"state"`
+	Colour     *string `json:"colour,omitempty"`
+	ColourCode *string `json:"colour_code,omitempty"`
+	Make       *string `json:"make,omitempty"`
+	Model      *string `json:"model,omitempty"`
+	ModelId    *string `json:"model_id,omitempty"`
+	PictureKey *string `json:"picture_key,omitempty"`
+	Plate      string  `json:"plate"`
+	Seats      *int    `json:"seats,omitempty"`
+	State      string  `json:"state"`
+
+	// Tiers Service types the car's rules allow
 	Tiers     *[]string `json:"tiers,omitempty"`
 	VehicleId string    `json:"vehicle_id"`
 	Year      *int      `json:"year,omitempty"`
 }
 
-// VehicleRequest defines model for VehicleRequest.
-type VehicleRequest struct {
-	Colour string `json:"colour"`
-	Make   string `json:"make"`
-	Model  string `json:"model"`
-	Plate  string `json:"plate"`
-	Seats  int    `json:"seats"`
-	Year   int    `json:"year"`
+// VehicleModel defines model for VehicleModel.
+type VehicleModel struct {
+	Body    VehicleModelBody `json:"body"`
+	Make    string           `json:"make"`
+	Model   string           `json:"model"`
+	ModelId string           `json:"model_id"`
+
+	// PictureKey The model's picture key, or its body's fallback
+	PictureKey  string `json:"picture_key"`
+	SeatOptions []int  `json:"seat_options"`
 }
+
+// VehicleModelBody defines model for VehicleModel.Body.
+type VehicleModelBody string
+
+// VehicleModels defines model for VehicleModels.
+type VehicleModels struct {
+	Models []VehicleModel `json:"models"`
+}
+
+// VehicleRequest Pick model_id and colour_code from GET /vehicle-models and GET /colours. For a model not listed, give make, model and seats instead.
+type VehicleRequest struct {
+	Colour     *string                   `json:"colour,omitempty"`
+	ColourCode *VehicleRequestColourCode `json:"colour_code,omitempty"`
+	Make       *string                   `json:"make,omitempty"`
+	Model      *string                   `json:"model,omitempty"`
+	ModelId    *string                   `json:"model_id,omitempty"`
+	Plate      string                    `json:"plate"`
+
+	// Seats Passenger seats with belts; optional when the model has one seat option
+	Seats *int `json:"seats,omitempty"`
+	Year  int  `json:"year"`
+}
+
+// VehicleRequestColourCode defines model for VehicleRequest.ColourCode.
+type VehicleRequestColourCode string
 
 // Vehicles defines model for Vehicles.
 type Vehicles struct {
@@ -675,6 +908,25 @@ type PutPreferencesParams struct {
 	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
 }
 
+// GetMyServiceTypesParams defines parameters for GetMyServiceTypes.
+type GetMyServiceTypesParams struct {
+	Lang *GetMyServiceTypesParamsLang `form:"lang,omitempty" json:"lang,omitempty"`
+}
+
+// GetMyServiceTypesParamsLang defines parameters for GetMyServiceTypes.
+type GetMyServiceTypesParamsLang string
+
+// SwitchServiceTypeParams defines parameters for SwitchServiceType.
+type SwitchServiceTypeParams struct {
+	Lang *SwitchServiceTypeParamsLang `form:"lang,omitempty" json:"lang,omitempty"`
+
+	// IdempotencyKey One per user action; the same key on a retry returns the first answer.
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// SwitchServiceTypeParamsLang defines parameters for SwitchServiceType.
+type SwitchServiceTypeParamsLang string
+
 // GetSurgeMapParams defines parameters for GetSurgeMap.
 type GetSurgeMapParams struct {
 	Tier Tier `form:"tier" json:"tier"`
@@ -716,6 +968,12 @@ type StartTripParams struct {
 	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
 }
 
+// SearchVehicleModelsParams defines parameters for SearchVehicleModels.
+type SearchVehicleModelsParams struct {
+	Q     *string `form:"q,omitempty" json:"q,omitempty"`
+	Limit *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // AddVehicleParams defines parameters for AddVehicle.
 type AddVehicleParams struct {
 	// IdempotencyKey One per user action; the same key on a retry returns the first answer.
@@ -748,6 +1006,9 @@ type GoOnlineJSONRequestBody = OnlineRequest
 
 // PutPreferencesJSONRequestBody defines body for PutPreferences for application/json ContentType.
 type PutPreferencesJSONRequestBody = Preferences
+
+// SwitchServiceTypeJSONRequestBody defines body for SwitchServiceType for application/json ContentType.
+type SwitchServiceTypeJSONRequestBody = ServiceTypeSwitch
 
 // AcceptTermsJSONRequestBody defines body for AcceptTerms for application/json ContentType.
 type AcceptTermsJSONRequestBody = TermsRequest
@@ -784,6 +1045,9 @@ type ServerInterface interface {
 	// GetBalance What the platform owes the driver and what they owe it (cash-trip commission)
 	// (GET /balance)
 	GetBalance(w http.ResponseWriter, r *http.Request)
+	// ListColours The colour picker (SVC-FR-04)
+	// (GET /colours)
+	ListColours(w http.ResponseWriter, r *http.Request)
 	// SubmitDocument Record a document the app uploaded (upload URLs are not built yet)
 	// (POST /documents)
 	SubmitDocument(w http.ResponseWriter, r *http.Request, params SubmitDocumentParams)
@@ -823,6 +1087,12 @@ type ServerInterface interface {
 
 	// (PUT /preferences)
 	PutPreferences(w http.ResponseWriter, r *http.Request, params PutPreferencesParams)
+	// GetMyServiceTypes Which service types the driver holds with their active vehicle, and why not (SVC-FR-05)
+	// (GET /service-types)
+	GetMyServiceTypes(w http.ResponseWriter, r *http.Request, params GetMyServiceTypesParams)
+	// SwitchServiceType Switch a held type off or on (SVC-FR-06); refused with CANNOT_SWITCH_OFF where ops lock the type on in the driver's city (SVC-P-10)
+	// (PUT /service-types/{tier})
+	SwitchServiceType(w http.ResponseWriter, r *http.Request, tier Tier, params SwitchServiceTypeParams)
 	// GetSurgeMap Surge multipliers by H3 cell in the driver's city
 	// (GET /surge-map)
 	GetSurgeMap(w http.ResponseWriter, r *http.Request, params GetSurgeMapParams)
@@ -847,6 +1117,9 @@ type ServerInterface interface {
 
 	// (POST /trips/{tripId}/start)
 	StartTrip(w http.ResponseWriter, r *http.Request, tripId TripId, params StartTripParams)
+	// SearchVehicleModels The model picker (SVC-FR-04); a model not found is added as "not listed" with make, model and seats
+	// (GET /vehicle-models)
+	SearchVehicleModels(w http.ResponseWriter, r *http.Request, params SearchVehicleModelsParams)
 
 	// (GET /vehicles)
 	ListVehicles(w http.ResponseWriter, r *http.Request)
@@ -882,6 +1155,12 @@ func (_ Unimplemented) VerifyOtp(w http.ResponseWriter, r *http.Request, params 
 // GetBalance What the platform owes the driver and what they owe it (cash-trip commission)
 // (GET /balance)
 func (_ Unimplemented) GetBalance(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListColours The colour picker (SVC-FR-04)
+// (GET /colours)
+func (_ Unimplemented) ListColours(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -955,6 +1234,18 @@ func (_ Unimplemented) PutPreferences(w http.ResponseWriter, r *http.Request, pa
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetMyServiceTypes Which service types the driver holds with their active vehicle, and why not (SVC-FR-05)
+// (GET /service-types)
+func (_ Unimplemented) GetMyServiceTypes(w http.ResponseWriter, r *http.Request, params GetMyServiceTypesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SwitchServiceType Switch a held type off or on (SVC-FR-06); refused with CANNOT_SWITCH_OFF where ops lock the type on in the driver's city (SVC-P-10)
+// (PUT /service-types/{tier})
+func (_ Unimplemented) SwitchServiceType(w http.ResponseWriter, r *http.Request, tier Tier, params SwitchServiceTypeParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetSurgeMap Surge multipliers by H3 cell in the driver's city
 // (GET /surge-map)
 func (_ Unimplemented) GetSurgeMap(w http.ResponseWriter, r *http.Request, params GetSurgeMapParams) {
@@ -993,6 +1284,12 @@ func (_ Unimplemented) CompleteTrip(w http.ResponseWriter, r *http.Request, trip
 
 // (POST /trips/{tripId}/start)
 func (_ Unimplemented) StartTrip(w http.ResponseWriter, r *http.Request, tripId TripId, params StartTripParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SearchVehicleModels The model picker (SVC-FR-04); a model not found is added as "not listed" with make, model and seats
+// (GET /vehicle-models)
+func (_ Unimplemented) SearchVehicleModels(w http.ResponseWriter, r *http.Request, params SearchVehicleModelsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1200,6 +1497,20 @@ func (siw *ServerInterfaceWrapper) GetBalance(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetBalance(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListColours operation middleware
+func (siw *ServerInterfaceWrapper) ListColours(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListColours(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1760,6 +2071,106 @@ func (siw *ServerInterfaceWrapper) PutPreferences(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// GetMyServiceTypes operation middleware
+func (siw *ServerInterfaceWrapper) GetMyServiceTypes(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetMyServiceTypesParams
+
+	// ------------- Optional query parameter "lang" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "lang", r.URL.Query(), &params.Lang, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "lang"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "lang", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMyServiceTypes(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SwitchServiceType operation middleware
+func (siw *ServerInterfaceWrapper) SwitchServiceType(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tier" -------------
+	var tier Tier
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tier", chi.URLParam(r, "tier"), &tier, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tier", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SwitchServiceTypeParams
+
+	// ------------- Optional query parameter "lang" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "lang", r.URL.Query(), &params.Lang, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "lang"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "lang", Err: err})
+		}
+		return
+	}
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SwitchServiceType(w, r, tier, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetSurgeMap operation middleware
 func (siw *ServerInterfaceWrapper) GetSurgeMap(w http.ResponseWriter, r *http.Request) {
 
@@ -2113,6 +2524,52 @@ func (siw *ServerInterfaceWrapper) StartTrip(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// SearchVehicleModels operation middleware
+func (siw *ServerInterfaceWrapper) SearchVehicleModels(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SearchVehicleModelsParams
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SearchVehicleModels(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListVehicles operation middleware
 func (siw *ServerInterfaceWrapper) ListVehicles(w http.ResponseWriter, r *http.Request) {
 
@@ -2308,6 +2765,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/vehicles", wrapper.AddVehicle)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/service-types", wrapper.GetMyServiceTypes)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/service-types/{tier}", wrapper.SwitchServiceType)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/vehicle-models", wrapper.SearchVehicleModels)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/colours", wrapper.ListColours)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/documents", wrapper.SubmitDocument)
@@ -2555,6 +3024,44 @@ type GetBalancedefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetBalancedefaultApplicationProblemPlusJSONResponse) VisitGetBalanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListColoursRequestObject struct {
+}
+
+type ListColoursResponseObject interface {
+	VisitListColoursResponse(w http.ResponseWriter) error
+}
+
+type ListColours200JSONResponse Colours
+
+func (response ListColours200JSONResponse) VisitListColoursResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListColoursdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListColoursdefaultApplicationProblemPlusJSONResponse) VisitListColoursResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -3068,6 +3575,86 @@ func (response PutPreferencesdefaultApplicationProblemPlusJSONResponse) VisitPut
 	return err
 }
 
+type GetMyServiceTypesRequestObject struct {
+	Params GetMyServiceTypesParams
+}
+
+type GetMyServiceTypesResponseObject interface {
+	VisitGetMyServiceTypesResponse(w http.ResponseWriter) error
+}
+
+type GetMyServiceTypes200JSONResponse DriverServiceTypes
+
+func (response GetMyServiceTypes200JSONResponse) VisitGetMyServiceTypesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyServiceTypesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetMyServiceTypesdefaultApplicationProblemPlusJSONResponse) VisitGetMyServiceTypesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SwitchServiceTypeRequestObject struct {
+	Tier   Tier `json:"tier"`
+	Params SwitchServiceTypeParams
+	Body   *SwitchServiceTypeJSONRequestBody
+}
+
+type SwitchServiceTypeResponseObject interface {
+	VisitSwitchServiceTypeResponse(w http.ResponseWriter) error
+}
+
+type SwitchServiceType200JSONResponse DriverServiceTypes
+
+func (response SwitchServiceType200JSONResponse) VisitSwitchServiceTypeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SwitchServiceTypedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SwitchServiceTypedefaultApplicationProblemPlusJSONResponse) VisitSwitchServiceTypeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetSurgeMapRequestObject struct {
 	Params GetSurgeMapParams
 }
@@ -3376,6 +3963,45 @@ func (response StartTripdefaultApplicationProblemPlusJSONResponse) VisitStartTri
 	return err
 }
 
+type SearchVehicleModelsRequestObject struct {
+	Params SearchVehicleModelsParams
+}
+
+type SearchVehicleModelsResponseObject interface {
+	VisitSearchVehicleModelsResponse(w http.ResponseWriter) error
+}
+
+type SearchVehicleModels200JSONResponse VehicleModels
+
+func (response SearchVehicleModels200JSONResponse) VisitSearchVehicleModelsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchVehicleModelsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SearchVehicleModelsdefaultApplicationProblemPlusJSONResponse) VisitSearchVehicleModelsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListVehiclesRequestObject struct {
 }
 
@@ -3471,6 +4097,9 @@ type StrictServerInterface interface {
 	// GetBalance What the platform owes the driver and what they owe it (cash-trip commission)
 	// (GET /balance)
 	GetBalance(ctx context.Context, request GetBalanceRequestObject) (GetBalanceResponseObject, error)
+	// ListColours The colour picker (SVC-FR-04)
+	// (GET /colours)
+	ListColours(ctx context.Context, request ListColoursRequestObject) (ListColoursResponseObject, error)
 	// SubmitDocument Record a document the app uploaded (upload URLs are not built yet)
 	// (POST /documents)
 	SubmitDocument(ctx context.Context, request SubmitDocumentRequestObject) (SubmitDocumentResponseObject, error)
@@ -3510,6 +4139,12 @@ type StrictServerInterface interface {
 
 	// (PUT /preferences)
 	PutPreferences(ctx context.Context, request PutPreferencesRequestObject) (PutPreferencesResponseObject, error)
+	// GetMyServiceTypes Which service types the driver holds with their active vehicle, and why not (SVC-FR-05)
+	// (GET /service-types)
+	GetMyServiceTypes(ctx context.Context, request GetMyServiceTypesRequestObject) (GetMyServiceTypesResponseObject, error)
+	// SwitchServiceType Switch a held type off or on (SVC-FR-06); refused with CANNOT_SWITCH_OFF where ops lock the type on in the driver's city (SVC-P-10)
+	// (PUT /service-types/{tier})
+	SwitchServiceType(ctx context.Context, request SwitchServiceTypeRequestObject) (SwitchServiceTypeResponseObject, error)
 	// GetSurgeMap Surge multipliers by H3 cell in the driver's city
 	// (GET /surge-map)
 	GetSurgeMap(ctx context.Context, request GetSurgeMapRequestObject) (GetSurgeMapResponseObject, error)
@@ -3534,6 +4169,9 @@ type StrictServerInterface interface {
 
 	// (POST /trips/{tripId}/start)
 	StartTrip(ctx context.Context, request StartTripRequestObject) (StartTripResponseObject, error)
+	// SearchVehicleModels The model picker (SVC-FR-04); a model not found is added as "not listed" with make, model and seats
+	// (GET /vehicle-models)
+	SearchVehicleModels(ctx context.Context, request SearchVehicleModelsRequestObject) (SearchVehicleModelsResponseObject, error)
 
 	// (GET /vehicles)
 	ListVehicles(ctx context.Context, request ListVehiclesRequestObject) (ListVehiclesResponseObject, error)
@@ -3723,6 +4361,30 @@ func (sh *strictHandler) GetBalance(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetBalanceResponseObject); ok {
 		if err := validResponse.VisitGetBalanceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListColours operation middleware
+func (sh *strictHandler) ListColours(w http.ResponseWriter, r *http.Request) {
+	var request ListColoursRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListColours(ctx, request.(ListColoursRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListColours")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListColoursResponseObject); ok {
+		if err := validResponse.VisitListColoursResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -4112,6 +4774,66 @@ func (sh *strictHandler) PutPreferences(w http.ResponseWriter, r *http.Request, 
 	}
 }
 
+// GetMyServiceTypes operation middleware
+func (sh *strictHandler) GetMyServiceTypes(w http.ResponseWriter, r *http.Request, params GetMyServiceTypesParams) {
+	var request GetMyServiceTypesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetMyServiceTypes(ctx, request.(GetMyServiceTypesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMyServiceTypes")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMyServiceTypesResponseObject); ok {
+		if err := validResponse.VisitGetMyServiceTypesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SwitchServiceType operation middleware
+func (sh *strictHandler) SwitchServiceType(w http.ResponseWriter, r *http.Request, tier Tier, params SwitchServiceTypeParams) {
+	var request SwitchServiceTypeRequestObject
+
+	request.Tier = tier
+	request.Params = params
+
+	var body SwitchServiceTypeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SwitchServiceType(ctx, request.(SwitchServiceTypeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SwitchServiceType")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SwitchServiceTypeResponseObject); ok {
+		if err := validResponse.VisitSwitchServiceTypeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetSurgeMap operation middleware
 func (sh *strictHandler) GetSurgeMap(w http.ResponseWriter, r *http.Request, params GetSurgeMapParams) {
 	var request GetSurgeMapRequestObject
@@ -4360,6 +5082,32 @@ func (sh *strictHandler) StartTrip(w http.ResponseWriter, r *http.Request, tripI
 	}
 }
 
+// SearchVehicleModels operation middleware
+func (sh *strictHandler) SearchVehicleModels(w http.ResponseWriter, r *http.Request, params SearchVehicleModelsParams) {
+	var request SearchVehicleModelsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SearchVehicleModels(ctx, request.(SearchVehicleModelsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SearchVehicleModels")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SearchVehicleModelsResponseObject); ok {
+		if err := validResponse.VisitSearchVehicleModelsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListVehicles operation middleware
 func (sh *strictHandler) ListVehicles(w http.ResponseWriter, r *http.Request) {
 	var request ListVehiclesRequestObject
@@ -4422,76 +5170,98 @@ func (sh *strictHandler) AddVehicle(w http.ResponseWriter, r *http.Request, para
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"vd337q/u/z8AAP//",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

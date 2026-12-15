@@ -129,13 +129,13 @@ type nearbyEntry struct {
 }
 
 func (a *API) GetNearbyVehicles(ctx context.Context, r riderapi.GetNearbyVehiclesRequestObject) (riderapi.GetNearbyVehiclesResponseObject, error) {
-	key := r.Params.Cell + ":" + string(r.Params.Tier)
+	key := r.Params.Cell + ":" + r.Params.Tier
 	now := a.Now()
 	a.mu.Lock()
 	e, ok := a.nearby[key]
 	a.mu.Unlock()
 	if !ok || now.Sub(e.at) > nearbyTTL {
-		res, err := a.Location.GetViewport(ctx, &locationv1.GetViewportRequest{H3Res8: r.Params.Cell, Tier: string(r.Params.Tier)})
+		res, err := a.Location.GetViewport(ctx, &locationv1.GetViewportRequest{H3Res8: r.Params.Cell, Tier: r.Params.Tier})
 		if err != nil {
 			return nil, err
 		}
@@ -170,9 +170,7 @@ func (a *API) CreateQuotes(ctx context.Context, r riderapi.CreateQuotesRequestOb
 		Pickup: bffkit.LatLng(b.Pickup.Lat, b.Pickup.Lng), Dropoff: bffkit.LatLng(b.Dropoff.Lat, b.Dropoff.Lng),
 		PickupPointId: str(b.PickupPointId), PromoCode: str(b.PromoCode)}
 	if b.Tiers != nil {
-		for _, t := range *b.Tiers {
-			req.Tiers = append(req.Tiers, string(t))
-		}
+		req.Tiers = *b.Tiers
 	}
 	res, err := a.Pricing.CreateQuotes(ctx, req)
 	if err != nil {
@@ -305,7 +303,8 @@ func (a *API) view(ctx context.Context, t *tripv1.Trip) riderapi.TripView {
 			slog.WarnContext(ctx, "driver card left out of the trip view", "trip_id", t.GetTripId(), obs.Err(err))
 		} else {
 			v.Driver = &riderapi.DriverCard{DisplayName: card.GetDisplayName(), Plate: card.GetPlate(),
-				Make: opt(card.GetMake()), Model: opt(card.GetModel()), Colour: opt(card.GetColour())}
+				Make: opt(card.GetMake()), Model: opt(card.GetModel()), Colour: opt(card.GetColour()),
+				ColourCode: opt(card.GetColourCode()), PictureKey: opt(card.GetPictureKey())}
 		}
 	}
 	return v

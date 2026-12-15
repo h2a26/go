@@ -677,6 +677,76 @@ func (x *DocumentExpired) GetExpiresOn() string {
 	return ""
 }
 
+// The types a driver holds changed (SVC-BR-04): a weekly run, a vehicle change or a rule
+// change. Notification tells the driver; held is the new set.
+type ServiceTypesChanged struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DriverId      string                 `protobuf:"bytes,1,opt,name=driver_id,json=driverId,proto3" json:"driver_id,omitempty"`
+	Held          []string               `protobuf:"bytes,2,rep,name=held,proto3" json:"held,omitempty"`
+	RulesVersion  string                 `protobuf:"bytes,3,opt,name=rules_version,json=rulesVersion,proto3" json:"rules_version,omitempty"`
+	AtMs          int64                  `protobuf:"varint,4,opt,name=at_ms,json=atMs,proto3" json:"at_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ServiceTypesChanged) Reset() {
+	*x = ServiceTypesChanged{}
+	mi := &file_rh_driversupply_v1_events_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ServiceTypesChanged) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ServiceTypesChanged) ProtoMessage() {}
+
+func (x *ServiceTypesChanged) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_driversupply_v1_events_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ServiceTypesChanged.ProtoReflect.Descriptor instead.
+func (*ServiceTypesChanged) Descriptor() ([]byte, []int) {
+	return file_rh_driversupply_v1_events_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *ServiceTypesChanged) GetDriverId() string {
+	if x != nil {
+		return x.DriverId
+	}
+	return ""
+}
+
+func (x *ServiceTypesChanged) GetHeld() []string {
+	if x != nil {
+		return x.Held
+	}
+	return nil
+}
+
+func (x *ServiceTypesChanged) GetRulesVersion() string {
+	if x != nil {
+		return x.RulesVersion
+	}
+	return ""
+}
+
+func (x *ServiceTypesChanged) GetAtMs() int64 {
+	if x != nil {
+		return x.AtMs
+	}
+	return 0
+}
+
 var File_rh_driversupply_v1_events_proto protoreflect.FileDescriptor
 
 const file_rh_driversupply_v1_events_proto_rawDesc = "" +
@@ -740,7 +810,12 @@ const file_rh_driversupply_v1_events_proto_rawDesc = "" +
 	"documentId\x12\x12\n" +
 	"\x04kind\x18\x03 \x01(\tR\x04kind\x12\x1d\n" +
 	"\n" +
-	"expires_on\x18\x04 \x01(\tR\texpiresOnB\xca\x01\n" +
+	"expires_on\x18\x04 \x01(\tR\texpiresOn\"\x80\x01\n" +
+	"\x13ServiceTypesChanged\x12\x1b\n" +
+	"\tdriver_id\x18\x01 \x01(\tR\bdriverId\x12\x12\n" +
+	"\x04held\x18\x02 \x03(\tR\x04held\x12#\n" +
+	"\rrules_version\x18\x03 \x01(\tR\frulesVersion\x12\x13\n" +
+	"\x05at_ms\x18\x04 \x01(\x03R\x04atMsB\xca\x01\n" +
 	"\x16com.rh.driversupply.v1B\vEventsProtoP\x01Z9github.com/h2a26/go/gen/rh/driversupply/v1;driversupplyv1\xa2\x02\x03RDX\xaa\x02\x12Rh.Driversupply.V1\xca\x02\x12Rh\\Driversupply\\V1\xe2\x02\x1eRh\\Driversupply\\V1\\GPBMetadata\xea\x02\x14Rh::Driversupply::V1b\x06proto3"
 
 var (
@@ -755,7 +830,7 @@ func file_rh_driversupply_v1_events_proto_rawDescGZIP() []byte {
 	return file_rh_driversupply_v1_events_proto_rawDescData
 }
 
-var file_rh_driversupply_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_rh_driversupply_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_rh_driversupply_v1_events_proto_goTypes = []any{
 	(*DriverApproved)(nil),          // 0: rh.driversupply.v1.DriverApproved
 	(*DriverSuspended)(nil),         // 1: rh.driversupply.v1.DriverSuspended
@@ -766,6 +841,7 @@ var file_rh_driversupply_v1_events_proto_goTypes = []any{
 	(*DriverAttributesChanged)(nil), // 6: rh.driversupply.v1.DriverAttributesChanged
 	(*DocumentExpiring)(nil),        // 7: rh.driversupply.v1.DocumentExpiring
 	(*DocumentExpired)(nil),         // 8: rh.driversupply.v1.DocumentExpired
+	(*ServiceTypesChanged)(nil),     // 9: rh.driversupply.v1.ServiceTypesChanged
 }
 var file_rh_driversupply_v1_events_proto_depIdxs = []int32{
 	0, // [0:0] is the sub-list for method output_type
@@ -786,7 +862,7 @@ func file_rh_driversupply_v1_events_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_rh_driversupply_v1_events_proto_rawDesc), len(file_rh_driversupply_v1_events_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

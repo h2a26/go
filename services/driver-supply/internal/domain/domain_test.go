@@ -100,18 +100,7 @@ func TestSuspensionsResolve(t *testing.T) {
 	}
 }
 
-func TestVehicleTiersAndPlates(t *testing.T) {
-	today := date("2026-12-04")
-	cases := []struct {
-		year, seats int
-		want        []string
-	}{{2024, 4, []string{"car", "car_plus"}}, {2015, 4, []string{"car"}}, {2020, 7, []string{"car", "car_xl"}},
-		{2010, 4, nil}, {2024, 2, nil}}
-	for _, c := range cases {
-		if got := VehicleTiers(c.year, c.seats, today); !slices.Equal(got, c.want) {
-			t.Errorf("%d/%d: %v want %v", c.year, c.seats, got, c.want)
-		}
-	}
+func TestPlates(t *testing.T) {
 	if n, ok := NormalizePlate("wxy-1234 "); !ok || n != "WXY1234" {
 		t.Fatalf("plate: %q %v", n, ok)
 	}

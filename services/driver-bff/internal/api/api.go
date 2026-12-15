@@ -146,8 +146,15 @@ func (a *API) ListVehicles(ctx context.Context, _ driverapi.ListVehiclesRequestO
 
 func (a *API) AddVehicle(ctx context.Context, r driverapi.AddVehicleRequestObject) (driverapi.AddVehicleResponseObject, error) {
 	b := r.Body
-	res, err := a.Supply.AddVehicle(ctx, &supplyv1.AddVehicleRequest{DriverId: me(ctx).UserID, Plate: b.Plate, Make: b.Make,
-		Model: b.Model, Colour: b.Colour, Year: int32(b.Year), Seats: int32(b.Seats)})
+	req := &supplyv1.AddVehicleRequest{DriverId: me(ctx).UserID, Plate: b.Plate, Make: deref(b.Make), Model: deref(b.Model),
+		Colour: deref(b.Colour), ModelId: deref(b.ModelId), Year: int32(b.Year)}
+	if b.ColourCode != nil {
+		req.ColourCode = string(*b.ColourCode)
+	}
+	if b.Seats != nil {
+		req.Seats = int32(*b.Seats)
+	}
+	res, err := a.Supply.AddVehicle(ctx, req)
 	if err != nil {
 		return nil, err
 	}
@@ -355,18 +362,11 @@ func (a *API) CancelTrip(ctx context.Context, r driverapi.CancelTripRequestObjec
 
 // GetSurgeMap shows the driver's own city; the token carries it, else the profile does.
 func (a *API) GetSurgeMap(ctx context.Context, r driverapi.GetSurgeMapRequestObject) (driverapi.GetSurgeMapResponseObject, error) {
-	city := me(ctx).City
-	if city == "" {
-		d, err := a.Supply.GetDriver(ctx, &supplyv1.GetDriverRequest{DriverId: me(ctx).UserID})
-		if err != nil {
-			return nil, err
-		}
-		city = d.GetDriver().GetCity()
+	city, err := a.city(ctx)
+	if err != nil {
+		return nil, err
 	}
-	if city == "" {
-		return nil, bffkit.NewProblem(Domain, http.StatusConflict, "PROFILE_INCOMPLETE", "set your city first")
-	}
-	res, err := a.Pricing.GetSurgeMap(ctx, &pricingv1.GetSurgeMapRequest{City: city, Tier: string(r.Params.Tier)})
+	res, err := a.Pricing.GetSurgeMap(ctx, &pricingv1.GetSurgeMapRequest{City: city, Tier: r.Params.Tier})
 	if err != nil {
 		return nil, err
 	}
@@ -416,7 +416,8 @@ func driver(d *supplyv1.Driver) driverapi.Driver {
 
 func vehicle(v *supplyv1.Vehicle) driverapi.Vehicle {
 	out := driverapi.Vehicle{VehicleId: v.GetVehicleId(), Plate: v.GetPlate(), State: v.GetState(), Make: opt(v.GetMake()),
-		Model: opt(v.GetModel()), Colour: opt(v.GetColour()), Year: optInt(int(v.GetYear())), Seats: optInt(int(v.GetSeats()))}
+		Model: opt(v.GetModel()), Colour: opt(v.GetColour()), Year: optInt(int(v.GetYear())), Seats: optInt(int(v.GetSeats())),
+		ModelId: opt(v.GetModelId()), ColourCode: opt(v.GetColourCode()), PictureKey: opt(v.GetPictureKey())}
 	if t := v.GetTiers(); len(t) > 0 {
 		out.Tiers = &t
 	}

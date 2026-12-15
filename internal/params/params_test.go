@@ -236,3 +236,31 @@ func TestAnotherPodPicksUpAnActivation(t *testing.T) {
 		time.Sleep(20 * time.Millisecond)
 	}
 }
+
+// Change refuses a proposal as a change from the active version, and never runs on
+// stored versions.
+func TestChangeRefusesAgainstActive(t *testing.T) {
+	pool := pgtest.Pool(t, fstest.MapFS{"0001_param_sets.sql": {Data: []byte(params.Schema)}})
+	store := &params.Store{Pool: pool, Service: "dispatch", Clock: clock.NewFake(time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC)),
+		Emit: func(context.Context, pgx.Tx, *paramsv1.ParamsActivated) error { return nil }}
+	params.Register(store, params.Def[testParams]{Name: "dispatch", FourEyes: true, Default: defaults, Validate: validate,
+		Change: func(active, next testParams) error {
+			if next.Limit < active.Limit {
+				return errors.New("Limit only grows")
+			}
+			return nil
+		}})
+	ctx := context.Background()
+	if err := store.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Propose(ctx, "alice", params.Proposal{Name: "dispatch", Patch: []byte(`{"Limit": 10}`), Reason: "x"}); apperr.ReasonOf(err) != params.ReasonInvalid {
+		t.Fatalf("shrinking proposal: %v", err)
+	}
+	if _, err := store.Propose(ctx, "alice", params.Proposal{Name: "dispatch", Patch: []byte(`{"Limit": 30}`), Reason: "x"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Approve(ctx, "bob", "dispatch", "", 2); err != nil {
+		t.Fatal(err)
+	}
+}

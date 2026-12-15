@@ -453,7 +453,7 @@ func (a *API) GetReviewQueue(ctx context.Context, r opsapi.GetReviewQueueRequest
 }
 
 func (a *API) GetOpsMap(ctx context.Context, r opsapi.GetOpsMapRequestObject) (opsapi.GetOpsMapResponseObject, error) {
-	res, err := a.Pricing.GetSurgeMap(ctx, &pricingv1.GetSurgeMapRequest{City: string(r.Params.City), Tier: string(r.Params.Tier)})
+	res, err := a.Pricing.GetSurgeMap(ctx, &pricingv1.GetSurgeMapRequest{City: string(r.Params.City), Tier: r.Params.Tier})
 	if err != nil {
 		return nil, err
 	}

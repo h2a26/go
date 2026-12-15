@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -145,9 +146,24 @@ func (r *run) driverSignsUp(t *testing.T) {
 	var me driverapi.Driver
 	r.driver.do(t, http.MethodPut, "/me/profile", driverapi.ProfileRequest{City: "KUL", DisplayName: "Aminah",
 		LegalName: "Aminah binti Ali", IcNumber: digits(12)}).expect(t, http.StatusOK, &me)
+	// The car comes from the model and colour pickers (SVC-FR-04).
+	var models driverapi.VehicleModels
+	r.driver.do(t, http.MethodGet, "/vehicle-models?q=perodua+myvi", nil).expect(t, http.StatusOK, &models)
+	if len(models.Models) != 1 || models.Models[0].PictureKey != "perodua-myvi" {
+		t.Fatalf("model picker: %+v", models.Models)
+	}
+	var colours driverapi.Colours
+	r.driver.do(t, http.MethodGet, "/colours", nil).expect(t, http.StatusOK, &colours)
+	if !slices.Contains(colours.Colours, "SILVER") {
+		t.Fatalf("colours: %v", colours.Colours)
+	}
+	silver := driverapi.VehicleRequestColourCodeSILVER
 	var v driverapi.Vehicle
-	r.driver.do(t, http.MethodPost, "/vehicles", driverapi.VehicleRequest{Plate: "WXY " + digits(4), Make: "Perodua",
-		Model: "Myvi", Colour: "Silver", Year: 2023, Seats: 4}).expect(t, http.StatusCreated, &v)
+	r.driver.do(t, http.MethodPost, "/vehicles", driverapi.VehicleRequest{Plate: "WXY " + digits(4),
+		ModelId: &models.Models[0].ModelId, ColourCode: &silver, Year: 2023}).expect(t, http.StatusCreated, &v)
+	if v.Make == nil || *v.Make != "Perodua" || v.Seats == nil || *v.Seats != 4 || v.PictureKey == nil || *v.PictureKey != "perodua-myvi" {
+		t.Fatalf("vehicle from the catalog: %+v", v)
+	}
 	r.vehicleID = v.VehicleId
 	expires := openapi_types.Date{Time: time.Date(2027, 12, 31, 0, 0, 0, 0, time.UTC)}
 	for _, k := range []driverapi.DocumentRequestKind{driverapi.MYKAD, driverapi.LICENCE, driverapi.PSV, driverapi.VEHREG,
@@ -217,6 +233,31 @@ func (r *run) driverGoesOnline(t *testing.T) {
 	}
 	r.driverApp = connectDevice(r.driver.token)
 	r.driverApp.report(r.pickup[0], r.pickup[1])
+
+	// A Myvi holds Just Go only, and says why not the others (SVC-FR-05). Every type may be
+	// switched off, Just Go included (SVC-FR-06, decision S2), and on again.
+	var st driverapi.DriverServiceTypes
+	r.driver.do(t, http.MethodGet, "/service-types", nil).expect(t, http.StatusOK, &st)
+	held := map[string]bool{}
+	for _, x := range st.Types {
+		held[x.Tier] = x.Held
+		if !x.Held && len(x.Failing) == 0 {
+			t.Fatalf("%s not held with no reason: %+v", x.Tier, x)
+		}
+	}
+	if len(st.Types) != 3 || !held["car"] || held["car_plus"] || held["car_xl"] || st.Types[0].Name != "Just Go" || st.NextCheckAtMs == 0 {
+		t.Fatalf("driver's service types: %+v", st)
+	}
+	if !st.Types[0].CanSwitchOff {
+		t.Fatalf("Just Go cannot be switched off: %+v", st.Types[0])
+	}
+	for _, off := range []bool{true, false} {
+		var sw driverapi.DriverServiceTypes
+		r.driver.do(t, http.MethodPut, "/service-types/car", driverapi.ServiceTypeSwitch{Off: off}).expect(t, http.StatusOK, &sw)
+		if sw.Types[0].SwitchedOff != off {
+			t.Fatalf("switch Just Go off=%v: %+v", off, sw.Types[0])
+		}
+	}
 	r.cleanup(func() {
 		r.driverApp.close()
 		r.driver.offline() // best effort: the driver may be offline already
@@ -229,6 +270,15 @@ func (r *run) riderSeesCar(t *testing.T) {
 	r.riderID = signUp(t, r.rider, r.riderPhone, "Pixel 8").UserId
 	r.riderApp = connectDevice(r.rider.token)
 	r.cleanup(r.riderApp.close)
+
+	// The city's service types, in order (SVC-FR-01), found from the pickup.
+	var cat riderapi.ServiceTypeCatalog
+	r.rider.do(t, http.MethodGet, fmt.Sprintf("/service-types?lat=%f&lng=%f&lang=ms", r.pickup[0], r.pickup[1]), nil).
+		expect(t, http.StatusOK, &cat)
+	if cat.City != "KUL" || cat.DefaultTier != tier || len(cat.Types) != 3 || cat.Types[0].LeadPictureKey != "perodua-bezza" ||
+		cat.Types[2].Name != "Standard | 6 Tempat Duduk" || len(cat.Types[1].Pictured) != 3 {
+		t.Fatalf("service types: %+v", cat)
+	}
 
 	cell, err := h3.LatLngToCell(h3.LatLng{Lat: r.pickup[0], Lng: r.pickup[1]}, 8)
 	if err != nil {
@@ -301,6 +351,9 @@ func (r *run) driverAccepts(t *testing.T) {
 	r.rider.do(t, http.MethodGet, "/trips/active", nil).expect(t, http.StatusOK, &at)
 	if at.Trip == nil || at.Trip.TripId != r.tripID || at.Trip.State != "DRIVER_ASSIGNED" || at.Trip.Driver == nil {
 		t.Fatalf("rider's active trip: %+v", at.Trip)
+	}
+	if d := at.Trip.Driver; d.PictureKey == nil || *d.PictureKey != "perodua-myvi" || d.ColourCode == nil || *d.ColourCode != "SILVER" {
+		t.Fatalf("the rider sees the car's picture: %+v", d)
 	}
 }
 

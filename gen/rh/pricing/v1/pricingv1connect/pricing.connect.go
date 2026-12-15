@@ -57,6 +57,12 @@ const (
 	// PricingServiceCheckPromoProcedure is the fully-qualified name of the PricingService's CheckPromo
 	// RPC.
 	PricingServiceCheckPromoProcedure = "/rh.pricing.v1.PricingService/CheckPromo"
+	// PricingServiceGetCatalogProcedure is the fully-qualified name of the PricingService's GetCatalog
+	// RPC.
+	PricingServiceGetCatalogProcedure = "/rh.pricing.v1.PricingService/GetCatalog"
+	// PricingServiceGetServiceTypeRegistryProcedure is the fully-qualified name of the PricingService's
+	// GetServiceTypeRegistry RPC.
+	PricingServiceGetServiceTypeRegistryProcedure = "/rh.pricing.v1.PricingService/GetServiceTypeRegistry"
 )
 
 // PricingServiceClient is a client for the rh.pricing.v1.PricingService service.
@@ -77,6 +83,12 @@ type PricingServiceClient interface {
 	GetSurgeMap(context.Context, *connect.Request[v1.GetSurgeMapRequest]) (*connect.Response[v1.GetSurgeMapResponse], error)
 	// Eligibility when a rider types a promo code. Caller: rider-bff.
 	CheckPromo(context.Context, *connect.Request[v1.CheckPromoRequest]) (*connect.Response[v1.CheckPromoResponse], error)
+	// The service types a city offers, in order, with what the apps show (SVC-FR-01,
+	// ADR-0020). Callers: rider-bff, driver-bff.
+	GetCatalog(context.Context, *connect.Request[v1.GetCatalogRequest]) (*connect.Response[v1.GetCatalogResponse], error)
+	// Every service type that exists, with its tier_mask bit (SVC-P-11, ADR-0020 r2).
+	// Callers: driver-supply, location (the BFFs get families through GetCatalog).
+	GetServiceTypeRegistry(context.Context, *connect.Request[v1.GetServiceTypeRegistryRequest]) (*connect.Response[v1.GetServiceTypeRegistryResponse], error)
 }
 
 // NewPricingServiceClient constructs a client for the rh.pricing.v1.PricingService service. By
@@ -132,18 +144,32 @@ func NewPricingServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(pricingServiceMethods.ByName("CheckPromo")),
 			connect.WithClientOptions(opts...),
 		),
+		getCatalog: connect.NewClient[v1.GetCatalogRequest, v1.GetCatalogResponse](
+			httpClient,
+			baseURL+PricingServiceGetCatalogProcedure,
+			connect.WithSchema(pricingServiceMethods.ByName("GetCatalog")),
+			connect.WithClientOptions(opts...),
+		),
+		getServiceTypeRegistry: connect.NewClient[v1.GetServiceTypeRegistryRequest, v1.GetServiceTypeRegistryResponse](
+			httpClient,
+			baseURL+PricingServiceGetServiceTypeRegistryProcedure,
+			connect.WithSchema(pricingServiceMethods.ByName("GetServiceTypeRegistry")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // pricingServiceClient implements PricingServiceClient.
 type pricingServiceClient struct {
-	createQuotes   *connect.Client[v1.CreateQuotesRequest, v1.CreateQuotesResponse]
-	claimQuote     *connect.Client[v1.ClaimQuoteRequest, v1.ClaimQuoteResponse]
-	getQuoteKeys   *connect.Client[v1.GetQuoteKeysRequest, v1.GetQuoteKeysResponse]
-	finalizeFare   *connect.Client[v1.FinalizeFareRequest, v1.FinalizeFareResponse]
-	getFeeSchedule *connect.Client[v1.GetFeeScheduleRequest, v1.GetFeeScheduleResponse]
-	getSurgeMap    *connect.Client[v1.GetSurgeMapRequest, v1.GetSurgeMapResponse]
-	checkPromo     *connect.Client[v1.CheckPromoRequest, v1.CheckPromoResponse]
+	createQuotes           *connect.Client[v1.CreateQuotesRequest, v1.CreateQuotesResponse]
+	claimQuote             *connect.Client[v1.ClaimQuoteRequest, v1.ClaimQuoteResponse]
+	getQuoteKeys           *connect.Client[v1.GetQuoteKeysRequest, v1.GetQuoteKeysResponse]
+	finalizeFare           *connect.Client[v1.FinalizeFareRequest, v1.FinalizeFareResponse]
+	getFeeSchedule         *connect.Client[v1.GetFeeScheduleRequest, v1.GetFeeScheduleResponse]
+	getSurgeMap            *connect.Client[v1.GetSurgeMapRequest, v1.GetSurgeMapResponse]
+	checkPromo             *connect.Client[v1.CheckPromoRequest, v1.CheckPromoResponse]
+	getCatalog             *connect.Client[v1.GetCatalogRequest, v1.GetCatalogResponse]
+	getServiceTypeRegistry *connect.Client[v1.GetServiceTypeRegistryRequest, v1.GetServiceTypeRegistryResponse]
 }
 
 // CreateQuotes calls rh.pricing.v1.PricingService.CreateQuotes.
@@ -181,6 +207,16 @@ func (c *pricingServiceClient) CheckPromo(ctx context.Context, req *connect.Requ
 	return c.checkPromo.CallUnary(ctx, req)
 }
 
+// GetCatalog calls rh.pricing.v1.PricingService.GetCatalog.
+func (c *pricingServiceClient) GetCatalog(ctx context.Context, req *connect.Request[v1.GetCatalogRequest]) (*connect.Response[v1.GetCatalogResponse], error) {
+	return c.getCatalog.CallUnary(ctx, req)
+}
+
+// GetServiceTypeRegistry calls rh.pricing.v1.PricingService.GetServiceTypeRegistry.
+func (c *pricingServiceClient) GetServiceTypeRegistry(ctx context.Context, req *connect.Request[v1.GetServiceTypeRegistryRequest]) (*connect.Response[v1.GetServiceTypeRegistryResponse], error) {
+	return c.getServiceTypeRegistry.CallUnary(ctx, req)
+}
+
 // PricingServiceHandler is an implementation of the rh.pricing.v1.PricingService service.
 type PricingServiceHandler interface {
 	// One route, one supply lookup, all tiers (TSD §5.1). Caller: rider-bff.
@@ -199,6 +235,12 @@ type PricingServiceHandler interface {
 	GetSurgeMap(context.Context, *connect.Request[v1.GetSurgeMapRequest]) (*connect.Response[v1.GetSurgeMapResponse], error)
 	// Eligibility when a rider types a promo code. Caller: rider-bff.
 	CheckPromo(context.Context, *connect.Request[v1.CheckPromoRequest]) (*connect.Response[v1.CheckPromoResponse], error)
+	// The service types a city offers, in order, with what the apps show (SVC-FR-01,
+	// ADR-0020). Callers: rider-bff, driver-bff.
+	GetCatalog(context.Context, *connect.Request[v1.GetCatalogRequest]) (*connect.Response[v1.GetCatalogResponse], error)
+	// Every service type that exists, with its tier_mask bit (SVC-P-11, ADR-0020 r2).
+	// Callers: driver-supply, location (the BFFs get families through GetCatalog).
+	GetServiceTypeRegistry(context.Context, *connect.Request[v1.GetServiceTypeRegistryRequest]) (*connect.Response[v1.GetServiceTypeRegistryResponse], error)
 }
 
 // NewPricingServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -250,6 +292,18 @@ func NewPricingServiceHandler(svc PricingServiceHandler, opts ...connect.Handler
 		connect.WithSchema(pricingServiceMethods.ByName("CheckPromo")),
 		connect.WithHandlerOptions(opts...),
 	)
+	pricingServiceGetCatalogHandler := connect.NewUnaryHandler(
+		PricingServiceGetCatalogProcedure,
+		svc.GetCatalog,
+		connect.WithSchema(pricingServiceMethods.ByName("GetCatalog")),
+		connect.WithHandlerOptions(opts...),
+	)
+	pricingServiceGetServiceTypeRegistryHandler := connect.NewUnaryHandler(
+		PricingServiceGetServiceTypeRegistryProcedure,
+		svc.GetServiceTypeRegistry,
+		connect.WithSchema(pricingServiceMethods.ByName("GetServiceTypeRegistry")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/rh.pricing.v1.PricingService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case PricingServiceCreateQuotesProcedure:
@@ -266,6 +320,10 @@ func NewPricingServiceHandler(svc PricingServiceHandler, opts ...connect.Handler
 			pricingServiceGetSurgeMapHandler.ServeHTTP(w, r)
 		case PricingServiceCheckPromoProcedure:
 			pricingServiceCheckPromoHandler.ServeHTTP(w, r)
+		case PricingServiceGetCatalogProcedure:
+			pricingServiceGetCatalogHandler.ServeHTTP(w, r)
+		case PricingServiceGetServiceTypeRegistryProcedure:
+			pricingServiceGetServiceTypeRegistryHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -301,4 +359,12 @@ func (UnimplementedPricingServiceHandler) GetSurgeMap(context.Context, *connect.
 
 func (UnimplementedPricingServiceHandler) CheckPromo(context.Context, *connect.Request[v1.CheckPromoRequest]) (*connect.Response[v1.CheckPromoResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.pricing.v1.PricingService.CheckPromo is not implemented"))
+}
+
+func (UnimplementedPricingServiceHandler) GetCatalog(context.Context, *connect.Request[v1.GetCatalogRequest]) (*connect.Response[v1.GetCatalogResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.pricing.v1.PricingService.GetCatalog is not implemented"))
+}
+
+func (UnimplementedPricingServiceHandler) GetServiceTypeRegistry(context.Context, *connect.Request[v1.GetServiceTypeRegistryRequest]) (*connect.Response[v1.GetServiceTypeRegistryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.pricing.v1.PricingService.GetServiceTypeRegistry is not implemented"))
 }

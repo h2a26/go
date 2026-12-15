@@ -25,6 +25,7 @@ import (
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
 	locationv1 "github.com/h2a26/go/gen/rh/location/v1"
+	pricingv1 "github.com/h2a26/go/gen/rh/pricing/v1"
 	"github.com/h2a26/go/internal/clock"
 	"github.com/h2a26/go/internal/config"
 	"github.com/h2a26/go/internal/grpcx"
@@ -32,6 +33,7 @@ import (
 	"github.com/h2a26/go/internal/obs"
 	"github.com/h2a26/go/internal/rpcpolicy"
 	"github.com/h2a26/go/internal/run"
+	"github.com/h2a26/go/internal/svctypes"
 	"github.com/h2a26/go/internal/valkeyx"
 	"github.com/h2a26/go/services/location/internal/adapters/clients"
 	"github.com/h2a26/go/services/location/internal/adapters/events"
@@ -71,6 +73,7 @@ type settings struct {
 	adminAddr   string
 	tripAddr    string
 	supplyAddr  string
+	pricingAddr string
 	sampleEvery time.Duration
 	sweepEvery  time.Duration
 	kafka       kafkax.Config
@@ -86,6 +89,7 @@ func load() (settings, error) {
 		adminAddr:   e.String("LOCATION_ADMIN_ADDR", ":9401"),
 		tripAddr:    e.String("LOCATION_TRIP_ADDR", "localhost:9100"),
 		supplyAddr:  e.String("LOCATION_SUPPLY_ADDR", "localhost:9300"),
+		pricingAddr: e.String("LOCATION_PRICING_ADDR", "localhost:9500"),
 		sampleEvery: e.Duration("LOCATION_SAMPLE_EVERY", 30*time.Second),
 		sweepEvery:  e.Duration("LOCATION_SWEEP_EVERY", 5*time.Minute),
 		kafka:       kafkax.ConfigFromEnv(e, service),
@@ -127,7 +131,22 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		return err
 	}
 
+	// The service type registry is pricing's (ADR-0020 r2): read at start and polled; the
+	// launch registry stands in while pricing cannot be reached.
+	pricingConn, err := grpcx.Dial(s.pricingAddr, grpcx.ClientOptions{})
+	if err != nil {
+		return fail(err)
+	}
+	closers = append(closers, pricingConn.Close)
+	deps.Types = svctypes.NewReader(svctypes.FromPricing(pricingv1.NewPricingServiceClient(pricingConn)))
+	rctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	if err := deps.Types.Refresh(rctx); err != nil {
+		slog.WarnContext(ctx, "service type registry not read; starting from the launch registry", obs.Err(err))
+	}
+	cancel()
+
 	lc := run.New(0)
+	lc.Go("service types", deps.Types.Run)
 	admin, adminLn, err := lc.AdminServer(s.adminAddr)
 	if err != nil {
 		return fail(err)

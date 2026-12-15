@@ -110,6 +110,9 @@ func setup(t *testing.T) *env {
 	c := p.Cities[city]
 	c.Surcharges = map[string]int64{city + "-AIR": 400}
 	p.Cities[city] = c
+	cat := domain.DefaultCatalog()
+	cat.Cities = map[string]domain.CityCatalog{city: cat.Cities["KUL"]}
+	cat.Version = "pricing.catalog@/v1"
 
 	signer, err := signing.Generate()
 	if err != nil {
@@ -127,7 +130,7 @@ func setup(t *testing.T) *env {
 		events: &fakeEvents{}, maps: m, city: city, centre: centre, signer: signer}
 	store := geostore.Store{Client: vk}
 	e.svc = app.New(app.Deps{Maps: mapsRef{m}, Supply: e.supply, Quotes: store, Surges: store, Events: e.events,
-		Promos: e.promos, Signer: signer, Keys: keys, Tolls: &postgres.Tolls{Pool: pool}, Clock: clk, Params: p,
+		Promos: e.promos, Signer: signer, Keys: keys, Tolls: &postgres.Tolls{Pool: pool}, Clock: clk, Params: p, Catalog: cat,
 		ParamsVersion: func(_ context.Context, v string) (domain.Params, error) {
 			if v == p.Version {
 				return p, nil
@@ -297,9 +300,29 @@ func TestQuoteRangesAndFallbacks(t *testing.T) {
 	if reason(err) != app.ReasonOutOfServiceArea {
 		t.Fatalf("out of area: %v", err)
 	}
-	if _, _, err := e.svc.CreateQuotes(ctx, app.QuoteRequest{RiderID: "r", Pickup: e.centre, Dropoff: e.offset(100, 0), Tiers: []string{"boat"}}); err == nil || apperr.KindOf(err) != apperr.Invalid {
+	if _, _, err := e.svc.CreateQuotes(ctx, app.QuoteRequest{RiderID: "r", Pickup: e.centre, Dropoff: e.offset(100, 0), Tiers: []string{"boat"}}); reason(err) != app.ReasonTierNotOffered || apperr.KindOf(err) != apperr.Invalid {
 		t.Fatalf("unknown tier: %v", err)
 	}
+	// The catalog (SVC-FR-01): by city or by a point inside it, in catalog order; a type the
+	// city stops quoting leaves the list and cannot be quoted.
+	byPoint, err := e.svc.GetCatalog(ctx, "", &e.centre)
+	if err != nil || byPoint.City != e.city || len(byPoint.Catalog.Types) != 3 || byPoint.Catalog.Types[1].ID != "car_plus" {
+		t.Fatalf("catalog by point: %+v %v", byPoint, err)
+	}
+	if _, err := e.svc.GetCatalog(ctx, "", &geo.Point{}); reason(err) != app.ReasonOutOfServiceArea {
+		t.Fatalf("catalog outside the area: %v", err)
+	}
+	c := e.svc.Params.Cities[e.city]
+	c.Tiers = []string{"car", "car_xl"}
+	e.svc.Params.Cities[e.city] = c
+	if got, _ := e.svc.GetCatalog(ctx, e.city, nil); len(got.Catalog.Types) != 2 {
+		t.Fatalf("catalog without Plus: %+v", got.Catalog.Types)
+	}
+	if _, _, err := e.svc.CreateQuotes(ctx, app.QuoteRequest{RiderID: "r", Pickup: e.centre, Dropoff: e.offset(100, 0), Tiers: []string{"car_plus"}}); reason(err) != app.ReasonTierNotOffered {
+		t.Fatalf("quote for a type not offered: %v", err)
+	}
+	c.Tiers = []string{"car", "car_plus", "car_xl"}
+	e.svc.Params.Cities[e.city] = c
 	// Tolls on the route are charged at the rate in force; a crossing off the plan is not.
 	pgtest.Exec(t, e.pool, `INSERT INTO toll_rates (id, system, entry_plaza_id, vehicle_class, amount_minor, valid_from, source)
 		VALUES (gen_random_uuid(), 'OPEN', 'PLZ-1', 1, 210, now() - interval '1 day', 'test')`)

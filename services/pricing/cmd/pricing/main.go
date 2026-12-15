@@ -38,6 +38,7 @@ import (
 	"github.com/h2a26/go/internal/pgdb"
 	"github.com/h2a26/go/internal/rpcpolicy"
 	"github.com/h2a26/go/internal/run"
+	"github.com/h2a26/go/internal/svctypes"
 	"github.com/h2a26/go/internal/valkeyx"
 	"github.com/h2a26/go/services/pricing/internal/adapters/devmaps"
 	"github.com/h2a26/go/services/pricing/internal/adapters/events"
@@ -222,6 +223,22 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		Stamp:    func(p *domain.Params, v params.Version) { p.Version = v.Ref },
 		Override: s.override,
 	})
+	// The service type registry (ADR-0020 r2, SVC-P-11): append-only, so a change is
+	// checked against the active version as well.
+	registrySet := params.Register(paramStore, params.Def[svctypes.Registry]{Name: svctypes.SetName, FourEyes: true,
+		Default:  svctypes.Default,
+		Validate: params.Validator(func(r svctypes.Registry) error { return r.Validate(nil) }),
+		Change:   func(active, next svctypes.Registry) error { return next.Validate(&active) },
+		Stamp:    func(r *svctypes.Registry, v params.Version) { r.Version = v.Ref },
+	})
+	// The service-type catalog (ADR-0020) is checked against the fares in force, and a
+	// proposal against the registry.
+	catalogSet := params.Register(paramStore, params.Def[domain.Catalog]{Name: service + ".catalog", FourEyes: true,
+		Default:  domain.DefaultCatalog,
+		Validate: params.Validator(func(c domain.Catalog) error { return c.Validate(paramSet.Value()) }),
+		Change:   func(_, next domain.Catalog) error { return next.CheckTypes(registrySet.Value()) },
+		Stamp:    func(c *domain.Catalog, v params.Version) { c.Version = v.Ref },
+	})
 	if err := paramStore.Start(ctx); err != nil {
 		return fail(err)
 	}
@@ -229,7 +246,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		Maps:   mapsPort,
 		Supply: supply, Quotes: store, Surges: store, Events: events.Surge{Producer: producer, Source: service},
 		Promos: postgres.Promos{Pool: pool}, Signer: signer, Keys: keys, Tolls: &postgres.Tolls{Pool: pool},
-		Clock: clock.System{}, ParamSet: paramSet, ParamsVersion: versionOf(paramSet),
+		Clock: clock.System{}, ParamSet: paramSet, ParamsVersion: versionOf(paramSet), CatalogSet: catalogSet, RegistrySet: registrySet,
 	})
 
 	lc := run.New(0)

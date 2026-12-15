@@ -72,3 +72,12 @@ message DocumentExpired {
   string kind = 3;
   string expires_on = 4;
 }
+
+// The types a driver holds changed (SVC-BR-04): a weekly run, a vehicle change or a rule
+// change. Notification tells the driver; held is the new set.
+message ServiceTypesChanged {
+  string driver_id = 1;
+  repeated string held = 2;
+  string rules_version = 3;
+  int64 at_ms = 4;
+}

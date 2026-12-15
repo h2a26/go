@@ -144,7 +144,7 @@ func docMsg(d domain.Document) *supplyv1.Document {
 
 func vehicleMsg(v domain.Vehicle) *supplyv1.Vehicle {
 	return &supplyv1.Vehicle{VehicleId: v.ID, Plate: v.Plate, Make: v.Make, Model: v.Model, Colour: v.Colour,
-		Year: int32(v.Year), Seats: int32(v.Seats), Tiers: v.Tiers, State: string(v.State)}
+		Year: int32(v.Year), Seats: int32(v.Seats), Tiers: v.Tiers, State: string(v.State), ModelId: v.ModelID, ColourCode: v.ColourCode, PictureKey: v.PictureKey}
 }
 
 func (s *Server) GetDriver(ctx context.Context, r *supplyv1.GetDriverRequest) (*supplyv1.GetDriverResponse, error) {
@@ -167,7 +167,8 @@ func (s *Server) GetDriverCard(ctx context.Context, r *supplyv1.GetDriverCardReq
 		return nil, err
 	}
 	return &supplyv1.GetDriverCardResponse{DisplayName: c.DisplayName, Plate: c.Vehicle.Plate, Make: c.Vehicle.Make,
-		Model: c.Vehicle.Model, Colour: c.Vehicle.Colour}, nil
+		Model: c.Vehicle.Model, Colour: c.Vehicle.Colour, ColourCode: c.Vehicle.ColourCode,
+		PictureKey: domain.PictureKey(c.Model, c.Vehicle.ColourCode)}, nil
 }
 
 func (s *Server) UpsertProfile(ctx context.Context, r *supplyv1.UpsertProfileRequest) (*supplyv1.UpsertProfileResponse, error) {
@@ -187,7 +188,8 @@ func (s *Server) AddVehicle(ctx context.Context, r *supplyv1.AddVehicleRequest) 
 		return nil, err
 	}
 	v, err := s.App.AddVehicle(ctx, app.NewVehicle{DriverID: r.GetDriverId(), Plate: r.GetPlate(), Make: r.GetMake(),
-		Model: r.GetModel(), Colour: r.GetColour(), Year: int(r.GetYear()), Seats: int(r.GetSeats())})
+		Model: r.GetModel(), Colour: r.GetColour(), ModelID: r.GetModelId(), ColourCode: r.GetColourCode(),
+		Year: int(r.GetYear()), Seats: int(r.GetSeats())})
 	if err != nil {
 		return nil, err
 	}

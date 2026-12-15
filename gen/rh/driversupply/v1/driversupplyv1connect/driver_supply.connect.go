@@ -100,6 +100,18 @@ const (
 	// DriverSupplyServiceDeactivateDriverProcedure is the fully-qualified name of the
 	// DriverSupplyService's DeactivateDriver RPC.
 	DriverSupplyServiceDeactivateDriverProcedure = "/rh.driversupply.v1.DriverSupplyService/DeactivateDriver"
+	// DriverSupplyServiceGetServiceTypesProcedure is the fully-qualified name of the
+	// DriverSupplyService's GetServiceTypes RPC.
+	DriverSupplyServiceGetServiceTypesProcedure = "/rh.driversupply.v1.DriverSupplyService/GetServiceTypes"
+	// DriverSupplyServiceSetServiceTypeOffProcedure is the fully-qualified name of the
+	// DriverSupplyService's SetServiceTypeOff RPC.
+	DriverSupplyServiceSetServiceTypeOffProcedure = "/rh.driversupply.v1.DriverSupplyService/SetServiceTypeOff"
+	// DriverSupplyServiceSearchVehicleModelsProcedure is the fully-qualified name of the
+	// DriverSupplyService's SearchVehicleModels RPC.
+	DriverSupplyServiceSearchVehicleModelsProcedure = "/rh.driversupply.v1.DriverSupplyService/SearchVehicleModels"
+	// DriverSupplyServiceListColoursProcedure is the fully-qualified name of the DriverSupplyService's
+	// ListColours RPC.
+	DriverSupplyServiceListColoursProcedure = "/rh.driversupply.v1.DriverSupplyService/ListColours"
 )
 
 // DriverSupplyServiceClient is a client for the rh.driversupply.v1.DriverSupplyService service.
@@ -137,6 +149,14 @@ type DriverSupplyServiceClient interface {
 	SuspendDriver(context.Context, *connect.Request[v1.SuspendDriverRequest]) (*connect.Response[v1.SuspendDriverResponse], error)
 	ReactivateDriver(context.Context, *connect.Request[v1.ReactivateDriverRequest]) (*connect.Response[v1.ReactivateDriverResponse], error)
 	DeactivateDriver(context.Context, *connect.Request[v1.DeactivateDriverRequest]) (*connect.Response[v1.DeactivateDriverResponse], error)
+	// Service types (SVC FSD, ADR-0020, TSD §5.7). Every type the city's rules know, held or
+	// not, with the rules a driver misses.
+	GetServiceTypes(context.Context, *connect.Request[v1.GetServiceTypesRequest]) (*connect.Response[v1.GetServiceTypesResponse], error)
+	// Switch a held type off or on again; Just Go cannot be switched off (CANNOT_SWITCH_OFF).
+	SetServiceTypeOff(context.Context, *connect.Request[v1.SetServiceTypeOffRequest]) (*connect.Response[v1.SetServiceTypeOffResponse], error)
+	// Model and colour pickers for AddVehicle (SVC-FR-04).
+	SearchVehicleModels(context.Context, *connect.Request[v1.SearchVehicleModelsRequest]) (*connect.Response[v1.SearchVehicleModelsResponse], error)
+	ListColours(context.Context, *connect.Request[v1.ListColoursRequest]) (*connect.Response[v1.ListColoursResponse], error)
 }
 
 // NewDriverSupplyServiceClient constructs a client for the rh.driversupply.v1.DriverSupplyService
@@ -276,32 +296,60 @@ func NewDriverSupplyServiceClient(httpClient connect.HTTPClient, baseURL string,
 			connect.WithSchema(driverSupplyServiceMethods.ByName("DeactivateDriver")),
 			connect.WithClientOptions(opts...),
 		),
+		getServiceTypes: connect.NewClient[v1.GetServiceTypesRequest, v1.GetServiceTypesResponse](
+			httpClient,
+			baseURL+DriverSupplyServiceGetServiceTypesProcedure,
+			connect.WithSchema(driverSupplyServiceMethods.ByName("GetServiceTypes")),
+			connect.WithClientOptions(opts...),
+		),
+		setServiceTypeOff: connect.NewClient[v1.SetServiceTypeOffRequest, v1.SetServiceTypeOffResponse](
+			httpClient,
+			baseURL+DriverSupplyServiceSetServiceTypeOffProcedure,
+			connect.WithSchema(driverSupplyServiceMethods.ByName("SetServiceTypeOff")),
+			connect.WithClientOptions(opts...),
+		),
+		searchVehicleModels: connect.NewClient[v1.SearchVehicleModelsRequest, v1.SearchVehicleModelsResponse](
+			httpClient,
+			baseURL+DriverSupplyServiceSearchVehicleModelsProcedure,
+			connect.WithSchema(driverSupplyServiceMethods.ByName("SearchVehicleModels")),
+			connect.WithClientOptions(opts...),
+		),
+		listColours: connect.NewClient[v1.ListColoursRequest, v1.ListColoursResponse](
+			httpClient,
+			baseURL+DriverSupplyServiceListColoursProcedure,
+			connect.WithSchema(driverSupplyServiceMethods.ByName("ListColours")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // driverSupplyServiceClient implements DriverSupplyServiceClient.
 type driverSupplyServiceClient struct {
-	goOnline         *connect.Client[v1.GoOnlineRequest, v1.GoOnlineResponse]
-	goOffline        *connect.Client[v1.GoOfflineRequest, v1.GoOfflineResponse]
-	setOffline       *connect.Client[v1.SetOfflineRequest, v1.SetOfflineResponse]
-	getOnlineStatus  *connect.Client[v1.GetOnlineStatusRequest, v1.GetOnlineStatusResponse]
-	getDriver        *connect.Client[v1.GetDriverRequest, v1.GetDriverResponse]
-	getDriverCard    *connect.Client[v1.GetDriverCardRequest, v1.GetDriverCardResponse]
-	upsertProfile    *connect.Client[v1.UpsertProfileRequest, v1.UpsertProfileResponse]
-	addVehicle       *connect.Client[v1.AddVehicleRequest, v1.AddVehicleResponse]
-	listVehicles     *connect.Client[v1.ListVehiclesRequest, v1.ListVehiclesResponse]
-	setPreferences   *connect.Client[v1.SetPreferencesRequest, v1.SetPreferencesResponse]
-	submitDocument   *connect.Client[v1.SubmitDocumentRequest, v1.SubmitDocumentResponse]
-	submitForReview  *connect.Client[v1.SubmitForReviewRequest, v1.SubmitForReviewResponse]
-	completeTraining *connect.Client[v1.CompleteTrainingRequest, v1.CompleteTrainingResponse]
-	acceptTerms      *connect.Client[v1.AcceptTermsRequest, v1.AcceptTermsResponse]
-	startLiveness    *connect.Client[v1.StartLivenessRequest, v1.StartLivenessResponse]
-	completeLiveness *connect.Client[v1.CompleteLivenessRequest, v1.CompleteLivenessResponse]
-	listReviewQueue  *connect.Client[v1.ListReviewQueueRequest, v1.ListReviewQueueResponse]
-	reviewDocument   *connect.Client[v1.ReviewDocumentRequest, v1.ReviewDocumentResponse]
-	suspendDriver    *connect.Client[v1.SuspendDriverRequest, v1.SuspendDriverResponse]
-	reactivateDriver *connect.Client[v1.ReactivateDriverRequest, v1.ReactivateDriverResponse]
-	deactivateDriver *connect.Client[v1.DeactivateDriverRequest, v1.DeactivateDriverResponse]
+	goOnline            *connect.Client[v1.GoOnlineRequest, v1.GoOnlineResponse]
+	goOffline           *connect.Client[v1.GoOfflineRequest, v1.GoOfflineResponse]
+	setOffline          *connect.Client[v1.SetOfflineRequest, v1.SetOfflineResponse]
+	getOnlineStatus     *connect.Client[v1.GetOnlineStatusRequest, v1.GetOnlineStatusResponse]
+	getDriver           *connect.Client[v1.GetDriverRequest, v1.GetDriverResponse]
+	getDriverCard       *connect.Client[v1.GetDriverCardRequest, v1.GetDriverCardResponse]
+	upsertProfile       *connect.Client[v1.UpsertProfileRequest, v1.UpsertProfileResponse]
+	addVehicle          *connect.Client[v1.AddVehicleRequest, v1.AddVehicleResponse]
+	listVehicles        *connect.Client[v1.ListVehiclesRequest, v1.ListVehiclesResponse]
+	setPreferences      *connect.Client[v1.SetPreferencesRequest, v1.SetPreferencesResponse]
+	submitDocument      *connect.Client[v1.SubmitDocumentRequest, v1.SubmitDocumentResponse]
+	submitForReview     *connect.Client[v1.SubmitForReviewRequest, v1.SubmitForReviewResponse]
+	completeTraining    *connect.Client[v1.CompleteTrainingRequest, v1.CompleteTrainingResponse]
+	acceptTerms         *connect.Client[v1.AcceptTermsRequest, v1.AcceptTermsResponse]
+	startLiveness       *connect.Client[v1.StartLivenessRequest, v1.StartLivenessResponse]
+	completeLiveness    *connect.Client[v1.CompleteLivenessRequest, v1.CompleteLivenessResponse]
+	listReviewQueue     *connect.Client[v1.ListReviewQueueRequest, v1.ListReviewQueueResponse]
+	reviewDocument      *connect.Client[v1.ReviewDocumentRequest, v1.ReviewDocumentResponse]
+	suspendDriver       *connect.Client[v1.SuspendDriverRequest, v1.SuspendDriverResponse]
+	reactivateDriver    *connect.Client[v1.ReactivateDriverRequest, v1.ReactivateDriverResponse]
+	deactivateDriver    *connect.Client[v1.DeactivateDriverRequest, v1.DeactivateDriverResponse]
+	getServiceTypes     *connect.Client[v1.GetServiceTypesRequest, v1.GetServiceTypesResponse]
+	setServiceTypeOff   *connect.Client[v1.SetServiceTypeOffRequest, v1.SetServiceTypeOffResponse]
+	searchVehicleModels *connect.Client[v1.SearchVehicleModelsRequest, v1.SearchVehicleModelsResponse]
+	listColours         *connect.Client[v1.ListColoursRequest, v1.ListColoursResponse]
 }
 
 // GoOnline calls rh.driversupply.v1.DriverSupplyService.GoOnline.
@@ -409,6 +457,26 @@ func (c *driverSupplyServiceClient) DeactivateDriver(ctx context.Context, req *c
 	return c.deactivateDriver.CallUnary(ctx, req)
 }
 
+// GetServiceTypes calls rh.driversupply.v1.DriverSupplyService.GetServiceTypes.
+func (c *driverSupplyServiceClient) GetServiceTypes(ctx context.Context, req *connect.Request[v1.GetServiceTypesRequest]) (*connect.Response[v1.GetServiceTypesResponse], error) {
+	return c.getServiceTypes.CallUnary(ctx, req)
+}
+
+// SetServiceTypeOff calls rh.driversupply.v1.DriverSupplyService.SetServiceTypeOff.
+func (c *driverSupplyServiceClient) SetServiceTypeOff(ctx context.Context, req *connect.Request[v1.SetServiceTypeOffRequest]) (*connect.Response[v1.SetServiceTypeOffResponse], error) {
+	return c.setServiceTypeOff.CallUnary(ctx, req)
+}
+
+// SearchVehicleModels calls rh.driversupply.v1.DriverSupplyService.SearchVehicleModels.
+func (c *driverSupplyServiceClient) SearchVehicleModels(ctx context.Context, req *connect.Request[v1.SearchVehicleModelsRequest]) (*connect.Response[v1.SearchVehicleModelsResponse], error) {
+	return c.searchVehicleModels.CallUnary(ctx, req)
+}
+
+// ListColours calls rh.driversupply.v1.DriverSupplyService.ListColours.
+func (c *driverSupplyServiceClient) ListColours(ctx context.Context, req *connect.Request[v1.ListColoursRequest]) (*connect.Response[v1.ListColoursResponse], error) {
+	return c.listColours.CallUnary(ctx, req)
+}
+
 // DriverSupplyServiceHandler is an implementation of the rh.driversupply.v1.DriverSupplyService
 // service.
 type DriverSupplyServiceHandler interface {
@@ -445,6 +513,14 @@ type DriverSupplyServiceHandler interface {
 	SuspendDriver(context.Context, *connect.Request[v1.SuspendDriverRequest]) (*connect.Response[v1.SuspendDriverResponse], error)
 	ReactivateDriver(context.Context, *connect.Request[v1.ReactivateDriverRequest]) (*connect.Response[v1.ReactivateDriverResponse], error)
 	DeactivateDriver(context.Context, *connect.Request[v1.DeactivateDriverRequest]) (*connect.Response[v1.DeactivateDriverResponse], error)
+	// Service types (SVC FSD, ADR-0020, TSD §5.7). Every type the city's rules know, held or
+	// not, with the rules a driver misses.
+	GetServiceTypes(context.Context, *connect.Request[v1.GetServiceTypesRequest]) (*connect.Response[v1.GetServiceTypesResponse], error)
+	// Switch a held type off or on again; Just Go cannot be switched off (CANNOT_SWITCH_OFF).
+	SetServiceTypeOff(context.Context, *connect.Request[v1.SetServiceTypeOffRequest]) (*connect.Response[v1.SetServiceTypeOffResponse], error)
+	// Model and colour pickers for AddVehicle (SVC-FR-04).
+	SearchVehicleModels(context.Context, *connect.Request[v1.SearchVehicleModelsRequest]) (*connect.Response[v1.SearchVehicleModelsResponse], error)
+	ListColours(context.Context, *connect.Request[v1.ListColoursRequest]) (*connect.Response[v1.ListColoursResponse], error)
 }
 
 // NewDriverSupplyServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -580,6 +656,30 @@ func NewDriverSupplyServiceHandler(svc DriverSupplyServiceHandler, opts ...conne
 		connect.WithSchema(driverSupplyServiceMethods.ByName("DeactivateDriver")),
 		connect.WithHandlerOptions(opts...),
 	)
+	driverSupplyServiceGetServiceTypesHandler := connect.NewUnaryHandler(
+		DriverSupplyServiceGetServiceTypesProcedure,
+		svc.GetServiceTypes,
+		connect.WithSchema(driverSupplyServiceMethods.ByName("GetServiceTypes")),
+		connect.WithHandlerOptions(opts...),
+	)
+	driverSupplyServiceSetServiceTypeOffHandler := connect.NewUnaryHandler(
+		DriverSupplyServiceSetServiceTypeOffProcedure,
+		svc.SetServiceTypeOff,
+		connect.WithSchema(driverSupplyServiceMethods.ByName("SetServiceTypeOff")),
+		connect.WithHandlerOptions(opts...),
+	)
+	driverSupplyServiceSearchVehicleModelsHandler := connect.NewUnaryHandler(
+		DriverSupplyServiceSearchVehicleModelsProcedure,
+		svc.SearchVehicleModels,
+		connect.WithSchema(driverSupplyServiceMethods.ByName("SearchVehicleModels")),
+		connect.WithHandlerOptions(opts...),
+	)
+	driverSupplyServiceListColoursHandler := connect.NewUnaryHandler(
+		DriverSupplyServiceListColoursProcedure,
+		svc.ListColours,
+		connect.WithSchema(driverSupplyServiceMethods.ByName("ListColours")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/rh.driversupply.v1.DriverSupplyService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case DriverSupplyServiceGoOnlineProcedure:
@@ -624,6 +724,14 @@ func NewDriverSupplyServiceHandler(svc DriverSupplyServiceHandler, opts ...conne
 			driverSupplyServiceReactivateDriverHandler.ServeHTTP(w, r)
 		case DriverSupplyServiceDeactivateDriverProcedure:
 			driverSupplyServiceDeactivateDriverHandler.ServeHTTP(w, r)
+		case DriverSupplyServiceGetServiceTypesProcedure:
+			driverSupplyServiceGetServiceTypesHandler.ServeHTTP(w, r)
+		case DriverSupplyServiceSetServiceTypeOffProcedure:
+			driverSupplyServiceSetServiceTypeOffHandler.ServeHTTP(w, r)
+		case DriverSupplyServiceSearchVehicleModelsProcedure:
+			driverSupplyServiceSearchVehicleModelsHandler.ServeHTTP(w, r)
+		case DriverSupplyServiceListColoursProcedure:
+			driverSupplyServiceListColoursHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -715,4 +823,20 @@ func (UnimplementedDriverSupplyServiceHandler) ReactivateDriver(context.Context,
 
 func (UnimplementedDriverSupplyServiceHandler) DeactivateDriver(context.Context, *connect.Request[v1.DeactivateDriverRequest]) (*connect.Response[v1.DeactivateDriverResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.driversupply.v1.DriverSupplyService.DeactivateDriver is not implemented"))
+}
+
+func (UnimplementedDriverSupplyServiceHandler) GetServiceTypes(context.Context, *connect.Request[v1.GetServiceTypesRequest]) (*connect.Response[v1.GetServiceTypesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.driversupply.v1.DriverSupplyService.GetServiceTypes is not implemented"))
+}
+
+func (UnimplementedDriverSupplyServiceHandler) SetServiceTypeOff(context.Context, *connect.Request[v1.SetServiceTypeOffRequest]) (*connect.Response[v1.SetServiceTypeOffResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.driversupply.v1.DriverSupplyService.SetServiceTypeOff is not implemented"))
+}
+
+func (UnimplementedDriverSupplyServiceHandler) SearchVehicleModels(context.Context, *connect.Request[v1.SearchVehicleModelsRequest]) (*connect.Response[v1.SearchVehicleModelsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.driversupply.v1.DriverSupplyService.SearchVehicleModels is not implemented"))
+}
+
+func (UnimplementedDriverSupplyServiceHandler) ListColours(context.Context, *connect.Request[v1.ListColoursRequest]) (*connect.Response[v1.ListColoursResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.driversupply.v1.DriverSupplyService.ListColours is not implemented"))
 }

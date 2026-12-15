@@ -160,7 +160,7 @@ func (s *Service) SampleSupply(ctx context.Context) (int, error) {
 			if counts[cell] == nil {
 				counts[cell] = map[string]int{}
 			}
-			for _, t := range driverstate.TierNames(p.TierMask) {
+			for _, t := range s.types().Names(p.TierMask) {
 				counts[cell][t]++
 			}
 			total++

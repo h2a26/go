@@ -251,7 +251,7 @@ func TestValidationAgainstSpec(t *testing.T) {
 	k := New(Config{Name: "rider-bff", Spec: spec, Auth: fakeAuth{}, Routes: Routes{"POST /v1/quotes": {Mutating: true}}})
 	k.Mux().Post("/v1/quotes", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(200) })
 	h := &harness{kit: k}
-	res, m := h.do(t, "POST", "/v1/quotes", `{"pickup":{"lat":"x","lng":1},"dropoff":{"lat":1,"lng":2,"z":1},"tiers":["boat"]}`,
+	res, m := h.do(t, "POST", "/v1/quotes", `{"pickup":{"lat":"x","lng":1},"dropoff":{"lat":1,"lng":2,"z":1},"tiers":["Boat!"]}`,
 		map[string]string{"Authorization": "Bearer u1", "Idempotency-Key": "k-12345678"})
 	if res.Code != 422 {
 		t.Fatalf("%d %v", res.Code, m)

@@ -2,6 +2,7 @@ package driverstate_test
 
 import (
 	"context"
+	"github.com/h2a26/go/internal/svctypes"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -28,12 +29,12 @@ func TestOnlineOfferPendingOffline(t *testing.T) {
 		t.Fatal("set_attrs created a hash")
 	}
 	r, err := s.CAS(ctx, id, driverstate.CAS{From: []driverstate.State{driverstate.Offline}, To: driverstate.Available,
-		CreateTTL: time.Minute, Attrs: driverstate.Attrs{TierMask: ptr(driverstate.TierMask("car", "car_xl")), CashOK: ptr(true), PendingOffline: ptr(false)}})
+		CreateTTL: time.Minute, Attrs: driverstate.Attrs{TierMask: ptr(svctypes.Default().Mask("car", "car_xl")), CashOK: ptr(true), PendingOffline: ptr(false)}})
 	if err != nil || !r.OK || r.State != driverstate.Available || r.Ver != 1 {
 		t.Fatalf("go online: %+v %v", r, err)
 	}
 	snap, _ := s.Get(ctx, id)
-	if snap.State != driverstate.Available || !driverstate.HasTier(snap.TierMask, "car_xl") || driverstate.HasTier(snap.TierMask, "car_plus") || !snap.CashOK {
+	if snap.State != driverstate.Available || !svctypes.Default().Has(snap.TierMask, "car_xl") || svctypes.Default().Has(snap.TierMask, "car_plus") || !snap.CashOK {
 		t.Fatalf("snapshot: %+v", snap)
 	}
 	// A stale version loses.

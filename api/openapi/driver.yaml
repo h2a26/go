@@ -75,6 +75,44 @@ paths:
       responses:
         '201': { description: Added, content: { application/json: { schema: { $ref: '#/components/schemas/Vehicle' } } } }
         default: { $ref: '#/components/responses/Problem' }
+  /service-types:
+    get:
+      operationId: getMyServiceTypes
+      summary: Which service types the driver holds with their active vehicle, and why not (SVC-FR-05)
+      parameters:
+        - { name: lang, in: query, required: false, schema: { type: string, enum: [en, ms, zh] } }
+      responses:
+        '200': { description: The driver's types, content: { application/json: { schema: { $ref: '#/components/schemas/DriverServiceTypes' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /service-types/{tier}:
+    put:
+      operationId: switchServiceType
+      summary: Switch a held type off or on (SVC-FR-06); refused with CANNOT_SWITCH_OFF where ops lock the type on in the driver's city (SVC-P-10)
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+        - { name: tier, in: path, required: true, schema: { $ref: '#/components/schemas/Tier' } }
+        - { name: lang, in: query, required: false, schema: { type: string, enum: [en, ms, zh] } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ServiceTypeSwitch' } } } }
+      responses:
+        '200': { description: The driver's types, content: { application/json: { schema: { $ref: '#/components/schemas/DriverServiceTypes' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /vehicle-models:
+    get:
+      operationId: searchVehicleModels
+      summary: The model picker (SVC-FR-04); a model not found is added as "not listed" with make, model and seats
+      parameters:
+        - { name: q, in: query, required: false, schema: { type: string, maxLength: 60 } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 50 } }
+      responses:
+        '200': { description: Matching models, content: { application/json: { schema: { $ref: '#/components/schemas/VehicleModels' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /colours:
+    get:
+      operationId: listColours
+      summary: The colour picker (SVC-FR-04)
+      responses:
+        '200': { description: The colours, content: { application/json: { schema: { $ref: '#/components/schemas/Colours' } } } }
+        default: { $ref: '#/components/responses/Problem' }
   /documents:
     post:
       operationId: submitDocument
@@ -257,7 +295,90 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
-    Tier: { type: string, enum: [car, car_xl, bike] }
+    Tier:
+      type: string
+      pattern: '^[a-z][a-z0-9_]{1,30}$'
+      description: A service type's wire ID (ADR-0020), e.g. car (Just Go), car_plus, car_xl. Not an enum, so a new type needs no app release; GET /service-types lists a city's types.
+    ServiceType:
+      type: object
+      required: [tier, name, family, promise, seats, lead_picture_key, pictured]
+      properties:
+        tier: { $ref: '#/components/schemas/Tier' }
+        name: { type: string }
+        family: { type: string, description: standard (premium later) }
+        promise: { type: string }
+        seats: { type: integer }
+        lead_picture_key: { type: string, description: 'Car picture key (cars/v1/<key>/<view>-<colour>.png); the app bundles the same pictures' }
+        pictured:
+          type: array
+          items:
+            type: object
+            required: [picture_key, name]
+            properties:
+              picture_key: { type: string }
+              name: { type: string }
+    ServiceTypeCatalog:
+      type: object
+      required: [city, default_tier, types, catalog_version]
+      properties:
+        city: { type: string }
+        default_tier: { $ref: '#/components/schemas/Tier' }
+        types: { type: array, items: { $ref: '#/components/schemas/ServiceType' } }
+        catalog_version: { type: string }
+    DriverServiceType:
+      type: object
+      required: [tier, name, held, switched_off, can_switch_off, failing]
+      properties:
+        tier: { $ref: '#/components/schemas/Tier' }
+        name: { type: string }
+        promise: { type: string }
+        lead_picture_key: { type: string }
+        held: { type: boolean, description: The driver and their active vehicle meet every rule }
+        switched_off: { type: boolean, description: Held but switched off by the driver (SVC-FR-06) }
+        can_switch_off: { type: boolean, description: "Whether the driver may switch this type off in their city (SVC-P-10; yes by default, Just Go included)" }
+        failing:
+          type: array
+          description: The rules missed, shown as "needs X, you have Y" (SVC-FR-05)
+          items:
+            type: object
+            required: [rule, needed, actual]
+            properties:
+              rule: { type: string, enum: [NO_VEHICLE, VEHICLE_AGE, SEATS, BODY, MODEL, RATED_TRIPS, RATING, CANCEL_RATE] }
+              needed: { type: string }
+              actual: { type: string }
+    DriverServiceTypes:
+      type: object
+      required: [types, next_check_at_ms, rules_version]
+      properties:
+        types: { type: array, items: { $ref: '#/components/schemas/DriverServiceType' } }
+        next_check_at_ms: { type: integer, format: int64, description: When rating and cancellations are next re-checked }
+        rules_version: { type: string }
+    ServiceTypeSwitch:
+      type: object
+      additionalProperties: false
+      required: [off]
+      properties:
+        off: { type: boolean }
+    VehicleModel:
+      type: object
+      required: [model_id, make, model, body, seat_options, picture_key]
+      properties:
+        model_id: { type: string }
+        make: { type: string }
+        model: { type: string }
+        body: { type: string, enum: [SEDAN, HATCH, MPV, SUV, PICKUP, VAN] }
+        seat_options: { type: array, items: { type: integer } }
+        picture_key: { type: string, description: "The model's picture key, or its body's fallback" }
+    VehicleModels:
+      type: object
+      required: [models]
+      properties:
+        models: { type: array, items: { $ref: '#/components/schemas/VehicleModel' } }
+    Colours:
+      type: object
+      required: [colours]
+      properties:
+        colours: { type: array, items: { type: string } }
     Problem:
       type: object
       required: [type, title, status]
@@ -385,8 +506,11 @@ components:
         colour: { type: string }
         year: { type: integer }
         seats: { type: integer }
-        tiers: { type: array, items: { type: string } }
+        tiers: { type: array, items: { type: string }, description: Service types the car's rules allow }
         state: { type: string }
+        model_id: { type: string }
+        colour_code: { type: string }
+        picture_key: { type: string }
     Vehicles:
       type: object
       required: [vehicles]
@@ -395,14 +519,17 @@ components:
     VehicleRequest:
       type: object
       additionalProperties: false
-      required: [plate, make, model, colour, year, seats]
+      required: [plate, year]
+      description: Pick model_id and colour_code from GET /vehicle-models and GET /colours. For a model not listed, give make, model and seats instead.
       properties:
         plate: { type: string, minLength: 2, maxLength: 12 }
+        model_id: { type: string, maxLength: 60 }
+        colour_code: { type: string, enum: [WHITE, SILVER, GREY, BLACK, RED, BLUE, BROWN, GREEN, OTHER] }
         make: { type: string, maxLength: 40 }
         model: { type: string, maxLength: 40 }
         colour: { type: string, maxLength: 20 }
         year: { type: integer, minimum: 1990, maximum: 2100 }
-        seats: { type: integer, minimum: 1, maximum: 12 }
+        seats: { type: integer, minimum: 1, maximum: 12, description: Passenger seats with belts; optional when the model has one seat option }
     Document:
       type: object
       required: [document_id, kind, state]

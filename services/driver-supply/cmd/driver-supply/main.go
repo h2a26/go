@@ -22,6 +22,7 @@ import (
 
 	supplyv1 "github.com/h2a26/go/gen/rh/driversupply/v1"
 	paramsv1 "github.com/h2a26/go/gen/rh/params/v1"
+	pricingv1 "github.com/h2a26/go/gen/rh/pricing/v1"
 	"github.com/h2a26/go/internal/authn"
 	"github.com/h2a26/go/internal/clock"
 	"github.com/h2a26/go/internal/config"
@@ -35,6 +36,7 @@ import (
 	"github.com/h2a26/go/internal/pgdb"
 	"github.com/h2a26/go/internal/rpcpolicy"
 	"github.com/h2a26/go/internal/run"
+	"github.com/h2a26/go/internal/svctypes"
 	"github.com/h2a26/go/internal/valkeyx"
 	"github.com/h2a26/go/services/driver-supply/internal/adapters/devvendor"
 	"github.com/h2a26/go/services/driver-supply/internal/adapters/events"
@@ -80,6 +82,7 @@ type settings struct {
 	grpcAddr       string
 	adminAddr      string
 	identityAddr   string
+	pricingAddr    string
 	tokenIssuer    string
 	jwksURL        string
 	localSecret    string
@@ -99,6 +102,7 @@ func load() (settings, error) {
 		grpcAddr:     e.String("SUPPLY_GRPC_ADDR", ":9300"),
 		adminAddr:    e.String("SUPPLY_ADMIN_ADDR", ":9301"),
 		identityAddr: e.String("SUPPLY_IDENTITY_ADDR", "localhost:9200"),
+		pricingAddr:  e.String("SUPPLY_PRICING_ADDR", "localhost:9500"),
 		tokenIssuer:  e.String("SUPPLY_TOKEN_ISSUER", "http://localhost:9202"),
 		localSecret:  e.String("SUPPLY_LOCAL_SECRET", ""),
 		devLiveness:  e.String("SUPPLY_DEV_LIVENESS", devvendor.Pass),
@@ -167,6 +171,10 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	if err != nil {
 		return err
 	}
+	pricingConn, err := grpcx.Dial(s.pricingAddr, grpcx.ClientOptions{})
+	if err != nil {
+		return err
+	}
 	producer, err := kafkax.NewProducer(ctx, s.kafka)
 	if err != nil {
 		return err
@@ -179,6 +187,19 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		Default: domain.DefaultParams, Validate: params.Validator(domain.Params.Validate),
 		Stamp: func(p *domain.Params, v params.Version) { p.Ref = v.Ref },
 	})
+	// The service type registry is pricing's (ADR-0020 r2): read at start and polled; the
+	// launch registry stands in while pricing cannot be reached.
+	types := svctypes.NewReader(svctypes.FromPricing(pricingv1.NewPricingServiceClient(pricingConn)))
+	rctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	if err := types.Refresh(rctx); err != nil {
+		slog.WarnContext(ctx, "service type registry not read; starting from the launch registry", obs.Err(err))
+	}
+	cancel()
+	ruleSet := params.Register(paramStore, params.Def[domain.ServiceRules]{Name: service + ".service_rules", FourEyes: true,
+		Default: domain.DefaultServiceRules, Validate: params.Validator(domain.ServiceRules.Validate),
+		Change: func(_, next domain.ServiceRules) error { return next.CheckTypes(types.Get()) },
+		Stamp:  func(p *domain.ServiceRules, v params.Version) { p.Ref = v.Ref },
+	})
 	if err := paramStore.Start(ctx); err != nil {
 		producer.Close()
 		pool.Close()
@@ -186,7 +207,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	}
 	svc := app.New(app.Deps{Store: postgres.Store{Pool: pool}, State: driverstate.Store{Client: vk}, Risk: devvendor.AllowRisk{},
 		Vendor: devvendor.NewLiveness(s.devLiveness), Identity: identityclient.New(identityConn), Crypto: crypto,
-		Clock: clock.System{}, ParamSet: paramSet, LivenessSecret: crypto.Index("liveness-draw")})
+		Clock: clock.System{}, ParamSet: paramSet, RuleSet: ruleSet, Types: types, LivenessSecret: crypto.Index("liveness-draw")})
 
 	accounts, err := kafkax.NewConsumer(ctx, s.kafka, kafkax.ConsumerOptions{
 		Group: "driver-supply-identity", Topics: []string{events.TopicAccounts}, Name: service}, events.Accounts(svc))
@@ -217,6 +238,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 
 	lc := run.New(0)
 	lc.Go("params", paramStore.Run)
+	lc.Go("service types", types.Run)
 	admin, adminLn, err := lc.AdminServer(s.adminAddr)
 	if err != nil {
 		return err
@@ -242,6 +264,8 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	}
 	job("sweeper", s.sweepEvery, func(ctx context.Context) error { _, err := svc.Sweep(ctx); return err })
 	job("document-expiry", s.expiryEvery, func(ctx context.Context) error { _, err := svc.ExpireDocuments(ctx); return err })
+	// Checks every 5 minutes whether a weekly service-type run is due (SVC-P-08).
+	job("service-types", 5*time.Minute, func(ctx context.Context) error { _, err := svc.RunServiceTypes(ctx); return err })
 
 	// Shutdown order (conventions §8).
 	lc.OnStop("stop consuming", func(ctx context.Context) error {
@@ -251,7 +275,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	lc.OnStop("stop jobs", func(context.Context) error { stopJobs(); jobs.Wait(); return nil })
 	lc.OnStop("publish outbox", relay.Stop)
 	lc.OnStop("flush producer", func(ctx context.Context) error { defer producer.Close(); return producer.Flush(ctx) })
-	lc.OnStop("close clients", func(context.Context) error { vk.Close(); return identityConn.Close() })
+	lc.OnStop("close clients", func(context.Context) error { vk.Close(); return errors.Join(identityConn.Close(), pricingConn.Close()) })
 	lc.OnStop("close pool", func(context.Context) error { pool.Close(); return nil })
 	lc.OnStop("admin", admin.Shutdown)
 	lc.OnStop("flush telemetry", tel.Shutdown)

@@ -10,6 +10,7 @@ import (
 	"go.opentelemetry.io/otel/metric"
 
 	"github.com/h2a26/go/internal/clock"
+	"github.com/h2a26/go/internal/svctypes"
 	"github.com/h2a26/go/services/location/internal/domain"
 )
 
@@ -27,7 +28,13 @@ type Deps struct {
 	Outbound  Outbound
 	Clock     clock.Clock
 	Params    domain.Params
+	// Types is the service type registry, read from pricing (ADR-0020 r2); nil means the
+	// launch registry.
+	Types *svctypes.Reader
 }
+
+// types is the service type registry in force.
+func (s *Service) types() svctypes.Registry { return s.Types.Get() }
 
 // Service implements the use cases.
 type Service struct {

@@ -6,6 +6,7 @@ package grpcapi
 
 import (
 	"context"
+	"github.com/h2a26/go/internal/svctypes"
 	"maps"
 	"slices"
 
@@ -118,4 +119,27 @@ func (s *Server) CheckPromo(ctx context.Context, r *pricingv1.CheckPromoRequest)
 	}
 	return &pricingv1.CheckPromoResponse{Terms: &pricingv1.PromoTerms{CampaignId: c.ID, Kind: c.Kind, Value: c.Value,
 		CapMinor: c.CapMinor}, EndsAtMs: c.EndsAt.UnixMilli()}, nil
+}
+
+func (s *Server) GetCatalog(ctx context.Context, r *pricingv1.GetCatalogRequest) (*pricingv1.GetCatalogResponse, error) {
+	var at *geo.Point
+	if r.GetPoint() != nil {
+		p := point(r.GetPoint())
+		at = &p
+	}
+	c, err := s.App.GetCatalog(ctx, r.GetCity(), at)
+	if err != nil {
+		return nil, err
+	}
+	out := &pricingv1.GetCatalogResponse{City: c.City, DefaultTier: c.Catalog.Default, CatalogVersion: c.Version}
+	for _, t := range c.Catalog.Types {
+		out.Types = append(out.Types, &pricingv1.ServiceTypeDisplay{Tier: t.ID, Name: t.Names.In(r.GetLanguage()),
+			Family: t.Family, Promise: t.Promise.In(r.GetLanguage()), Seats: int32(t.Seats), LeadPictureKey: t.Lead,
+			PicturedKeys: t.Pictured, PicturedNames: t.PicturedNames})
+	}
+	return out, nil
+}
+
+func (s *Server) GetServiceTypeRegistry(context.Context, *pricingv1.GetServiceTypeRegistryRequest) (*pricingv1.GetServiceTypeRegistryResponse, error) {
+	return svctypes.ToProto(s.App.ServiceTypes()), nil
 }

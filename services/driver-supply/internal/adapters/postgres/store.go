@@ -125,7 +125,8 @@ func (x txn) SetIdentity(ctx context.Context, driverID string, nameEnc, icEnc, i
 	return err
 }
 
-const selectVehicle = `SELECT id::text, driver_id::text, plate_norm, make, model, colour, year, seats, tiers, state FROM vehicles`
+const selectVehicle = `SELECT id::text, driver_id::text, plate_norm, make, model, colour, coalesce(model_id, ''),
+	coalesce(colour_code, ''), year, seats, tiers, coalesce(rules_version, ''), state FROM vehicles`
 
 func (x txn) Vehicles(ctx context.Context, driverID string) ([]domain.Vehicle, error) {
 	rows, err := x.tx.Query(ctx, selectVehicle+` WHERE driver_id = $1 ORDER BY created_at`, driverID)
@@ -136,7 +137,8 @@ func (x txn) Vehicles(ctx context.Context, driverID string) ([]domain.Vehicle, e
 		var v domain.Vehicle
 		var state string
 		var year, seats int16
-		err := r.Scan(&v.ID, &v.DriverID, &v.Plate, &v.Make, &v.Model, &v.Colour, &year, &seats, &v.Tiers, &state)
+		err := r.Scan(&v.ID, &v.DriverID, &v.Plate, &v.Make, &v.Model, &v.Colour, &v.ModelID, &v.ColourCode, &year, &seats,
+			&v.Tiers, &v.RulesVersion, &state)
 		v.Year, v.Seats, v.State = int(year), int(seats), domain.VehicleState(state)
 		return v, err
 	})
@@ -147,9 +149,19 @@ func (x txn) InsertVehicle(ctx context.Context, v domain.Vehicle) error {
 	if tiers == nil {
 		tiers = []string{}
 	}
-	_, err := x.tx.Exec(ctx, `INSERT INTO vehicles (id, driver_id, plate_norm, make, model, colour, year, seats, tiers, state, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, now())`,
-		v.ID, v.DriverID, v.Plate, v.Make, v.Model, v.Colour, v.Year, v.Seats, tiers, string(v.State))
+	_, err := x.tx.Exec(ctx, `INSERT INTO vehicles (id, driver_id, plate_norm, make, model, colour, model_id, colour_code, year,
+		seats, tiers, rules_version, state, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, nullif($7, ''), nullif($8, ''), $9, $10, $11, nullif($12, ''), $13, now())`,
+		v.ID, v.DriverID, v.Plate, v.Make, v.Model, v.Colour, v.ModelID, v.ColourCode, v.Year, v.Seats, tiers, v.RulesVersion, string(v.State))
+	return err
+}
+
+// SetVehicleTiers implements app.Tx.
+func (x txn) SetVehicleTiers(ctx context.Context, id string, tiers []string, rulesVersion string) error {
+	if tiers == nil {
+		tiers = []string{}
+	}
+	_, err := x.tx.Exec(ctx, `UPDATE vehicles SET tiers = $2, rules_version = nullif($3, '') WHERE id = $1`, id, tiers, rulesVersion)
 	return err
 }
 
