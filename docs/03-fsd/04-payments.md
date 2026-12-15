@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Draft — depends on PSP choice and REG-04, REG-05, REG-06, REG-08, REG-09 |
+| Status | Draft — phase 2 scoped 2026-12-15 (§7): collection model and refund destinations proposed, counsel to confirm REG-04/05; PSP vendor, payout rail, REG-06/08/09 open |
 | Owner services | `payments`, `ledger` |
 | Related | ADR-0008, ADR-0012, [Flow 2](../02-hla/flows/02-trip-to-payout.md), [Pricing](02-pricing.md) |
 
@@ -47,7 +47,7 @@ rules below check flags, not method names.
 | PAY-BR-03 | A rider is charged **at most once** per trip; every PSP call uses an idempotency key derived from `trip_id` (NFR §3 invariant 4). |
 | PAY-BR-04 | Driver earnings for cashless trips are credited at trip completion regardless of capture success; failed captures are platform risk, not driver risk. |
 | PAY-BR-05 | A rider with a **blocking** outstanding balance cannot book until it is settled (card, FPX or DuitNow). Blocking = a failed charge after the `PAY-P-02` retries, or carried fees above `PAY-P-08` (PAY-BR-13). |
-| PAY-BR-06 | Refunds never exceed what the rider actually paid for the trip (platform-funded promo is not refunded as money). Cashless trips: back to the original payment method (the PSP sets the timing, typically a few business days). Cash trips: DuitNow transfer to the rider's bank account, or a credit applied to the rider's next trip (credit treatment subject to REG-04). |
+| PAY-BR-06 | Refunds never exceed what the rider actually paid for the trip (platform-funded promo is not refunded as money). Cashless trips: back to the original payment method (the PSP sets the timing, typically a few business days). Where a refund goes is set by PAY-BR-18. |
 | PAY-BR-07 | Payout = `driver_payable` − `driver_commission_receivable` (netting first). Paid daily if ≥ `PAY-P-03`. |
 | PAY-BR-08 | Changing payout bank account needs step-up verification, name match with the driver's identity, and a `PAY-P-04` cool-off before the next payout. |
 | PAY-BR-09 | **Cash commission debt:** a driver may owe up to `PAY-P-05`. Above it, cash trips stop being offered (DSP-BR-08). If debt stays above the limit for `PAY-P-06`, the driver cannot go online until settled. Structured as debt repayment, not stored value. [REG-04] |
@@ -58,6 +58,9 @@ rules below check flags, not method names.
 | PAY-BR-15 | **Who bears a refund** is set by the reason code. Driver-caused (unexplained detour, unplanned toll charged, false waiting or no-show, trip not ended on time, wrong cash amount collected): recovered from the driver's earnings, with notice, the evidence and an appeal path (DRV-BR-08); this applies even after payout, through netting against later earnings. Platform-caused (pricing, map or app error) and goodwill: platform expense. The driver is never charged for goodwill refunds. |
 | PAY-BR-16 | Refunds are posted through payments and ledger only (OPS-FR-04); each one records reason code, liable party, requester, approver and evidence. |
 | PAY-BR-17 | **Outstanding balances are not forgiven.** A rider's blocking balance keeps the account blocked until paid, however old. After `PAY-P-10` it is written off **in the accounts only** (bad-debt expense), and a later payment is booked as a recovery. A driver's commission debt is written off the same way only after the driver is deactivated; it stays payable if they return. No external collection agency at launch. |
+| PAY-BR-18 | **Refund destination is a policy, not code.** Each refund goes to one destination allowed by `PAY-P-12` for the trip's payment method: `ORIGINAL_METHOD` (the PSP refunds the card or e-wallet), `VOUCHER` (a single-use, platform-funded discount on a future trip for the refund amount, valid `PAY-P-13`; not cash, not transferable, no balance is ever held), or `BANK_TRANSFER` (DuitNow to an account in the rider's name, once the payout rail exists). Defaults: cashless → `ORIGINAL_METHOD`; cash → `VOUCHER`, with `BANK_TRANSFER` added when available. An agent may pick any allowed destination within OPS limits; the rider may ask for an unexpired voucher to be turned into a bank transfer once that exists. No rider balance or wallet is created (REG-04). |
+| PAY-BR-19 | **Refund reasons are a catalog, not code.** Each reason code in `PAY-P-14` names the liable party (driver, platform, goodwill), whether the automatic fare review applies, and the evidence required; PAY-BR-15 is applied through it. Adding or changing a reason is a parameter change with four-eyes approval. |
+| PAY-BR-20 | **Collection model:** the driver provides the ride; the platform collects digital payments as the driver's **limited payment collection agent** through its own PSP merchant account, keeps the commission and platform fees, and owes the rest to the driver in the ledger (`driver_payable`) until payout (PAY-BR-07). This is the model Grab (Malaysian transport terms §6) and Uber (rider payments terms) use; it is not a marketplace split by the PSP. [REG-05] |
 | PAY-BR-12 | E-invoices: riders can request an individual e-invoice (with tax ID) within `PAY-P-07`; other rider receipts are handled per REG-08 (e.g. consolidated). Driver payout documents per REG-08. |
 
 ## 4. Parameters
@@ -75,6 +78,10 @@ rules below check flags, not method names.
 | PAY-P-09 | Window for a rider to request a refund | 30 days after the trip | global |
 | PAY-P-10 | Age at which an unpaid balance is written off in the accounts | 90 days | global |
 | PAY-P-11 | Automatic fare-review refund limit | RM 10 (≤ `OPS-P-01`) | per city |
+| PAY-P-12 | Allowed refund destinations per payment method (PAY-BR-18) | card, e-wallet: `ORIGINAL_METHOD`; cash: `VOUCHER` | per city |
+| PAY-P-13 | Refund voucher validity | 90 days | global |
+| PAY-P-14 | Refund reason catalog (PAY-BR-19): code, liable party, fare review yes/no, evidence | the PAY-BR-15 reasons | global |
+| PAY-P-15 | PSP routing: which adapter serves each payment method, per city | the local stand-in for every method | per city |
 
 ## 5. Acceptance criteria (examples)
 - **Given** a capture that fails three times, **then** the rider has an unpaid balance, cannot book, and the driver's earnings are unaffected.
@@ -83,8 +90,31 @@ rules below check flags, not method names.
 - **Given** a goodwill refund, **then** the driver's earnings do not change.
 - **Given** a driver with RM 120 commission debt, **then** cash trips are not offered to them; after 3 days unpaid they cannot go online.
 - **Given** a replayed `FareFinalized` event, **then** no second capture or ledger posting happens.
+- **Given** an approved RM 8 refund on a cash trip, **then** the rider gets a single-use RM 8 voucher valid `PAY-P-13`, no balance exists anywhere for the rider, and the ledger shows a refund liability settled when the voucher is used or expires.
+- **Given** an approved RM 8 refund on a card trip, **then** RM 8 is refunded to that card once, even if the request is retried.
+- **Given** ops adds a refund reason to `PAY-P-14`, **then** it is offered to agents after approval with no release.
 
 ## 6. Open questions
-1. PSP selection: marketplace split vs. merchant-of-record model [REG-05]; e-wallet auto-debit coverage.
+1. ~~Marketplace split vs. merchant of record~~ — proposed 2026-12-15: PAY-BR-20 (collection agent, as Grab and Uber);
+   counsel to confirm under REG-05. Still open: **which PSP** (Finance), and e-wallet auto-debit coverage; the vendor
+   no longer blocks design, because PSPs are adapters chosen by `PAY-P-15`.
 2. Payout rail and timing (DuitNow bulk via bank vs. PSP payouts) and cost per payout.
 3. ~~Whether the platform absorbs failed captures fully or recovers via collections~~ — decided: PAY-BR-17 (blocked until paid; written off in the accounts after `PAY-P-10`; no collection agency at launch).
+4. Is a refund voucher outside e-money rules (REG-04)? Proposed: yes, as a platform-funded discount with no cash
+   value (Grab treats its vouchers the same way); counsel to confirm. If not, cash refunds are `BANK_TRANSFER` only.
+
+## 7. Phase 2 scope (decided 2026-12-15)
+
+Phase 1 (built): card holds and captures, retries and unpaid balances, cash commission debt, driver earnings, the
+ledger. Phase 2 is split by what blocks each part:
+
+| Slice | Covers | Blocked by | State |
+|---|---|---|---|
+| **A. Money corrections** | Refunds and goodwill with fare review, reason catalog and destinations (PAY-FR-05, PAY-BR-14..16, 18, 19); carried cash-cancellation fees (PAY-BR-13); write-offs (PAY-BR-17); in-app receipts (PAY-FR-09, receipt part); nightly ledger invariant checks | Nothing external; the stand-in PSP gains a refund call | **In scope now** |
+| B. Real PSP | PSP adapters and routing (PAY-P-15), e-wallets, FPX/DuitNow settlement (PAY-FR-08), chargebacks (PAY-FR-11), PSP settlement reconciliation (PAY-FR-10) | PSP vendor (Finance); REG-05 counsel | Specified; waits |
+| C. Payouts | Bank accounts with step-up (PAY-BR-08), daily payouts (PAY-FR-07), payout reconciliation, `BANK_TRANSFER` refunds, earnings statements (PAY-BR-11) | Payout rail (open question 2); identity step-up; REG-06 | Specified; waits |
+| D. Tax | E-invoices (PAY-FR-09, PAY-BR-12), SST lines | REG-08, REG-09 counsel | Specified; waits |
+
+Slice A needs from other services: rider and ops routes in the BFFs, a pricing voucher (pricing owns promos), a
+notice to a driver when a refund is recovered from earnings (notification; a stand-in until it exists), and
+`CheckRisk(REFUND)` (trust-safety; a stand-in that allows until it exists).

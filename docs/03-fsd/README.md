@@ -71,8 +71,9 @@ Collected 2026-12-15 from each FSD's open-questions section; each FSD stays the 
 | PRC-4 | Toll-rate data source and update process | Ops | [PRC §7](02-pricing.md) |
 | DSP-1 | Should acceptance rate ever affect dispatch priority? | Product | [DSP §8](03-dispatch.md) |
 | DSP-2 | Airport concession rules and queue design [REG-14] | Ops, Legal | [DSP §8](03-dispatch.md) |
-| PAY-1 | PSP: marketplace split or merchant of record [REG-05]; e-wallet auto-debit | Finance, Legal | [PAY §6](04-payments.md) |
+| PAY-1 | Which PSP, and e-wallet auto-debit; the collection-agent model (PAY-BR-20) is proposed, counsel to confirm [REG-05] | Finance, Legal | [PAY §6](04-payments.md) |
 | PAY-2 | Payout rail, timing and cost per payout | Finance | [PAY §6](04-payments.md) |
+| PAY-4 | Is a refund voucher outside e-money rules? [REG-04] | Legal | [PAY §6](04-payments.md) |
 | RID-1 | Booking for someone else at launch? | Product | [RID §6](05-rider.md) |
 | RID-2 | Accessibility target (WCAG level) for the apps | Product | [RID §6](05-rider.md) |
 | DRV-1 | Vehicle age and inspection rules [REG-02] (same as SVC S3) | Legal | [DRV §6](06-driver.md), [SVC §6](09-service-types.md) |
