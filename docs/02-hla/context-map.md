@@ -36,9 +36,14 @@ flowchart TB
   DS -. "events: driver status" .-> DSP & LOC
   PAY -. "events: charge, payout" .-> LED & NOT
   LOC -. "event stream: pings" .-> TS
+  DS == "background: service type registry" ==> PRC
+  LOC == "background: service type registry" ==> PRC
+  LOC == "background: reconciler" ==> DS & TRP
 ```
 
-Solid = synchronous gRPC on a request path. Dotted = Kafka events.
+Solid = synchronous gRPC on a request path. Dotted = Kafka events. Thick = background gRPC reads off the request path,
+each with a fallback: the service type registry (polled every 30 s, last-known or launch registry if pricing is down,
+ADR-0020) and the location reconciler (TSD §5.5).
 
 ### Dependency rules
 1. **No synchronous cycles.** Allowed sync direction: Dispatch → Trip → Pricing → Maps/Location. Trip never calls
@@ -50,7 +55,10 @@ Solid = synchronous gRPC on a request path. Dotted = Kafka events.
    via JWKS. The few other callers are off the booking path: driver-supply (`ConfirmDevice`), trust-safety and ops-bff
    (`RevokeSessions`), notification (`GetContactPoints`).
 4. **External vendors sit behind exactly one context** (see [C4 L1](c4-context.md#external-dependencies)).
-5. **Trust & Safety is called, and acts through events.** driver-supply and payments call `CheckRisk`, dispatch calls
+5. **Background reads are not request-path calls.** A service may read configuration or repair state from another in the
+   background, in any direction, if it keeps working on its last answer or a default when that service is down
+   (the registry, the reconciler). Such a read must never sit on a request path.
+6. **Trust & Safety is called, and acts through events.** driver-supply and payments call `CheckRisk`, dispatch calls
    `GetBlocks`; trust-safety itself calls only trip (`GetTrip`), location (`GetPosition`) and identity, and every
    action on other contexts travels as `RiskFlagged`, applied by the owner.
 
@@ -59,10 +67,10 @@ Solid = synchronous gRPC on a request path. Dotted = Kafka events.
 | Context | Owns (source of truth) | Others get it via |
 |---|---|---|
 | Identity | Rider/driver accounts, credentials, sessions | JWT claims; `identity.account.*` events |
-| Driver Supply | Driver profile, documents, vehicles, eligibility, online/offline intent | `supply.driver.status.v1`; gRPC `GetDriver` |
+| Driver Supply | Driver profile, documents, vehicles, eligibility, online/offline intent, service-type rules, vehicle model catalog, held service types | `supply.driver.status.v1` (incl. `ServiceTypesChanged`); gRPC `GetDriver`, `GetServiceTypes` |
 | Location | Live position and operational state of drivers; active-trip traces | Valkey reads (dispatch, pricing); gRPC `Nearby`, `GetTrace`; `location.driver.ping.v1` |
 | Maps | Zones, pickup points, road graph versions, ETA model | gRPC |
-| Pricing | Fare rules, surge multipliers, quotes, promos, toll tables | gRPC `ClaimQuote`, `FinalizeFare`; `pricing.surge.updated.v1`, `pricing.promo.lifecycle.v1` |
+| Pricing | Fare rules, surge multipliers, quotes, promos, toll tables, service type registry and catalog | gRPC `ClaimQuote`, `FinalizeFare`; `pricing.surge.updated.v1`, `pricing.promo.lifecycle.v1` |
 | Dispatch | Jobs in search, offers, match decisions and their explanations | `dispatch.offer.lifecycle.v1` |
 | Trip | Trip state, assignment, quote snapshot, final fare, ratings, cancellations | `trip.trip.lifecycle.v1`; gRPC `GetTrip` |
 | Payments | Payment methods (PSP tokens), charges, refunds, payouts, e-invoices | `payment.*` events |
@@ -96,11 +104,11 @@ Naming per ADR-0003: `<domain>.<entity>.<event-or-stream>.v<major>`. Payloads ar
 | `device.outbound.v1` | dispatch, trip, location, notification (via outbox where DB-backed) | recipient `user_id` | `OfferCreated`, `OfferWithdrawn`, `TripUpdated`, `DriverPosition`, `Notice` | push-router |
 | `device.delivery.acked.v1` | device-gateway | `user_id` | `DeliveryAcked` | dispatch (offer countdown) |
 | `dispatch.decision.logged.v1` | dispatch (best effort) | `job_id` | `DecisionLogged` | lake (fairness and tuning analysis) |
-| `platform.params.activated.v1` | every service owning parameters | parameter set | `ParamsActivated` | services caching those parameters |
+| `platform.params.activated.v1` | every service owning parameters | parameter set | `ParamsActivated` | services caching those parameters (readers of pricing's service type registry poll instead) |
 | `dispatch.job.requested.v1` | trip | explicit partition per dispatch region | `JobRequested`, `JobCancelled` | dispatch |
 | `dispatch.offer.lifecycle.v1` | dispatch | `job_id` | `OfferSent`, `OfferAccepted`, `OfferDeclined`, `OfferExpired`, `NoDriverFound` | trip, pricing (demand), lake |
 | `trip.trip.lifecycle.v1` | trip | `trip_id` | `TripRequested`, `DriverAssigned`, `DriverArrived`, `TripStarted`, `TripCompleted` (fare pending, driver freed), `FareFinalized` (money acts on this), `TripCancelled`, `TripRated` | location, ledger and payments (`FareFinalized`, `TripCancelled`), notification, trust-safety, driver-supply (quality), pricing (demand, promos), dispatch (cancellations), trip fare finaliser, lake |
-| `supply.driver.status.v1` | driver-supply | `driver_id` | `DriverApproved`, `DriverSuspended`, `DriverReactivated`, `DriverDeactivated`, `DriverWentOnline`, `DriverWentOffline`, `DriverAttributesChanged`, `DocumentExpiring`, `DocumentExpired`, `DriverQualityFlagged` | location, dispatch, identity (deactivation), notification, trust-safety, lake |
+| `supply.driver.status.v1` | driver-supply | `driver_id` | `DriverApproved`, `DriverSuspended`, `DriverReactivated`, `DriverDeactivated`, `DriverWentOnline`, `DriverWentOffline`, `DriverAttributesChanged`, `DocumentExpiring`, `DocumentExpired`, `DriverQualityFlagged`, `ServiceTypesChanged` | location, dispatch, identity (deactivation), notification, trust-safety, lake |
 | `pricing.surge.updated.v1` | pricing | `city:tier` | `SurgeUpdated` | pricing quoting pods, driver-bff surge map cache, lake |
 | `pricing.promo.lifecycle.v1` | pricing | `campaign_id` | `PromoRedeemed`, `PromoReleased` | finance read models, lake |
 | `payment.charge.lifecycle.v1` | payments | `payment_id` | `ChargeAuthorized`, `ChargeCaptured`, `ChargeFailed{stage}`, `ChargeVoided`, `Refunded`, `Chargeback*`, `SettlementPaid` | ledger, trip (payment status, action deadline), notification |
@@ -116,4 +124,9 @@ Naming per ADR-0003: `<domain>.<entity>.<event-or-stream>.v<major>`. Payloads ar
 | `ops.audit.v1` | ops-bff | `staff_id` | `AuditRecorded` (before and after every staff write) | audit sink (S3 Object Lock, Iceberg) |
 | `notify.delivery.v1` | notification | `user_id` | `NotificationDelivered`, `NotificationFailed` | lake |
 
-The full schemas, field lists and compatibility rules belong to the TSDs (Phase 4) and live in `proto/`.
+The full schemas, field lists and compatibility rules belong to the TSDs and live in `api/proto/`.
+
+Built as of 2026-12-15: every topic in `internal/rpcpolicy.EventProducers` (pings, device outbound and acks, dispatch,
+trip, supply, identity, pricing, maps, payment charge and account status, ledger, ops audit, params). Not built:
+`payment.payout.lifecycle.v1`, the `safety.*` topics and `notify.delivery.v1` (no payouts, trust-safety or
+notification service yet).

@@ -23,6 +23,7 @@ sequenceDiagram
   RA->>RB: POST /v1/quotes (pickup, dropoff, tiers)
   RB->>PRC: CreateQuotes
   PRC->>MAPS: Route(pickup, dropoff) via Valhalla
+  Note over PRC: tiers = the city's offered service types in catalog order (SVC-FR-01, ADR-0020)
   PRC->>LOC: NearbySupply(pickup, tiers)
   PRC->>MAPS: Matrix(nearby drivers to pickup)
   PRC->>VG: read surge for pickup cell
@@ -45,7 +46,7 @@ sequenceDiagram
     PAY->>PAY: start authorise workflow (pre-auth hold)
   and Dispatch
     K->>DSP: JobRequested (owner pod of the region)
-    DSP->>LOC: Nearby(pickup, tier) k-ring search
+    DSP->>LOC: Nearby(pickup, tier) k-ring search, drivers whose tier_mask has the tier's bit
     DSP->>MAPS: Matrix 20 x 1 pickup ETAs
     Note over DSP: score = ETA + heading penalty - idle bonus
     DSP->>VG: CAS driver available to offered (TTL 25 s)
@@ -96,3 +97,10 @@ sequenceDiagram
 - Card pre-authorisation runs **in parallel** with dispatch so it never delays the first offer. If it fails before
   pickup, the rider is asked to switch method (e.g. cash); rules belong in the payments FSD.
 - The rider holds a device connection from booking until the trip ends, for assignment and tracking updates.
+
+## As built (2026-12-15)
+`make e2e` runs this flow through the BFFs on the local stack: "rider signs up and sees the car" (`GET /service-types`
+for the pickup), "rider books, replays and reuses the key", "driver accepts the offer from the stream", "the booking is
+one trace". Service types: a driver is a candidate for a tier only if its bit is in `tier_mask`, the bits come from
+pricing's service type registry, and a tier the registry does not know matches no driver (ADR-0020 revision 2).
+Stand-ins: the card pre-authorisation runs against the local PSP (`devpsp`).

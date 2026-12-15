@@ -45,7 +45,8 @@ sequenceDiagram
   end
   DS->>TS: CheckRisk(device integrity, mock-location flags)
   TS-->>DS: allow
-  DS->>VG: CAS offline to available
+  Note over DS: tier_mask = service types the driver holds, has not switched off, and the vehicle qualifies for (SVC-BR-04, FR-06); none = VEHICLE_NOT_ELIGIBLE
+  DS->>VG: CAS offline to available, with tier_mask and cash_ok
   Note over DS: online session row + outbox DriverWentOnline
   DS-->>DB: online
   DB-->>DA: online - start foreground service
@@ -66,7 +67,15 @@ sequenceDiagram
 ## Failure handling
 | Situation | Behaviour |
 |---|---|
+| The driver holds no service type with this vehicle, or has switched all of them off | `GoOnline` refused with `VEHICLE_NOT_ELIGIBLE`; the service types screen shows each failing rule |
 | A document expired overnight | `GoOnline` refused with a specific reason; `DocumentExpiring` events warn 30/7/1 days ahead |
 | KYC vendor down when selfie due | Per DRV-BR-10: random checks skipped, one 24 h grace for a due check, no fallback for a new device ([driver-supply TSD](../../04-tsd/driver-supply.md) §5.5) |
 | Device attestation fails | Online refused; case opened in trust-safety |
 | Gateway unreachable over UDP | App falls back to HTTP/2 over TCP automatically (ADR-0001) |
+
+## As built (2026-12-15)
+`make e2e` runs "driver signs up and onboards", "ops approves the documents" and "driver passes liveness and goes
+online", then reads and switches the driver's service types. Stand-ins: liveness (`SUPPLY_DEV_LIVENESS`) and
+`CheckRisk` (allows everyone) until the vendor and trust-safety exist. When a driver's held types change while online
+(a switch, a vehicle change, the weekly re-assessment), driver-supply updates `tier_mask` at once and publishes
+`DriverAttributesChanged` and `ServiceTypesChanged`.

@@ -93,7 +93,9 @@ Arrows into Kafka are produces; arrows out of Kafka are consumer groups. Lines t
 |---|---|---|---|
 | App → BFF | Request/response (search, quote, book, trip actions, accept offer) | HTTPS via CloudFront (HTTP/3, HTTP/2 fallback), JSON per OpenAPI | Idempotency key on every mutation; deadlines from NFR budgets (ADR-0006) |
 | App ↔ device gateway | Pings up; offers, trip events, tracking down | Connect protocol, Protobuf, HTTP/3 (HTTP/2 fallback) | `Sync()` on every reconnect; messages are hints, state is truth (ADR-0001) |
-| Service → service | Queries and commands on the request path | gRPC over HTTP/2, mTLS (ztunnel), client-side round robin | Downward only; deadlines mandatory; retries only for idempotent methods (ADR-0005) |
+| Service → service | Queries and commands on the request path | gRPC over HTTP/2, mTLS (ztunnel), client-side round robin | Downward only; deadlines mandatory; retries only for idempotent methods (ADR-0005); each method has a caller allowlist by SPIFFE ID (ADR-0017) |
+| Service → service, background | Configuration and repair reads (service type registry, reconciler) | gRPC, as above | Any direction; never on a request path; the caller keeps working on its last answer or a default |
+| Ops → service parameters | Propose and approve parameter versions | ops-bff → each owner's `ParamsService` | Four-eyes; validated before activation; `ParamsActivated` event (ADR-0018) |
 | Service → Kafka | Domain events, device-bound messages | Protobuf, CloudEvents headers | Via outbox when tied to a DB change (ADR-0003) |
 | Kafka → service | Reactions, read models, fan-out | Consumer groups | At-least-once; idempotent consumers; DLQ |
 | Long-running money flows | Capture, refund, payout, e-invoice, onboarding | Temporal workflows | Activities idempotent by business ID (ADR-0008) |
@@ -108,6 +110,7 @@ Arrows into Kafka are produces; arrows out of Kafka are consumer groups. Lines t
 | Aurora `ledger` | ledger, payments | Journal, balances, charges, payouts, outbox | RPO 0, strictest access | ADR-0012 |
 | Aurora `accounts` | identity, driver-supply | Riders, drivers, vehicles, document metadata, consents | RPO 0, P0 PII encrypted | ADR-0007, 0013 |
 | Aurora `platform` | maps, pricing, notification, trust-safety | Zones, pickup points (PostGIS), fare rules, toll tables, promos, notification log, safety cases | RPO 0 | ADR-0007 |
+| `param_sets` table in each owner's database | every service with parameters | Versioned parameter sets with proposer, approver and state | As its database | ADR-0018 |
 | MSK | all | Telemetry, domain events, device-bound messages | RF 3, tier-0 | ADR-0003 |
 | S3 | lake sinks, driver-supply, tile-builder | Iceberg tables, documents (SSE-KMS), Valhalla tile versions, trace archive | 11 nines | ADR-0002, 0003 |
 

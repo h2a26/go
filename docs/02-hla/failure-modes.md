@@ -23,6 +23,8 @@ chaos or game-day test in staging (Phase 5 test strategy).
 | F16 | Region lost | Multi-signal | Human decision to fail over per runbook | Multi-hour outage at launch (pilot light) | Runbook | ADR-0011, NFR §4 |
 | F17 | UDP blocked on a network | QUIC handshake failure | App falls back to HTTP/2 over TCP | None visible | Automatic | ADR-0001 |
 | F18 | Duplicate events (at-least-once) | — (by design) | Consumers idempotent by event ID or business key; ledger by `external_ref` | None | — | ADR-0003, ADR-0012 |
+| F19 | Pricing unreachable by the readers of the service type registry | RPC errors on the 30 s poll (warning log) | driver-supply and location keep the last registry read, or the launch registry at a cold start; a type added meanwhile is skipped | None for existing types; a new type starts a little late | Automatic on the next poll | ADR-0020 r2, SVC-BR-09 |
+| F20 | A bad parameter version is proposed | Validator at propose and approve | Refused before it activates; a stored version naming a type unknown to the registry still loads and the type is skipped | None | Fix the proposal | ADR-0018, ADR-0020 r2 |
 
 ## Gaps found by this walkthrough (to resolve in TSDs)
 

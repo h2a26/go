@@ -65,3 +65,9 @@ sequenceDiagram
 | Gateway pod A crashes | Connections reset; apps reconnect to other pods; registry entries for pod A expire; behaves like Case B |
 
 **Principle:** messages are hints, state is truth. Every case ends with `Sync()` agreeing with the server.
+
+## As built (2026-12-15)
+Not in `make e2e`. The pieces are tested on their own: inbox replay and withdrawal replacing an offer (push-router
+`TestWithdrawalReplacesOffer`, device-gateway `TestSubscribeReplayLiveAckReplace`), a newer connection replacing an
+older one (`TestAddReplacesOlderAndRefusesStale`), and idempotent accept retries (`TestIdempotentReplay`). A tunnel
+on a real carrier network is spike S-01.

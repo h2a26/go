@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | Status | Draft |
-| Last updated | 2026-12-03 |
-| Inputs | [Business scope](../00-business/business-scope.md), [NFRs](../01-requirements/nfr.md), [capacity model](../01-requirements/capacity-model.md), [ADRs 0001–0013](../adr/README.md) |
+| Last updated | 2026-12-15 |
+| Inputs | [Business scope](../00-business/business-scope.md), [NFRs](../01-requirements/nfr.md), [capacity model](../01-requirements/capacity-model.md), [ADRs 0001–0020](../adr/README.md) |
 
 Rule: every element here traces to an ADR or an NFR. If you can't name one, the element needs an ADR first.
 
@@ -73,6 +73,11 @@ flowchart TB
 
 ## Service catalog
 
+As of 2026-12-15, 14 of the 16 deployables are built and run end to end on the local Docker stack (`make e2e`);
+notification and trust-safety are designed (TSDs) but not built. The stores below are the AWS targets: locally the
+four Aurora clusters are four databases in one Postgres container with the same schemas, MSK is Kafka, ElastiCache is
+Valkey, and Istio's mesh certificates are files from `tools/devca` ([ADR-0015](../adr/0015-local-development-docker.md)).
+
 **Edge (5 deployables)**
 
 | Service | Responsibility | State | ADRs |
@@ -88,10 +93,10 @@ flowchart TB
 | Service | Bounded context | Owns | Store | ADRs |
 |---|---|---|---|---|
 | `identity` | Identity | Accounts, OTP, sessions, refresh tokens, JWKS | Aurora `accounts`, Valkey | 0013 |
-| `driver-supply` | Driver Supply | Driver profiles, documents, vehicles, eligibility, online/offline | Aurora `accounts`, S3 (documents) | 0007, 0013 |
+| `driver-supply` | Driver Supply | Driver profiles, documents, vehicles, eligibility, online/offline, service-type rules, vehicle model catalog, held types | Aurora `accounts`, S3 (documents) | 0007, 0013 |
 | `location` | Location | Hot geo index, nearby queries, viewport snapshots, active-trip traces, rider tracking fan-out | Valkey (geo), S3 (trace archive) | 0004 |
 | `maps` | Maps Platform | Routing/ETA/matrix/map-matching facade, ETA correction, places adapter, zones, pickup points | Aurora `platform` (PostGIS), Valhalla | 0002 |
-| `pricing` | Pricing | Quotes, fare rules, surge, tolls, promos | Valkey (quotes, surge), Aurora `platform` (rules) | 0002, 0004 |
+| `pricing` | Pricing | Quotes, fare rules, surge, tolls, promos, the service type registry and catalog (ADR-0020) | Valkey (quotes, surge), Aurora `platform` (rules) | 0002, 0004 |
 | `dispatch` | Dispatch | Jobs queue per region, offers, matching | Aurora `trip` (`dispatch` schema), Valkey (driver CAS) | 0009 |
 | `trip` | Trip | Trip lifecycle, assignments, cancellations, ratings | Aurora `trip` | 0007, 0009 |
 | `payments` | Payments | Payment methods (tokens only), charges, refunds, payouts, e-invoices | Aurora `ledger` (`payments` schema), Temporal | 0008, 0012 |
@@ -103,6 +108,17 @@ flowchart TB
 (`trip`, `ledger`, `accounts`, `platform`), Valhalla (routing pool, map-matching pool), Temporal, MSK Connect → S3
 Iceberg, Athena, OpenTelemetry collectors, Istio ambient.
 
+**Platform kit in every service (built):**
+- **Parameter sets** ([ADR-0018](../adr/0018-parameter-store.md)): business values live in the owning service's
+  database as versioned sets, changed through ops-bff with four-eyes approval, validated before activation and
+  announced on `platform.params.activated.v1`; decisions record the version they used.
+- **Service identity and call allowlists** ([ADR-0017](../adr/0017-service-identity-and-authorisation.md)): every
+  gRPC call is mTLS with a SPIFFE identity; each method accepts only the callers in `internal/rpcpolicy`, from which
+  the mesh authorization policy is generated; event consumers accept only the producers listed per topic.
+- **CI** ([ADR-0019](../adr/0019-ci-cd-and-supply-chain.md)): lint, generated-code and contract checks, unit tests,
+  vulnerability and secret scans on every change; integration tests on the Compose stack; e2e nightly; images built
+  for the services a push changed. Deployment (CD) waits for the AWS phase.
+
 **Background jobs:** `traffic-builder` (map-matched speeds → Valhalla speed tiles, ADR-0002 D4), `tile-builder`
 (weekly OSM → Valhalla tiles in CI), reconciliation and payout schedules (Temporal).
 
@@ -112,5 +128,7 @@ Iceberg, Athena, OpenTelemetry collectors, Istio ambient.
 2. **Kafka is the only path between the device edge and the backend** (ADR-0001 r2); domain events leave services only via the outbox (ADR-0003).
 3. **Each service owns its data**; no cross-service database access (ADR-0007). Cross-context reads go through gRPC or events.
 4. **Synchronous calls only on the request path, and only downwards** (BFF → domain → platform). No cycles; see the [context map](context-map.md).
+   Background reads with a fallback (the service type registry poll, the location reconciler) are off the request path
+   and never block a request.
 5. **Money moves only through Temporal workflows and ledger postings** (ADR-0008, ADR-0012).
 6. **Correctness lives in Postgres constraints**, speed lives in Valkey (ADR-0004, ADR-0009).
