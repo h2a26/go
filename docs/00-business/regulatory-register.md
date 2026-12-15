@@ -4,7 +4,7 @@
 |---|---|
 | Status | Draft — **every item must be confirmed by Malaysian legal counsel before it drives a design decision** |
 | Owner | Founders + Legal; architecture impact owned by Principal Architect |
-| Last updated | 2026-12-02 |
+| Last updated | 2026-12-15 |
 
 This register records what we *believe* applies, and — the part architecture cares about — what each item forces
 into the system. Status values: `To verify` → `Confirmed` → `Designed` → `Implemented`.
@@ -25,6 +25,26 @@ into the system. Status values: `To verify` → `Confirmed` → `Designed` → `
 | REG-12 | **Accessibility & anti-discrimination** | Dispatch must not discriminate by protected attributes. | Dispatch features audited; no rider demographic inputs to matching | To verify |
 | REG-13 | **Cybersecurity** — Cybersecurity Act 2024 and sectoral guidelines | Likely not designated as critical infrastructure at startup scale; re-check as we grow. | Baseline: ISO 27001-aligned controls, audit logging, incident response | To verify |
 | REG-14 | **Airport and transport-hub access** | Pickups at KLIA and some hubs need concessions/permits. | Zone rules + queue management in Dispatch, geofenced pickup points | To verify |
+
+## What the local build already assumes (2026-12-15)
+
+Nothing here is confirmed by counsel; every status above stays `To verify`. The backend runs locally on these working
+assumptions, and each says where counsel's answer would land: a **parameter** is a versioned, four-eyes configuration
+change with no release ([ADR-0018](../adr/0018-parameter-store.md)); **code** means a build.
+
+| ID | Working assumption in the build | If counsel says otherwise |
+|---|---|---|
+| REG-02 | Drivers upload MyKad, licence, PSV and, per vehicle, registration and EVP; an expired document suspends the driver or the vehicle; vehicle age 14 / 14 / 10 years per service type (owner's decision S3: placeholders) | Age, seats and model lists: parameter (`SVC-P-01..04`). Document kinds per city: code today (versioned configuration is planned, driver-supply TSD §8) |
+| REG-03 | IC number and legal name field-encrypted; no personal data or coordinates in logs; selfies deleted after 30 days | Retention periods and deletion: code (account deletion is not built yet, identity TSD §12) |
+| REG-04 | No rider wallet; a cash-trip driver's commission is a debt in the ledger that blocks cash jobs above a limit, not a stored balance | Ledger structure: code |
+| REG-05 | The platform captures card fares through a PSP and owes drivers their earnings in its ledger (local stand-in PSP only) | PSP model and posting templates: code (payments TSD open question 1) |
+| REG-07 | Service types are configuration with behaviour classes in code; only the `car` class exists | A bike type needs a `bike` class built first, then configuration only |
+| REG-10 | Surge capped per city and type, plus an emergency cap per city; every quote keeps its fare lines | Caps: parameter |
+| REG-11 | Quotes are signed and immutable; fare and cancellation rules are versioned parameter sets, and a trip records the version it used | — |
+| REG-12 | Dispatch reads no rider demographics | — |
+
+Not built, so not yet assumed: regulator reporting (REG-01), earnings statements and statutory deductions (REG-06),
+e-invoices (REG-08), tax lines (REG-09), airport zones and queues (REG-14).
 
 ## Items that block launch
 

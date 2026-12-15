@@ -24,6 +24,10 @@ Use these terms exactly in all documents, APIs, event names and code.
 | **Refund recovery** | Taking a driver-caused refund back from the driver's earnings, with notice and appeal (PAY-BR-15). |
 | **Ledger** | Double-entry, append-only record of all money movement. Balances are derived, never edited. |
 | **Payout** | Transfer of a driver's settled earnings to their bank account. |
+| **Service type registry** | The list of every service type that exists: its ID, `tier_mask` bit, behaviour class and family. A parameter set owned by pricing; bits are never reused ([ADR-0020](../adr/0020-service-types-and-vehicle-catalog.md)). |
+| **Behaviour class** | What a service type does, built in code: at launch only `car`, a point-to-point car ride. A new type of an existing class is configuration; a new class (bike, pooling, delivery) is engineering. |
+| **Held service type** | A service type a driver may serve now: their active vehicle passes its car rules and they pass its driver rules. A driver may switch a held type off where the city allows it. |
+| **Picture key** | The name of a car picture set (a model, or a body fallback such as `generic-sedan`), drawn by the apps per colour; listed in `design/cars/models.json`. |
 | **Commission receivable** | What a driver owes the platform for cash trips. |
 
 ## Geospatial & maps
@@ -54,6 +58,9 @@ Use these terms exactly in all documents, APIs, event names and code.
 | **Idempotency key** | Client-supplied key that makes retries of a mutating request safe. Required on all mutating APIs. |
 | **Single writer** | Exactly one process owns mutation of a given entity/region at a time (e.g. dispatch per region). |
 | **Saga** | Long-running, compensating multi-step workflow (payments, payouts), orchestrated by Temporal. |
+| **Parameter set** | A named, versioned group of business values (fares, rules, limits) a service owns. Changed through ops-bff by proposal and approval, validated before it activates; every decision records the version it used ([ADR-0018](../adr/0018-parameter-store.md)). |
+| **Four-eyes** | A change that needs a second staff member to approve it; the proposer cannot approve their own. |
+| **Service identity** | The workload identity (SPIFFE ID) a service proves with its mesh certificate; each service accepts calls only from the identities on its **caller allowlist** ([ADR-0017](../adr/0017-service-identity-and-authorisation.md)). |
 | **SLO** | Service level objective; see [NFRs](../01-requirements/nfr.md). |
 
 ## Malaysia-specific
