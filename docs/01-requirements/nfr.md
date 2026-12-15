@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Status | Draft |
-| Last updated | 2026-12-04 |
+| Last updated | 2026-12-15 |
 
 Targets apply at the Year 3 design point in the [capacity model](capacity-model.md). Latencies are measured
 server-side at the BFF/gateway unless stated otherwise.
@@ -47,6 +47,18 @@ server-side at the BFF/gateway unless stated otherwise.
 4. A rider is charged **at most once** per trip (idempotent capture keyed by trip ID).
 5. The billed fare is derived from the **immutable quote** + map-matched actuals per published rules, and is reproducible from stored inputs.
 6. Location pings are processed in per-driver order; out-of-order/old pings (by sequence number) never overwrite newer state.
+
+How the local build checks each one (2026-12-15). These are tests on the local stack, run by `make test` and
+`make test-integration`; the continuous checks in production (alarms on a broken invariant) are not built.
+
+| # | Checked by |
+|---|---|
+| 1 | Driver state compare-and-set in `internal/driverstate`; `TestConcurrentAcceptsAssignOnce` (dispatch) |
+| 2 | `TestStateMachineProperties` (trip, property-based); `TestCreateTripRetriesBookOnce` |
+| 3 | `TestPostingIsIdempotentBalancedAndOrderFree`, `TestEntriesAreInsertOnlyAndBalanced` (ledger); the ledger identity property in pricing |
+| 4 | `TestCardTripIsHeldThenCaptured` (one authorisation, one capture); `TestFailedCaptureBlocksUntilPaid` |
+| 5 | Every quote records its parameter version (`pricing@/vN`, [ADR-0018](../adr/0018-parameter-store.md)) and `FinalizeFare` reads that version back, so a fare can be recomputed from stored inputs; pricing integration tests |
+| 6 | `TestPingReplayNeverMovesBackwards` (`internal/driverstate`) |
 
 ## 4. Durability and recovery
 

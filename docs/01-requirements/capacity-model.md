@@ -3,9 +3,13 @@
 | | |
 |---|---|
 | Status | Draft — numbers are planning estimates; Phase 6 spikes replace assumptions with measurements |
-| Last updated | 2026-12-02 |
+| Last updated | 2026-12-15 |
 
 Every service design (TSD) must show it meets the **Year 3 design point** with headroom (≥ 2× peak).
+
+As of 2026-12-15 nothing here is measured: the backend runs only on the local stack, and the spikes that would
+measure it (S-00 to S-04, [spikes](../spikes/README.md)) need AWS and have not run. The figures stay planning
+estimates.
 
 ## 1. Growth curve
 
