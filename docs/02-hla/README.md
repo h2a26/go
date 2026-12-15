@@ -20,6 +20,7 @@ Rule: every element here traces to an ADR or an NFR. If you can't name one, the 
 | [Flow 2 — Trip to payout](flows/02-trip-to-payout.md) | Pickup → trip → end → map-match → fare → payment → ledger → payout |
 | [Flow 3 — Driver goes online](flows/03-driver-goes-online.md) | Login → connect → eligibility → available → pings |
 | [Flow 4 — Connection loss mid-offer](flows/04-connection-loss-mid-offer.md) | Tunnel during an offer: replay, sync, expiry |
+| [Flow 5 — Refund and voucher](flows/05-refund-and-voucher.md) | Refund request, fare review, approval, money back by card or voucher, ledger, driver recovery; carried fees and write-offs (payments phase 2, slice A) |
 | [Failure modes](failure-modes.md) | What each flow does when a dependency fails |
 
 ## Architecture at a glance

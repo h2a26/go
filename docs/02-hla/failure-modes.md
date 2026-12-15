@@ -25,6 +25,8 @@ chaos or game-day test in staging (Phase 5 test strategy).
 | F18 | Duplicate events (at-least-once) | — (by design) | Consumers idempotent by event ID or business key; ledger by `external_ref` | None | — | ADR-0003, ADR-0012 |
 | F19 | Pricing unreachable by the readers of the service type registry | RPC errors on the 30 s poll (warning log) | driver-supply and location keep the last registry read, or the launch registry at a cold start; a type added meanwhile is skipped | None for existing types; a new type starts a little late | Automatic on the next poll | ADR-0020 r2, SVC-BR-09 |
 | F20 | A bad parameter version is proposed | Validator at propose and approve | Refused before it activates; a stored version naming a type unknown to the registry still loads and the type is skipped | None | Fix the proposal | ADR-0018, ADR-0020 r2 |
+| F21 | Pricing or trip unreachable during a refund request | RPC error in `RequestRefund` | The request is stored and goes to the agent queue instead of the automatic fare review | The rider waits for an agent | Agent decides; automatic path back when pricing is | [Flow 5](flows/05-refund-and-voucher.md), PAY-BR-14 |
+| F22 | PSP refund fails or times out | Workflow activity error | Retried by the refund workflow with the same key `refund:{id}`; at most one refund reaches the card | Refund arrives later | Automatic; agent alert after the retries | [Flow 5](flows/05-refund-and-voucher.md), PAY-BR-03 |
 
 ## Gaps found by this walkthrough (to resolve in TSDs)
 

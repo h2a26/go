@@ -30,11 +30,15 @@ flowchart TB
   TRP -- "sync: ClaimQuote, FinalizeFare" --> PRC
   TRP -- "sync: MatchTrace" --> MAPS
   TRP -- "sync: GetTrace" --> LOC
+  PAY -- "sync: GetTrip (refund)" --> TRP
+  PAY -- "sync: fare review replay" --> PRC
   TRP -. "event: job requested" .-> DSP
   TRP -. "events: trip lifecycle" .-> LOC & LED & PAY & TS & NOT
   DSP -. "events: offer lifecycle" .-> TRP
   DS -. "events: driver status" .-> DSP & LOC
-  PAY -. "events: charge, payout" .-> LED & NOT
+  PAY -. "events: charge, refund, payout" .-> LED & NOT
+  PAY -. "events: refund, rider outstanding" .-> PRC
+  PRC -. "events: voucher lifecycle" .-> LED
   LOC -. "event stream: pings" .-> TS
   DS == "background: service type registry" ==> PRC
   LOC == "background: service type registry" ==> PRC
@@ -46,11 +50,13 @@ each with a fallback: the service type registry (polled every 30 s, last-known o
 ADR-0020) and the location reconciler (TSD §5.5).
 
 ### Dependency rules
-1. **No synchronous cycles.** Allowed sync direction: Dispatch → Trip → Pricing → Maps/Location. Trip never calls
+1. **No synchronous cycles.** Allowed sync direction: Dispatch → Trip → Pricing → Maps/Location, and Payments → Trip
+   and Payments → Pricing for a refund request (neither calls Payments). Trip never calls
    Dispatch synchronously; it publishes `dispatch.job.requested.v1`. Dispatch never writes Trip state except through
    `Trip.AssignDriver`.
 2. **Ledger and Payments are never on the booking path.** They react to events; a ledger or PSP outage cannot block
-   a booking or a trip completion (NFR §1).
+   a booking or a trip completion (NFR §1). Payments' own request paths (adding a card, a refund request) may call
+   trip and pricing; nothing on the booking path waits for them.
 3. **Identity is only on the request path at sign-in and token refresh.** Every other service verifies JWTs locally
    via JWKS. The few other callers are off the booking path: driver-supply (`ConfirmDevice`), trust-safety and ops-bff
    (`RevokeSessions`), notification (`GetContactPoints`).
@@ -70,7 +76,7 @@ ADR-0020) and the location reconciler (TSD §5.5).
 | Driver Supply | Driver profile, documents, vehicles, eligibility, online/offline intent, service-type rules, vehicle model catalog, held service types | `supply.driver.status.v1` (incl. `ServiceTypesChanged`); gRPC `GetDriver`, `GetServiceTypes` |
 | Location | Live position and operational state of drivers; active-trip traces | Valkey reads (dispatch, pricing); gRPC `Nearby`, `GetTrace`; `location.driver.ping.v1` |
 | Maps | Zones, pickup points, road graph versions, ETA model | gRPC |
-| Pricing | Fare rules, surge multipliers, quotes, promos, toll tables, service type registry and catalog | gRPC `ClaimQuote`, `FinalizeFare`; `pricing.surge.updated.v1`, `pricing.promo.lifecycle.v1` |
+| Pricing | Fare rules, surge multipliers, quotes, promos and refund vouchers, toll tables, service type registry and catalog | gRPC `ClaimQuote`, `FinalizeFare`; `pricing.surge.updated.v1`, `pricing.promo.lifecycle.v1` |
 | Dispatch | Jobs in search, offers, match decisions and their explanations | `dispatch.offer.lifecycle.v1` |
 | Trip | Trip state, assignment, quote snapshot, final fare, ratings, cancellations | `trip.trip.lifecycle.v1`; gRPC `GetTrip` |
 | Payments | Payment methods (PSP tokens), charges, refunds, payouts, e-invoices | `payment.*` events |
