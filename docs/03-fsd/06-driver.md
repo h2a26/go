@@ -100,6 +100,7 @@ stateDiagram-v2
 - Mock-location or rooted/jailbroken device → cannot go online; case opened ([Safety](07-safety.md)).
 
 ## 6. Open questions
-1. Vehicle age limits and inspection rules per tier [REG-02].
+1. Vehicle age limits and inspection rules per tier [REG-02]. Age is now the parameter `SVC-P-01`, waiting for
+   counsel ([SVC](09-service-types.md) decision S3); inspection rules are still open.
 2. Is in-app training required by regulation or just our policy? [REG-01]
 3. Do we allow fleet operators (one owner, many drivers) at launch?

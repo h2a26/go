@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Status | Draft — business-rule defaults are **proposals for Product, Ops, Finance and Legal to confirm** |
-| Last updated | 2026-12-03 |
+| Last updated | 2026-12-15 |
 | Inputs | [Business scope](../00-business/business-scope.md), [regulatory register](../00-business/regulatory-register.md), [HLA](../02-hla/README.md) |
 
 The FSD says **what** the product does and the rules it follows. **How** each service implements it belongs in the
@@ -11,17 +11,20 @@ TSDs (Phase 4).
 
 ## Documents
 
-| Doc | Prefix | Owner service(s) |
-|---|---|---|
-| [Trip lifecycle](01-trip-lifecycle.md) | `TRP` | trip |
-| [Pricing](02-pricing.md) | `PRC` | pricing, maps |
-| [Dispatch](03-dispatch.md) | `DSP` | dispatch, location |
-| [Payments and earnings](04-payments.md) | `PAY` | payments, ledger |
-| [Rider app](05-rider.md) | `RID` | rider-bff, identity, trip, pricing, payments |
-| [Driver app and supply](06-driver.md) | `DRV` | driver-bff, driver-supply, dispatch, payments |
-| [Safety and trust](07-safety.md) | `SAF` | trust-safety, notification, trip |
-| [Ops console](08-ops-console.md) | `OPS` | ops-bff and every domain service |
-| [Service types](09-service-types.md) | `SVC` | pricing, driver-supply, dispatch, BFFs |
+What is built is tracked in each TSD's implementation-status section (§12), not here; the last column summarises it
+as of 2026-12-15 (backend on the local stack; the apps are at the Figma prototype stage).
+
+| Doc | Prefix | Owner service(s) | Built locally (2026-12-15) |
+|---|---|---|---|
+| [Trip lifecycle](01-trip-lifecycle.md) | `TRP` | trip | Booking to completion, cancellations and fees, fare finalisation. Not: PIN check, ratings, destination change, trip history ([trip §12](../04-tsd/trip.md)) |
+| [Pricing](02-pricing.md) | `PRC` | pricing, maps | Quotes, signing, surge, promos, final fare. Not: requote on change, carried fees, promo approval ([pricing §12](../04-tsd/pricing.md)) |
+| [Dispatch](03-dispatch.md) | `DSP` | dispatch, location | Sequential offers, matching, accept. Not: blocks, zones and airport queue, batched matching ([dispatch §12](../04-tsd/dispatch.md)) |
+| [Payments and earnings](04-payments.md) | `PAY` | payments, ledger | Card hold and capture, cash debt, earnings, ledger. Not: refunds, payouts, reconciliation, e-invoices, a real PSP ([payments-ledger §12](../04-tsd/payments-ledger.md)) |
+| [Rider app](05-rider.md) | `RID` | rider-bff, identity, trip, pricing, payments | Sign-in, service types, quotes, booking, tracking, cards. Not: places, receipts, history, safety routes, profile ([BFF §12](../04-tsd/bffs.md)) |
+| [Driver app and supply](06-driver.md) | `DRV` | driver-bff, driver-supply, dispatch, payments | Onboarding with ops review, liveness, online/offline, offers, service types. Not: uploads to S3, KYC vendor, appeals, quality feed ([driver-supply §12](../04-tsd/driver-supply.md)) |
+| [Safety and trust](07-safety.md) | `SAF` | trust-safety, notification, trip | Not built (TSD ready) ([trust-safety](../04-tsd/trust-safety.md)) |
+| [Ops console](08-ops-console.md) | `OPS` | ops-bff and every domain service | Document review, suspend and reactivate, parameters with four-eyes, audit. Not: search, PII reveal, refunds, cases ([BFF §12](../04-tsd/bffs.md)) |
+| [Service types](09-service-types.md) | `SVC` | pricing, driver-supply, dispatch, BFFs | Registry, catalog, rules, held types, weekly run, switch-off. Not: ratings feed, ops editing of models, notice on rule change, picture CDN ([driver-supply §12](../04-tsd/driver-supply.md)) |
 
 ## Conventions
 
@@ -50,4 +53,36 @@ policy decisions. They exist so that rules can be tested end to end. Product and
 | Offer countdown | Driver gets 15 s **from delivery**, hard cap 20 s from creation | [DSP](03-dispatch.md) |
 | Upfront fare guarantee | Rider pays the quote unless the rider changes the trip; drivers are topped up when traffic makes trips much longer | [PRC](02-pricing.md) |
 | Cash commission debt | Drivers may owe up to a limit; above it they settle before going online | [PAY](04-payments.md) |
+| Service types are configuration | Names, rules, fares, model lists, the registry of types and the switch-off policy change without a release; only behaviour classes are code (owner, 2026-12-15) | [SVC](09-service-types.md) |
+| Switching off a service type | Drivers may switch off any type they hold, Just Go included, unless ops lock it per city (owner, 2026-12-15) | [SVC](09-service-types.md) |
 | Re-dispatch after driver cancel | Trip goes back to searching with priority; rider is not charged | [TRP](01-trip-lifecycle.md) |
+
+## Open questions for the owner (all FSDs)
+
+Collected 2026-12-15 from each FSD's open-questions section; each FSD stays the place where the answer is recorded.
+
+| # | Question | Decides | Doc |
+|---|---|---|---|
+| TRP-1 | Cancellation fees by service type, and any platform share | Finance | [TRP §7](01-trip-lifecycle.md) |
+| TRP-2 | Longer no-show wait and paid parking at airports [REG-14] | Ops | [TRP §7](01-trip-lifecycle.md) |
+| PRC-1 | Real fare tables, commission and booking fee per type and city | Finance, Product | [PRC §7](02-pricing.md) |
+| PRC-2 | Surge caps or fare disclosure required? [REG-10] | Legal | [PRC §7](02-pricing.md) |
+| PRC-3 | SST on booking fee and commission [REG-09] | Legal, Finance | [PRC §7](02-pricing.md) |
+| PRC-4 | Toll-rate data source and update process | Ops | [PRC §7](02-pricing.md) |
+| DSP-1 | Should acceptance rate ever affect dispatch priority? | Product | [DSP §8](03-dispatch.md) |
+| DSP-2 | Airport concession rules and queue design [REG-14] | Ops, Legal | [DSP §8](03-dispatch.md) |
+| PAY-1 | PSP: marketplace split or merchant of record [REG-05]; e-wallet auto-debit | Finance, Legal | [PAY §6](04-payments.md) |
+| PAY-2 | Payout rail, timing and cost per payout | Finance | [PAY §6](04-payments.md) |
+| RID-1 | Booking for someone else at launch? | Product | [RID §6](05-rider.md) |
+| RID-2 | Accessibility target (WCAG level) for the apps | Product | [RID §6](05-rider.md) |
+| DRV-1 | Vehicle age and inspection rules [REG-02] (same as SVC S3) | Legal | [DRV §6](06-driver.md), [SVC §6](09-service-types.md) |
+| DRV-2 | In-app training: regulation or our policy? [REG-01] | Legal | [DRV §6](06-driver.md) |
+| DRV-3 | Fleet operators (one owner, many drivers) at launch? | Product | [DRV §6](06-driver.md) |
+| SAF-1 | 24/7 safety staffing model and partner | Ops | [SAF §5](07-safety.md) |
+| SAF-2 | Retention of chat logs and traces in safety cases [REG-03] | Legal | [SAF §5](07-safety.md) |
+| SAF-3 | Insurance cover for riders during trips | Product, Legal | [SAF §5](07-safety.md) |
+| OPS-1 | Ticketing: build in the console or integrate a helpdesk? | Ops | [OPS §5](08-ops-console.md) |
+| OPS-2 | Outsourced support: separate roles and stricter PII reveal? | Ops | [OPS §5](08-ops-console.md) |
+| SVC-S3 | Vehicle age limits (placeholders 14 / 14 / 10 years) [REG-02] | Counsel | [SVC §6](09-service-types.md) |
+
+Before trust and safety is built, SAF-1 and SAF-2 shape its FSD; before payments phase 2, PAY-1 and PAY-2.
