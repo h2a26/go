@@ -32,8 +32,12 @@ generated from the same files (ADR-0006). All paths under `/v1`.
 | `POST /trips` | trip `CreateTrip(request_id = Idempotency-Key)` | §5.2 |
 | `GET /trips/active`, `/trips/{id}`, `/trips?cursor=` | trip, driver-supply `GetDriverCard`, payments `GetTripPayment` | Composite view §5.3 |
 | `POST /trips/{id}/cancel`, `/destination-change`, `/destination-change/confirm`, `/payment-method`, `/rating` | trip | Fee shown before cancel (`GET /trips/{id}/cancel-preview`) |
-| `POST /trips/{id}/refund-requests` | payments `RequestRefund` | PAY-BR-14 |
-| `GET /trips/{id}/receipt`, `POST /trips/{id}/einvoice` | payments | |
+| `GET /refund-reasons?lang=` | payments `ListRefundReasons(audience=rider)` | The active catalog `PAY-P-14`, names in `lang`; edge-cached per catalog version |
+| `POST /trips/{id}/refund-requests` | payments `RequestRefund(request_id = Idempotency-Key)` | PAY-BR-14; one open request per trip (`REFUND_ALREADY_OPEN`), window `PAY-P-09` (`REFUND_WINDOW_CLOSED`) |
+| `GET /refunds/{id}` | payments `GetRefund` | Own trips only; state, amount, destination, voucher when issued |
+| `GET /me/vouchers` | pricing `ListVouchers` | Refund vouchers with amount left and expiry (PAY-BR-18); the quote already applies the right one |
+| `GET /trips/{id}/receipt` | trip `GetTrip`, payments `GetTripPayment` | In-app receipt (PAY-FR-09): fare lines, promo, voucher, carried fees, payment state, refunds; composed by the BFF |
+| `POST /trips/{id}/einvoice` | payments | Slice D (REG-08) |
 | `POST /payment-methods/setup`, `GET/DELETE /payment-methods`, `GET /me/outstanding`, `POST /me/outstanding/checkout` | payments | PSP-hosted card entry |
 | `POST /trips/{id}/sos`, `/share-links`, `/safety-reports`, `/ride-check-response`, `POST /drivers/{id}/block`, `/lost-items` | trust-safety | SOS bypasses rate limits |
 | `POST /trips/{id}/chat`, `GET /trips/{id}/chat`, `POST /trips/{id}/call` | notification | Masked contact (RID-FR-19) |
@@ -65,7 +69,7 @@ generated from the same files (ADR-0006). All paths under `/v1`.
 |---|---|---|
 | Search and views | `GET /search?q=`, `/trips/{id}` (timeline, quote, fare, trace replay, offers + `ExplainJob`, payments, ledger) | trip, dispatch, location, maps, payments, ledger |
 | PII | `POST /reveal` (subject, field, reason) | owning service with `reveal=true` |
-| Refunds | `GET /refunds/queue`, `POST /refunds/{id}/review`, `POST /trips/{id}/refunds` | payments |
+| Refunds | `GET /refunds/queue`, `GET /refunds/{id}` (with fare-review evidence), `POST /refunds/{id}/review` (decision, liable party, amount, destination), `POST /trips/{id}/refunds` (agent-initiated, goodwill) | payments; the reason catalog, destinations and limits are parameters (`/params/payments`) |
 | Drivers | review queue, document viewer, suspend / reactivate / deactivate, appeals | driver-supply |
 | Safety | case queue, `GET /cases/{id}/live` (P1 view), assign, resolve, actions | trust-safety, location, notification (dial-out) |
 | Config | `GET /params/{service}`, `GET …/{name}/versions/{v}`, `POST …/{name}/proposals`, `…/versions/{v}/approve`, `…/reject`; zones and pickup-point editor; emergency cap | every owning service through `rh.params.v1.ParamsService` (ADR-0018); maps; pricing |

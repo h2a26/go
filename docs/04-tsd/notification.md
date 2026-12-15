@@ -87,7 +87,7 @@ CREATE TABLE broadcasts (id uuid PRIMARY KEY, spec jsonb NOT NULL, state text NO
 |---|---|---|
 | `trip.trip.lifecycle.v1` `DriverAssigned`, `TripCompleted`, `TripCancelled` | `ntf-trip` | Opens chat/call session at assignment (a re-assignment swaps the driver and closes the old driver's access); closes at end + `RID-P-03`; cancellation notice |
 | `trip.trip.lifecycle.v1` `FareFinalized` | `ntf-receipt` | Email receipt when the rider has an email (RID-FR-24) |
-| `payment.charge.lifecycle.v1` `ChargeFailed{stage=FINAL}`, `Refunded` | `ntf-pay` | Action required, refund confirmation |
+| `payment.charge.lifecycle.v1` `ChargeFailed{stage=FINAL}`, `Refunded` | `ntf-pay` | Action required; refund confirmation to the rider (with the voucher when `destination = VOUCHER`); when `liable_party = DRIVER`, a notice to the driver with the reason, evidence link and appeal path (PAY-BR-15) |
 | `payment.payout.lifecycle.v1` `PayoutSettled`, `PayoutFailed` | `ntf-pay` | Driver payout notices |
 | `supply.driver.status.v1` `DocumentExpiring`, `DriverSuspended`, `DriverWentOffline{NO_SIGNAL}`, `DriverQualityFlagged` | `ntf-supply` | Reminders (30/7/1 days), reasons and appeal links (DRV-BR-08) |
 | `safety.case.lifecycle.v1` `SosRaised` | `ntf-safety` | SMS with the share link to the user's emergency contacts (SAF-FR-03), critical lane; contacts from `identity.GetContactPoints(purpose=SOS)` |

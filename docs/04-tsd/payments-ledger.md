@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Status | Draft — PSP and payout rail not yet chosen (PAY open questions 1–2); adapters keep the design provider-neutral |
+| Status | Draft — collection model PAY-BR-20 (limited payment collection agent, proposed 2026-12-15); PSP vendor and payout rail not chosen (PAY open questions 1–2), so adapters keep the design provider-neutral. Phase 2 slice A (refunds, vouchers, carried fees, write-offs, receipts, invariant checks) specified for build |
 | FSD | [Payments and earnings](../03-fsd/04-payments.md), [Pricing](../03-fsd/02-pricing.md) (fare lines), [Trip lifecycle](../03-fsd/01-trip-lifecycle.md) (fees) |
-| ADRs | 0007, 0008, 0012 |
+| ADRs | 0007, 0008, 0012, 0017 (callers), 0018 (parameters) |
 | Stores | Aurora `ledger` cluster: schema `payments`, schema `ledger` (separate DB roles); Temporal namespaces `payments`, `payouts` |
 
 ## 1. Responsibilities
@@ -25,10 +25,12 @@ money, never a trip.
 |---|---|---|
 | `CreateSetupSession(owner, kind)` / `ConfirmMethod(session_id)` | rider-bff | PSP-hosted card entry with 3-D Secure; we receive a token only (PAY-FR-01). Calls `trust-safety.CheckRisk(ADD_CARD)` first: `STEP_UP` forces a 3-D Secure challenge, `DENY` refuses (SAF-BR-06) |
 | `ListMethods` / `RemoveMethod` / `SetDefault` | rider-bff | |
-| `GetTripPayment(trip_id)` | BFFs, ops-bff | Charge state, amounts, attempts |
+| `GetTripPayment(trip_id)` | BFFs, ops-bff | Charge state, amounts, attempts, refunds; with trip's fare lines it is the in-app receipt (PAY-FR-09) |
 | `CreateSettlementCheckout(owner, purpose)` | rider-bff, driver-bff | FPX / DuitNow QR to settle a rider unpaid balance or driver commission debt (PAY-FR-08) |
-| `RequestRefund(trip_id, reason, amount?, note)` | rider-bff, ops-bff | Rider request within `PAY-P-09`, or agent-initiated; starts the refund workflow (§5.9) |
-| `ReviewRefund(refund_id, decision, liable_party, amount)` | ops-bff | Agent decision within OPS role limits; four-eyes above `OPS-P-02` |
+| `RequestRefund(trip_id, reason, amount?, note, request_id)` | rider-bff, ops-bff | Rider request within `PAY-P-09`, or agent-initiated; `reason` must be in the catalog `PAY-P-14`; idempotent by `request_id`; starts the refund workflow (§5.9) |
+| `ReviewRefund(refund_id, decision, liable_party, amount, destination)` | ops-bff | Agent decision within OPS role limits; four-eyes above `OPS-P-02`; `destination` must be allowed by `PAY-P-12` for the trip's method |
+| `GetRefund(refund_id)` / `ListRefunds(filter)` | rider-bff (own trips), ops-bff (queue) | State, amount, destination, voucher id when issued, evidence refs (agents only) |
+| `ListRefundReasons(audience)` | rider-bff, ops-bff | The active catalog `PAY-P-14` for the app's help page or the agent console |
 | `GetOutstanding(rider_id)` | rider-bff | Carried fees and blocking balance (RID-FR-27) |
 | `AddBankAccount` / `VerifyBankAccount` | driver-bff | Step-up + name match + cool-off (PAY-BR-08) |
 | `ListPayouts(driver_id)` | driver-bff | |
@@ -76,6 +78,13 @@ type PayoutRail interface {
 ```
 Rules check `Caps`, never method names (PAY FSD §1). A contract test suite runs every adapter against its sandbox.
 
+**Routing (`PAY-P-15`).** Adapters register by name at start; the `payments` parameter set maps
+`(city, method kind) → adapter name`. A charge records the adapter that served it, and every later call on that
+charge (capture, void, refund, status) goes to the same adapter whatever the routing says now, so a routing change
+never strands a charge. A routing proposal naming an adapter that is not registered is refused (`Def.Change`). The
+local build registers only `devpsp`, which gains `Refund` (full or partial, idempotent by key; a test card that
+refuses refunds) for slice A.
+
 ## 3. Data model
 
 ### 3.1 Schema `payments`
@@ -105,11 +114,13 @@ CREATE TABLE charge_attempts (charge_id uuid NOT NULL, n int NOT NULL, op text N
 
 CREATE TABLE refunds (
   id uuid PRIMARY KEY, trip_id uuid NOT NULL, charge_id uuid REFERENCES charges,   -- null for cash trips
-  amount_minor bigint NOT NULL, reason_code text NOT NULL,                        -- PAY-BR-15 reason catalogue
-  liable_party text NOT NULL,                                                     -- DRIVER | PLATFORM
-  destination text NOT NULL,                                                      -- ORIGINAL_METHOD | BANK_TRANSFER | NEXT_TRIP_CREDIT
+  amount_minor bigint NOT NULL, reason_code text NOT NULL,                        -- from the catalog PAY-P-14
+  liable_party text NOT NULL,                                                     -- DRIVER | PLATFORM | GOODWILL
+  destination text,                                                               -- ORIGINAL_METHOD | VOUCHER | BANK_TRANSFER; set at approval (PAY-P-12)
   review jsonb,                                                                   -- fare-review inputs, recomputed fare, evidence refs
-  requested_by text NOT NULL, approved_by text, state text NOT NULL, psp_ref text, created_at timestamptz NOT NULL
+  requested_by text NOT NULL, approved_by text, state text NOT NULL, psp_ref text, -- REQUESTED → IN_REVIEW → APPROVED → PAID | REJECTED
+  request_id text NOT NULL UNIQUE, params_version text NOT NULL,                  -- the payments set behind window, limits, destination
+  created_at timestamptz NOT NULL
 );
 CREATE UNIQUE INDEX one_open_refund_per_trip ON refunds (trip_id) WHERE state IN ('REQUESTED','IN_REVIEW','APPROVED');
 
@@ -206,7 +217,13 @@ aggregated from entries.
 
 | Produces | Topic | Producer |
 |---|---|---|
-| `ChargeAuthorized`, `ChargeCaptured`, `ChargeFailed{stage: AUTH|CAPTURE|FINAL}`, `ChargeVoided`, `Refunded`, `ChargebackOpened/Closed`, `SettlementPaid` | `payment.charge.lifecycle.v1` | payments (outbox) |
+| `ChargeAuthorized`, `ChargeCaptured`, `ChargeFailed{stage: AUTH|CAPTURE|FINAL}`, `ChargeVoided`, `Refunded`, `ChargebackOpened/Closed`, `SettlementPaid`, `ItemWrittenOff` | `payment.charge.lifecycle.v1` | payments (outbox) |
+
+`Refunded{refund_id, trip_id, rider_id, driver_id, charge_id?, amount_minor, commission_minor, reason_code,
+liable_party, destination, voucher_expires_at?, psp_ref?, params_version}` is written when the money is owed: after `PSP.Refund` succeeds
+for `ORIGINAL_METHOD`, at approval for `VOUCHER`. Consumers: ledger (journal), pricing `prc-voucher` (issues the
+voucher when `destination = VOUCHER`), notification (driver notice when `liable_party = DRIVER`; until notification
+exists the driver sees it in earnings), trust-safety (refund-abuse signals).
 | `PayoutRequested`, `PayoutSettled`, `PayoutFailed` | `payment.payout.lifecycle.v1` | payments (outbox) |
 | `RiderOutstandingChanged{rider_id, carried_items[trip_id, amount], blocked, blocking_minor}`, `DriverDebtStatusChanged{driver_id, cash_allowed, online_blocked, net_debt_minor}` | `payment.account.status.v1` (new, key `user_id`) | payments (outbox) |
 | `Notice` (action required, receipts) | `device.outbound.v1` | payments (outbox) |
@@ -222,7 +239,8 @@ aggregated from entries.
 | `ledger.journal.posted.v1` (driver accounts) | `pay-debt` | Recompute `driver_debt_status` (§5.5) |
 | `safety.case.lifecycle.v1` `RiskFlagged{HOLD_PAYOUT}` | `pay-risk` | Set or clear a payout hold for the driver (SAF-BR-03) |
 | `trip.trip.lifecycle.v1` `FareFinalized`, `TripCancelled` | `led-trip` | Completion and fee journals (§5.6) |
-| `payment.charge.lifecycle.v1`, `payment.payout.lifecycle.v1` | `led-pay` | Capture, refund, settlement, chargeback, payout journals |
+| `payment.charge.lifecycle.v1`, `payment.payout.lifecycle.v1` | `led-pay` | Capture, refund, settlement, chargeback, write-off, payout journals |
+| `pricing.promo.lifecycle.v1` `VoucherIssued`, `VoucherExpired` | `led-voucher` | Refund payable → voucher liability; voucher liability released on expiry (§5.6) |
 
 Consumers of `payment.account.status.v1`: **trip** keeps a local `rider_payment_blocks` copy (from `blocked`) and rejects
 `CreateTrip` with `UNPAID_BALANCE` (PAY-BR-05) without calling payments; **pricing** keeps the carried items per rider
@@ -324,7 +342,10 @@ fees** (those are already receivable from the earlier trip), `K` = carried fees,
 | `Refunded`, liable `PLATFORM` (goodwill, platform error) | `expense:refunds` | `psp_clearing:{psp}`, or `refund_payable:{r}` for cash trips | `refund:{id}` |
 | `Refunded`, liable `DRIVER` | `driver_payable:{d}` refund − c; `revenue:commission` c (commission on the refunded part) | `psp_clearing:{psp}`, or `refund_payable:{r}` for cash trips | `refund:{id}` |
 | Cash-trip refund paid by bank transfer | `refund_payable:{r}` | `payout_clearing`, then `bank` on settlement | `refund:{id}:transfer` |
-| Cash-trip refund as next-trip credit | `refund_payable:{r}` | `rider_receivable:{r}` (applied in the next trip's completion) | `refund:{id}:credit` |
+| `Refunded`, liable `GOODWILL` | `expense:goodwill` | `psp_clearing:{psp}`, or `refund_payable:{r}` for cash trips | `refund:{id}` |
+| `VoucherIssued` without `parent_id` (refund as voucher, PAY-BR-18) | `refund_payable:{r}` | `voucher_liability:{refund}` | `voucher:{id}:issued` |
+| `FareFinalized` with a voucher line V | as the rows above, with V debited to `voucher_liability:{refund}` instead of `expense:promo` | unchanged | `trip:{id}:completion` |
+| `VoucherExpired` | `voucher_liability:{refund}` (the amount left) | `revenue:voucher_breakage` (provisional; Finance decides, PAY FSD open question) | `voucher:{id}:expired` |
 | Write-off after `PAY-P-10` (PAY-BR-17) | `expense:failed_capture` | `rider_receivable:{r}` | `trip:{id}:writeoff` |
 | Payment received after write-off | `psp_clearing:{psp}` | `revenue:bad_debt_recovery` | `charge:{id}:recovery` |
 | Driver debt write-off (deactivated driver) | `expense:driver_bad_debt` | `driver_commission_receivable:{d}` | `driver:{d}:writeoff:{date}` |
@@ -394,16 +415,25 @@ flowchart LR
   PAYO --> LED["Refunded event<br/>ledger posting"]
   AP --> DRV["liable DRIVER: notify driver<br/>with evidence and appeal"]
 ```
-- **Fare review** replays `pricing.FinalizeFare` with the stored snapshot and actuals, changing only the disputed input:
+- **Inputs:** `trip.GetTrip` gives the snapshot, actuals, flags (`LOW_MATCH_CONFIDENCE`, `UNPLANNED_TOLL`) and the
+  payment method; the parameter set gives the window, limits and destinations, and its version is stored on the row.
+- **Fare review** calls `pricing.ReviewFare`, which replays the `FinalizeFare` computation with the stored snapshot
+  and actuals and the original parameter versions, changing only the disputed input, and writes nothing:
   planned-route distance instead of an unexplained detour, unplanned tolls removed, waiting time recomputed from the
   driver's GPS at pickup. The refund is the difference. Evidence (trace, matched route, timestamps) is stored in `review`.
-- **Reason catalogue** (versioned, Finance and Ops owned) maps each reason to a liable party: `ROUTE_DETOUR`,
-  `UNPLANNED_TOLL`, `FALSE_WAITING`, `FALSE_NO_SHOW`, `TRIP_NOT_ENDED`, `WRONG_CASH_COLLECTED` → DRIVER;
-  `PRICING_ERROR`, `MAP_ERROR`, `APP_ERROR`, `DUPLICATE_CHARGE`, `GOODWILL` → PLATFORM.
+- **Reason catalog** (`PAY-P-14`, four-eyes, Finance and Ops): each entry has `code`, `liable_party`,
+  `fare_review` (which input it corrects, or none), `evidence` (what the agent must see), `audience` (rider, agent or
+  both) and `retired`. The launch catalog: `ROUTE_DETOUR`, `UNPLANNED_TOLL`, `FALSE_WAITING`, `FALSE_NO_SHOW`,
+  `TRIP_NOT_ENDED`, `WRONG_CASH_COLLECTED` → DRIVER; `PRICING_ERROR`, `MAP_ERROR`, `APP_ERROR`, `DUPLICATE_CHARGE`
+  → PLATFORM; `GOODWILL` → GOODWILL. Codes are never reused; a retired code stays readable on old refunds. The
+  validator refuses an unknown liable party or fare-review input.
 - **Limits:** refund ≤ what the rider paid for the trip, minus earlier refunds; platform promo is not refunded as money;
   one open refund per trip; requests after `PAY-P-09` are rejected unless an agent overrides with a reason.
-- **Payout:** cashless → `PSP.Refund` to the original method (idempotency key `refund:{id}`); cash → DuitNow transfer via
-  the payout rail if the rider gives bank details, otherwise a credit applied to their next trip (REG-04 check).
+- **Destination** (`PAY-P-12`, PAY-BR-18): the allowed list for the trip's method kind in its city; the first entry is
+  the automatic choice, an agent may pick another allowed one. `ORIGINAL_METHOD` → `PSP.Refund` on the charge's
+  adapter (idempotency key `refund:{id}`); a method whose `Caps` lacks `supports_refund` falls back to the next allowed
+  destination. `VOUCHER` → `Refunded` at approval, and pricing issues the voucher (valid `PAY-P-13`) from it.
+  `BANK_TRANSFER` → the payout rail (slice C; not offered until it exists). No rider balance is ever created (REG-04).
 - **Driver recovery:** a DRIVER-liable refund debits `driver_payable`; if the driver was already paid, the balance goes
   negative and is netted from later earnings at payout (§5.7) and counts toward their debt position (§5.5). The driver
   is notified with the reason and evidence and can appeal; an upheld appeal posts the reverse as a PLATFORM refund.
@@ -437,6 +467,9 @@ covered by the consolidated monthly document if REG-08 confirms that model. Driv
 | Unbalanced template (bug) | Posting rejected; event goes to DLQ; alert pages Payments on-call — no partial posting is possible |
 | Bank rail rejects the batch | Batch retried with the same key; reservations stay until a final item status |
 | trust-safety `CheckRisk` unavailable | Card adds always require 3-D Secure; refunds go to the agent queue instead of auto-approval |
+| pricing or trip unreachable during `RequestRefund` | The request is stored `IN_REVIEW` without a fare review and goes to the agent queue (HLA F21) |
+| `PSP.Refund` times out, unknown result | `GetPayment` by the key before retrying; at most one refund reaches the card (HLA F22) |
+| pricing down when `Refunded` arrives | The voucher is issued when `prc-voucher` catches up; `GetRefund` shows it pending |
 
 ## 7. SLOs, capacity and scaling
 - Capture success within 5 min of `FareFinalized`: 99.9% (NFR §1 payments 99.9%).
@@ -446,7 +479,10 @@ covered by the consolidated monthly document if REG-08 confirms that model. Driv
   Kafka retention anyway).
 
 ## 8. Configuration
-`PAY-P-01..07` in payments (`internal/params`). Posting templates are code, not parameters. Refund role limits come from OPS.
+`PAY-P-01..15` in the `payments` set (`internal/params`, four-eyes). Per-city values (`PAY-P-05`, 06, 08, 11, 12,
+15) are a map keyed by city with a default. Checks that depend on other state run only on proposal and approval
+(`Def.Change`): adapters named in `PAY-P-15` must be registered; `PAY-P-11` must not exceed `OPS-P-01`. Posting
+templates are code, not parameters. Refund role limits come from OPS.
 
 ## 9. Observability
 `rh_payments_capture_latency_seconds`, `rh_payments_charge_state_total{state}`, `rh_payments_psp_errors_total{psp,op,code}`,
@@ -535,10 +571,12 @@ Deviations from the sections above:
   a real PSP adapter.
 
 ## 13. Open questions
-1. PSP and payout rail selection (marketplace split vs merchant of record, REG-05) — changes templates for
-   `psp_clearing` and possibly removes the payout step for card trips.
+1. ~~Marketplace split vs merchant of record~~ — proposed: PAY-BR-20, collection agent (the templates above stand).
+   Still open: the PSP vendor and the payout rail (PAY open questions 1–2).
 2. ~~Write-off policy~~ — decided: PAY-BR-17 (§5.10).
 3. ~~Refund claw-back after payout~~ — decided: PAY-BR-15 (driver-caused refunds are recovered from later earnings,
    with appeal). REG-06 (gig worker rules) may still constrain deductions.
 4. ~~Cash-rider late-cancellation fee~~ — decided: PAY-BR-13 (carried to the next trip).
-5. Whether cash-trip refund credits (next-trip credit) are acceptable under REG-04, or bank transfer only.
+5. ~~Next-trip credit for cash refunds~~ — replaced by refund vouchers (PAY-BR-18); counsel to confirm vouchers under
+   REG-04 (PAY open question 4).
+6. What an expired refund voucher becomes in the accounts (Finance); provisional template above.

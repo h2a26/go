@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | Status | Draft — built locally (§12) |
-| FSD | [Pricing](../03-fsd/02-pricing.md), [Trip lifecycle](../03-fsd/01-trip-lifecycle.md) (fees), [Rider](../03-fsd/05-rider.md) (promos) |
+| FSD | [Pricing](../03-fsd/02-pricing.md), [Trip lifecycle](../03-fsd/01-trip-lifecycle.md) (fees), [Rider](../03-fsd/05-rider.md) (promos), [Payments](../03-fsd/04-payments.md) (fare review, refund vouchers: PAY-BR-14, 18) |
 | ADRs | 0002, 0004, 0007 |
-| Stores | `valkey-geo` (quotes, surge, demand counters); Aurora `platform`, schema `pricing` (rules, tolls, promos) |
+| Stores | `valkey-geo` (quotes, surge, demand counters, voucher cache); Aurora `platform`, schema `pricing` (rules, tolls, promos, refund vouchers) |
 
 ## 1. Responsibilities
 **Does:** quotes for every tier (upfront fare or range, pickup ETA, trip ETA), quote signing and single-use claim,
@@ -26,6 +26,8 @@ NFR §3 invariant 5 testable.
 | `GetQuoteKeys(include_retired)` | trip, ops-bff (disputes) | Ed25519 public keys by `kid`: active ones for booking, all historical ones for audit |
 | `RequoteForChange(trip_id, quote_snapshot, from_point, new_dropoff, stops[])` | trip (TRP-FR-06) | New quote from the current position; carries the original surge (PRC-BR-07) |
 | `FinalizeFare(quote_snapshot, actuals, billable_waiting_s, changes[], params_version?)` | trip finaliser | Pure; §5.5. Trip applies its own grace (TRP-P-04) before passing waiting time. `params_version` set only when replaying a dispute |
+| `ReviewFare(quote_snapshot, actuals, billable_waiting_s, changes[], params_version, correction)` | payments (refund fare review) | Pure, writes nothing: the `FinalizeFare` computation at the recorded parameter version with one input corrected (§5.7). Returns the original and corrected fare lines |
+| `ListVouchers(rider_id)` | rider-bff | The rider's refund vouchers: amount left, expiry, state (PAY-BR-18) |
 | `GetFeeSchedule(city, tier)` | trip | Cancellation, no-show and waiting fees; cached by trip per parameter version |
 | `GetSurgeMap(city, tier)` | driver-bff (DRV-FR-12) | Res-7 cells with multiplier ≥ 1.1; edge-cached 30 s |
 | `CheckPromo(rider_id, code, city)` | rider-bff | Eligibility check when a rider types a code |
@@ -56,6 +58,7 @@ message Quote {
   int32 dispatch_region_id = 28;                 // dispatch partition for the pickup (trip copies it to the job)
   bool no_supply = 29;                           // no driver of this tier nearby: "no cars nearby", still bookable
   PromoTerms promo = 30;                         // the campaign's terms, so FinalizeFare recomputes without a lookup
+  string voucher_id = 31;  int64 voucher_minor = 32;  // refund voucher applied (PAY-BR-18): after promo, at most this much
 }
 message CarriedItem { string from_trip_id = 1; string kind = 2; int64 amount_minor = 3; }
 message SignedQuote { bytes quote = 1; bytes signature = 2; }   // Ed25519 over the serialised Quote bytes
@@ -103,6 +106,17 @@ CREATE TABLE promo_redemptions (                  -- one row per claimed quote t
   over_budget boolean NOT NULL DEFAULT false, created_at timestamptz NOT NULL
 );
 CREATE INDEX promo_redemptions_rider ON promo_redemptions (campaign_id, rider_id) WHERE state <> 'RELEASED';
+
+CREATE TABLE vouchers (                           -- refund vouchers (PAY-BR-18): a grant, never a balance
+  id uuid PRIMARY KEY, refund_id uuid NOT NULL,   -- the refund it pays; a remainder voucher keeps the same refund_id
+  parent_id uuid REFERENCES vouchers,             -- the voucher this remainder came from
+  rider_id uuid NOT NULL, amount_minor bigint NOT NULL CHECK (amount_minor > 0),
+  expires_at timestamptz NOT NULL,                -- from Refunded (payments applies PAY-P-13); a remainder keeps it
+  state text NOT NULL,                            -- ISSUED | RESERVED | CONSUMED | EXPIRED
+  quote_id text, trip_id uuid, used_minor bigint, created_at timestamptz NOT NULL
+);
+CREATE UNIQUE INDEX vouchers_one_per_refund ON vouchers (refund_id) WHERE parent_id IS NULL;   -- idempotent issue
+CREATE INDEX vouchers_rider_open ON vouchers (rider_id, expires_at) WHERE state IN ('ISSUED','RESERVED');
 -- plus outbox, processed_events (conventions §4)
 ```
 Promo budget is in Postgres, not Valkey: a budget is money and must not be lost on a cache failover.
@@ -121,6 +135,7 @@ Promo budget is in Postgres, not Valkey: a budget is money and must not be lost 
 | `surge:{city}:{tier}` | Hash | `cell7 → multiplier×10` plus fields `_ver` and `_at` (ms) · no TTL, rewritten every interval |
 | `ecap:{city}` | String | present = city emergency cap on (`PRC-P-08`) |
 | `lease:{pricing:surge:<city>}` | String | leader lease for the surge computation (`valkeyx.Periodic`) · 15 s, renewed every 5 s |
+| `vch:{rider_id}` | String | the rider's `ISSUED` vouchers (protobuf), rewritten after every voucher change · no TTL; deleted when none; a miss quotes without a voucher |
 | `carry:{rider_id}` | String | carried items from `RiderOutstandingChanged` (protobuf) · no TTL; deleted when the list is empty |
 
 ### Service type registry (ADR-0020 revision 2)
@@ -177,6 +192,7 @@ is. `CreateQuotes` with empty `tiers` quotes the offered types in catalog order;
 |---|---|---|
 | `SurgeUpdated(city, tier, version, changed cells)` | `pricing.surge.updated.v1` | Direct produce after each interval (not outbox; Valkey is the source) |
 | `PromoRedeemed`, `PromoConsumed`, `PromoReleased` | `pricing.promo.lifecycle.v1` (new) | Outbox, keyed by campaign; finance read model and lake. `PromoRedeemed.over_budget` marks degraded-path overruns |
+| `VoucherIssued{voucher_id, refund_id, rider_id, amount_minor, expires_at, parent_id?}`, `VoucherConsumed{voucher_id, refund_id, trip_id, used_minor}`, `VoucherExpired{voucher_id, refund_id, amount_minor}` | `pricing.promo.lifecycle.v1` | Outbox, keyed by rider; ledger (`led-voucher`), lake. A remainder after a part use is a new `VoucherIssued` with `parent_id` (no ledger posting: the liability is already there) |
 | `ParamsActivated` | `platform.params.activated.v1` | Fare rules, fees, surge curve; `pricing.catalog`; `pricing.service_types` (readers poll rather than consume it) |
 
 | Consumes | Group | Effect |
@@ -187,6 +203,8 @@ is. `CreateQuotes` with empty `tiers` quotes the offered types in catalog order;
 | `safety.case.lifecycle.v1` `RiskFlagged{BLOCK_PROMO}` | `prc-promo` | Rider, device or payment fingerprint excluded from promos until cleared (SAF-BR-05) |
 | `dispatch.offer.lifecycle.v1` `NoDriverFound` | `prc-demand` | Counted as unmet demand (weight `PRC-P-14`) |
 | `payment.account.status.v1` `RiderOutstandingChanged` | `prc-carry` | Replace `carry:{rider_id}` with the current carried items |
+| `payment.charge.lifecycle.v1` `Refunded{destination=VOUCHER}` | `prc-voucher` | Insert the voucher (idempotent on `refund_id`), `VoucherIssued`, refresh `vch:` |
+| `trip.trip.lifecycle.v1` `FareFinalized`, `TripCancelled` | `prc-promo` | Voucher `RESERVED → CONSUMED` (a remainder becomes a new `ISSUED` voucher) or back to `ISSUED` |
 
 Pricing does **not** consume raw pings. Supply comes from location's sampler (`sup7:*`, location TSD §5.7).
 
@@ -215,6 +233,10 @@ flowchart LR
 - **Carried fees (PAY-BR-13):** read `carry:{rider_id}` (one `GET`, in the parallel step) and add the items as a
   separate "previous cancellation fee" line on every tier, after rounding (fees are already whole RM 0.10 amounts).
   If Valkey is unavailable, quote without them; they stay open and are collected on a later trip.
+- **Refund vouchers (PAY-BR-18):** read `vch:{rider_id}` in the same parallel step. The voucher that expires first is
+  applied to every tier after the promo and the carried fees: `voucher_minor = min(amount, rounded total)`, rounded
+  down to RM 0.10, and the total drops by that much. Vouchers stack with promos (a voucher is the rider's refund, not
+  marketing). A Valkey miss quotes without the voucher; it stays usable.
 
 ### 5.2 Quote signing and keys
 - Ed25519 private keys are generated offline, envelope-encrypted with KMS, decrypted into memory at pod start.
@@ -258,6 +280,15 @@ COMMIT;
   exceeded**, setting `over_budget=true`. Honouring the shown price wins over the budget cap; overruns are reported
   to finance. Single use is always enforced by trip's `trip_quotes` table (trip TSD §3), in both paths.
 - `FareFinalized` → `CONSUMED` with the final discount; `TripCancelled` → `RELEASED` and `spent_minor` decremented.
+- **Vouchers:** a quote with `voucher_id` reserves it in the same transaction (`ISSUED → RESERVED`, `quote_id` set;
+  `RESERVED` on the same quote is an idempotent retry; anything else → `VOUCHER_NO_LONGER_VALID`, and the app
+  re-quotes). Vouchers have no budget row, so the degraded path reserves from `TripRequested`. If that voucher was meanwhile
+  used on another trip, the shown price still stands (RID-BR-04) and the discount is posted as `expense:promo`, not
+  against the voucher. Orphaned reservations return to
+  `ISSUED` with the promo sweeper.
+- **Expiry:** a nightly job (`pgdb.Periodic`, one pod) moves `ISSUED` vouchers past `expires_at` to `EXPIRED` and
+  writes `VoucherExpired`; a `RESERVED` voucher is left to its trip. The job checks what is due, so a missed night
+  catches up.
 
 ### 5.4 Surge (PRC-BR-06..08)
 Runs every `PRC-P-05` on one elected instance per city (`valkeyx.Periodic`, lease `lease:{pricing:surge:<city>}`);
@@ -295,6 +326,7 @@ parameter version recorded in the quote.
 | 9. Promo | Discount from the reservation, recomputed if the fare fell (percent promos) and never above the reserved amount |
 | 9a. Carried fees | Copied unchanged from the snapshot's `carried` items; not affected by any step above |
 | 10. Round | Rider total to RM 0.10; driver lines and commission in sen |
+| 11. Voucher | `min(voucher_minor, rounded total)`, rounded down to RM 0.10, as a separate line funded by the voucher; the driver lines are unchanged (the ledger pays the driver from the voucher liability, as from promo expense) |
 
 Top-up note: as in the FSD worked example (34 − 20 = 14 min), the **whole excess over the quoted duration** is paid
 once the ratio is crossed. The ratio is a trigger, not a deductible. The top-up goes to the driver lines only; the
@@ -306,6 +338,21 @@ Output lines map 1:1 to ledger posting templates (payments-ledger TSD §5.6), so
 `GetFeeSchedule` returns `PRC-P-10/11` plus commission rate for the city and tier at the **current** parameter version
 with that version ID; trip stores the version used in the cancellation decision.
 
+### 5.7 ReviewFare (PAY-BR-14 fare review)
+Runs the §5.5 function at the quote's recorded parameter version with exactly one input replaced, then returns both
+results; payments stores them as the refund's evidence and refunds the difference. Corrections:
+
+| `correction` | Replaced input |
+|---|---|
+| `ROUTE_DETOUR` | Matched distance and duration → the snapshot's planned route (the upfront fare stands, no short-trip or top-up step on the detour) |
+| `UNPLANNED_TOLL` | Crossings not on the planned route or a confirmed change are removed from the rider lines |
+| `FALSE_WAITING` | Billable waiting → recomputed from the arrival and boarding times in the trip's trace (`trip.GetTrip`), with trip's grace removed |
+| `NONE` | Nothing; used to check that the stored fare reproduces (it must, NFR §3 invariant 5) |
+
+The correction kinds are code, because each changes the computation; the reason catalog (`PAY-P-14`) names which kind
+a reason uses, and its validator refuses a kind pricing does not know. `ReviewFare` reads only the request and the
+parameter store, so it cannot change a trip or a promo.
+
 ## 6. Failure modes and degradation
 
 | Failure | Behaviour |
@@ -315,6 +362,8 @@ with that version ID; trip stores the version used in the cancellation decision.
 | `valkey-geo` shard failover | Quote write retried once; if it fails, quote is still returned (signed) and `ClaimQuote` falls back to verifying the signature without the stored copy |
 | Surge leader lost | Lock expires in 30 s; stale surge then decay after 5 min (§5.4) |
 | Postgres `platform` failover | Quotes continue (rules cached in memory); `ClaimQuote` with a promo returns `UNAVAILABLE` → trip uses the degraded path (§5.3) |
+| pricing down for a refund fare review | payments sends the request to the agent queue (HLA F21) |
+| Valkey miss on `vch:` | Quote without the voucher; it stays `ISSUED` and is applied on a later quote |
 | pricing fully down | Trip books from signed quotes (local verification); finaliser retries and then uses its sweeper fallback (TRP-BR-10). Registry readers keep the last registry (or the launch default); only a type added meanwhile is late |
 
 ## 7. SLOs, capacity and scaling
@@ -327,7 +376,8 @@ with that version ID; trip stores the version used in the cancellation decision.
 ## 8. Configuration (parameters owned)
 `PRC-P-01..17` via `internal/params`. The surge curve and fare rules are one parameter set per city and tier, so a fare
 change and its surge curve activate together. Service types: the registry `pricing.service_types` (`SVC-P-11`) and the
-offer `pricing.catalog` (SVC-FR-01), both four-eyes. Toll rates are data with `valid_from`, loaded by ops with four-eyes.
+offer `pricing.catalog` (SVC-FR-01), both four-eyes. Toll rates are data with `valid_from`, loaded by ops with four-eyes. Refund vouchers use payments' parameters only
+(`PAY-P-13` arrives as `expires_at` in `Refunded`); pricing owns none for them.
 
 ## 9. Observability
 `rh_pricing_quote_latency_seconds`, `rh_pricing_quote_range_ratio`, `rh_pricing_surge_multiplier{city,tier}` (histogram
