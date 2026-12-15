@@ -2,12 +2,29 @@
 
 | | |
 |---|---|
-| Status | Planned — plans written, harnesses built ([/tools](../../tools/README.md)), spikes not yet run |
-| Last updated | 2026-12-03 |
+| Status | Planned — plans written, harnesses built ([/tools](../../tools/README.md)), spikes not yet run (they need AWS) |
+| Last updated | 2026-12-15 |
 | Inputs | [ADR index and gates](../adr/README.md), [TSDs](../04-tsd/README.md), [cost model](../05-cross-cutting/cost-model.md), [test strategy](../05-cross-cutting/test-strategy.md) |
 
 A spike answers a question an ADR cannot answer on paper, with a measurement and a pass/fail line written **before**
 the work starts. Each spike ends in a decision: the ADR moves to `Accepted`, or its documented fallback is taken.
+
+## Inputs from the Android spikes (go-android, 2026-12-06)
+
+The app repository ran four spikes of its own against the local backend ([results](https://github.com/h2a26/go-android/blob/main/docs/spikes/README.md)).
+What they mean for this programme:
+
+- **S-01 (connection plane):** A-1 passed on HTTP/2 through Cronet and connect-kotlin (unary, server streams, drain,
+  reconnect), but **HTTP/3 was not shown locally**: Cronet did not negotiate QUIC with the gateway, most likely
+  because QUIC in Chromium needs a publicly trusted certificate and the dev CA is private. S-01 must therefore be
+  the first place HTTP/3 is shown, with the same spike app pointed at the AWS gateway; the HTTP/2 fallback is already
+  proven.
+- **S-01 battery budget:** A-3 (battery and data) has not run; it needs two physical phones and the driver app's
+  foreground service. S-01's battery line still depends on it.
+- **Contracts:** A-2 found eleven defects in the BFF OpenAPI specs, fixed in the backend and now checked by
+  `api/openapi/spec_test.go`.
+- **H3:** A-4 showed h3-java 4.5.1 on the device gives the same cells as the backend's h3-go, so apps and backend can
+  share cell IDs (viewport, surge map).
 
 ## 1. Programme
 

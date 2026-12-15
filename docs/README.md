@@ -8,13 +8,13 @@ Everything that matters before the first line of production code lives here and 
 | Phase | Area | Status |
 |---|---|---|
 | 0 | Foundations: business scope, regulatory register, glossary, NFRs, capacity model | **Draft** |
-| 1 | Architecture Decision Records (ADRs) | **Drafted** — 0001–0016 `Proposed` (gates in [adr/README.md](adr/README.md)); 0017–0019 (service identity, parameter store, CI/CD) `Accepted` and built |
+| 1 | Architecture Decision Records (ADRs) | **Drafted** — 0014, 0017, 0018 `Accepted`; 0019 `Accepted` for CI; 0001–0013, 0015, 0016, 0020 `Proposed` (gates and local evidence in [adr/README.md](adr/README.md)) |
 | 2 | High-Level Architecture (C4 L1/L2, context map, AWS topology, key flows) | **Draft** — see [02-hla/](02-hla/README.md) |
-| 3 | Functional Specification (FSD) per domain | **Draft** — 8 specs in [03-fsd/](03-fsd/README.md); amounts are placeholders |
+| 3 | Functional Specification (FSD) per domain | **Draft** — 9 specs in [03-fsd/](03-fsd/README.md); amounts are placeholders; open owner questions listed in its index |
 | 4 | Low-Level Architecture / Technical Specification (TSD) per service | **Draft** — conventions + 12 TSDs covering all 16 deployables in [04-tsd/](04-tsd/README.md) |
 | 5 | Cross-cutting: threat model, observability, DR, cost, test strategy | **Deferred** — drafts kept for reference in [05-cross-cutting/](05-cross-cutting/README.md); essentials the build needs moved into ADR-0014, NFR §7 and the conventions |
 | 6 | Validation spikes (region check, connection plane, Valhalla, Valkey+H3, dispatch sim) | **Planned** — 5 spike plans in [spikes/](spikes/README.md); harnesses built in [/tools](../tools/README.md); AWS runs happen in short measurement windows after the local build ([ADR-0015](adr/0015-local-development-docker.md) D3) |
-| 7 | Build: platform kit and booking-path services on the local Docker stack | **Built** — 14 deployables, booking to payment end to end (`make e2e`); gaps per TSD §12 |
+| 7 | Build: platform kit and booking-path services on the local Docker stack | **Built** — 14 deployables, booking to payment end to end (`make e2e`), service types (ADR-0020 r2); gaps per TSD §12 |
 | 8 | Delivery: hardening, status, CI/CD | **Round 1 done** — [06-delivery/hardening.md](06-delivery/hardening.md); what is built and what is left in [06-delivery/status.md](06-delivery/status.md) |
 | 9 | Mobile: `go-android` (Kotlin, Jetpack Compose) | **Skeleton runs, prototype next** — docs, spikes A-1, A-2, A-4 and the walking skeleton are done in the `go-android` repository; a Figma prototype of both apps comes before more app code ([plan](06-delivery/app-prototype.md), [status.md §6](06-delivery/status.md#6-next-the-android-apps-go-android)) |
 
@@ -57,7 +57,8 @@ docs/
 ├── 03-fsd/                       (Phase 3)
 ├── 04-tsd/                       (Phase 4) service conventions and one TSD per service
 ├── 05-cross-cutting/             (Phase 5, deferred) threat model, observability, DR, cost, tests
-└── spikes/                       (Phase 6) S-00 to S-04 plans, later their results
+├── spikes/                       (Phase 6) S-00 to S-04 plans, later their results
+└── 06-delivery/                  hardening, delivery status, app UX and prototype plans
 ```
 
 ## Guiding principles
@@ -74,6 +75,21 @@ docs/
 6. **Spike before commit.** Decisions marked *Proposed* are validated by a spike with stated pass/fail criteria.
 
 ## How to contribute
+
+**Order of work.** Every change moves through the documents in this order, and each step is reviewed before the
+next starts:
+
+1. Business and requirements (scope, regulatory items, NFRs), if they change.
+2. FSD: requirements, rules, parameters, acceptance criteria; open decisions listed for the owner.
+3. HLA: context map, container view, and a flow when services interact in a new way.
+4. ADR when a contested choice is made, with its gate written before the work.
+5. TSD: API, data, events, algorithms, failure modes, tests.
+6. Contracts (`api/proto`, `api/openapi`), then code and tests, then the TSD's implementation status (§12).
+7. [06-delivery/status.md](06-delivery/status.md).
+
+No code starts while the governing ADR's gate or the FSD's owner decisions are open. The next feature comes from
+the queue in [status.md §3.2](06-delivery/status.md): trust and safety, then payments phase 2 (scoping first), with
+notification, places and receipts as the apps need them.
 
 - New decision → copy [adr/template.md](adr/template.md), next number, status `Proposed`, open a PR.
 - Use terms from the [glossary](00-business/glossary.md); add new ones there first.

@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| As of | 2026-12-09, after [hardening round 1](hardening.md) and the `go-android` walking skeleton |
+| As of | 2026-12-15, after service types (ADR-0020 r2) and the documents refresh (00 → 06) |
 | Sources | Each TSD's implementation-status section (the detail lives there), [ADR index](../adr/README.md), [threat model §9](../05-cross-cutting/threat-model.md) |
-| Next | The Android apps, `go-android` (§6): the walking skeleton runs on the local stack. Now a [Figma prototype of both apps](app-prototype.md), before more app code |
+| Next | The owner picks the next backend feature from the queue (§3.2), starting at its FSD. Apps: the [Figma prototype](app-prototype.md) stages 1–2 before more app code (§6) |
 
 This page is the one place that says where the system stands. It summarises; when it disagrees with a TSD's
 implementation-status section, the TSD is right and this page is stale.
@@ -26,10 +26,10 @@ production half of controls that need AWS (§4), measurements on AWS (§5), and 
 |---|---|---|
 | trip | Lifecycle, cancellations and fees, arrival geofence, fare finalisation from the map-matched trace, payment blocks, object-level authorisation, `trip` parameter set recorded on each trip | TRP-BR-04, TRP-BR-12, PIN, destination change, ratings, `ListTrips` |
 | identity | Phone OTP with phone/device/IP limits and a prefix alarm, tokens, refresh families, JWKS, device confirmation, `identity` parameter set | `ResendOtp`, risk scoring, consents, deletion, key rotation, step-up |
-| driver-supply | Onboarding, documents (no upload), liveness (stand-in vendor), online/offline, enforcement, debt flags, `driver-supply` parameter set recorded on sessions and actions | Uploads/S3, OCR/KYC, appeals, quality, risk consumer |
+| driver-supply | Onboarding, documents (no upload), liveness (stand-in vendor), online/offline, enforcement, debt flags, `driver-supply` parameter set recorded on sessions and actions; service types: model catalog, held types, weekly run, per-city switch-off | Uploads/S3, OCR/KYC, appeals, quality and its feed into Plus, risk consumer |
 | location | Ingest, geo index, traces, viewport, reconciler, supply sampler | Trace archive, suspect-ping reports, break-glass writes |
 | maps | Routes, ETA matrices, map matching over Valhalla, zones, `maps` parameter set | Places and autocomplete, pickup points, ETA model, toll list |
-| pricing | Signed quotes and ranges, surge, promos, tolls, final fares by recorded version, `pricing` parameter set | Re-quote on change, promo campaign approval, emergency-cap API, carried fees |
+| pricing | Signed quotes and ranges, surge, promos, tolls, final fares by recorded version, `pricing` parameter set, the service type registry and catalog (ADR-0020 r2) | Re-quote on change, promo campaign approval, emergency-cap API, carried fees |
 | dispatch | Region actors, sequential offers, scoring, timeouts, auto-offline, explain, `dispatch` parameter set | Trust-safety blocks, zone rules and airport queue, batching |
 | device-gateway, push-router | HTTP/3 and HTTP/2 streams, delivery with acks, drain, sync | Break-glass mode, QUIC per-IP limits |
 | ledger | Double-entry journals, insert-only by trigger and grants, earnings and positions | Hash chain, payouts, reconciliation |
@@ -43,7 +43,8 @@ Not started: **notification** and **trust-safety** (TSDs drafted; no service).
 mapping, mTLS and allowlists), `authn` (token verification, subject rules), `rpcpolicy` (the call graph, ownership
 rules, event producers), `params` (parameter store), `outbox`, `kafkax` (consumers with DLQ and producer checks),
 `pgdb` (migrations, transactions, leader-elected jobs), `valkeyx`, `idem`, `bffkit`, `devca`, `valhalla`,
-`mapmatch`, `geo`, `fieldcrypt`, `driverstate`, `edge`, `clock`, `apperr`.
+`mapmatch`, `geo`, `fieldcrypt`, `driverstate`, `edge`, `clock`, `apperr`, `svctypes` (the service type registry and
+its background reader), `carpics` (car picture keys and colours).
 
 ### 2.3 Hardening round 1 (H1–H9)
 All nine controls are built in their local form and tested ([hardening.md §5](hardening.md)). The deliberate
@@ -69,23 +70,33 @@ tagged `api/v1.0.0` for `go-android` (ADR-0016 D1). The first GitHub run caught 
 ignored the `toolchain` line); the `go` line now pins 1.26.11.
 
 Left:
-1. The nightly e2e's first run on GitHub (scheduled; or start it by hand), and its minutes against the quota.
+1. **Go 1.26.12.** `make ci`'s `govulncheck` step fails on five standard-library advisories (GO-2026-7037, 7039,
+   7049, 7051, 7052) fixed in go1.26.12, released 2026-12-08. Under the 14-day rule the `go` line can move to it from
+   2026-12-22; until then `make ci` fails at `vuln` only (every other checker passes).
+2. The nightly e2e's first run on GitHub (scheduled; or start it by hand), and its minutes against the quota.
    Measured so far: about 30 billed minutes for a typical change (ADR-0019 cost note). Account-level usage is on
    GitHub's billing page (the CLI token here lacks the `user` scope to read it).
-2. Branch protection needs a paid plan on a private repository: the owner's call.
+3. Branch protection needs a paid plan on a private repository: the owner's call.
 
 ### 3.2 Product features (FSD scope not yet built)
-In the agreed order: **trust and safety** (service, SOS, cases, blocks into dispatch and
+Each starts at its FSD and follows the order in [docs/README.md](../README.md#how-to-contribute). In the agreed order: **trust and safety** (service, SOS, cases, blocks into dispatch and
 pricing), then **payments phase 2** (refunds, payouts, reconciliation, chargebacks; needs a scoping discussion
 first). Alongside: **notification** (push, SMS and WhatsApp through one service), maps places and pickup points,
 receipts. The apps need some of these to be complete products (§6.4).
 
+Owner questions that shape them are listed once in the [FSD index](../03-fsd/README.md#open-questions-for-the-owner-all-fsds):
+SAF-1 and SAF-2 before trust and safety, PAY-1 and PAY-2 before payments phase 2. The trust-safety and notification
+TSDs list what must exist before their code (§13 of each).
+
 ### 3.3 Docs
-- Drafts that predate the build and still describe intent, not what exists: HLA flows and C4 diagrams (no parameter
-  store, mesh mode or CI in them), the capacity and cost models.
-- Phase 5 (cross-cutting) is deferred; the threat model now records what is built (§9 there).
-- ADRs 0001–0016 are `Proposed`. The local build exercises most of them; their gates (spikes, reviews, sign-offs
-  in the [ADR index](../adr/README.md)) move them to `Accepted`.
+- Refreshed 2026-12-15, folder by folder in order (00-business, 01-requirements, ADRs, 02-hla, 03-fsd, 04-tsd,
+  spikes, this page): each now says what is decided and what is built. HLA flows have as-built sections; the FSD
+  index summarises the build per FSD; the TSD index marks which services are built.
+- Still estimates: the capacity and cost models (nothing measured until the spikes).
+- Phase 5 (cross-cutting) is deferred; the threat model records what is built (§9 there).
+- ADRs: 0014 `Accepted` (2026-12-15, its gate met locally), 0017 and 0018 `Accepted`, 0019 `Accepted` for CI.
+  0001–0013, 0015, 0016 and 0020 are `Proposed`; the [ADR index](../adr/README.md) records the evidence the local
+  build gives each gate. ADR-0020's gate is counsel on vehicle age (SVC S3).
 
 ## 4. Left — the AWS deployment phase
 Everything in [hardening.md §3](hardening.md): Istio ambient with the generated policies, IRSA, MSK IAM ACLs, KMS and
@@ -160,7 +171,13 @@ pricing allows; a minute later quotes worked.
 
 **Next: the Figma prototype** ([plan](app-prototype.md)). The owner decided on 2026-12-09 to design both apps in Figma
 before building their screens, then chose the look and asked for the UX to be explored first
-([app UX](app-ux.md), approved). Stage 1, colours, text styles and components, is built and awaits review, now with three service types and nine pictured car models ([SVC](../03-fsd/09-service-types.md), ADR-0020 revision 2 proposed, waiting for counsel on vehicle age (S3); owner decisions S1, S2, S4 taken 2026-12-15; backend built locally to revision 2: the service type registry in pricing read by driver-supply and location, rules with per-city switch-off and weekly schedule, model catalog, held types and weekly run in driver-supply, the catalog and `GetCatalog` in pricing, the BFF endpoints; not yet a ratings feed or ops editing of the catalog). App code for the core flow starts once stage 2 of that plan is approved.
+([app UX](app-ux.md), approved). Stage 1, colours, text styles and components, is built and awaits review, now with three service types and nine pictured car models.
+
+**Service types** ([SVC](../03-fsd/09-service-types.md), ADR-0020 revision 2, `Proposed` until counsel answers S3 on
+vehicle age; owner decisions S1, S2, S4 taken 2026-12-15). Built locally and committed (`b39e30a`): the service type
+registry in pricing, read every 30 s by driver-supply and location; rules with per-city switch-off and the weekly
+schedule; the model catalog, held types and the weekly run in driver-supply; the catalog and `GetCatalog` in pricing;
+the BFF endpoints. Not yet: a ratings feed into Plus, ops editing of models, the notice on a rule change, a picture CDN. App code for the core flow starts once stage 2 of that plan is approved.
 
 ### 6.4 Backend gaps the apps will meet
 Places and autocomplete, pickup points, receipts, push notifications (notification service), in-app chat and masked
