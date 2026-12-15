@@ -22,13 +22,32 @@ Status lifecycle: `Proposed` → (spike, if required) → `Accepted` | `Rejected
 | [0011](0011-aws-region-and-dr.md) | AWS region strategy, accounts and DR | Proposed | Service-availability check ([S-00](../spikes/s00-region-availability.md)); REG-03 review |
 | [0012](0012-ledger-double-entry.md) | Ledger: double-entry, append-only, cash-trip receivable | Proposed | Finance sign-off; REG-04/05/09 positions |
 | [0013](0013-identity-and-auth.md) | Identity: phone OTP, SSO for staff, token model | Proposed | Security review |
-| [0014](0014-observability-trace-context-logging.md) | Observability: W3C trace context end to end, structured logging | Proposed | End-to-end trace test passing on the local stack (D8) |
+| [0014](0014-observability-trace-context-logging.md) | Observability: W3C trace context end to end, structured logging | Accepted (2026-12-15) | — (staging and S-04 checks still to run) |
 | [0015](0015-local-development-docker.md) | Local-first development on Docker Compose; AWS only for measurements | Proposed | Clone-to-traced-booking in under 30 minutes on a laptop |
 | [0016](0016-repositories-and-go-layout.md) | Repositories (backend, Android, iOS) and Go code layout | Proposed | Team review; CI builds only affected services |
 | [0017](0017-service-identity-and-authorisation.md) | Service identity and per-RPC authorisation, locally and on the mesh | Accepted | — (mesh half applied with AWS) |
 | [0018](0018-parameter-store.md) | Parameter store: versioned sets in the owning service, four-eyes, activation events | Accepted | — |
 | [0019](0019-ci-cd-and-supply-chain.md) | CI/CD and supply chain | Accepted (CI); CD Proposed | AWS deployment phase for CD |
-| [0020](0020-service-types-and-vehicle-catalog.md) | Service types: registry, offer, rules and car models as configuration; behaviour classes in code; pictures served (r2) | Proposed | Owner's review of revision 2; counsel on vehicle age (S3, REG-02) |
+| [0020](0020-service-types-and-vehicle-catalog.md) | Service types: registry, offer, rules and car models as configuration; behaviour classes in code; pictures served (r2) | Proposed | Counsel on vehicle age (S3, REG-02); revision 2 reviewed by the owner 2026-12-15 |
+
+## Gate evidence from the local build (2026-12-15)
+
+What the locally built backend shows for each Proposed ADR's gate. A status moves only when its whole gate is met and
+the owner agrees: so far only ADR-0014.
+
+| ADR | Gate | Evidence so far | Gate met? |
+|---|---|---|---|
+| 0014 | End-to-end trace test passing on the local stack (D8) | `make e2e` passes the steps "the booking is one trace" and "service logs carry the trace and no PII" (last run 2026-12-15). Staging and the S-04 sample in its Validation section come later | **Yes, locally**: accepted 2026-12-15 |
+| 0015 | Clone-to-traced-booking in under 30 minutes | `make up` and `make e2e` work from the README, and CI runs integration tests on pull requests and the e2e nightly against the same Compose stack. Nobody has timed a fresh clone, and the nightly e2e has not yet run on GitHub | Not measured |
+| 0016 | Team review; CI builds only affected services | The images workflow builds only the services a push changed (all of them when shared code, contracts or modules change). Deployment is not built (CD waits for AWS, ADR-0019), and no team review has happened | No |
+| 0003 | MSK in ap-southeast-5 | Protobuf events, the outbox relay and producer checks run on local Kafka | No (needs AWS check) |
+| 0005 | LB scale-out test | gRPC with mTLS and caller allowlists runs locally (ADR-0017) | No (needs AWS) |
+| 0009 | Spike S-04 | Dispatch built; concurrent accepts assign once in tests; the simulator (`tools/fleetsim`) has not run at scale | No |
+| 0012 | Finance sign-off; REG-04/05/09 | Ledger built; postings balanced, insert-only and idempotent in tests | No |
+| 0020 | Counsel on vehicle age | Revision 2 built; unit, integration and e2e tests pass | No (counsel) |
+
+The others (0001, 0002, 0004, 0006, 0007, 0008, 0010, 0011, 0013) wait for a spike, an AWS check, a legal position
+or a review that the local build cannot supply.
 
 ## Cross-cutting dependencies
 

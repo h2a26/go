@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Status | Proposed |
-| Date | 2026-12-04 |
+| Status | **Accepted** (2026-12-15, by the owner): the gate, the end-to-end trace test (D8), passes on the local stack |
+| Date | 2026-12-04; accepted 2026-12-15 |
 | Deciders | Principal Architect, platform lead, SRE lead |
 | Related | [NFR §7](../01-requirements/nfr.md), [ADR-0001](0001-device-connection-plane.md), [ADR-0003](0003-event-backbone-msk.md), [ADR-0005](0005-internal-rpc-grpc-buf-mesh.md), [ADR-0006](0006-external-api-bffs.md), [ADR-0008](0008-workflow-orchestration-temporal.md), [ADR-0015](0015-local-development-docker.md), [conventions §9](../04-tsd/00-service-conventions.md) |
 
@@ -188,6 +188,8 @@ Instead:
   present, so code review and the end-to-end test carry it.
 
 ## Validation
+Accepted on 2026-12-15 on the first point below: `make e2e` passes "the booking is one trace" and "service logs carry
+the trace and no PII". The staging and S-04 checks remain to be done; a failure there reopens this ADR.
 - The end-to-end trace test (D8) passes against the local Docker stack before the booking path is first demoed,
   and in staging before launch.
 - In the first S-04 run against the prototypes, every sampled booking trace contains all services on the booking
