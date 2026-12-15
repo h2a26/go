@@ -226,7 +226,8 @@ once; one that cannot be priced at all (only a corrupt row: the quote is verifie
 `FARE_UNPRICED` for ops and left out of the sweep. The `trip-payment-blocks` group keeps `rider_payment_blocks` from
 `RiderOutstandingChanged`, and `CreateTrip` refuses a blocked rider with `UNPAID_BALANCE` (PAY-BR-05).
 Not built yet: TRP-BR-04 (it needs
-location history through `GetTrace`), the PIN check, `PaymentMethodChanged` after a failed authorisation, ratings, destination change and ListTrips.
+location history through `GetTrace`), TRP-BR-12 (the reason `DRIVER_ASKED` makes a rider cancel free and flags the
+trip; `CancelTripRequest.reason` already carries it), the PIN check, `PaymentMethodChanged` after a failed authorisation, ratings, destination change and ListTrips.
 
 Built in hardening round 1 (`docs/06-delivery/hardening.md`): caller allowlists by SPIFFE ID; object-level authorisation in trip
 itself (conventions §5.1: `GetTrip` answers `TRIP_NOT_FOUND` unless the token's subject is the trip's rider or

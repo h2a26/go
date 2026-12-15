@@ -9,7 +9,8 @@ Use these terms exactly in all documents, APIs, event names and code.
 | **Job** | Vertical-agnostic unit of work that dispatch assigns to a driver. A *ride* is a job; later a *delivery* is a job. |
 | **Trip** | The ride-hailing job's lifecycle from booking to completion/cancellation. Source of truth is the Trip service. |
 | **Quote** | Immutable, priced offer to the rider for a route and product tier, valid for a short TTL. A trip references exactly one quote. |
-| **Product tier** | Rider-selectable service class (Economy, XL, Bike). Configurable per city. |
+| **Service type** | What the rider chooses: Just Go, Standard \| 6 Seats, Standard \| Plus. Offered per city, with rules a car and driver must meet ([SVC](../03-fsd/09-service-types.md)). Called `tier` in code and APIs. |
+| **Vehicle model catalog** | The list of car models we know (make, model, body, segment, seats, picture). Service types name models from it. |
 | **Offer** | A dispatch proposal sent to one driver for one job, with an expiry (e.g. 15 s). |
 | **Assignment** | An accepted offer; binds driver to job. At most one active assignment per driver per job type. |
 | **Driver state** | `offline` → `available` → `offered` → `en_route_pickup` → `arrived` → `on_trip` → `available`. |

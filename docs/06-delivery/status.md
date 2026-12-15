@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| As of | 2026-12-06, after [hardening round 1](hardening.md), the `go-android` docs and its spikes A-1, A-2, A-4 |
+| As of | 2026-12-09, after [hardening round 1](hardening.md) and the `go-android` walking skeleton |
 | Sources | Each TSD's implementation-status section (the detail lives there), [ADR index](../adr/README.md), [threat model §9](../05-cross-cutting/threat-model.md) |
-| Next | The Android apps, `go-android` (§6): docs written, spikes run, walking skeleton next |
+| Next | The Android apps, `go-android` (§6): the walking skeleton runs on the local stack. Now a [Figma prototype of both apps](app-prototype.md), before more app code |
 
 This page is the one place that says where the system stands. It summarises; when it disagrees with a TSD's
 implementation-status section, the TSD is right and this page is stale.
@@ -24,7 +24,7 @@ production half of controls that need AWS (§4), measurements on AWS (§5), and 
 ### 2.1 Services (14 deployables)
 | Service | Built | Key gaps (TSD §12) |
 |---|---|---|
-| trip | Lifecycle, cancellations and fees, arrival geofence, fare finalisation from the map-matched trace, payment blocks, object-level authorisation, `trip` parameter set recorded on each trip | TRP-BR-04, PIN, destination change, ratings, `ListTrips` |
+| trip | Lifecycle, cancellations and fees, arrival geofence, fare finalisation from the map-matched trace, payment blocks, object-level authorisation, `trip` parameter set recorded on each trip | TRP-BR-04, TRP-BR-12, PIN, destination change, ratings, `ListTrips` |
 | identity | Phone OTP with phone/device/IP limits and a prefix alarm, tokens, refresh families, JWKS, device confirmation, `identity` parameter set | `ResendOtp`, risk scoring, consents, deletion, key rotation, step-up |
 | driver-supply | Onboarding, documents (no upload), liveness (stand-in vendor), online/offline, enforcement, debt flags, `driver-supply` parameter set recorded on sessions and actions | Uploads/S3, OCR/KYC, appeals, quality, risk consumer |
 | location | Ingest, geo index, traces, viewport, reconciler, supply sampler | Trace archive, suspect-ping reports, break-glass writes |
@@ -150,7 +150,17 @@ The backend's `make e2e` had a latent flake found on the way: a random pickup wh
 detoured for kilometres made the drive outlast the 10-minute timeout. The test now draws another pickup when the
 route is over 1.5 km.
 
-Next: the walking skeleton (AND-0002 Validation), which opens the code phase.
+**Walking skeleton (run 2026-12-09).** On an emulator against this stack: a rider signs in and sees nearby cars; a
+driver signs in, confirms the phone, goes online, gets a dispatch offer over the gateway stream and accepts it, in
+the booking's trace. Build-time and size budgets are met. Results, and what is still open (the map needs a Maps API
+key that covers Android; no CI yet), are in go-android's AND-0002 Validation.
+
+Seen on the way: just after `make up`, the first quote answered 503, because Valhalla's first route took longer than
+pricing allows; a minute later quotes worked.
+
+**Next: the Figma prototype** ([plan](app-prototype.md)). The owner decided on 2026-12-09 to design both apps in Figma
+before building their screens, then chose the look and asked for the UX to be explored first
+([app UX](app-ux.md), approved). Stage 1, colours, text styles and components, is built and awaits review, now with three service types and nine pictured car models ([SVC](../03-fsd/09-service-types.md), ADR-0020 revision 2 proposed, waiting for counsel on vehicle age (S3); owner decisions S1, S2, S4 taken 2026-12-15; backend built locally to revision 2: the service type registry in pricing read by driver-supply and location, rules with per-city switch-off and weekly schedule, model catalog, held types and weekly run in driver-supply, the catalog and `GetCatalog` in pricing, the BFF endpoints; not yet a ratings feed or ops editing of the catalog). App code for the core flow starts once stage 2 of that plan is approved.
 
 ### 6.4 Backend gaps the apps will meet
 Places and autocomplete, pickup points, receipts, push notifications (notification service), in-app chat and masked

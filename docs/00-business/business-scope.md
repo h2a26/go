@@ -47,7 +47,7 @@ parcel delivery can be added later on the same dispatch, pricing, location and p
 - Live map of supply/demand, trip lookup with map-matched trace
 - Refunds/adjustments (ledger-backed, audited), zone/geofence and pricing configuration
 
-**Product tiers at launch:** Economy (4-seat), Comfort/XL (6-seat). Bike-taxi only if legally permitted in the
+**Service types at launch:** Just Go (4 seats), Standard | 6 Seats, Standard | Plus ([SVC](../03-fsd/09-service-types.md)). Bike-taxi only if legally permitted in the
 launch area (see register item REG-07). Airport pickup queues if a concession is obtained.
 
 ### 3.2 Explicitly out of scope for MVP

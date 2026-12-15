@@ -51,7 +51,9 @@ Scripts (in `internal/driverstate`, shared read-only with dispatch): `ping_updat
 returns it as `state_since_ms` for dispatch's idle bonus). A move to `offered` sets `offer_until` = now + the offer
 lock TTL (`CAS.OfferTTL`, 25 s), and an `offered` state past it reads as `available`, so a dispatcher that died never
 strands a driver (dispatch TSD §11). All four are built
-(`state_cas.lua` and `set_attrs.lua` with driver-supply, `ping_update.lua` and `state_force.lua` with this service). `tier_mask` bit i is `driverstate.Tiers[i]`.
+(`state_cas.lua` and `set_attrs.lua` with driver-supply, `ping_update.lua` and `state_force.lua` with this service). `tier_mask` bit i is the service type with `Bit` i in pricing's registry (`pricing.service_types`, ADR-0020 r2), read
+through `internal/svctypes.Reader`; a `tier` that `Nearby`, `NearbySupply` or `GetViewport` is asked for and the
+registry does not know matches no driver (an empty answer, not an error); an empty `tier` is still `INVALID_ARGUMENT`.
 
 ## 4. Events
 
@@ -176,6 +178,7 @@ active trips are rebuilt by replaying `loc-trace` from each active trip's start 
 | Indexer lag | Freshness SLO alert; autoscale to 48 consumers; stale drivers drop from `Nearby` automatically |
 | Kafka unavailable | Break-glass: gateway writes pings via `ping_update.lua` directly (ADR-0001); traces resume on recovery |
 | trip/driver-supply unavailable | Reconciler retries; drivers stay `unknown` (not dispatchable) |
+| pricing unreachable (service type registry) | Last registry read, or the launch default at a cold start; queries continue; a type added meanwhile matches no driver until the next refresh |
 
 ## 7. SLOs and capacity
 - Ingest: 17.5k pings/s peak (35k headroom); ~50k Valkey ops/s; `location-ingest` 6–12 pods.
@@ -183,7 +186,8 @@ active trips are rebuilt by replaying `loc-trace` from each active trip's start 
 - Memory in Valkey: hot state < 100 MB; traces ≈ 20k active trips × 18 KB ≈ 360 MB.
 
 ## 8. Configuration
-Search caps come from dispatch parameters; jitter radius and viewport cap are location parameters.
+Search caps come from dispatch parameters; jitter radius and viewport cap are location parameters. Service type IDs
+and bits come from pricing's registry (`SVC-P-11`).
 
 ## 9. Observability
 `rh_location_freshness_seconds` (gateway receive → indexed), `rh_location_stale_pings_total`,
@@ -215,6 +219,9 @@ Built in `services/location` (`location serve`; `LOCATION_ROLES=ingest,query`, b
 - **Trip** now calls `GetPosition` for the arrival geofence (`TRIP_LOCATION_ADDR`), so arrivals are verified locally.
 - **Contracts:** `rh.location.v1.LocationService`; `rh.device.v1.DriverPosition`; `OutboundMessage.collapse_key`.
 - **Local driving:** the gateway is not built, so `tools/pingsend` sends a driver's pings to Kafka as the gateway would.
+
+Built on 2026-12-15 (ADR-0020 revision 2): tier bits from pricing's registry through `internal/svctypes.Reader`
+(`LOCATION_PRICING_ADDR`; read at start, polled every 30 s, launch registry as fallback), in both roles.
 
 Not built yet: the trace archive to S3 at trip end (§5.3; traces expire 24 h after their last point), the
 trust-safety report of suspect pings (no intake contract), gateway break-glass writes (§6, the gateway does not

@@ -21,6 +21,7 @@ TSDs (Phase 4).
 | [Driver app and supply](06-driver.md) | `DRV` | driver-bff, driver-supply, dispatch, payments |
 | [Safety and trust](07-safety.md) | `SAF` | trust-safety, notification, trip |
 | [Ops console](08-ops-console.md) | `OPS` | ops-bff and every domain service |
+| [Service types](09-service-types.md) | `SVC` | pricing, driver-supply, dispatch, BFFs |
 
 ## Conventions
 

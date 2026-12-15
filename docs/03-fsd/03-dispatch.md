@@ -58,7 +58,7 @@
 | ID | Name | Default | Scope |
 |---|---|---|---|
 | DSP-P-01 | Target candidates | 20 | per city |
-| DSP-P-02 | Max pickup ETA | 12 min Economy, 15 min XL | per city, tier |
+| DSP-P-02 | Max pickup ETA | 12 min Just Go and Plus, 15 min 6 Seats | per city, tier |
 | DSP-P-03 | Max search radius | 6 km | per city, tier |
 | DSP-P-04 | Score weights (heading, idle, idle cap) | tuned in S-04 | per city |
 | DSP-P-05 | Offer countdown from delivery | 15 s | per city |

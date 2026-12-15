@@ -28,6 +28,7 @@ Status lifecycle: `Proposed` → (spike, if required) → `Accepted` | `Rejected
 | [0017](0017-service-identity-and-authorisation.md) | Service identity and per-RPC authorisation, locally and on the mesh | Accepted | — (mesh half applied with AWS) |
 | [0018](0018-parameter-store.md) | Parameter store: versioned sets in the owning service, four-eyes, activation events | Accepted | — |
 | [0019](0019-ci-cd-and-supply-chain.md) | CI/CD and supply chain | Accepted (CI); CD Proposed | AWS deployment phase for CD |
+| [0020](0020-service-types-and-vehicle-catalog.md) | Service types: registry, offer, rules and car models as configuration; behaviour classes in code; pictures served (r2) | Proposed | Owner's review of revision 2; counsel on vehicle age (S3, REG-02) |
 
 ## Cross-cutting dependencies
 

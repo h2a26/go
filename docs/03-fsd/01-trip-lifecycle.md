@@ -63,6 +63,7 @@ Payment status is a **separate** field (see [Payments](04-payments.md)) so payme
 | TRP-BR-05 | Waiting fee starts after `TRP-P-04` grace at pickup | `PRC-P-11` per minute, shown live to the rider |
 | TRP-BR-06 | Driver may cancel as **no-show** after `TRP-P-05` from arrival if the rider has not started the trip; the app requires the driver to have called or messaged first | No-show fee = `PRC-P-10` to driver minus commission |
 | TRP-BR-07 | Driver cancels for any other reason after accepting | Rider not charged; trip goes back to `SEARCHING` with priority (DSP-BR-07); counts in driver cancellation rate (DRV-BR-06) |
+| TRP-BR-12 | Rider cancels because **the driver asked them to** (reason `DRIVER_ASKED`), after assignment and before the trip starts. Decided by the owner 2026-12-09 | Free at once, without proof; nothing is paid to the driver; driver flagged for review. A rider with more than `TRP-P-09` such claims is flagged too, and still pays nothing until the review decides otherwise |
 | TRP-BR-08 | Search stops after `TRP-P-06` | `NO_DRIVER_FOUND`; rider offered retry or another tier |
 
 ## 4. Fare-pending state (resolves HLA failure-mode gap F8)
@@ -85,10 +86,12 @@ Payment status is a **separate** field (see [Payments](04-payments.md)) so payme
 | TRP-P-06 | Search time limit | 3 min | per city, tier |
 | TRP-P-07 | Rating window | 72 h | global |
 | TRP-P-08 | Maximum fare-pending time | 15 min | global |
+| TRP-P-09 | `DRIVER_ASKED` claims before the rider is reviewed (TRP-BR-12) | 3 in 30 days | global |
 
 ## 6. Acceptance criteria (examples)
 
 - **Given** a trip `DRIVER_ASSIGNED` for 90 s, **when** the rider cancels, **then** no fee is charged and the driver's lock is released.
+- **Given** a trip `DRIVER_ASSIGNED` for 5 min, **when** the rider cancels with the reason `DRIVER_ASKED`, **then** no fee is charged, the driver is not credited, and the trip is flagged for review (TRP-BR-12).
 - **Given** a driver 400 m from pickup, **when** the driver taps *Arrived*, **then** the request is refused with "Not at pickup yet".
 - **Given** two concurrent `AssignDriver` calls for one trip, **then** exactly one succeeds (ADR-0009 L2).
 - **Given** map matching is down for 16 min after completion, **then** the trip completes at the upfront fare and is flagged.

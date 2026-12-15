@@ -57,10 +57,11 @@ driver_net    = driver_gross − commission
 
 ## 4. Parameters (illustrative)
 
-| ID | Name | Economy | XL | Scope |
+| ID | Name | Just Go | 6 Seats | Scope |
 |---|---|---|---|---|
 | PRC-P-01 | Quote validity | 10 min | 10 min | global |
 | PRC-P-02 | Base / per km / per min | RM 2.00 / RM 0.65 / RM 0.20 | RM 3.00 / RM 0.95 / RM 0.30 | per city, tier |
+| PRC-P-02a | Plus: base / per km / per min, minimum fare | RM 2.50 / RM 0.80 / RM 0.25, RM 6.50 (other Plus values as Just Go) | — | per city, tier |
 | PRC-P-03 | Minimum fare | RM 5.00 | RM 8.00 | per city, tier |
 | PRC-P-04 | Booking fee / commission rate | RM 1.00 / 20% | RM 1.00 / 20% | per city, tier |
 | PRC-P-05 | Surge interval | 60 s | 60 s | global |
@@ -77,7 +78,7 @@ driver_net    = driver_gross − commission
 | PRC-P-16 | Distance ratio above which a long trip is treated as driver deviation (no top-up) | 1.2 | 1.2 | per city |
 | PRC-P-17 | Map-match confidence below which the final fare stays at the upfront fare (PRC-BR-04) | 0.7 | 0.7 | global |
 
-## 5. Worked example (Economy, illustrative)
+## 5. Worked example (Just Go, illustrative)
 
 Quote: 10.0 km, 20 min, surge 1.2, one toll RM 2.00.
 `trip_fare = max(5.00, 2.00 + 6.50 + 4.00) = 12.50` → `surged = 15.00` → rider total = 15.00 + 1.00 + 2.00 = **RM 18.00**.

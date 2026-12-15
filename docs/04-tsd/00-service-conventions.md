@@ -30,7 +30,9 @@ internal/                   platform kit, shared by all services; the compiler k
   valkeyx/    Valkey client set-up: traced commands (names only, no values), ping at start; leader-elected periodic jobs by lease
     valkeytest/  integration-test client on the local Valkey
   authn/      access-token verification: ES256 via cached JWKS, deny-list, incident grace, gRPC interceptor
-  driverstate/  drv:{id} in valkey-geo: ping indexing, state compare-and-set, reconciler force and attribute scripts, tier bits
+  driverstate/  drv:{id} in valkey-geo: ping indexing, state compare-and-set, reconciler force and attribute scripts
+  svctypes/   the service type registry reader (ADR-0020 r2): IDs and tier_mask bits from pricing, last-known and default fallback, unknown IDs skipped
+  carpics/    car picture keys and colours, kept equal to design/cars/models.json by a test
   fieldcrypt/ field encryption and blind indexes for personal data (local keys; KMS in production)
   inbox/ params/ money/ h3x/   added with the first service that needs them
 services/<name>/            one deployable

@@ -27,6 +27,7 @@ generated from the same files (ADR-0006). All paths under `/v1`.
 | `GET /nearby-vehicles?cell={h3_res8}&tier=` | location `GetViewport` | Public, own CloudFront distribution without WAF, cached 3 s, no user ID in the cache key (§5.4) |
 | `GET /places/autocomplete`, `/places/{id}`, `/places/reverse`, `/me/places` | maps | Session token per search screen |
 | `GET /pickup-points?lat=&lng=` | maps `SuggestPickupPoints` | |
+| `GET /service-types?city=` or `?lat=&lng=`, `&lang=` | pricing `GetCatalog` | Public (no personal data); edge-cached per city and catalog version; names in `lang` (en, ms, zh), picture keys and each type's `family` from the registry (ADR-0020 r2). Apps skip a type whose family or picture they cannot draw (SVC-BR-09). The trip's driver card also carries `colour_code` and `picture_key` |
 | `POST /quotes` | pricing `CreateQuotes` | Deadline 280 ms (NFR quote p99 300 ms) |
 | `POST /trips` | trip `CreateTrip(request_id = Idempotency-Key)` | §5.2 |
 | `GET /trips/active`, `/trips/{id}`, `/trips?cursor=` | trip, driver-supply `GetDriverCard`, payments `GetTripPayment` | Composite view §5.3 |
@@ -53,6 +54,8 @@ generated from the same files (ADR-0006). All paths under `/v1`.
 | `GET /debt`, `POST /debt/checkout` | ledger, payments | PAY-FR-08 |
 | `POST /bank-accounts` | payments | Step-up token required |
 | `GET /quality`, `/surge-map` | driver-supply, pricing | Surge map CloudFront-cached 30 s per city/tier |
+| `GET /service-types`, `PUT /service-types/{tier}` `{off}` | driver-supply `GetServiceTypes` / `SetServiceTypeOff`, pricing `GetCatalog` | Only types the city offers, in catalog order, with `held`, `switched_off`, `can_switch_off` (from `SVC-P-10` for the driver's city), `failing` [{rule, needed, actual}] and `next_check_at_ms` (SVC-FR-05, 06); `GET` allowed before liveness |
+| `GET /vehicle-models?q=&limit=`, `/colours` | driver-supply | Pickers for adding a vehicle (SVC-FR-04), allowed before liveness; each model carries its `picture_key`. `POST /vehicles` takes `model_id` and `colour_code`, or make, model and seats for a model not listed |
 | `POST /appeals`, `GET /actions` | driver-supply | DRV-BR-08 |
 | `POST /trips/{id}/sos`, chat, call | trust-safety, notification | |
 

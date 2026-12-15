@@ -29,6 +29,8 @@ NFR §3 invariant 5 testable.
 | `GetFeeSchedule(city, tier)` | trip | Cancellation, no-show and waiting fees; cached by trip per parameter version |
 | `GetSurgeMap(city, tier)` | driver-bff (DRV-FR-12) | Res-7 cells with multiplier ≥ 1.1; edge-cached 30 s |
 | `CheckPromo(rider_id, code, city)` | rider-bff | Eligibility check when a rider types a code |
+| `GetServiceTypeRegistry()` | driver-supply, location | The service type registry (`SVC-P-11`, ADR-0020 r2): every type's ID, mask bit, behaviour class, family and retired flag, with the set version. Read at start and every 30 s by each pod; the BFFs get families through `GetCatalog` |
+| `GetCatalog(city or point, language)` | rider-bff, driver-bff | Service types the city offers, in order, with names, promise, seats and picture keys (SVC-FR-01, ADR-0020); from set `pricing.catalog`, edge-cached per city and version; a point outside the area → `OUT_OF_SERVICE_AREA` |
 | Admin: `ProposeParams`, `ApprovePromoCampaign`, `SetEmergencyCap(city, on)` | ops-bff | Four-eyes per OPS-BR-01. Turning the emergency cap **on** needs one approver (it only lowers prices and is time-critical); turning it **off** needs four-eyes |
 
 `ErrorInfo.reason`: `NO_ROUTE`, `OUT_OF_SERVICE_AREA`, `RESTRICTED_PICKUP`, `QUOTE_EXPIRED`, `QUOTE_INVALID`,
@@ -121,13 +123,61 @@ Promo budget is in Postgres, not Valkey: a budget is money and must not be lost 
 | `lease:{pricing:surge:<city>}` | String | leader lease for the surge computation (`valkeyx.Periodic`) · 15 s, renewed every 5 s |
 | `carry:{rider_id}` | String | carried items from `RiderOutstandingChanged` (protobuf) · no TTL; deleted when the list is empty |
 
+### Service type registry (ADR-0020 revision 2)
+Parameter set `pricing.service_types` (ADR-0018, four-eyes, global), `SVC-P-11`. It says which service types exist;
+it does not say where they are offered (the catalog) or who may serve them (driver-supply's rules).
+
+```json
+{ "Types": [
+    { "ID": "car",      "Bit": 0, "Class": "car", "Family": "standard" },
+    { "ID": "car_plus", "Bit": 1, "Class": "car", "Family": "standard" },
+    { "ID": "car_xl",   "Bit": 2, "Class": "car", "Family": "standard" } ],
+  "Families": ["standard"] }
+```
+The default is the launch registry above, the bits `tier_mask` has used since the start. On every version, stored or
+proposed, the validator refuses an ID or bit used twice, a bit outside 0–31, a malformed ID, a class the code does not
+have and an unknown family. On a proposal and its approval it also compares with the active version
+(`params.Def.Change`) and refuses: a type removed (retire it with `"Retired": true` instead,
+keeping its bit); an existing type's bit or class changed; a retired type brought back. Classes are
+`svctypes.Classes`, at launch only `car`; IDs match `^[a-z][a-z0-9_]{1,30}$`. A retired type is dropped from the
+catalog's answers and the masks, without a catalog change.
+
+Shared reader: `internal/svctypes` holds the registry type, the launch default and a `Reader` that calls
+`GetServiceTypeRegistry` at start (3 s budget) and then every 30 s, in every pod. It polls rather than consuming
+`platform.params.activated.v1`, because a consumer group would deliver the event to one pod only. If pricing cannot be
+reached, or answers with a registry that does not validate, it keeps the last registry it read, or the launch default
+at a cold start. `Mask(ids)`, `Names(mask)` and `Has` skip IDs and bits they do not know instead of failing
+(SVC-BR-09). It replaced `driverstate.Tiers`.
+Sets that name types (the catalog here, `driver-supply.service_rules`) check them against the registry only on a
+proposal and its approval (`CheckTypes` through `params.Def.Change`), never when a stored version loads, so a type
+retired since, or a registry a pod could not read yet, never stops a service from starting.
+
+### Service type catalog (ADR-0020)
+Parameter set `pricing.catalog` (ADR-0018, four-eyes), one set with a map of cities (`domain.Catalog`):
+
+```json
+{ "Cities": { "KUL": { "Default": "car", "Types": [
+    { "ID": "car", "Names": {"en": "Just Go", "ms": "Just Go", "zh": "Just Go"},
+      "Promise": {"en": "The nearest good car at a fair price", "ms": "...", "zh": "..."}, "Seats": 4,
+      "Lead": "perodua-bezza", "Pictured": ["perodua-bezza", "perodua-myvi", "proton-saga"],
+      "PicturedNames": ["Perodua Bezza", "Perodua Myvi", "Proton Saga"] },
+    { "ID": "car_plus", "Names": {"en": "Standard | Plus"}, "Seats": 4, "Lead": "honda-civic", "...": "..." },
+    { "ID": "car_xl", "Names": {"en": "Standard | 6 Seats", "ms": "Standard | 6 Tempat Duduk"}, "Seats": 6,
+      "Lead": "perodua-alza", "...": "..." } ] } } }
+```
+The validator refuses a duplicate, a missing English name or promise, a type with no fare table in the `pricing` set in force, a picture key not in `internal/carpics` (a test keeps
+that list equal to `design/cars/models.json`), a lead that is not pictured, and a default not on the list. A type is
+offered when the catalog lists it and the city quotes it (`City.Tiers`); if the default is not offered, the first type
+is. `CreateQuotes` with empty `tiers` quotes the offered types in catalog order; a type not offered is refused with
+`INVALID_ARGUMENT` / `TIER_NOT_OFFERED`. Names fall back to English.
+
 ## 4. Events
 
 | Produces | Topic | Notes |
 |---|---|---|
 | `SurgeUpdated(city, tier, version, changed cells)` | `pricing.surge.updated.v1` | Direct produce after each interval (not outbox; Valkey is the source) |
 | `PromoRedeemed`, `PromoConsumed`, `PromoReleased` | `pricing.promo.lifecycle.v1` (new) | Outbox, keyed by campaign; finance read model and lake. `PromoRedeemed.over_budget` marks degraded-path overruns |
-| `ParamsActivated` | `platform.params.activated.v1` | Fare rules, fees, surge curve |
+| `ParamsActivated` | `platform.params.activated.v1` | Fare rules, fees, surge curve; `pricing.catalog`; `pricing.service_types` (readers poll rather than consume it) |
 
 | Consumes | Group | Effect |
 |---|---|---|
@@ -265,7 +315,7 @@ with that version ID; trip stores the version used in the cancellation decision.
 | `valkey-geo` shard failover | Quote write retried once; if it fails, quote is still returned (signed) and `ClaimQuote` falls back to verifying the signature without the stored copy |
 | Surge leader lost | Lock expires in 30 s; stale surge then decay after 5 min (§5.4) |
 | Postgres `platform` failover | Quotes continue (rules cached in memory); `ClaimQuote` with a promo returns `UNAVAILABLE` → trip uses the degraded path (§5.3) |
-| pricing fully down | Trip books from signed quotes (local verification); finaliser retries and then uses its sweeper fallback (TRP-BR-10) |
+| pricing fully down | Trip books from signed quotes (local verification); finaliser retries and then uses its sweeper fallback (TRP-BR-10). Registry readers keep the last registry (or the launch default); only a type added meanwhile is late |
 
 ## 7. SLOs, capacity and scaling
 - `CreateQuotes` p99 < 200 ms inside pricing (NFR §2 quote p99 300 ms end to end); `ClaimQuote` p99 < 30 ms;
@@ -276,7 +326,8 @@ with that version ID; trip stores the version used in the cancellation decision.
 
 ## 8. Configuration (parameters owned)
 `PRC-P-01..17` via `internal/params`. The surge curve and fare rules are one parameter set per city and tier, so a fare
-change and its surge curve activate together. Toll rates are data with `valid_from`, loaded by ops with four-eyes.
+change and its surge curve activate together. Service types: the registry `pricing.service_types` (`SVC-P-11`) and the
+offer `pricing.catalog` (SVC-FR-01), both four-eyes. Toll rates are data with `valid_from`, loaded by ops with four-eyes.
 
 ## 9. Observability
 `rh_pricing_quote_latency_seconds`, `rh_pricing_quote_range_ratio`, `rh_pricing_surge_multiplier{city,tier}` (histogram
@@ -344,10 +395,15 @@ rider's own token, and the PRC-P parameters (cities, fare rules, surge curves) a
 `internal/params` with four-eyes; a quote records the version ref (`pricing@/v3`), and `FinalizeFare` reads that
 version back from the store, or one of the in-code versions quotes carried before it (`KUL-2026-12-01`).
 
+Built on 2026-12-15 (ADR-0020 revision 2): the set `pricing.service_types` (`internal/svctypes.Registry`, with the
+append-only checks through `params.Def.Change`), `GetServiceTypeRegistry` (callers driver-supply and location),
+`GetCatalog` and `CreateQuotes` dropping types the registry does not have active and taking each type's family from it.
+The catalog keeps an ignored `Family` field so versions stored before revision 2 still read and patch.
+
 Not built yet: `RequoteForChange` and destination changes in `FinalizeFare` (step 5), `ApprovePromoCampaign` and
 `SetEmergencyCap` (the emergency cap is `SET ecap:{city} 1`), carried fees (`prc-carry`, `carry:{rider_id}`), risk flags
 (`BLOCK_PROMO`) and the device/payment abuse limits (PRC-BR-11), `first_trip` eligibility, the `SYNTHETIC` tier,
-`RESTRICTED_PICKUP`, per-city scopes of the parameter set, and the straight-line pickup ETA when location is down. The latency SLOs (§7) are not
+`RESTRICTED_PICKUP`, per-city scopes of the parameter sets (`pricing.catalog` is one set with a city map), and the straight-line pickup ETA when location is down. The latency SLOs (§7) are not
 measured; locally a `ClaimQuote` with a promo takes ~5 ms and `CreateTrip` around it ~12 ms.
 
 ## 13. Open questions

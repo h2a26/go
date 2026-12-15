@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "note": "Source of truth for car pictures in Figma, the apps and the vehicle model catalog (ADR-0020). Shapes are stylised likenesses: lengths in units of about 1.1 m, heights slightly exaggerated, no logos.",
+  "colours": {
+    "white": "F7F5FB", "silver": "B9BAC4", "grey": "62646C", "black": "17161B",
+    "red": "B3202A", "blue": "2B5FA8", "brown": "6B4A35", "green": "2F5D46"
+  },
+  "views": {
+    "tq": { "w": 480, "h": 270, "half": 2.45 },
+    "top": { "w": 120, "h": 204, "half": 1.42, "shadow": 0.9 }
+  },
+  "models": [
+    { "id": "perodua-bezza", "make": "Perodua", "model": "Bezza", "body": "SEDAN", "segment": "A", "seats": [4],
+      "pictured_for": ["car"], "shape": {"style": "sedan", "L": 3.8, "top": 1.56, "dh": 1.02, "nh": 0.88, "gc": 0.28, "wx": 1.13, "wr": 0.34, "w": 0.87, "rrx": 1.05, "rgx": 0.45} },
+    { "id": "perodua-myvi", "make": "Perodua", "model": "Myvi", "body": "HATCH", "segment": "B", "seats": [4],
+      "pictured_for": ["car"], "shape": { "style": "hatch", "L": 3.55, "top": 1.60, "dh": 1.05, "nh": 0.90, "gc": 0.28, "wx": 1.14, "wr": 0.35, "w": 0.88 } },
+    { "id": "proton-saga", "make": "Proton", "model": "Saga", "body": "SEDAN", "segment": "A", "seats": [4],
+      "pictured_for": ["car"], "shape": {"style": "sedan", "L": 3.92, "top": 1.53, "dh": 1.01, "nh": 0.86, "gc": 0.28, "wx": 1.13, "wr": 0.35, "w": 0.88, "rrx": 1.1, "rgx": 0.5} },
+    { "id": "perodua-alza", "make": "Perodua", "model": "Alza", "body": "MPV", "segment": "MPV", "seats": [6],
+      "pictured_for": ["car_xl"], "shape": { "style": "mpv", "L": 4.05, "top": 1.70, "dh": 1.06, "nh": 0.93, "gc": 0.29, "wx": 1.25, "wr": 0.37, "w": 0.92 } },
+    { "id": "toyota-veloz", "make": "Toyota", "model": "Veloz", "body": "MPV", "segment": "MPV", "seats": [6],
+      "pictured_for": ["car_xl"], "shape": { "style": "mpv", "L": 4.08, "top": 1.74, "dh": 1.09, "nh": 0.96, "gc": 0.30, "wx": 1.25, "wr": 0.38, "w": 0.93, "mid": -0.55 } },
+    { "id": "mitsubishi-xpander", "make": "Mitsubishi", "model": "Xpander", "body": "MPV", "segment": "MPV", "seats": [6],
+      "pictured_for": ["car_xl"], "shape": { "style": "mpv", "L": 4.18, "top": 1.79, "dh": 1.13, "nh": 1.01, "gc": 0.36, "wx": 1.26, "wr": 0.40, "w": 0.93, "wz": 0.74 } },
+    { "id": "honda-civic", "make": "Honda", "model": "Civic", "body": "SEDAN", "segment": "C", "seats": [4],
+      "pictured_for": ["car_plus"], "shape": {"style": "fastback", "L": 4.26, "top": 1.45, "dh": 0.98, "nh": 0.79, "gc": 0.26, "wx": 1.24, "wr": 0.39, "w": 0.92, "rgx": 0.34, "rrx": 1.32} },
+    { "id": "toyota-corolla", "make": "Toyota", "model": "Corolla", "body": "SEDAN", "segment": "C", "seats": [4],
+      "pictured_for": ["car_plus"], "shape": {"style": "sedan", "L": 4.21, "top": 1.47, "dh": 1.0, "nh": 0.8, "gc": 0.27, "wx": 1.23, "wr": 0.38, "w": 0.91, "rrx": 1.22, "rgx": 0.52} },
+    { "id": "mazda-3", "make": "Mazda", "model": "3", "body": "SEDAN", "segment": "C", "seats": [4],
+      "pictured_for": ["car_plus"], "shape": {"style": "sedan", "L": 4.24, "top": 1.46, "dh": 0.99, "nh": 0.79, "gc": 0.26, "wx": 1.24, "wr": 0.39, "w": 0.91, "wsx": 1.07, "rfx": -0.04, "mid": -0.45, "rrx": 1.2, "rgx": 0.5} },
+    { "id": "generic-sedan", "make": null, "model": null, "body": "SEDAN", "segment": null, "seats": [4],
+      "pictured_for": [], "shape": {"style": "sedan", "L": 3.97, "top": 1.53, "dh": 1.02, "nh": 0.88, "gc": 0.28, "wx": 1.2, "wr": 0.37, "w": 0.9, "rgx": 0.5, "rrx": 1.1} },
+    { "id": "generic-hatch", "make": null, "model": null, "body": "HATCH", "segment": null, "seats": [4],
+      "pictured_for": [], "shape": { "style": "hatch", "L": 3.66, "top": 1.62, "dh": 1.05, "nh": 0.90, "gc": 0.28, "wx": 1.16, "wr": 0.37, "w": 0.90 } },
+    { "id": "generic-mpv", "make": null, "model": null, "body": "MPV", "segment": null, "seats": [6],
+      "pictured_for": [], "shape": { "style": "mpv", "L": 4.25, "top": 1.78, "dh": 1.09, "nh": 0.95, "gc": 0.30, "wx": 1.30, "wr": 0.37, "w": 0.92 } },
+    { "id": "generic-suv", "make": null, "model": null, "body": "SUV", "segment": null, "seats": [5],
+      "pictured_for": [], "shape": { "style": "suv", "L": 4.02, "top": 1.74, "dh": 1.13, "nh": 1.01, "gc": 0.38, "wx": 1.20, "wr": 0.41, "w": 0.93, "wz": 0.74 } }
+  ]
+}

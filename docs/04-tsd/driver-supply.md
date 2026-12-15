@@ -28,6 +28,9 @@ offers (dispatch), money and debt policy (payments), fraud scoring and safety ca
 | `AddVehicle`, `ListVehicles`, `SetPreferences(accept_cash)` | driver-bff | DRV-FR-04/05 |
 | `CompleteTraining(quiz_result)`, `AcceptTerms(version)` | driver-bff | DRV-FR-03 |
 | `GetQuality(driver_id)` | driver-bff | Acceptance rate, cancellation rate, rating summary (DRV-FR-11) |
+| `GetServiceTypes(driver_id)` / `SetServiceTypeOff(driver_id, tier, off)` | driver-bff | Held or not per type, with the failing rule and the driver's value (SVC-FR-05); switching a type off where `SVC-P-10` allows it for that city and type, else `CANNOT_SWITCH_OFF` (SVC-FR-06) |
+| `SearchVehicleModels(query, limit)`, `ListColours()` | driver-bff | Make and model pickers for `AddVehicle` (SVC-FR-04); every word of the query must start a word of make or model ("toyota v" finds Veloz and Vios) |
+| `UpsertVehicleModel`, `ApproveVehicleModel` | ops-bff | Vehicle model catalog, four-eyes; "not listed" requests arrive in the same queue |
 | `ListReviewQueue`, `ReviewDocument(doc_id, decision, reason_code)` | ops-bff | Onboarding reviewer role; P0 document view audited |
 | `SuspendDriver`, `ReactivateDriver`, `DeactivateDriver` (reason, evidence category, case_id) | ops-bff | DRV-BR-08: reason and appeal path always recorded |
 | `SubmitAppeal(driver_id, action_id, text, attachments)` / `DecideAppeal` | driver-bff / ops-bff | Within `DRV-P-09` |
@@ -57,11 +60,39 @@ CREATE UNIQUE INDEX drivers_ic ON drivers (ic_bidx) WHERE status <> 'DEACTIVATED
 
 CREATE TABLE vehicles (
   id uuid PRIMARY KEY, driver_id uuid NOT NULL REFERENCES drivers, plate_norm text NOT NULL,
-  make text, model text, colour text, year smallint, seats smallint,
-  tiers text[] NOT NULL,                             -- eligible tiers derived from checks (age, seats, type)
+  make text, model text, colour text, year smallint, seats smallint,   -- as typed; kept for "not listed" review
+  model_id text REFERENCES vehicle_models,           -- null: "not listed", or added before the catalog (ADR-0020)
+  colour_code text,                                  -- WHITE SILVER GREY BLACK RED BLUE BROWN GREEN OTHER
+  tiers text[] NOT NULL,                             -- types the car qualifies for (SVC-BR-02), with rules_version
+  rules_version text,
   state text NOT NULL                                -- PENDING | ACTIVE | INACTIVE
 );
 CREATE UNIQUE INDEX vehicles_plate_active ON vehicles (plate_norm) WHERE state = 'ACTIVE';
+
+CREATE TABLE vehicle_models (                      -- reference data, four-eyes (ADR-0020)
+  id text PRIMARY KEY,                               -- slug, also the picture key: 'perodua-bezza'
+  make text NOT NULL, model text NOT NULL, body text NOT NULL,   -- SEDAN HATCH MPV SUV PICKUP VAN
+  segment text NOT NULL, seat_options smallint[] NOT NULL, has_picture boolean NOT NULL DEFAULT false,
+  state text NOT NULL,                               -- PENDING_APPROVAL | ACTIVE | RETIRED
+  proposed_by text NOT NULL, approved_by text, updated_at timestamptz NOT NULL
+);
+
+CREATE TABLE driver_service_types (                  -- SVC-BR-04, one row per driver and type
+  driver_id uuid NOT NULL, tier text NOT NULL, held boolean NOT NULL, switched_off boolean NOT NULL DEFAULT false,
+  failing jsonb NOT NULL DEFAULT '[]',               -- [{rule, needed, actual}], shown to the driver
+  rules_version text NOT NULL, since timestamptz NOT NULL, evaluated_at timestamptz NOT NULL,
+  PRIMARY KEY (driver_id, tier)
+);
+
+CREATE TABLE driver_quality (                        -- what driver rules read (SVC-BR-03); no feed yet (§12)
+  driver_id uuid PRIMARY KEY, rating_avg real NOT NULL, rated_trips int NOT NULL, cancel_rate real NOT NULL,
+  updated_at timestamptz NOT NULL
+);
+
+CREATE TABLE service_type_runs (                     -- one weekly re-assessment per due time (SVC-P-08)
+  due_at timestamptz PRIMARY KEY, started_at timestamptz NOT NULL, finished_at timestamptz,
+  drivers int NOT NULL DEFAULT 0, changed int NOT NULL DEFAULT 0
+);
 
 CREATE TABLE documents (
   id uuid PRIMARY KEY, driver_id uuid NOT NULL, vehicle_id uuid, kind text NOT NULL,   -- MYKAD, LICENCE, PSV, VEH_REG, EVP, INSURANCE, PHOTO_*
@@ -207,6 +238,41 @@ expiry was the only open suspension reason (`driver_actions.resolves_action_id`,
   check gets one grace of `DRV-P-11` if the last pass is within 2 × `DRV-P-01`, flagged for re-check; `NEW_DEVICE`
   checks have no fallback (the driver stays on `dev_ok=false`).
 
+### 5.7 Service types (SVC-BR-02..06, ADR-0020)
+Rules are the parameter set `driver-supply.service_rules` (ADR-0018, four-eyes): per city, per type, with city `*`
+for a city that has no entry, holding `SVC-P-01..07` and `SVC-P-10` per type (as `NoSwitchOff`, the other way round, so a type
+added without it gets the FSD's default "yes"), and the global
+`SVC-P-08` (`Weekly`: day and time in MYT) and `SVC-P-09` (`NoticeDays`). `domain.ServiceRules.Validate` refuses
+an unknown body, non-positive age or seats, `IncludeModelsOf` that does not name another type with a list, a city with
+no types, and an invalid day or time. A proposal and its approval also go through `CheckTypes`, which refuses a type
+the service type registry (pricing TSD, ADR-0020 r2) does not have active; a stored version is not checked, so it
+always loads, and a type unknown to the registry is skipped. No
+type ID appears in code: the defaults are data, and "every eligible driver holds Just Go" (SVC-BR-01) is the default
+rules giving Just Go no model list and no driver rules, not a check on the ID `car`.
+Type IDs and mask bits come from `internal/svctypes.Reader` (pricing TSD): `HeldMask` and `CarTiers` iterate the
+registry's types, and a row or vehicle tier naming a type the registry no longer has is ignored.
+- **Car rules** (`domain.CarFailures`): age (`VEHICLE_AGE`), seats (`SEATS`), excluded body (`BODY`), and model ID on
+  the type's list plus the lists it includes (`MODEL`; an empty list means any model, including "not listed"). They run
+  in `AddVehicle` and again for every vehicle in the weekly run; the result is `vehicles.tiers` with `rules_version`.
+- **Driver rules** (`domain.DriverFailures`): `RATED_TRIPS` until the driver has `SVC-P-06` rated trips, then
+  `RATING`, and `CANCEL_RATE`, read from `driver_quality`.
+- **Assessment** (`domain.Assess`) writes one `driver_service_types` row per type for the driver's active vehicle
+  (`NO_VEHICLE` when there is none). Outside the weekly run, driver-rule results are taken from the stored rows, so car
+  facts apply at once and quality moves drivers only weekly (SVC-BR-05). It runs on `AddVehicle`, `GoOnline`,
+  `GetServiceTypes` and `SetServiceTypeOff`. A change to any `held` value writes `ServiceTypesChanged`.
+- **Weekly run** (`RunServiceTypes`): a leader-elected `pgdb.Periodic` job checks every 5 minutes whether the latest
+  due time (`SVC-P-08`, default Friday 04:00 MYT, read from the active rules) has a `service_type_runs` row; if not, it inserts one and re-assesses every
+  `ACTIVE` driver in pages of 500, one transaction per driver. A failing driver is logged and skipped.
+- **Switching off** (`SetServiceTypeOff`): allowed unless the type's `NoSwitchOff` is set in the driver's city (unset
+  for every type by default, decision S2); refused with `CANNOT_SWITCH_OFF` otherwise. `GetServiceTypes` returns
+  `can_switch_off` per type from the same rule. When ops sets it to false, rows already switched off are switched back on at the
+  next assessment, and the mask follows.
+- **Mask**: `GoOnline` uses held types that are switched on and that the session's vehicle qualifies for
+  (`domain.HeldMask`); none → `VEHICLE_NOT_ELIGIBLE`. When an assessment changes an online driver's mask, the session
+  row and `drv:{id}` are updated and `DriverAttributesChanged` is published, as for cash.
+- A rule change that removes a type waits `SVC-P-09` after activation; the job sends the notice when it activates
+  (not built, §12).
+
 ### 5.6 Quality metrics (DRV-BR-05..07)
 Incremental updates on each event; acceptance rate over the last `DRV-P-03` offers, cancellation rate over 7 days,
 rating over the last `DRV-P-06` rated trips excluding trips with a rider-fault flag. Crossing a threshold emits
@@ -221,6 +287,7 @@ rate is never used for dispatch or penalties (DRV-BR-05).
 | KYC / liveness vendor down | §5.5 policy; onboarding checks wait in Temporal |
 | `valkey-geo` CAS fails after the session row commits | Retry 3×; then the state reconciler (location TSD §5.5) sets `available` from `GetOnlineStatus` |
 | Aurora `accounts` failover | `GoOnline` returns `UNAVAILABLE`; app retries with the same `request_id` |
+| pricing unreachable (service type registry) | `internal/svctypes.Reader` keeps the last registry, or the launch default at a cold start; assessments and `GoOnline` continue; a type added meanwhile is skipped until the next refresh |
 | Expiry job missed (Temporal down) | Runs on recovery; eligibility (§5.2) also checks `expires_on` at every `GoOnline`, so an expired driver cannot go online meanwhile |
 
 ## 7. SLOs, capacity and scaling
@@ -229,7 +296,8 @@ rate is never used for dispatch or penalties (DRV-BR-05).
 - 3 pods min, HPA to 10; onboarding workers 2 per task queue.
 
 ## 8. Configuration (parameters owned)
-`DRV-P-01..11` via `internal/params`; document kinds and tier rules per city as versioned config (four-eyes, REG-02).
+`DRV-P-01..11` via `internal/params` (set `driver-supply`); service-type rules `SVC-P-01..10` as set
+`driver-supply.service_rules` (§5.7); the type registry is pricing's (`SVC-P-11`), read through `internal/svctypes`; document kinds per city as versioned config (four-eyes, REG-02).
 
 ## 9. Observability
 `rh_supply_online_drivers{city,tier}`, `rh_supply_go_online_total{result,reason}`, `rh_supply_liveness_total{purpose,result}`,
@@ -266,8 +334,24 @@ Local stand-ins and interpretations:
   without an upload (no S3, OCR or KYC vendor), and every document goes to manual review.
 - `adapters/devvendor`: liveness answers by `SUPPLY_DEV_LIVENESS` (`pass`, `mismatch`, `down`); `CheckRisk` allows
   everyone. IC and legal name are sealed with `internal/fieldcrypt` local keys.
-- Tier rules are illustrative until REG-02: `car` ≤ 15 years and ≥ 4 seats, `car_plus` ≤ 5 years, `car_xl` ≥ 6 seats.
-  `tier_mask` bits are in `internal/driverstate` (`car`=1, `car_plus`=2, `car_xl`=4; append only).
+- Service types (§5.7, migration `0004_service_types`): the rules set with the FSD's proposed values (ages pending
+  APAD, decision S3), the vehicle model catalog seeded with 23 models (the nine pictured, the rest of the 6 Seats and
+  Plus lists, common cars and one pickup), `AddVehicle` by `model_id` and `colour_code` (make, model and seats come
+  from the catalog; seats may be left out when the model has one option) or "not listed" with typed make, model and
+  seats, `GetServiceTypes`, `SetServiceTypeOff`, `SearchVehicleModels`, `ListColours`, picture keys on
+  `ListVehicles` and `GetDriverCard` (`internal/carpics`, checked against `design/cars/models.json`), the weekly run
+  and `ServiceTypesChanged`. `tier_mask` bits are in `internal/driverstate` (`car`=1, `car_plus`=2, `car_xl`=4;
+  append only).
+- Built on 2026-12-15 (ADR-0020 revision 2): type IDs and bits from pricing's registry through
+  `internal/svctypes.Reader` (`SUPPLY_PRICING_ADDR`; read at start, polled every 30 s, launch registry as fallback);
+  `NoSwitchOff` (`SVC-P-10`, Just Go may be switched off by default); `Weekly` (`SVC-P-08`) and `NoticeDays`
+  (`SVC-P-09`, stored, the notice itself not built) in the rules; no type ID in the validator; the colour list is
+  `internal/carpics.Colours`, kept equal to `design/cars/models.json` by a test, plus "Other".
+- Not built for service types: a feed into `driver_quality` (no ratings anywhere yet, so every driver fails Plus on
+  `RATED_TRIPS`; integration tests write it with `Store.SetQuality`), `UpsertVehicleModel` / `ApproveVehicleModel` and
+  the "not listed" ops queue (models are added by migration), the `SVC-P-09` notice on a rule change, a notification
+  consumer for `ServiceTypesChanged`, and re-running car rules when a vehicle's details change (there is no edit
+  call yet).
 - A vehicle becomes `ACTIVE` when all its documents are approved. An expired vehicle document puts the vehicle back to
   `PENDING`; it suspends the driver only for the driver's active vehicle (driver documents always suspend).
 - The expiry job runs every 5 minutes rather than once at 00:00 MYT, so it also catches up after downtime; reminders

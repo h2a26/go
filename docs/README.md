@@ -16,7 +16,7 @@ Everything that matters before the first line of production code lives here and 
 | 6 | Validation spikes (region check, connection plane, Valhalla, Valkey+H3, dispatch sim) | **Planned** — 5 spike plans in [spikes/](spikes/README.md); harnesses built in [/tools](../tools/README.md); AWS runs happen in short measurement windows after the local build ([ADR-0015](adr/0015-local-development-docker.md) D3) |
 | 7 | Build: platform kit and booking-path services on the local Docker stack | **Built** — 14 deployables, booking to payment end to end (`make e2e`); gaps per TSD §12 |
 | 8 | Delivery: hardening, status, CI/CD | **Round 1 done** — [06-delivery/hardening.md](06-delivery/hardening.md); what is built and what is left in [06-delivery/status.md](06-delivery/status.md) |
-| 9 | Mobile: `go-android` (Kotlin, Jetpack Compose) | **Docs drafted, spikes run** — AND-0001–0009 and the rider and driver TSDs in the `go-android` repository; spikes A-1, A-2, A-4 done; the walking skeleton next ([status.md §6](06-delivery/status.md#6-next-the-android-apps-go-android)) |
+| 9 | Mobile: `go-android` (Kotlin, Jetpack Compose) | **Skeleton runs, prototype next** — docs, spikes A-1, A-2, A-4 and the walking skeleton are done in the `go-android` repository; a Figma prototype of both apps comes before more app code ([plan](06-delivery/app-prototype.md), [status.md §6](06-delivery/status.md#6-next-the-android-apps-go-android)) |
 
 **Source of truth.** The core documents are ADRs, `00-business`, `01-requirements`, `02-hla`, `03-fsd` and `04-tsd`.
 ADRs decide and NFRs set targets; HLA, FSDs and TSDs must agree with them, and a change to a decision starts with
