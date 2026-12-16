@@ -27,7 +27,8 @@ apps is the in-app ride-check `Notice` on `device.outbound.v1`.
 | `ReportLostItem(trip_id, rider_id, description)` | rider-bff | SAF-FR-09 |
 | `Block(rider_id, driver_id, source)` / `GetBlocks(rider_id)` | rider-bff / dispatch | Mutual block list (DSP-BR-06, SAF-FR-08); dispatch calls it on every matching round (p99 < 10 ms from `blk:`) and keeps its copy only as a fallback (§5.5) |
 | `CheckRisk(subject, context)` | driver-supply (`GO_ONLINE`), payments (`ADD_CARD`, `REFUND`) | `ALLOW` / `STEP_UP` / `DENY` + reasons; p99 < 30 ms, local data only. Pricing does not call it: promo blocks reach pricing as `RiskFlagged{BLOCK_PROMO}` |
-| Case management: `ListCases`, `GetCase`, `AssignCase`, `AckCase`, `AddNote`, `ResolveCase`, `TakeAction` | ops-bff | Safety agent role; every action audited |
+| Case management: `ListCases`, `GetCase`, `AssignCase`, `AckCase`, `AddNote`, `ResolveCase`, `TakeAction`, `GetCaseEvidence` | ops-bff | `safety_agent` (first line) or `safety_lead`; the lead-only actions of SAF-BR-12 are refused to agents here as well as in ops-bff; every action and every evidence read audited |
+| `PlaceLegalHold(case_id, reason, authority_ref)` / `LiftLegalHold(hold_id, reason)` / `ListLegalHolds(review_due)` | ops-bff | `safety_lead` only (SAF-BR-13); a hold stops the case's purge |
 | `RecordDataRequest(authority, reference, scope, approver)` | ops-bff | SAF-BR-11 disclosure log |
 
 ## 3. Data model
@@ -41,7 +42,22 @@ CREATE TABLE cases (
   sla_ack_by timestamptz, sla_resolve_by timestamptz, assignee text,
   opened_at timestamptz NOT NULL, acked_at timestamptz, resolved_at timestamptz, resolution_code text
 );
+-- SAF-BR-13: purge_after = resolved_at + SAF-P-07, set at resolution; purged_at once the evidence and personal
+-- fields are gone (the row keeps kind, priority, timings and resolution_code for statistics).
+ALTER TABLE cases ADD COLUMN purge_after timestamptz, ADD COLUMN purged_at timestamptz;
 CREATE INDEX cases_queue ON cases (priority, opened_at) WHERE state <> 'RESOLVED';
+CREATE INDEX cases_purge_due ON cases (purge_after) WHERE purged_at IS NULL AND purge_after IS NOT NULL;
+
+-- Evidence copied into the case when it opens (and again when a live trip ends), so it outlives each owning
+-- service's routine retention. Objects in S3 under the trust-safety KMS key (locally a bytea column).
+CREATE TABLE case_evidence (case_id uuid NOT NULL, seq int NOT NULL, source text NOT NULL,  -- TRACE | CHAT | CALLS | TRIP | REPORT | PHOTO
+  object_key text NOT NULL, sha256 bytea NOT NULL, size_bytes bigint NOT NULL, captured_at timestamptz NOT NULL,
+  PRIMARY KEY (case_id, seq));
+
+CREATE TABLE legal_holds (id uuid PRIMARY KEY, case_id uuid NOT NULL, reason text NOT NULL, authority_ref text,
+  placed_by text NOT NULL, placed_at timestamptz NOT NULL, review_by timestamptz NOT NULL,   -- placed_at + SAF-P-08, renewed on review
+  lifted_by text, lifted_at timestamptz);
+CREATE INDEX legal_holds_active ON legal_holds (case_id) WHERE lifted_at IS NULL;
 CREATE UNIQUE INDEX one_open_sos_per_trip ON cases (trip_id) WHERE kind = 'SOS' AND state <> 'RESOLVED';
 
 CREATE TABLE case_events (case_id uuid NOT NULL, seq int NOT NULL, type text NOT NULL, actor text NOT NULL,
@@ -180,10 +196,36 @@ blocks after cases. Adding a block deletes `blk:{rider_id}`. `GetBlocks(rider)` 
 calls it on each matching round (deadline 50 ms) so a block made a minute ago is already honoured, and falls back to
 its own copy (up to 1 h old) only when trust-safety is slow or down.
 
-### 5.6 Case queue and SLAs
+### 5.6 Case queue, staffing and SLAs (SAF-BR-12)
 Priority from kind and category (SOS = P1, `NEED_HELP` ride check = P1, serious reports = P2, fraud = P3, quality and
-lost items = P4). SLA timers per priority; breaches page the safety lead. Agents cannot work cases about themselves or
-related accounts (OPS-BR-05, enforced in ops-bff and re-checked here).
+lost items = P4). `sla_ack_by` and `sla_resolve_by` come from `SAF-P-05` and `SAF-P-06` when the case opens, with the
+parameter version recorded on the case. Agents cannot work cases about themselves or related accounts (OPS-BR-05,
+enforced in ops-bff and re-checked here).
+
+Two staff roles: `safety_agent` (the outsourced first line) and `safety_lead` (in-house, on call).
+- **Paging:** every P1 pages the first-line on-call queue and the safety lead when it opens. A P1 not acknowledged in
+  `SAF-P-05`, or a P2 not acknowledged in its target, pages the safety lead and the incident pager. Other breaches go
+  to the partner's supervisor queue and `rh_safety_sla_breaches_total{priority}`.
+- **Lead-only actions:** resolving a P1, permanent deactivation, clearing an allegation's suspension (SAF-BR-10),
+  legal holds and approving a data request (`RecordDataRequest.approver` must hold `safety_lead`).
+- **Agents' access:** contact details and evidence only on cases assigned to them, with a reason code; no export and
+  no search beyond the case queue.
+
+### 5.7 Evidence and retention (SAF-BR-13)
+- **Capture:** `CaseOpened` (from the outbox) drives `ts-evidence`, which copies the trip (`trip.GetTrip`), its trace
+  (`location.GetTrace`), chat (`notification.ListChat`) and call metadata (`notification.ListCalls`) into
+  `case_evidence`, each object hashed. For a trip still running, `TripCompleted`/`TripCancelled` for a trip with an
+  open case captures again. A failed copy is retried; a case whose evidence could not be captured within an hour
+  alerts (`rh_safety_evidence_missing`). Reports and photos are evidence from the start.
+- **Purge:** `ResolveCase` sets `purge_after = resolved_at + SAF-P-07`; reopening clears it. The leader-elected job
+  `ts-retention` (nightly) takes cases with `purge_after < now`, no active legal hold and `purged_at IS NULL`, deletes
+  their evidence objects and `case_evidence` rows, their `case_events` timeline and `ride_checks` rows, nulls
+  `trip_id`, `subject_rider_id`, `subject_driver_id` and `assignee`, and sets `purged_at`. The purge is the only
+  delete path on these tables and runs under its own role. `data_requests` are kept: they are the disclosure log.
+- **Legal holds:** a hold made by a safety lead stops the purge however old the case is. Holds past `review_by` are
+  listed by `ListLegalHolds(review_due)` and counted in `rh_safety_legal_holds_review_due`; a review renews
+  `review_by` or lifts the hold. Lifting the last hold on a resolved case past its `purge_after` lets the next run
+  purge it.
 
 ## 6. Failure modes
 
@@ -201,7 +243,8 @@ related accounts (OPS-BR-05, enforced in ops-bff and re-checked here).
 - Cases: hundreds per day at launch; the queue lives in Postgres.
 
 ## 8. Configuration (parameters owned)
-`SAF-P-01..05` via `internal/params` (SAF-P-01 is read by trip for PIN defaults). Fraud thresholds and the risk rule set
+`SAF-P-01..08` via `internal/params` (SAF-P-01 is read by trip for PIN defaults; SAF-P-06 targets per priority;
+SAF-P-07 retention, at least 1 year; SAF-P-08 hold review). Fraud thresholds and the risk rule set
 are versioned config owned by the Trust & Safety team, four-eyes for rules that suspend automatically.
 
 ## 9. Observability
@@ -212,7 +255,9 @@ Alerts: any SOS not acked within `SAF-P-05` (page); ride-check consumer lag > 30
 (possible bad rule).
 
 ## 10. Security and privacy
-- Case data is P1/P0 (locations, allegations); access by safety and fraud roles only, every read audited.
+- Case data is P1/P0 (locations, allegations); access by safety and fraud roles only, every read audited. Partner
+  agents see a case's personal details only while it is assigned to them (§5.6).
+- Evidence is deleted `SAF-P-07` after resolution unless held (§5.7); the purge job's runs and counts are audited.
 - Police requests follow SAF-BR-11: legal approval recorded before disclosure; exports watermarked.
 - Ride-check and integrity state is held in memory and in `ride_checks`; raw pings are not copied into this service.
 
@@ -224,23 +269,26 @@ Alerts: any SOS not acked within `SAF-P-05` (page); ride-check consumer lag > 30
 - Block test: 1-star rating, then an immediate rebooking at the same spot never offers the blocked driver.
 
 ## 12. Open questions
-1. 24/7 safety staffing: in-house vs outsourced (SAF open question 1).
-2. Retention of case data and chat [REG-03].
+1. ~~24/7 safety staffing~~ — decided 2026-12-16: hybrid (SAF-BR-12, §5.6).
+2. ~~Retention of case data and chat~~ — decided 2026-12-16: 2 years after resolution with legal hold (SAF-BR-13,
+   §5.7); counsel to confirm [REG-03].
 3. Whether ride check should use maps' matched route instead of the planned polyline (fewer false deviations on
    reasonable alternative roads).
 
 ## 13. Build readiness (checked against the conventions, 2026-12-15)
 
 Not built. Before code, in the docs-first order:
-1. **FSD decisions:** SAF open questions 1 (staffing) and 2 (retention, REG-03) shape the case SLA timers and the
-   deletion jobs; the FSD index lists them for the owner.
+1. **FSD decisions:** SAF open questions 1 (staffing) and 2 (retention) are decided (2026-12-16: SAF-BR-12, SAF-BR-13,
+   `SAF-P-06..08`); §5.6 and §5.7 carry them. The staff role `safety_lead` is new: identity's staff sign-in and the
+   ops-bff role claim need it, and `internal/rpcpolicy` a `SafetyLead` role.
 2. **Contracts to write:** `rh.safety.v1` (service and events) does not exist yet. `safety.case.lifecycle.v1`,
    `safety.ridecheck.trips.v1` and `safety.sos.fallback.v1` need protos, entries in `internal/rpcpolicy.EventProducers`
    (trust-safety; the BFFs for the fallback topic), and trust-safety added as a producer of `device.outbound.v1`.
 3. **Caller allowlists:** every RPC in §2 gets its callers in `internal/rpcpolicy` (the mesh policy is generated from
-   it); trust-safety becomes an allowed caller of `trip.GetTrip`, `location.GetPosition` and
-   `identity.RevokeSessions` (the last is not built in identity yet).
-4. **Parameters:** `SAF-P-01..05` as a `trust-safety` set with `internal/params` (its `param_sets` migration makes
+   it); trust-safety becomes an allowed caller of `trip.GetTrip`, `location.GetPosition`, `location.GetTrace` (evidence),
+   `notification.ListChat` and `ListCalls` (evidence; notification is not built) and `identity.RevokeSessions` (the
+   last is not built in identity yet).
+4. **Parameters:** `SAF-P-01..08` as a `trust-safety` set with `internal/params` (its `param_sets` migration makes
    eight owners; `TestSchemaIsEveryServicesMigration` counts them). The risk rule set is a second, four-eyes set.
 5. **Dependencies not built elsewhere:** payments' `Refunded` and `ChargebackOpened` (consumed by `ts-pay`), the
    driver-supply risk consumer that applies `RiskFlagged` (its table `risk_flags_local` exists), dispatch's call to

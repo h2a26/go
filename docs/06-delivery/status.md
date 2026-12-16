@@ -86,7 +86,9 @@ review built** (2026-12-16), **A2 vouchers built** (2026-12-16), **A3 carried fe
 is complete. Alongside: **notification** (push, SMS and WhatsApp through one service), maps places and pickup points. The apps need some of these to be complete products (§6.4).
 
 Owner questions that shape them are listed once in the [FSD index](../03-fsd/README.md#open-questions-for-the-owner-all-fsds):
-SAF-1 and SAF-2 before trust and safety, PAY-1 and PAY-2 before payments phase 2. The trust-safety and notification
+SAF-1 and SAF-2 are decided (2026-12-16: hybrid staffing with an in-house safety lead, SAF-BR-12; case evidence kept
+2 years after resolution with legal hold, SAF-BR-13), so trust and safety can start from its TSD; PAY-1 and PAY-2
+still block payments slices B–D. The trust-safety and notification
 TSDs list what must exist before their code (§13 of each).
 
 ### 3.3 Docs

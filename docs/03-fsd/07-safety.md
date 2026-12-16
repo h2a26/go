@@ -44,6 +44,8 @@ All fraud actions are reversible by ops with an audited reason, and suspensions 
 | SAF-BR-09 | P1 case view shows live location (refreshing), both parties' contact (masked dial-out), vehicle, and trip history; agent can call 999 on the user's behalf. |
 | SAF-BR-10 | Driver involved in a P1 allegation is suspended from new trips until reviewed. |
 | SAF-BR-11 | Requests from police for data follow a documented legal process; every disclosure logged. [REG-03] |
+| SAF-BR-12 | **Staffing (decided 2026-12-16, SAF open question 1): hybrid.** An outsourced partner staffs first-line **safety agents** 24/7: they acknowledge and triage every case, work P2–P4 cases to resolution within `SAF-P-06`, and start the P1 response (call the user, call 999 for them). An in-house **safety lead** is on call 24/7 and is paged when every P1 case opens, not only on a breach; a P2 not acknowledged in time escalates to them. Only a safety lead may: close a P1 case, deactivate an account permanently, clear a driver's suspension after an allegation (SAF-BR-10), place or lift a legal hold, or approve a police disclosure (SAF-BR-11). Safety agents reveal contact details only on a case assigned to them, with a reason, and cannot export or bulk-search. |
+| SAF-BR-13 | **Evidence retention (decided 2026-12-16, SAF open question 2):** when a case opens, the evidence it needs (the trip's trace, chat, call metadata, reports and photos) is copied into the case, so it does not depend on each service's routine retention. Evidence and the personal details in a case are deleted `SAF-P-07` after the case is resolved; the case keeps only facts without personal data (kind, priority, timings, outcome) for statistics. An open case is never purged. A **legal hold** (police request, claim, court order), placed by a safety lead with a reason, stops deletion until a safety lead lifts it; holds are audited and reviewed every `SAF-P-08`. [REG-03, counsel to confirm] |
 
 ## 4. Parameters
 
@@ -54,8 +56,15 @@ All fraud actions are reversible by ops with an audited reason, and suspensions 
 | SAF-P-03 | Unexpected stop threshold | 4 min (outside traffic jams) |
 | SAF-P-04 | Route deviation threshold | 1 km from expected route |
 | SAF-P-05 | SOS acknowledgement target | 60 s |
+| SAF-P-06 | Acknowledge / resolve targets by priority (P1's acknowledgement is `SAF-P-05`) | P1 – / 24 h; P2 15 min / 24 h; P3 4 h / 72 h; P4 24 h / 7 days (placeholders, Ops to confirm) |
+| SAF-P-07 | Case evidence retention after the case is resolved | 2 years |
+| SAF-P-08 | Legal-hold review interval | 90 days |
 
 ## 5. Open questions
-1. 24/7 safety staffing model and partner (in-house vs. outsourced) from day one.
-2. Retention period for chat logs and traces in safety cases [REG-03].
+1. ~~24/7 safety staffing model~~ — decided 2026-12-16: hybrid, outsourced first line and in-house safety lead
+   (SAF-BR-12). The partner is not yet chosen.
+2. ~~Retention of chat logs and traces in safety cases~~ — decided 2026-12-16: 2 years after the case is resolved,
+   with legal hold (SAF-BR-13, `SAF-P-07`). Counsel to confirm under PDPA [REG-03].
 3. Insurance coverage for riders during trips (product + Legal).
+4. Routine retention of chat, call metadata and trip traces that no case needs [REG-03]: each owning service's
+   deletion period (notification, location, trip) is still unset.

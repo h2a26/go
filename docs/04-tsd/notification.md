@@ -62,7 +62,7 @@ CREATE INDEX deliveries_queue ON deliveries (lane, not_before) WHERE state = 'QU
 CREATE TABLE delivery_dedupe (dedupe_key text PRIMARY KEY, delivery_id uuid NOT NULL, created_at timestamptz NOT NULL);
   -- rows older than 7 days deleted daily (far beyond any consumer redelivery)
 
-CREATE TABLE chat_messages (                       -- P1, encrypted at rest; retention per SAF open question 2
+CREATE TABLE chat_messages (                       -- P1, encrypted at rest; a case copies what it needs (SAF-BR-13); routine retention is SAF open question 4
   trip_id uuid NOT NULL, seq int NOT NULL, sender_role text NOT NULL,
   body_original text NOT NULL,                     -- kept for safety review only
   body_delivered text NOT NULL,                    -- what the other party saw (redacted when needed)
@@ -194,7 +194,8 @@ Alerts: critical-lane p99 > 5 s; OTP delivery ratio < 90%; any SOS-contact send 
 ## 12. Open questions
 1. Vendor selection: two SMS providers, WhatsApp BSP, CPaaS with Malaysian number masking — an ADR is warranted once
    chosen (the HLA catalog flagged this).
-2. Chat retention period (SAF open question 2, REG-03).
+2. Routine chat and call-metadata retention (SAF open question 4, REG-03). Chat a safety case needs is copied into the
+   case and kept per SAF-BR-13; trust-safety reads it with `ListChat` and a `ListCalls(trip_id)` to be added here.
 3. In-app VoIP vs proxy numbers for masked calls (cost and call quality on mobile data).
 
 ## 13. Build readiness (checked against the conventions, 2026-12-15)

@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Status | Draft — business-rule defaults are **proposals for Product, Ops, Finance and Legal to confirm** |
-| Last updated | 2026-12-15 |
+| Last updated | 2026-12-16 |
 | Inputs | [Business scope](../00-business/business-scope.md), [regulatory register](../00-business/regulatory-register.md), [HLA](../02-hla/README.md) |
 
 The FSD says **what** the product does and the rules it follows. **How** each service implements it belongs in the
@@ -79,11 +79,12 @@ Collected 2026-12-15 from each FSD's open-questions section; each FSD stays the 
 | DRV-1 | Vehicle age and inspection rules [REG-02] (same as SVC S3) | Legal | [DRV §6](06-driver.md), [SVC §6](09-service-types.md) |
 | DRV-2 | In-app training: regulation or our policy? [REG-01] | Legal | [DRV §6](06-driver.md) |
 | DRV-3 | Fleet operators (one owner, many drivers) at launch? | Product | [DRV §6](06-driver.md) |
-| SAF-1 | 24/7 safety staffing model and partner | Ops | [SAF §5](07-safety.md) |
-| SAF-2 | Retention of chat logs and traces in safety cases [REG-03] | Legal | [SAF §5](07-safety.md) |
+| SAF-1 | ~~24/7 safety staffing model~~ — decided 2026-12-16: hybrid (SAF-BR-12); partner not chosen | Ops | [SAF §5](07-safety.md) |
+| SAF-2 | ~~Retention of case evidence~~ — decided 2026-12-16: 2 years after resolution, legal hold (SAF-BR-13); counsel to confirm [REG-03] | Legal | [SAF §5](07-safety.md) |
 | SAF-3 | Insurance cover for riders during trips | Product, Legal | [SAF §5](07-safety.md) |
+| SAF-4 | Routine retention of chat, call metadata and traces no case needs [REG-03] | Legal | [SAF §5](07-safety.md) |
 | OPS-1 | Ticketing: build in the console or integrate a helpdesk? | Ops | [OPS §5](08-ops-console.md) |
 | OPS-2 | Outsourced support: separate roles and stricter PII reveal? | Ops | [OPS §5](08-ops-console.md) |
 | SVC-S3 | Vehicle age limits (placeholders 14 / 14 / 10 years) [REG-02] | Counsel | [SVC §6](09-service-types.md) |
 
-Before trust and safety is built, SAF-1 and SAF-2 shape its FSD; before payments phase 2, PAY-1 and PAY-2.
+SAF-1 and SAF-2, which shaped trust and safety, are decided; before payments phase 2, PAY-1 and PAY-2.

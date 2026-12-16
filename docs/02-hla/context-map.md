@@ -65,8 +65,9 @@ ADR-0020) and the location reconciler (TSD §5.5).
    background, in any direction, if it keeps working on its last answer or a default when that service is down
    (the registry, the reconciler). Such a read must never sit on a request path.
 6. **Trust & Safety is called, and acts through events.** driver-supply and payments call `CheckRisk`, dispatch calls
-   `GetBlocks`; trust-safety itself calls only trip (`GetTrip`), location (`GetPosition`) and identity, and every
-   action on other contexts travels as `RiskFlagged`, applied by the owner.
+   `GetBlocks`; trust-safety itself calls only trip (`GetTrip`), location (`GetPosition`, and `GetTrace` for case
+   evidence), notification (`ListChat`, `ListCalls`, for case evidence, off any request path; SAF-BR-13) and
+   identity, and every action on other contexts travels as `RiskFlagged`, applied by the owner.
 
 ## 2. Data ownership
 
