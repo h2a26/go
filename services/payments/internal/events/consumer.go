@@ -47,19 +47,23 @@ func Trips(svc *app.Service) kafkax.Handler {
 			if err := decode(r, &e); err != nil {
 				return err
 			}
-			return svc.TripRequested(ctx, e.GetTripId(), e.GetRiderId(), e.GetPaymentMethod(), e.GetUpfrontFareSen())
+			var carried []string
+			for _, c := range e.GetCarried() {
+				carried = append(carried, c.GetFromTripId())
+			}
+			return svc.TripRequested(ctx, e.GetTripId(), e.GetRiderId(), e.GetPaymentMethod(), e.GetUpfrontFareSen(), carried)
 		case fareFinalized:
 			var e tripv1.FareFinalized
 			if err := decode(r, &e); err != nil {
 				return err
 			}
-			return svc.FareFinalized(ctx, e.GetTripId(), e.GetPaymentMethod(), e.GetRiderTotalMinor())
+			return svc.FareFinalized(ctx, e.GetTripId(), e.GetRiderId(), e.GetPaymentMethod(), e.GetRiderTotalMinor())
 		case tripCancelled:
 			var e tripv1.TripCancelled
 			if err := decode(r, &e); err != nil {
 				return err
 			}
-			return svc.TripCancelled(ctx, e.GetTripId(), e.GetPaymentMethod(), e.GetFeeSen(), e.GetFeePayer())
+			return svc.TripCancelled(ctx, e.GetTripId(), e.GetRiderId(), e.GetPaymentMethod(), e.GetFeeSen(), e.GetFeePayer())
 		}
 		return nil
 	}

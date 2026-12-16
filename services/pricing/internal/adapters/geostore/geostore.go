@@ -13,6 +13,7 @@ import (
 	"github.com/valkey-io/valkey-go"
 	"google.golang.org/protobuf/proto"
 
+	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
 	pricingv1 "github.com/h2a26/go/gen/rh/pricing/v1"
 
 	"github.com/h2a26/go/services/pricing/internal/app"
@@ -278,4 +279,57 @@ func (s Store) PutVouchers(ctx context.Context, riderID string, vs []domain.Vouc
 		return err
 	}
 	return s.Client.Do(ctx, s.Client.B().Set().Key(voucherKey(riderID)).Value(valkey.BinaryString(b)).Build()).Error()
+}
+
+func carryKey(riderID string) string { return "carry:{" + riderID + "}" }
+
+// readCarry is carry:{rider}: the items and the event time behind them.
+func (s Store) readCarry(ctx context.Context, riderID string) (*paymentsv1.RiderOutstandingChanged, error) {
+	v, err := s.Client.Do(ctx, s.Client.B().Get().Key(carryKey(riderID)).Build()).AsBytes()
+	if valkey.IsValkeyNil(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var m paymentsv1.RiderOutstandingChanged
+	if err := proto.Unmarshal(v, &m); err != nil {
+		return nil, err
+	}
+	return &m, nil
+}
+
+// Carried implements app.CarryCache.
+func (s Store) Carried(ctx context.Context, riderID string) ([]domain.Carried, error) {
+	m, err := s.readCarry(ctx, riderID)
+	if err != nil || m == nil {
+		return nil, err
+	}
+	out := make([]domain.Carried, 0, len(m.GetItems()))
+	for _, it := range m.GetItems() {
+		out = append(out, domain.Carried{FromTripID: it.GetTripId(), Kind: it.GetKind(), Amount: it.GetAmountMinor()})
+	}
+	return out, nil
+}
+
+// PutCarried implements app.CarryCache. One consumer partition serves a rider, so the read
+// and the write are not raced by another writer for the same key. With no items the key
+// stays as a marker of the event time, so a late older event cannot bring items back.
+func (s Store) PutCarried(ctx context.Context, riderID string, items []domain.Carried, at time.Time) error {
+	m, err := s.readCarry(ctx, riderID)
+	if err != nil {
+		return err
+	}
+	if m != nil && m.GetAtMs() > at.UnixMilli() {
+		return nil
+	}
+	n := &paymentsv1.RiderOutstandingChanged{RiderId: riderID, AtMs: at.UnixMilli()}
+	for _, it := range items {
+		n.Items = append(n.Items, &paymentsv1.OutstandingEntry{TripId: it.FromTripID, Kind: it.Kind, AmountMinor: it.Amount})
+	}
+	b, err := proto.Marshal(n)
+	if err != nil {
+		return err
+	}
+	return s.Client.Do(ctx, s.Client.B().Set().Key(carryKey(riderID)).Value(valkey.BinaryString(b)).Build()).Error()
 }

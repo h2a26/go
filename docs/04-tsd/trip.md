@@ -114,7 +114,7 @@ repeating a transition that already happened returns success without a change.
 
 | Produces (outbox) | Topic | When |
 |---|---|---|
-| `TripRequested` | `trip.trip.lifecycle.v1` | CreateTrip |
+| `TripRequested` | `trip.trip.lifecycle.v1` | CreateTrip; carries the quote's carried items (`carried`), which payments marks `COLLECTING` on this trip (PAY-BR-13) |
 | `JobRequested` (explicit partition = region) | `dispatch.job.requested.v1` | CreateTrip, re-dispatch (with `priority`, `excluded_driver_ids`) |
 | `JobCancelled` | `dispatch.job.requested.v1` | Rider/ops cancel while searching or assigned |
 | `DriverAssigned`, `DriverArrived`, `TripStarted` | `trip.trip.lifecycle.v1` | Transitions |
@@ -247,7 +247,8 @@ Since payments slice A1b (2026-12-16), the finaliser keeps the fare's inputs (`f
 and the sweeper, and `GetFareInputs` serves them to payments only (a user's token gets `TRIP_NOT_FOUND`, as does a trip
 not yet `COMPLETED`). Trips finalised before 0005 have no inputs; their refunds go to an agent.
 
-Since payments slice A1 (2026-12-15), `Trip` carries `completed_at_ms` (22) and `final_breakdown` (23, the stored
+Since payments slice A3 (2026-12-16), `TripRequested` lists the quote's carried items and the fallback fare keeps
+them in its breakdown. Since payments slice A1 (2026-12-15), `Trip` carries `completed_at_ms` (22) and `final_breakdown` (23, the stored
 `FareBreakdown`), and payments may call `GetTrip` (rpcpolicy), for the refund window and commission share.
 
 ## 13. Open questions

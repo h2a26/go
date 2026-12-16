@@ -517,6 +517,7 @@ components:
         surge_multiplier: { type: number, format: double }
         promo_discount_minor: { type: integer, format: int64 }
         voucher_minor: { type: integer, format: int64, description: 'Paid by a refund voucher (PAY-BR-18); total_minor is already net of it' }
+        carried_minor: { type: integer, format: int64, description: 'Earlier cash cancellation fees collected on this trip (PAY-BR-13); included in total_minor' }
         pickup_eta_s: { type: integer }
         distance_m: { type: integer }
         duration_s: { type: integer }

@@ -50,6 +50,9 @@ func (s *Service) FinalizeFare(ctx context.Context, f FinalizeRequest) (domain.B
 	if b.Rider.Voucher > 0 {
 		b.VoucherID, b.VoucherRefundID = q.GetVoucherId(), q.GetVoucherRefundId()
 	}
+	for _, c := range q.GetCarried() {
+		b.Carried = append(b.Carried, domain.Carried{FromTripID: c.GetFromTripId(), Kind: c.GetKind(), Amount: c.GetAmountMinor()})
+	}
 
 	for _, fl := range b.Flags {
 		s.m.flags.Add(ctx, 1, kv("flag", fl))

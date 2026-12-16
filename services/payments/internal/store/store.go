@@ -360,3 +360,56 @@ func OverLimit(ctx context.Context, q Q, limit int) ([]string, error) {
 	}
 	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
+
+// Carried fees (TSD §5.4, PAY-BR-13).
+
+// CollectCarried marks the rider's OPEN carried items from the given trips COLLECTING on
+// tripID and returns how many it marked.
+func CollectCarried(ctx context.Context, q Q, riderID, tripID string, from []string) (int64, error) {
+	tag, err := q.Exec(ctx, `UPDATE rider_outstanding SET state = 'COLLECTING', collecting_trip_id = $2
+		WHERE rider_id = $1 AND trip_id = ANY($3::uuid[]) AND kind = 'CARRIED_FEE' AND state = 'OPEN'`, riderID, tripID, from)
+	return tag.RowsAffected(), err
+}
+
+// CarriedOn is what tripID is still collecting, oldest first.
+func CarriedOn(ctx context.Context, q Q, tripID string) ([]domain.Item, error) {
+	rows, err := q.Query(ctx, `SELECT trip_id::text, kind, amount_minor, state, opened_at FROM rider_outstanding
+		WHERE collecting_trip_id = $1 AND state = 'COLLECTING' ORDER BY opened_at, trip_id`, tripID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (domain.Item, error) {
+		var it domain.Item
+		err := r.Scan(&it.TripID, &it.Kind, &it.Amount, &it.State, &it.Opened)
+		return it, err
+	})
+}
+
+// SettleCarried settles items tripID collected: those from the given trips, or all.
+func SettleCarried(ctx context.Context, q Q, tripID string, from []string, now time.Time) (int64, error) {
+	sql := `UPDATE rider_outstanding SET state = 'SETTLED', closed_at = $2
+		WHERE collecting_trip_id = $1 AND state = 'COLLECTING'`
+	args := []any{tripID, now}
+	if from != nil {
+		sql += " AND trip_id = ANY($3::uuid[])"
+		args = append(args, from)
+	}
+	tag, err := q.Exec(ctx, sql, args...)
+	return tag.RowsAffected(), err
+}
+
+// ReleaseCarried returns the items tripID was collecting to OPEN and their sum.
+func ReleaseCarried(ctx context.Context, q Q, tripID string) (n int, sum int64, err error) {
+	err = q.QueryRow(ctx, `WITH r AS (UPDATE rider_outstanding SET state = 'OPEN', collecting_trip_id = NULL
+		WHERE collecting_trip_id = $1 AND state = 'COLLECTING' RETURNING amount_minor)
+		SELECT count(*), coalesce(sum(amount_minor), 0) FROM r`, tripID).Scan(&n, &sum)
+	return n, sum, err
+}
+
+// AddCarried opens a carried-fee item for a trip, once: a redelivered cancellation does
+// not add to it.
+func AddCarried(ctx context.Context, q Q, riderID string, it domain.Item, now time.Time) error {
+	_, err := q.Exec(ctx, `INSERT INTO rider_outstanding (trip_id, rider_id, kind, amount_minor, state, opened_at)
+		VALUES ($1, $2, $3, $4, 'OPEN', $5) ON CONFLICT (trip_id) DO NOTHING`, it.TripID, riderID, it.Kind, it.Amount, now)
+	return err
+}

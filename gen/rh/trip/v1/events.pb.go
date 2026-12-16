@@ -40,6 +40,8 @@ type TripRequested struct {
 	// CASH or a payment token reference.
 	PaymentMethod string `protobuf:"bytes,10,opt,name=payment_method,json=paymentMethod,proto3" json:"payment_method,omitempty"`
 	AtMs          int64  `protobuf:"varint,11,opt,name=at_ms,json=atMs,proto3" json:"at_ms,omitempty"`
+	// The quote's carried items (PAY-BR-13): payments marks them COLLECTING on this trip.
+	Carried       []*v11.CarriedItem `protobuf:"bytes,12,rep,name=carried,proto3" json:"carried,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -149,6 +151,13 @@ func (x *TripRequested) GetAtMs() int64 {
 		return x.AtMs
 	}
 	return 0
+}
+
+func (x *TripRequested) GetCarried() []*v11.CarriedItem {
+	if x != nil {
+		return x.Carried
+	}
+	return nil
 }
 
 type DriverAssigned struct {
@@ -808,7 +817,7 @@ var File_rh_trip_v1_events_proto protoreflect.FileDescriptor
 const file_rh_trip_v1_events_proto_rawDesc = "" +
 	"\n" +
 	"\x17rh/trip/v1/events.proto\x12\n" +
-	"rh.trip.v1\x1a\x16rh/common/v1/geo.proto\x1a\x1brh/pricing/v1/pricing.proto\"\xe7\x02\n" +
+	"rh.trip.v1\x1a\x16rh/common/v1/geo.proto\x1a\x1brh/pricing/v1/pricing.proto\"\x9d\x03\n" +
 	"\rTripRequested\x12\x17\n" +
 	"\atrip_id\x18\x01 \x01(\tR\x06tripId\x12\x19\n" +
 	"\brider_id\x18\x02 \x01(\tR\ariderId\x12\x12\n" +
@@ -821,7 +830,8 @@ const file_rh_trip_v1_events_proto_rawDesc = "" +
 	"\x10upfront_fare_sen\x18\t \x01(\x03R\x0eupfrontFareSen\x12%\n" +
 	"\x0epayment_method\x18\n" +
 	" \x01(\tR\rpaymentMethod\x12\x13\n" +
-	"\x05at_ms\x18\v \x01(\x03R\x04atMs\"\xed\x01\n" +
+	"\x05at_ms\x18\v \x01(\x03R\x04atMs\x124\n" +
+	"\acarried\x18\f \x03(\v2\x1a.rh.pricing.v1.CarriedItemR\acarried\"\xed\x01\n" +
 	"\x0eDriverAssigned\x12\x17\n" +
 	"\atrip_id\x18\x01 \x01(\tR\x06tripId\x12\x19\n" +
 	"\brider_id\x18\x02 \x01(\tR\ariderId\x12\x1b\n" +
@@ -912,18 +922,20 @@ var file_rh_trip_v1_events_proto_goTypes = []any{
 	(*TripCancelled)(nil),     // 5: rh.trip.v1.TripCancelled
 	(*FareFinalized)(nil),     // 6: rh.trip.v1.FareFinalized
 	(*v1.LatLng)(nil),         // 7: rh.common.v1.LatLng
-	(*v11.FareBreakdown)(nil), // 8: rh.pricing.v1.FareBreakdown
+	(*v11.CarriedItem)(nil),   // 8: rh.pricing.v1.CarriedItem
+	(*v11.FareBreakdown)(nil), // 9: rh.pricing.v1.FareBreakdown
 }
 var file_rh_trip_v1_events_proto_depIdxs = []int32{
 	7, // 0: rh.trip.v1.TripRequested.pickup:type_name -> rh.common.v1.LatLng
 	7, // 1: rh.trip.v1.TripRequested.dropoff:type_name -> rh.common.v1.LatLng
-	7, // 2: rh.trip.v1.TripCompleted.final_point:type_name -> rh.common.v1.LatLng
-	8, // 3: rh.trip.v1.FareFinalized.breakdown:type_name -> rh.pricing.v1.FareBreakdown
-	4, // [4:4] is the sub-list for method output_type
-	4, // [4:4] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	8, // 2: rh.trip.v1.TripRequested.carried:type_name -> rh.pricing.v1.CarriedItem
+	7, // 3: rh.trip.v1.TripCompleted.final_point:type_name -> rh.common.v1.LatLng
+	9, // 4: rh.trip.v1.FareFinalized.breakdown:type_name -> rh.pricing.v1.FareBreakdown
+	5, // [5:5] is the sub-list for method output_type
+	5, // [5:5] is the sub-list for method input_type
+	5, // [5:5] is the sub-list for extension type_name
+	5, // [5:5] is the sub-list for extension extendee
+	0, // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_rh_trip_v1_events_proto_init() }

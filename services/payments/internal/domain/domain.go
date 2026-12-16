@@ -171,3 +171,17 @@ func (p Params) Validate() error {
 	}
 	return p.Refunds.Validate()
 }
+
+// AllocateCarried splits a capture of a trip that is collecting carried items (PAY-BR-13,
+// TSD §5.4): the items come first, oldest first, each one only whole; the rest is the
+// trip's own. An item the amount cannot cover whole is left for a later capture.
+func AllocateCarried(amount int64, collecting []Item) (paid []Item, rest int64) {
+	rest = amount
+	for _, it := range collecting {
+		if it.Amount <= rest {
+			paid = append(paid, it)
+			rest -= it.Amount
+		}
+	}
+	return paid, rest
+}

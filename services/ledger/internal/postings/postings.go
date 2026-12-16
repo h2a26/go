@@ -34,6 +34,7 @@ const (
 	TypeCapture      = "CHARGE_CAPTURED"
 	TypeRefund       = "REFUND"
 	TypeVoucherIssue = "VOUCHER_ISSUED"
+	TypeCarried      = "CARRIED_COLLECTED"
 	TypeVoucherExp   = "VOUCHER_EXPIRED"
 )
 
@@ -58,6 +59,8 @@ const (
 	KindRefund        = "REFUND"
 	// KindRefundRecovery is a driver-liable refund taken back from earnings (PAY-BR-15).
 	KindRefundRecovery = "REFUND_RECOVERY"
+	// KindCarried is an earlier trip's cash fee collected on a later one (PAY-BR-13).
+	KindCarried = "CARRIED_FEE"
 	// KindVoucher is the part of a fare a refund voucher paid (PAY-BR-18).
 	KindVoucher = "VOUCHER"
 	// KindVoucherExpired is a voucher's unused amount at expiry.
@@ -467,4 +470,38 @@ func VoucherExpiry(e *pricingv1.VoucherExpired) (Journal, error) {
 	b.add(VoucherLiability(e.GetRefundId()), Debit, e.GetAmountMinor(), KindVoucherExpired, e.GetRefundId())
 	b.add(RevenueVoucherBreakage, Credit, e.GetAmountMinor(), KindVoucherExpired, e.GetRefundId())
 	return b.journal("voucher:"+e.GetVoucherId()+":expired", TypeVoucherExp, at)
+}
+
+// CarriedCollected posts the carried fees a cash trip's driver collected for the platform
+// (ref trip:{id}:carried, PAY-BR-13): the driver now owes them, and each earlier trip's
+// receivable closes. ok is false for a cashless trip (its capture's allocations close them)
+// or a trip that carried none.
+func CarriedCollected(e *tripv1.FareFinalized) (j Journal, ok bool, err error) {
+	bd := e.GetBreakdown()
+	items, total := bd.GetCarried(), bd.GetRider().GetCarriedMinor()
+	if !strings.EqualFold(e.GetPaymentMethod(), "CASH") || total == 0 && len(items) == 0 {
+		return Journal{}, false, nil
+	}
+	if err := need("FareFinalized", e.GetTripId(), e.GetRiderId(), e.GetDriverId()); err != nil {
+		return Journal{}, false, err
+	}
+	var sum int64
+	for _, it := range items {
+		if err := need("carried item", it.GetFromTripId()); err != nil {
+			return Journal{}, false, err
+		}
+		sum += it.GetAmountMinor()
+	}
+	if sum != total {
+		return Journal{}, false, apperr.New(apperr.Invalid, "", fmt.Sprintf("carried items %d against a carried line of %d", sum, total))
+	}
+	at := time.UnixMilli(e.GetAtMs()).UTC()
+	b := &builder{drv: e.GetDriverId(), date: BusinessDate(at)}
+	b.add(DriverCommissionReceivable(e.GetDriverId()), Debit, total, KindCarried, e.GetTripId())
+	for _, it := range items {
+		b.add(RiderReceivable(e.GetRiderId()), Credit, it.GetAmountMinor(), KindCarried, it.GetFromTripId())
+	}
+	b.earning(KindCashCollected, total, 0)
+	j, err = b.journal("trip:"+e.GetTripId()+":carried", TypeCarried, at)
+	return j, err == nil, err
 }

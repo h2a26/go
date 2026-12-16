@@ -166,7 +166,11 @@ func toQuote(q *pricingv1.Quote, signed []byte) (domain.Quote, error) {
 	if q == nil || len(signed) == 0 {
 		return domain.Quote{}, apperr.New(apperr.Internal, "", "pricing returned no quote")
 	}
-	return domain.Quote{ID: q.GetQuoteId(), RiderID: q.GetRiderId(), City: q.GetCity(), Tier: q.GetTier(),
+	var carried []domain.Carried
+	for _, c := range q.GetCarried() {
+		carried = append(carried, domain.Carried{FromTripID: c.GetFromTripId(), Kind: c.GetKind(), AmountSen: c.GetAmountMinor()})
+	}
+	return domain.Quote{Carried: carried, ID: q.GetQuoteId(), RiderID: q.GetRiderId(), City: q.GetCity(), Tier: q.GetTier(),
 		RegionID: q.GetDispatchRegionId(), PickupPointID: q.GetPickupPointId(),
 		Pickup:  domain.LatLng{LatE7: q.GetPickup().GetLatE7(), LngE7: q.GetPickup().GetLngE7()},
 		Dropoff: domain.LatLng{LatE7: q.GetDropoff().GetLatE7(), LngE7: q.GetDropoff().GetLngE7()},

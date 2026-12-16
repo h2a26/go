@@ -300,7 +300,7 @@ Deviations from the sections above:
   limit and the self-review check are payments' (payments-ledger TSD §12), not the console's; fare-review evidence
   is not built (A1b). The rider's 5-a-day rate class is not built.
 - **Vouchers (payments slice A2, 2026-12-16):** rider `GET /me/vouchers` (pricing's `ListVouchers`), and
-  `voucher_minor` on each quote offer.
+  `voucher_minor` on each quote offer. Since A3, `carried_minor` too (earlier cash fees collected on the trip).
 - **Not built:** every endpoint that needs maps, trust-safety or notification, or the payments and ledger features
   that are not built (payments-ledger TSD §12): places, pickup points, receipts, debt detail, bank accounts,
   payouts, SOS and the other safety routes, chat

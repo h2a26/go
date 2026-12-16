@@ -225,7 +225,7 @@ for `ORIGINAL_METHOD`, at approval for `VOUCHER`. Consumers: ledger (journal), p
 voucher when `destination = VOUCHER`), notification (driver notice when `liable_party = DRIVER`; until notification
 exists the driver sees it in earnings), trust-safety (refund-abuse signals).
 | `PayoutRequested`, `PayoutSettled`, `PayoutFailed` | `payment.payout.lifecycle.v1` | payments (outbox) |
-| `RiderOutstandingChanged{rider_id, carried_items[trip_id, amount], blocked, blocking_minor}`, `DriverDebtStatusChanged{driver_id, cash_allowed, online_blocked, net_debt_minor}` | `payment.account.status.v1` (new, key `user_id`) | payments (outbox) |
+| `RiderOutstandingChanged{rider_id, items[trip_id, kind, amount, state], blocked, blocking_minor}`, `DriverDebtStatusChanged{driver_id, cash_allowed, online_blocked, net_debt_minor}` | `payment.account.status.v1` (new, key `user_id`) | payments (outbox) |
 | `Notice` (action required, receipts) | `device.outbound.v1` | payments (outbox) |
 | `JournalPosted{txn_id, type, accounts[], subject_ids[]}` | `ledger.journal.posted.v1` | ledger (outbox) |
 
@@ -305,8 +305,15 @@ exhausted: state UNPAID, ChargeFailed{stage=FINAL}, rider_outstanding FAILED_CHA
   1. Pricing adds the carried items to the quote as a separate line (pricing TSD §5.1); the signed snapshot lists the
      exact `trip_id`s being collected.
   2. `TripRequested` → items `COLLECTING` on the new trip (so they are not shown again in another quote).
-  3. `FareFinalized` → cashless: included in the capture amount; cash: collected by the new driver for the platform.
-     Items → `SETTLED`. `TripCancelled` or `NO_DRIVER_FOUND` → items back to `OPEN`.
+  3. `FareFinalized` → cashless: included in the capture amount; cash: collected by the new driver for the platform,
+     items → `SETTLED` at once. `TripCancelled` (including no driver found) → items back to `OPEN`.
+     **Cashless allocation:** each capture of the trip (`TRIP`, then `TRIP_DIFF`) pays the trip's `COLLECTING` items
+     first, oldest first, each one only whole; what is left is allocated to the trip itself. `ChargeCaptured.allocations`
+     lists them, so the ledger closes each earlier trip's receivable, and the items paid are `SETTLED` in the same
+     transaction. If the schedule runs out (`UNPAID`), items not yet paid go back to `OPEN` and the `FAILED_CHARGE`
+     item is what is left of the trip alone, so nothing is owed twice.
+     **Refunds** of the trip are limited to what was paid for it, less its carried fees (those belong to the earlier
+     trips).
   4. If an item was closed in the meantime (e.g. waived by an agent), the collected amount is refunded automatically
      as a platform-liable refund — a rider never pays an item twice.
   5. A driver reporting "rider didn't pay" (DRV-FR-08) opens an ops case; if confirmed, the driver's collection
@@ -615,9 +622,19 @@ Deviations from the sections above:
   type `REFUND`. Because `Refunded` and `VoucherIssued` are posted by different groups, `refund_payable` or a voucher
   liability can be below zero for a moment; nothing checks that yet (A4). A voucher's journal names its refund as
   subject.
-- **Not built:** carried fees (A3), write-offs, receipts and invariant checks (A4), payouts and bank accounts, reconciliation, chargebacks, e-invoices,
-  write-offs, `CARRIED_FEE` collection on the next trip (a cash rider's cancellation fee is posted, not carried),
-  `pay-outstanding`, `pay-risk`, the `SYNTHETIC` method, `Notice`s to the apps, the nightly invariant monitors and
+- **Carried fees (slice A3, 2026-12-16):** a cash rider's cancellation or no-show fee opens a `CARRIED_FEE` item
+  (migration `0005_carried.sql` adds `collecting_trip_id`); `TripRequested.carried` marks the quote's items
+  `COLLECTING`; a cancellation gives them back; a cash `FareFinalized` settles them and the ledger posts
+  `trip:{id}:carried`; a card capture pays them first (`domain.AllocateCarried`), names them in
+  `ChargeCaptured.allocations` and settles them; an exhausted schedule reopens the unpaid ones and the failed charge
+  is the trip's own. `RiderOutstandingChanged` items carry their state. Refunds exclude the trip's carried fees.
+  Tests: the allocation rule; against Postgres, carried once, released, paid first by a card with its allocations,
+  settled by a cash trip, reopened after a failed card, and the refundable amount. Not built: step 4 (an item closed
+  meanwhile, refunded automatically) and step 5 (a driver reporting the rider did not pay); a quote built from a
+  stale `carry:` cache can collect an item that was already settled, which the A4 invariant checks are to catch.
+  No e2e step yet (it needs a cash ride cancelled after the grace period).
+- **Not built:** write-offs, receipts and invariant checks (A4), payouts and bank accounts, reconciliation, chargebacks, e-invoices,
+  `pay-outstanding` (its work is in `pay-trip`), `pay-risk`, the `SYNTHETIC` method, `Notice`s to the apps, the nightly invariant monitors and
   a real PSP adapter.
 
 ## 13. Open questions

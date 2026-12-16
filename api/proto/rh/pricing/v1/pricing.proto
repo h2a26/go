@@ -275,6 +275,9 @@ message FareBreakdown {
   // The voucher behind rider.voucher_minor, and the refund it pays.
   string voucher_id = 8;
   string voucher_refund_id = 9;
+  // The quote's carried items (PAY-BR-13), behind rider.carried_minor, so the ledger closes
+  // each earlier trip's receivable.
+  repeated CarriedItem carried = 10;
 }
 
 // driver_net = fare + tolls + waiting + topup - commission. Unreimbursed tolls are paid

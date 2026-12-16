@@ -521,10 +521,12 @@ func (x *RiderOutstandingChanged) GetAtMs() int64 {
 }
 
 type OutstandingEntry struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	TripId        string                 `protobuf:"bytes,1,opt,name=trip_id,json=tripId,proto3" json:"trip_id,omitempty"`
-	Kind          string                 `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
-	AmountMinor   int64                  `protobuf:"varint,3,opt,name=amount_minor,json=amountMinor,proto3" json:"amount_minor,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	TripId      string                 `protobuf:"bytes,1,opt,name=trip_id,json=tripId,proto3" json:"trip_id,omitempty"`
+	Kind        string                 `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
+	AmountMinor int64                  `protobuf:"varint,3,opt,name=amount_minor,json=amountMinor,proto3" json:"amount_minor,omitempty"`
+	// OPEN, or COLLECTING on a booked trip (not quoted again).
+	State         string `protobuf:"bytes,4,opt,name=state,proto3" json:"state,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -578,6 +580,13 @@ func (x *OutstandingEntry) GetAmountMinor() int64 {
 		return x.AmountMinor
 	}
 	return 0
+}
+
+func (x *OutstandingEntry) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
 }
 
 // A driver's commission-debt flags changed (PAY-BR-09). driver-supply refuses to put an
@@ -875,11 +884,12 @@ const file_rh_payments_v1_events_proto_rawDesc = "" +
 	"\ablocked\x18\x02 \x01(\bR\ablocked\x12%\n" +
 	"\x0eblocking_minor\x18\x03 \x01(\x03R\rblockingMinor\x126\n" +
 	"\x05items\x18\x04 \x03(\v2 .rh.payments.v1.OutstandingEntryR\x05items\x12\x13\n" +
-	"\x05at_ms\x18\x05 \x01(\x03R\x04atMs\"b\n" +
+	"\x05at_ms\x18\x05 \x01(\x03R\x04atMs\"x\n" +
 	"\x10OutstandingEntry\x12\x17\n" +
 	"\atrip_id\x18\x01 \x01(\tR\x06tripId\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12!\n" +
-	"\famount_minor\x18\x03 \x01(\x03R\vamountMinor\"\xea\x01\n" +
+	"\famount_minor\x18\x03 \x01(\x03R\vamountMinor\x12\x14\n" +
+	"\x05state\x18\x04 \x01(\tR\x05state\"\xea\x01\n" +
 	"\x17DriverDebtStatusChanged\x12\x1b\n" +
 	"\tdriver_id\x18\x01 \x01(\tR\bdriverId\x12!\n" +
 	"\fcash_allowed\x18\x02 \x01(\bR\vcashAllowed\x12%\n" +

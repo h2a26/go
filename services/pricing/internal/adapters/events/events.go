@@ -26,6 +26,7 @@ const (
 	TopicOffers        = "dispatch.offer.lifecycle.v1"
 	TopicSurge         = "pricing.surge.updated.v1"
 	TopicCharges       = "payment.charge.lifecycle.v1"
+	TopicAccount       = "payment.account.status.v1"
 )
 
 func typeOf(m proto.Message) string { return string(m.ProtoReflect().Descriptor().FullName()) }
@@ -37,6 +38,7 @@ var (
 	noDriverFound = typeOf(&dispatchv1.NoDriverFound{})
 	surgeUpdated  = typeOf(&pricingv1.SurgeUpdated{})
 	refunded      = typeOf(&paymentsv1.Refunded{})
+	outstanding   = typeOf(&paymentsv1.RiderOutstandingChanged{})
 )
 
 func decode(r *kgo.Record, m proto.Message) error {
@@ -171,6 +173,26 @@ func Voucher(svc *app.Service) kafkax.Handler {
 			}
 			return svc.VoucherTrip(ctx, id, m.GetTripId(), true, m.GetBreakdown().GetRider().GetVoucherMinor())
 		}
+	}
+}
+
+// Carry (group prc-carry) keeps carry:{rider} from payments' RiderOutstandingChanged
+// (PAY-BR-13).
+func Carry(svc *app.Service) kafkax.Handler {
+	return func(ctx context.Context, r *kgo.Record) error {
+		if kafkax.Header(r, kafkax.HeaderType) != outstanding {
+			return nil
+		}
+		var m paymentsv1.RiderOutstandingChanged
+		if err := decode(r, &m); err != nil {
+			return err
+		}
+		items := make([]app.OutstandingItem, 0, len(m.GetItems()))
+		for _, it := range m.GetItems() {
+			items = append(items, app.OutstandingItem{TripID: it.GetTripId(), Kind: it.GetKind(), State: it.GetState(),
+				Amount: it.GetAmountMinor()})
+		}
+		return svc.OutstandingChanged(ctx, m.GetRiderId(), items, time.UnixMilli(m.GetAtMs()).UTC())
 	}
 }
 

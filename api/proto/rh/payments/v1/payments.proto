@@ -223,10 +223,10 @@ message GetOutstandingResponse {
 
 message OutstandingItem {
   string trip_id = 1;
-  // FAILED_CHARGE (CARRIED_FEE when cash fees are carried).
+  // FAILED_CHARGE or CARRIED_FEE (a cash cancellation or no-show fee, PAY-BR-13).
   string kind = 2;
   int64 amount_minor = 3;
-  // OPEN, SETTLED.
+  // OPEN, or COLLECTING (on a booked trip, or by a settlement charge).
   string state = 4;
   int64 opened_at_ms = 5;
 }

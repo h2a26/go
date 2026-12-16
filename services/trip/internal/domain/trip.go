@@ -107,6 +107,15 @@ type Quote struct {
 	SurgeX10             int32
 	// Snapshot is the signed quote as received, stored verbatim.
 	Snapshot []byte
+	// Carried are the earlier cash fees the quote collects (PAY-BR-13), for TripRequested;
+	// not stored (the snapshot has them).
+	Carried []Carried
+}
+
+// Carried is an earlier trip's fee collected on this one.
+type Carried struct {
+	FromTripID, Kind string
+	AmountSen        int64
 }
 
 // Trip is one ride.

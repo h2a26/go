@@ -70,7 +70,9 @@ message Actuals {
   repeated TollCrossing tolls = 4;  string tile_version = 5;
 }
 message FareBreakdown { FareLines rider = 1; DriverLines driver = 2; int64 rider_total_minor = 3;
-  int64 driver_net_minor = 4; int64 topup_minor = 5; repeated string flags = 6; string params_version = 7; }
+  int64 driver_net_minor = 4; int64 topup_minor = 5; repeated string flags = 6; string params_version = 7;
+  string voucher_id = 8; string voucher_refund_id = 9;
+  repeated CarriedItem carried = 10; }                   // the quote's carried items, so the ledger closes each one
 ```
 The signature covers the exact bytes stored in `trips.quote_snapshot`, so trip and auditors verify what was shown.
 
@@ -138,7 +140,7 @@ Promo budget is in Postgres, not Valkey: a budget is money and must not be lost 
 | `ecap:{city}` | String | present = city emergency cap on (`PRC-P-08`) |
 | `lease:{pricing:surge:<city>}` | String | leader lease for the surge computation (`valkeyx.Periodic`) · 15 s, renewed every 5 s |
 | `vch:{rider_id}` | String | the rider's `ISSUED` vouchers (protobuf), rewritten after every voucher change · no TTL; deleted when none; a miss quotes without a voucher |
-| `carry:{rider_id}` | String | carried items from `RiderOutstandingChanged` (protobuf) · no TTL; deleted when the list is empty |
+| `carry:{rider_id}` | String | the rider's `OPEN` carried items from `RiderOutstandingChanged` and its `at_ms` (protobuf); an older event never replaces a newer one · no TTL; an empty list stays as a marker of the event time |
 
 ### Service type registry (ADR-0020 revision 2)
 Parameter set `pricing.service_types` (ADR-0018, four-eyes, global), `SVC-P-11`. It says which service types exist;
@@ -204,7 +206,7 @@ is. `CreateQuotes` with empty `tiers` quotes the offered types in catalog order;
 | `trip.trip.lifecycle.v1` `FareFinalized`, `TripCancelled` | `prc-promo` | `RESERVED → CONSUMED` or `RELEASED` |
 | `safety.case.lifecycle.v1` `RiskFlagged{BLOCK_PROMO}` | `prc-promo` | Rider, device or payment fingerprint excluded from promos until cleared (SAF-BR-05) |
 | `dispatch.offer.lifecycle.v1` `NoDriverFound` | `prc-demand` | Counted as unmet demand (weight `PRC-P-14`) |
-| `payment.account.status.v1` `RiderOutstandingChanged` | `prc-carry` | Replace `carry:{rider_id}` with the current carried items |
+| `payment.account.status.v1` `RiderOutstandingChanged` | `prc-carry` | Replace `carry:{rider_id}` with the rider's `CARRIED_FEE` items in state `OPEN` (items `COLLECTING` on a trip are not quoted again) |
 | `payment.charge.lifecycle.v1` `Refunded{destination=VOUCHER}` | `prc-voucher` | Insert the voucher (idempotent on `refund_id`), `VoucherIssued`, refresh `vch:` |
 | `trip.trip.lifecycle.v1` `FareFinalized`, `TripCancelled` | `prc-promo` | Voucher `RESERVED → CONSUMED` (a remainder becomes a new `ISSUED` voucher) or back to `ISSUED` |
 
@@ -478,8 +480,14 @@ Deviations: a voucher used twice through the degraded path is logged, and its co
 liability rather than `expense:promo` (§5.3); the A4 invariant checks are to catch the liability going below zero.
 A voucher's line is also kept by trip's fallback fare.
 
+**Carried fees (payments slice A3, 2026-12-16):** consumer `prc-carry` on `payment.account.status.v1` keeps
+`carry:{rider_id}` with the rider's `OPEN` `CARRIED_FEE` items; `CreateQuotes` reads it in the parallel step and adds
+the items as the carried line after rounding (`Quote.carried`, `carried_minor`; quoted without them if Valkey fails);
+`FinalizeFare` keeps the line (step 9a) and lists the items in `FareBreakdown.carried`. Test against Postgres and Valkey:
+only open carried items are quoted, the final fare names them, an older event cannot bring back cleared ones.
+
 Not built yet: `RequoteForChange` and destination changes in `FinalizeFare` (step 5), `ApprovePromoCampaign` and
-`SetEmergencyCap` (the emergency cap is `SET ecap:{city} 1`), carried fees (`prc-carry`, `carry:{rider_id}`), risk flags
+`SetEmergencyCap` (the emergency cap is `SET ecap:{city} 1`), risk flags
 (`BLOCK_PROMO`) and the device/payment abuse limits (PRC-BR-11), `first_trip` eligibility, the `SYNTHETIC` tier,
 `RESTRICTED_PICKUP`, per-city scopes of the parameter sets (`pricing.catalog` is one set with a city map), and the straight-line pickup ETA when location is down. The latency SLOs (§7) are not
 measured; locally a `ClaimQuote` with a promo takes ~5 ms and `CreateTrip` around it ~12 ms.

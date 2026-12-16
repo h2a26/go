@@ -11,8 +11,10 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"google.golang.org/protobuf/proto"
 
 	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
+	pricingv1 "github.com/h2a26/go/gen/rh/pricing/v1"
 	"github.com/h2a26/go/internal/apperr"
 	"github.com/h2a26/go/internal/clock"
 	"github.com/h2a26/go/internal/pgdb/pgtest"
@@ -128,7 +130,7 @@ func TestCardTripIsHeldThenCaptured(t *testing.T) {
 	ctx := context.Background()
 	rider, trip := uuid.NewString(), uuid.NewString()
 	card := e.addCard(t, rider, "4111 1111 1111 1111")
-	if err := e.svc.TripRequested(ctx, trip, rider, card, 1800); err != nil {
+	if err := e.svc.TripRequested(ctx, trip, rider, card, 1800, nil); err != nil {
 		t.Fatal(err)
 	}
 	if res, _ := e.svc.Collect(ctx, app.CollectInput{TripID: trip, Kind: app.CollectTrip, Amount: 1860}, 0); !res.Pending {
@@ -140,7 +142,7 @@ func TestCardTripIsHeldThenCaptured(t *testing.T) {
 	if versioned(t, e.pool, "charges") != 1 {
 		t.Fatal("the hold did not record its parameter version")
 	}
-	if err := e.svc.FareFinalized(ctx, trip, card, 1860); err != nil || len(e.wf.collects) != 1 ||
+	if err := e.svc.FareFinalized(ctx, trip, rider, card, 1860); err != nil || len(e.wf.collects) != 1 ||
 		e.wf.collects[0].ParamsVersion != "payments@/v5" {
 		t.Fatalf("no collection started, or without its schedule's version: %v", err)
 	}
@@ -162,7 +164,7 @@ func TestFailedCaptureBlocksUntilPaid(t *testing.T) {
 	ctx := context.Background()
 	rider, trip := uuid.NewString(), uuid.NewString()
 	broke := e.addCard(t, rider, "4000 0000 0000 9995")
-	if err := e.svc.TripRequested(ctx, trip, rider, broke, 1800); err != nil {
+	if err := e.svc.TripRequested(ctx, trip, rider, broke, 1800, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := e.svc.Authorise(ctx, trip); err != nil {
@@ -209,7 +211,7 @@ func TestCancellationFeeComesFromTheHold(t *testing.T) {
 	ctx := context.Background()
 	rider, trip := uuid.NewString(), uuid.NewString()
 	card := e.addCard(t, rider, "4111111111111111")
-	_ = e.svc.TripRequested(ctx, trip, rider, card, 1800)
+	_ = e.svc.TripRequested(ctx, trip, rider, card, 1800, nil)
 	_ = e.svc.Authorise(ctx, trip)
 	e.collect(t, app.CollectInput{TripID: trip, Kind: app.CollectCancel, Amount: 500, FeePayer: "RIDER", Schedule: []time.Duration{0}})
 	_, cs, _ := e.svc.TripPayment(ctx, trip)
@@ -249,5 +251,120 @@ func TestDebtStatusFollowsTheLedger(t *testing.T) {
 	e.led.payable = 0 // an older journal arriving late changes nothing
 	if err := e.svc.DriverPositionChanged(ctx, driver, old); err != nil || count(t, e.pool, "rh.payments.v1.DriverDebtStatusChanged") != 3 {
 		t.Fatalf("stale journal applied: %v", err)
+	}
+}
+
+// PAY-BR-13 (TSD §5.4): a cash rider's cancellation fee is carried, the next booking
+// collects it, a cancellation gives it back, a card capture pays it first and the ledger
+// is told which trips it closes, a cash trip settles it, and a card that never pays owes
+// only its own trip while the fee goes back to being carried.
+func TestCarriedFees(t *testing.T) {
+	e, ts, _ := refundEnv(t)
+	ctx := context.Background()
+	rider := uuid.NewString()
+	card := e.addCard(t, rider, "4111 1111 1111 1111")
+	states := func() map[string]string {
+		items, _, _, err := e.svc.Outstanding(ctx, rider)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]string{}
+		for _, it := range items {
+			out[it.TripID] = it.Kind + ":" + it.State
+		}
+		return out
+	}
+	t0, t0b := uuid.NewString(), uuid.NewString()
+	for range 2 { // redelivery opens it once
+		if err := e.svc.TripCancelled(ctx, t0, rider, app.Cash, 500, "RIDER"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	e.clk.Advance(time.Minute)
+	if err := e.svc.TripCancelled(ctx, t0b, rider, app.Cash, 300, "RIDER"); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.TripCancelled(ctx, uuid.NewString(), rider, app.Cash, 400, "PLATFORM"); err != nil {
+		t.Fatal(err)
+	}
+	items, blocked, _, _ := e.svc.Outstanding(ctx, rider)
+	if len(items) != 2 || blocked || items[0].Amount != 500 || items[1].Amount != 300 {
+		t.Fatalf("carried %+v blocked %v", items, blocked)
+	}
+
+	// Booked, then cancelled with no fee: the items are carried again.
+	t1 := uuid.NewString()
+	if err := e.svc.TripRequested(ctx, t1, rider, card, 2600, []string{t0, t0b}); err != nil {
+		t.Fatal(err)
+	}
+	if s := states(); s[t0] != "CARRIED_FEE:COLLECTING" || s[t0b] != "CARRIED_FEE:COLLECTING" {
+		t.Fatalf("collecting %v", s)
+	}
+	if err := e.svc.TripCancelled(ctx, t1, rider, card, 0, ""); err != nil {
+		t.Fatal(err)
+	}
+	if s := states(); s[t0] != "CARRIED_FEE:OPEN" || s[t0b] != "CARRIED_FEE:OPEN" {
+		t.Fatalf("released %v", s)
+	}
+
+	// A card trip: the capture pays both items first and names them.
+	t2 := uuid.NewString()
+	if err := e.svc.TripRequested(ctx, t2, rider, card, 2600, []string{t0, t0b}); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.Authorise(ctx, t2); err != nil {
+		t.Fatal(err)
+	}
+	e.collect(t, app.CollectInput{TripID: t2, Kind: app.CollectTrip, Amount: 2660, Schedule: []time.Duration{0}})
+	if s := states(); len(s) != 0 {
+		t.Fatalf("after the capture %v", s)
+	}
+	var payload []byte
+	if err := e.pool.QueryRow(ctx, "SELECT payload FROM outbox WHERE ce_type = 'rh.payments.v1.ChargeCaptured' AND msg_key = $1",
+		[]byte(t2)).Scan(&payload); err != nil {
+		t.Fatal(err)
+	}
+	var cap paymentsv1.ChargeCaptured
+	if err := proto.Unmarshal(payload, &cap); err != nil {
+		t.Fatal(err)
+	}
+	allocs := map[string]int64{}
+	for _, a := range cap.GetAllocations() {
+		allocs[a.GetTripId()] = a.GetAmountMinor()
+	}
+	if cap.GetAmountMinor() != 2660 || allocs[t0] != 500 || allocs[t0b] != 300 || allocs[t2] != 1860 {
+		t.Fatalf("allocations %v of %d", allocs, cap.GetAmountMinor())
+	}
+	// A refund of the trip is at most its own fare: the carried fees were the earlier trips'.
+	tr := completed(e, rider, card, 2660, 300)
+	tr.TripId, tr.FinalBreakdown.Rider = t2, &pricingv1.FareLines{CarriedMinor: 800}
+	ts[t2] = tr
+	if f, err := e.svc.RequestRefund(riderCtx(rider), &paymentsv1.RequestRefundRequest{RequestId: "c1", TripId: t2,
+		RiderId: rider, Reason: "TRIP_NOT_ENDED"}); err != nil || f.Amount != 1860 {
+		t.Fatalf("refundable %+v %v", f, err)
+	}
+
+	// A cash trip settles what it collects.
+	t3, t4 := uuid.NewString(), uuid.NewString()
+	_ = e.svc.TripCancelled(ctx, t3, rider, app.Cash, 400, "RIDER")
+	_ = e.svc.TripRequested(ctx, t4, rider, app.Cash, 2200, []string{t3})
+	if err := e.svc.FareFinalized(ctx, t4, rider, app.Cash, 2200); err != nil {
+		t.Fatal(err)
+	}
+	if s := states(); len(s) != 0 {
+		t.Fatalf("after the cash trip %v", s)
+	}
+
+	// A card that never pays: the fee is carried again, the failed charge is the trip's own.
+	t5, t6 := uuid.NewString(), uuid.NewString()
+	broke := e.addCard(t, rider, "4000 0000 0000 9995")
+	_ = e.svc.TripCancelled(ctx, t5, rider, app.Cash, 500, "RIDER")
+	_ = e.svc.TripRequested(ctx, t6, rider, broke, 2300, []string{t5})
+	_ = e.svc.Authorise(ctx, t6)
+	e.collect(t, app.CollectInput{TripID: t6, Kind: app.CollectTrip, Amount: 2360, Schedule: make([]time.Duration, 2)})
+	items, blocked, owed, _ := e.svc.Outstanding(ctx, rider)
+	s := states()
+	if s[t5] != "CARRIED_FEE:OPEN" || s[t6] != "FAILED_CHARGE:OPEN" || !blocked || owed != 1860 || len(items) != 2 {
+		t.Fatalf("unpaid: %v blocked %v owed %d", s, blocked, owed)
 	}
 }

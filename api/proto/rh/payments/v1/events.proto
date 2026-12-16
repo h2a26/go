@@ -68,6 +68,8 @@ message OutstandingEntry {
   string trip_id = 1;
   string kind = 2;
   int64 amount_minor = 3;
+  // OPEN, or COLLECTING on a booked trip (not quoted again).
+  string state = 4;
 }
 
 // A driver's commission-debt flags changed (PAY-BR-09). driver-supply refuses to put an

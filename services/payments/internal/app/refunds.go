@@ -59,9 +59,12 @@ func (s *Service) adapter(name string) (psp.PSP, error) {
 
 // paidFor is what the rider paid for a trip, and the charge a card refund goes back to
 // (the one with the most left to refund). Cash trips were paid in full to the driver.
+// Carried fees collected with the trip belong to the earlier trips (TSD §5.4), so they
+// are never refunded as this trip's fare.
 func (s *Service) paidFor(ctx context.Context, t *tripv1.Trip) (paid int64, charge *store.Charge, err error) {
+	carried := t.GetFinalBreakdown().GetRider().GetCarriedMinor()
 	if t.GetPaymentMethod() == Cash || t.GetPaymentMethod() == "" {
-		return t.GetFinalFareSen(), nil, nil
+		return max(0, t.GetFinalFareSen()-carried), nil, nil
 	}
 	cs, err := store.TripCharges(ctx, s.Store.Pool, t.GetTripId())
 	if err != nil {
@@ -79,7 +82,7 @@ func (s *Service) paidFor(ctx context.Context, t *tripv1.Trip) (paid int64, char
 			charge = c
 		}
 	}
-	return paid, charge, nil
+	return max(0, paid-carried), charge, nil
 }
 
 // methodKind is the PAY-P-12 key of how a trip was paid.

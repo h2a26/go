@@ -1739,8 +1739,11 @@ type FareBreakdown struct {
 	// The voucher behind rider.voucher_minor, and the refund it pays.
 	VoucherId       string `protobuf:"bytes,8,opt,name=voucher_id,json=voucherId,proto3" json:"voucher_id,omitempty"`
 	VoucherRefundId string `protobuf:"bytes,9,opt,name=voucher_refund_id,json=voucherRefundId,proto3" json:"voucher_refund_id,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// The quote's carried items (PAY-BR-13), behind rider.carried_minor, so the ledger closes
+	// each earlier trip's receivable.
+	Carried       []*CarriedItem `protobuf:"bytes,10,rep,name=carried,proto3" json:"carried,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *FareBreakdown) Reset() {
@@ -1834,6 +1837,13 @@ func (x *FareBreakdown) GetVoucherRefundId() string {
 		return x.VoucherRefundId
 	}
 	return ""
+}
+
+func (x *FareBreakdown) GetCarried() []*CarriedItem {
+	if x != nil {
+		return x.Carried
+	}
+	return nil
 }
 
 // driver_net = fare + tolls + waiting + topup - commission. Unreimbursed tolls are paid
@@ -3094,7 +3104,7 @@ const file_rh_pricing_v1_pricing_proto_rawDesc = "" +
 	"\x12ReviewFareResponse\x128\n" +
 	"\boriginal\x18\x01 \x01(\v2\x1c.rh.pricing.v1.FareBreakdownR\boriginal\x12:\n" +
 	"\tcorrected\x18\x02 \x01(\v2\x1c.rh.pricing.v1.FareBreakdownR\tcorrected\x12\x1a\n" +
-	"\bevidence\x18\x03 \x01(\bR\bevidence\"\xf2\x02\n" +
+	"\bevidence\x18\x03 \x01(\bR\bevidence\"\xa8\x03\n" +
 	"\rFareBreakdown\x12.\n" +
 	"\x05rider\x18\x01 \x01(\v2\x18.rh.pricing.v1.FareLinesR\x05rider\x122\n" +
 	"\x06driver\x18\x02 \x01(\v2\x1a.rh.pricing.v1.DriverLinesR\x06driver\x12*\n" +
@@ -3106,7 +3116,9 @@ const file_rh_pricing_v1_pricing_proto_rawDesc = "" +
 	"\x0eparams_version\x18\a \x01(\tR\rparamsVersion\x12\x1d\n" +
 	"\n" +
 	"voucher_id\x18\b \x01(\tR\tvoucherId\x12*\n" +
-	"\x11voucher_refund_id\x18\t \x01(\tR\x0fvoucherRefundId\"\xf8\x01\n" +
+	"\x11voucher_refund_id\x18\t \x01(\tR\x0fvoucherRefundId\x124\n" +
+	"\acarried\x18\n" +
+	" \x03(\v2\x1a.rh.pricing.v1.CarriedItemR\acarried\"\xf8\x01\n" +
 	"\vDriverLines\x12\x1d\n" +
 	"\n" +
 	"fare_minor\x18\x01 \x01(\x03R\tfareMinor\x12\x1f\n" +
@@ -3285,39 +3297,40 @@ var file_rh_pricing_v1_pricing_proto_depIdxs = []int32{
 	21, // 18: rh.pricing.v1.ReviewFareResponse.corrected:type_name -> rh.pricing.v1.FareBreakdown
 	7,  // 19: rh.pricing.v1.FareBreakdown.rider:type_name -> rh.pricing.v1.FareLines
 	22, // 20: rh.pricing.v1.FareBreakdown.driver:type_name -> rh.pricing.v1.DriverLines
-	26, // 21: rh.pricing.v1.GetSurgeMapResponse.cells:type_name -> rh.pricing.v1.SurgeCell
-	9,  // 22: rh.pricing.v1.CheckPromoResponse.terms:type_name -> rh.pricing.v1.PromoTerms
-	39, // 23: rh.pricing.v1.GetCatalogRequest.point:type_name -> rh.common.v1.LatLng
-	31, // 24: rh.pricing.v1.GetCatalogResponse.types:type_name -> rh.pricing.v1.ServiceTypeDisplay
-	34, // 25: rh.pricing.v1.GetServiceTypeRegistryResponse.types:type_name -> rh.pricing.v1.RegisteredServiceType
-	38, // 26: rh.pricing.v1.ListVouchersResponse.vouchers:type_name -> rh.pricing.v1.Voucher
-	0,  // 27: rh.pricing.v1.PricingService.CreateQuotes:input_type -> rh.pricing.v1.CreateQuotesRequest
-	10, // 28: rh.pricing.v1.PricingService.ClaimQuote:input_type -> rh.pricing.v1.ClaimQuoteRequest
-	12, // 29: rh.pricing.v1.PricingService.GetQuoteKeys:input_type -> rh.pricing.v1.GetQuoteKeysRequest
-	15, // 30: rh.pricing.v1.PricingService.FinalizeFare:input_type -> rh.pricing.v1.FinalizeFareRequest
-	19, // 31: rh.pricing.v1.PricingService.ReviewFare:input_type -> rh.pricing.v1.ReviewFareRequest
-	23, // 32: rh.pricing.v1.PricingService.GetFeeSchedule:input_type -> rh.pricing.v1.GetFeeScheduleRequest
-	25, // 33: rh.pricing.v1.PricingService.GetSurgeMap:input_type -> rh.pricing.v1.GetSurgeMapRequest
-	28, // 34: rh.pricing.v1.PricingService.CheckPromo:input_type -> rh.pricing.v1.CheckPromoRequest
-	36, // 35: rh.pricing.v1.PricingService.ListVouchers:input_type -> rh.pricing.v1.ListVouchersRequest
-	30, // 36: rh.pricing.v1.PricingService.GetCatalog:input_type -> rh.pricing.v1.GetCatalogRequest
-	33, // 37: rh.pricing.v1.PricingService.GetServiceTypeRegistry:input_type -> rh.pricing.v1.GetServiceTypeRegistryRequest
-	1,  // 38: rh.pricing.v1.PricingService.CreateQuotes:output_type -> rh.pricing.v1.CreateQuotesResponse
-	11, // 39: rh.pricing.v1.PricingService.ClaimQuote:output_type -> rh.pricing.v1.ClaimQuoteResponse
-	14, // 40: rh.pricing.v1.PricingService.GetQuoteKeys:output_type -> rh.pricing.v1.GetQuoteKeysResponse
-	18, // 41: rh.pricing.v1.PricingService.FinalizeFare:output_type -> rh.pricing.v1.FinalizeFareResponse
-	20, // 42: rh.pricing.v1.PricingService.ReviewFare:output_type -> rh.pricing.v1.ReviewFareResponse
-	24, // 43: rh.pricing.v1.PricingService.GetFeeSchedule:output_type -> rh.pricing.v1.GetFeeScheduleResponse
-	27, // 44: rh.pricing.v1.PricingService.GetSurgeMap:output_type -> rh.pricing.v1.GetSurgeMapResponse
-	29, // 45: rh.pricing.v1.PricingService.CheckPromo:output_type -> rh.pricing.v1.CheckPromoResponse
-	37, // 46: rh.pricing.v1.PricingService.ListVouchers:output_type -> rh.pricing.v1.ListVouchersResponse
-	32, // 47: rh.pricing.v1.PricingService.GetCatalog:output_type -> rh.pricing.v1.GetCatalogResponse
-	35, // 48: rh.pricing.v1.PricingService.GetServiceTypeRegistry:output_type -> rh.pricing.v1.GetServiceTypeRegistryResponse
-	38, // [38:49] is the sub-list for method output_type
-	27, // [27:38] is the sub-list for method input_type
-	27, // [27:27] is the sub-list for extension type_name
-	27, // [27:27] is the sub-list for extension extendee
-	0,  // [0:27] is the sub-list for field type_name
+	8,  // 21: rh.pricing.v1.FareBreakdown.carried:type_name -> rh.pricing.v1.CarriedItem
+	26, // 22: rh.pricing.v1.GetSurgeMapResponse.cells:type_name -> rh.pricing.v1.SurgeCell
+	9,  // 23: rh.pricing.v1.CheckPromoResponse.terms:type_name -> rh.pricing.v1.PromoTerms
+	39, // 24: rh.pricing.v1.GetCatalogRequest.point:type_name -> rh.common.v1.LatLng
+	31, // 25: rh.pricing.v1.GetCatalogResponse.types:type_name -> rh.pricing.v1.ServiceTypeDisplay
+	34, // 26: rh.pricing.v1.GetServiceTypeRegistryResponse.types:type_name -> rh.pricing.v1.RegisteredServiceType
+	38, // 27: rh.pricing.v1.ListVouchersResponse.vouchers:type_name -> rh.pricing.v1.Voucher
+	0,  // 28: rh.pricing.v1.PricingService.CreateQuotes:input_type -> rh.pricing.v1.CreateQuotesRequest
+	10, // 29: rh.pricing.v1.PricingService.ClaimQuote:input_type -> rh.pricing.v1.ClaimQuoteRequest
+	12, // 30: rh.pricing.v1.PricingService.GetQuoteKeys:input_type -> rh.pricing.v1.GetQuoteKeysRequest
+	15, // 31: rh.pricing.v1.PricingService.FinalizeFare:input_type -> rh.pricing.v1.FinalizeFareRequest
+	19, // 32: rh.pricing.v1.PricingService.ReviewFare:input_type -> rh.pricing.v1.ReviewFareRequest
+	23, // 33: rh.pricing.v1.PricingService.GetFeeSchedule:input_type -> rh.pricing.v1.GetFeeScheduleRequest
+	25, // 34: rh.pricing.v1.PricingService.GetSurgeMap:input_type -> rh.pricing.v1.GetSurgeMapRequest
+	28, // 35: rh.pricing.v1.PricingService.CheckPromo:input_type -> rh.pricing.v1.CheckPromoRequest
+	36, // 36: rh.pricing.v1.PricingService.ListVouchers:input_type -> rh.pricing.v1.ListVouchersRequest
+	30, // 37: rh.pricing.v1.PricingService.GetCatalog:input_type -> rh.pricing.v1.GetCatalogRequest
+	33, // 38: rh.pricing.v1.PricingService.GetServiceTypeRegistry:input_type -> rh.pricing.v1.GetServiceTypeRegistryRequest
+	1,  // 39: rh.pricing.v1.PricingService.CreateQuotes:output_type -> rh.pricing.v1.CreateQuotesResponse
+	11, // 40: rh.pricing.v1.PricingService.ClaimQuote:output_type -> rh.pricing.v1.ClaimQuoteResponse
+	14, // 41: rh.pricing.v1.PricingService.GetQuoteKeys:output_type -> rh.pricing.v1.GetQuoteKeysResponse
+	18, // 42: rh.pricing.v1.PricingService.FinalizeFare:output_type -> rh.pricing.v1.FinalizeFareResponse
+	20, // 43: rh.pricing.v1.PricingService.ReviewFare:output_type -> rh.pricing.v1.ReviewFareResponse
+	24, // 44: rh.pricing.v1.PricingService.GetFeeSchedule:output_type -> rh.pricing.v1.GetFeeScheduleResponse
+	27, // 45: rh.pricing.v1.PricingService.GetSurgeMap:output_type -> rh.pricing.v1.GetSurgeMapResponse
+	29, // 46: rh.pricing.v1.PricingService.CheckPromo:output_type -> rh.pricing.v1.CheckPromoResponse
+	37, // 47: rh.pricing.v1.PricingService.ListVouchers:output_type -> rh.pricing.v1.ListVouchersResponse
+	32, // 48: rh.pricing.v1.PricingService.GetCatalog:output_type -> rh.pricing.v1.GetCatalogResponse
+	35, // 49: rh.pricing.v1.PricingService.GetServiceTypeRegistry:output_type -> rh.pricing.v1.GetServiceTypeRegistryResponse
+	39, // [39:50] is the sub-list for method output_type
+	28, // [28:39] is the sub-list for method input_type
+	28, // [28:28] is the sub-list for extension type_name
+	28, // [28:28] is the sub-list for extension extendee
+	0,  // [0:28] is the sub-list for field type_name
 }
 
 func init() { file_rh_pricing_v1_pricing_proto_init() }

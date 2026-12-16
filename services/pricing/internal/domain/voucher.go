@@ -30,3 +30,18 @@ type Voucher struct {
 func (v Voucher) Usable(now time.Time) bool {
 	return v.State == VoucherIssued && now.Before(v.ExpiresAt)
 }
+
+// Carried is an earlier cash cancellation or no-show fee collected on the next trip
+// (PAY-BR-13): a separate line, never surged, discounted or commissioned.
+type Carried struct {
+	FromTripID, Kind string
+	Amount           int64
+}
+
+// CarriedTotal is the sum of the items.
+func CarriedTotal(items []Carried) (sum int64) {
+	for _, c := range items {
+		sum += c.Amount
+	}
+	return sum
+}

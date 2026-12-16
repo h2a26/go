@@ -28,11 +28,13 @@ type Deps struct {
 	// Vouchers are refund vouchers; VoucherCache is vch: on the quote path (TSD §3).
 	Vouchers     Vouchers
 	VoucherCache VoucherCache
-	Signer       Signer
-	Keys         Keys
-	Tolls        TollRates
-	Clock        clock.Clock
-	Params       domain.Params
+	// CarryCache is carry: on the quote path (PAY-BR-13).
+	CarryCache CarryCache
+	Signer     Signer
+	Keys       Keys
+	Tolls      TollRates
+	Clock      clock.Clock
+	Params     domain.Params
 	// ParamSet, when set, is the parameter store (ADR-0018); Params is then unused.
 	ParamSet *params.Set[domain.Params]
 	// ParamsVersion finds the parameter version a quote recorded, for FinalizeFare and

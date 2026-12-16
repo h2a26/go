@@ -96,7 +96,7 @@ func TestCardRefundGoesBackToTheCard(t *testing.T) {
 	card := e.addCard(t, rider, "4111 1111 1111 1111")
 	tr := completed(e, rider, card, 2000, 400)
 	ts[tr.TripId] = tr
-	if err := e.svc.TripRequested(ctx, tr.TripId, rider, card, 2000); err != nil {
+	if err := e.svc.TripRequested(ctx, tr.TripId, rider, card, 2000, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := e.svc.Authorise(ctx, tr.TripId); err != nil {

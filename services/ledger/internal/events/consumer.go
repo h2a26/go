@@ -86,7 +86,15 @@ func Trip(p Poster) kafkax.Handler {
 			if err != nil {
 				return err
 			}
-			return post(ctx, p, j, obs.TripID(e.GetTripId()), obs.DriverID(e.GetDriverId()))
+			if err := post(ctx, p, j, obs.TripID(e.GetTripId()), obs.DriverID(e.GetDriverId())); err != nil {
+				return err
+			}
+			// Each journal is idempotent by its ref, so a redelivery after the first posts nothing twice.
+			c, ok, err := postings.CarriedCollected(&e)
+			if err != nil || !ok {
+				return err
+			}
+			return post(ctx, p, c, obs.TripID(e.GetTripId()), obs.DriverID(e.GetDriverId()))
 		case tripCancelled:
 			var e tripv1.TripCancelled
 			if err := decode(r, &e); err != nil {

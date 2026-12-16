@@ -178,3 +178,12 @@ type VoucherCache interface {
 	Vouchers(ctx context.Context, riderID string) ([]domain.Voucher, error)
 	PutVouchers(ctx context.Context, riderID string, vs []domain.Voucher) error
 }
+
+// CarryCache is carry:{rider_id} in valkey-geo: the rider's OPEN carried items, from
+// payments' RiderOutstandingChanged (PAY-BR-13). A miss quotes without them; they stay
+// open for a later trip.
+type CarryCache interface {
+	Carried(ctx context.Context, riderID string) ([]domain.Carried, error)
+	// PutCarried replaces the items unless the cache holds a newer event's (at).
+	PutCarried(ctx context.Context, riderID string, items []domain.Carried, at time.Time) error
+}

@@ -217,3 +217,35 @@ func TestVoucherIssueAndExpiry(t *testing.T) {
 		t.Fatalf("voucher line without its refund: %v", err)
 	}
 }
+
+// PAY-BR-13: a cash trip's driver collects the carried fees for the platform; each earlier
+// trip's receivable closes. A card trip's capture closes them instead.
+func TestCarriedCollected(t *testing.T) {
+	drv, rider, a, b := uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString()
+	e := &tripv1.FareFinalized{TripId: uuid.NewString(), RiderId: rider, DriverId: drv, PaymentMethod: "CASH",
+		AtMs: mustTime("2026-12-04T17:30:00Z").UnixMilli(), Breakdown: &pricingv1.FareBreakdown{
+			Rider:   &pricingv1.FareLines{CarriedMinor: 800},
+			Carried: []*pricingv1.CarriedItem{{FromTripId: a, AmountMinor: 500}, {FromTripId: b, AmountMinor: 300}}}}
+	j, ok, err := CarriedCollected(e)
+	if err != nil || !ok || j.Ref != "trip:"+e.TripId+":carried" || balanceOf(j, DriverCommissionReceivable(drv)) != 800 ||
+		balanceOf(j, RiderReceivable(rider)) != -800 || netOf(j) != 0 {
+		t.Fatalf("%v %v %+v", ok, err, j)
+	}
+	subjects := map[string]int64{}
+	for _, l := range j.Lines {
+		if l.Account == RiderReceivable(rider) {
+			subjects[l.Subject] = l.Amount
+		}
+	}
+	if subjects[a] != 500 || subjects[b] != 300 {
+		t.Fatalf("receivables closed %v", subjects)
+	}
+	e.Breakdown.Rider.CarriedMinor = 700
+	if _, _, err := CarriedCollected(e); apperr.KindOf(err) != apperr.Invalid {
+		t.Fatalf("items not matching the line: %v", err)
+	}
+	e.PaymentMethod = uuid.NewString()
+	if _, ok, err := CarriedCollected(e); ok || err != nil {
+		t.Fatalf("a card trip posted: %v %v", ok, err)
+	}
+}

@@ -129,7 +129,7 @@ func (s *Service) CreateTrip(ctx context.Context, c CreateTrip) (*domain.Trip, e
 		ev := []Event{
 			lifecycle(t, &tripv1.TripRequested{TripId: t.ID, RiderId: t.RiderID, City: q.City, Tier: q.Tier,
 				RegionId: q.RegionID, Pickup: ll(q.Pickup), Dropoff: ll(q.Dropoff), QuoteId: q.ID,
-				UpfrontFareSen: q.FareSen, PaymentMethod: t.PaymentMethod, AtMs: now.UnixMilli()}),
+				UpfrontFareSen: q.FareSen, PaymentMethod: t.PaymentMethod, AtMs: now.UnixMilli(), Carried: carriedItems(q.Carried)}),
 			jobRequested(t, false, nil, now),
 		}
 		if err := tx.Publish(ctx, append(ev, updates(ctx, t, "", now)...)...); err != nil {

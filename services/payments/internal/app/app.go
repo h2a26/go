@@ -100,8 +100,16 @@ func chargeEvent(key string, m proto.Message) outbox.Message {
 	return outbox.Message{Topic: TopicCharges, Key: key, Payload: m}
 }
 
-func captured(c *store.Charge, amount int64, at time.Time) outbox.Message {
-	allocs := []*paymentsv1.Allocation{{TripId: c.TripID, AmountMinor: amount}}
+func captured(c *store.Charge, amount int64, at time.Time, carried ...domain.Item) outbox.Message {
+	var allocs []*paymentsv1.Allocation
+	rest := amount
+	for _, it := range carried {
+		allocs = append(allocs, &paymentsv1.Allocation{TripId: it.TripID, AmountMinor: it.Amount})
+		rest -= it.Amount
+	}
+	if rest > 0 {
+		allocs = append(allocs, &paymentsv1.Allocation{TripId: c.TripID, AmountMinor: rest})
+	}
 	return chargeEvent(c.TripID, &paymentsv1.ChargeCaptured{ChargeId: c.ID, TripId: c.TripID, RiderId: c.RiderID,
 		Purpose: c.Purpose, AmountMinor: amount, Psp: c.PSP, Allocations: allocs, AtMs: at.UnixMilli()})
 }
@@ -123,9 +131,21 @@ func move(c *store.Charge, to domain.State) error {
 	return nil
 }
 
-// TripRequested opens the trip's charge and starts its authorisation (TSD §5.2). Cash
+// TripRequested marks the carried items the quote collects COLLECTING on the trip
+// (PAY-BR-13), then opens the trip's charge and starts its authorisation (TSD §5.2). Cash
 // trips have no charge.
-func (s *Service) TripRequested(ctx context.Context, tripID, riderID, method string, upfront int64) error {
+func (s *Service) TripRequested(ctx context.Context, tripID, riderID, method string, upfront int64, carried []string) error {
+	if len(carried) > 0 {
+		if err := s.Store.InTx(ctx, func(tx pgx.Tx) error {
+			n, err := store.CollectCarried(ctx, tx, riderID, tripID, carried)
+			if err != nil || n == 0 {
+				return err
+			}
+			return s.outstandingChanged(ctx, tx, riderID, s.now())
+		}); err != nil {
+			return err
+		}
+	}
 	if method == Cash || method == "" {
 		return nil
 	}
@@ -141,23 +161,51 @@ func (s *Service) TripRequested(ctx context.Context, tripID, riderID, method str
 	return s.Workflows.Authorise(ctx, tripID)
 }
 
-// FareFinalized starts collecting a cashless trip's fare (TSD §5.3).
-func (s *Service) FareFinalized(ctx context.Context, tripID, method string, total int64) error {
+// FareFinalized starts collecting a cashless trip's fare (TSD §5.3). On a cash trip the
+// driver collected the carried items with the fare, so they are settled now.
+func (s *Service) FareFinalized(ctx context.Context, tripID, riderID, method string, total int64) error {
 	if method == Cash || method == "" {
-		return nil
+		return s.Store.InTx(ctx, func(tx pgx.Tx) error {
+			n, err := store.SettleCarried(ctx, tx, tripID, nil, s.now())
+			if err != nil || n == 0 {
+				return err
+			}
+			return s.outstandingChanged(ctx, tx, riderID, s.now())
+		})
 	}
 	p := s.params()
 	return s.Workflows.Collect(ctx, CollectInput{TripID: tripID, Kind: CollectTrip, Amount: total, Schedule: p.Schedule,
 		ParamsVersion: p.Ref, Traceparent: obs.Traceparent(ctx)})
 }
 
-// TripCancelled releases a cashless trip's hold and collects its fee (TSD §5.4). Carried
-// fees for cash riders are not built: the ledger records the receivable, nothing collects it.
-func (s *Service) TripCancelled(ctx context.Context, tripID, method string, fee int64, payer string) error {
-	if method == Cash || method == "" {
-		if fee > 0 {
-			slog.InfoContext(ctx, "cash cancellation fee left to the ledger: carried fees are not collected yet", obs.TripID(tripID))
+// TripCancelled gives back the carried items the trip was collecting, then releases a
+// cashless trip's hold and collects its fee (TSD §5.4). A cash rider's fee is carried to
+// their next trip (PAY-BR-13): the ledger already holds it as receivable.
+func (s *Service) TripCancelled(ctx context.Context, tripID, riderID, method string, fee int64, payer string) error {
+	carry := (method == Cash || method == "") && fee > 0 && payer != "PLATFORM"
+	err := s.Store.InTx(ctx, func(tx pgx.Tx) error {
+		now := s.now()
+		n, _, err := store.ReleaseCarried(ctx, tx, tripID)
+		if err != nil {
+			return err
 		}
+		if carry {
+			if err := store.AddCarried(ctx, tx, riderID, domain.Item{TripID: tripID, Kind: domain.KindCarriedFee, Amount: fee}, now); err != nil {
+				return err
+			}
+		}
+		if n == 0 && !carry {
+			return nil
+		}
+		return s.outstandingChanged(ctx, tx, riderID, now)
+	})
+	if err != nil {
+		return err
+	}
+	if carry {
+		slog.InfoContext(ctx, "cash cancellation fee carried to the next trip", obs.TripID(tripID), "fee_minor", fee)
+	}
+	if method == Cash || method == "" {
 		return nil
 	}
 	p := s.params()
@@ -325,7 +373,28 @@ func (s *Service) record(ctx context.Context, c *store.Charge, res psp.Result, o
 		if res.Ref != "" && c.PSPRef == "" {
 			c.PSPRef = res.Ref
 		}
-		evs = append(evs, captured(c, amount, now))
+		// A trip capture pays the carried items it is collecting first (TSD §5.4).
+		var paid []domain.Item
+		if c.Purpose == domain.PurposeTrip || c.Purpose == domain.PurposeTripDiff {
+			collecting, err := store.CarriedOn(ctx, s.Store.Pool, c.TripID)
+			if err != nil {
+				return err
+			}
+			paid, _ = domain.AllocateCarried(amount, collecting)
+		}
+		if len(paid) > 0 {
+			from := make([]string, 0, len(paid))
+			for _, it := range paid {
+				from = append(from, it.TripID)
+			}
+			also = append(also, func(tx pgx.Tx) error {
+				if _, err := store.SettleCarried(ctx, tx, c.TripID, from, now); err != nil {
+					return err
+				}
+				return s.outstandingChanged(ctx, tx, c.RiderID, now)
+			})
+		}
+		evs = append(evs, captured(c, amount, now, paid...))
 	} else {
 		if err := move(c, domain.Retrying); err != nil {
 			return err
@@ -453,8 +522,18 @@ func (s *Service) MarkUnpaid(ctx context.Context, in CollectInput) error {
 				return err
 			}
 		}
-		if err := store.AddItem(ctx, tx, rider, domain.Item{TripID: in.TripID, Kind: domain.KindFailedCharge, Amount: owed}, now); err != nil {
-			return err
+		if in.Kind == CollectTrip {
+			// Carried items no capture paid go back to OPEN: the failed charge is the trip's own.
+			_, unpaid, err := store.ReleaseCarried(ctx, tx, in.TripID)
+			if err != nil {
+				return err
+			}
+			owed -= unpaid
+		}
+		if owed > 0 {
+			if err := store.AddItem(ctx, tx, rider, domain.Item{TripID: in.TripID, Kind: domain.KindFailedCharge, Amount: owed}, now); err != nil {
+				return err
+			}
 		}
 		if err := outbox.Write(ctx, tx, evs...); err != nil {
 			return err
@@ -477,7 +556,8 @@ func (s *Service) outstandingChanged(ctx context.Context, tx pgx.Tx, riderID str
 	blocked, blocking := s.params().Blocking(items)
 	e := &paymentsv1.RiderOutstandingChanged{RiderId: riderID, Blocked: blocked, BlockingMinor: blocking, AtMs: now.UnixMilli()}
 	for _, it := range items {
-		e.Items = append(e.Items, &paymentsv1.OutstandingEntry{TripId: it.TripID, Kind: it.Kind, AmountMinor: it.Amount})
+		e.Items = append(e.Items, &paymentsv1.OutstandingEntry{TripId: it.TripID, Kind: it.Kind, AmountMinor: it.Amount,
+			State: it.State})
 	}
 	return outbox.Write(ctx, tx, outbox.Message{Topic: TopicAccount, Key: riderID, Payload: e})
 }

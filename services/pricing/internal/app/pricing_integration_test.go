@@ -132,7 +132,7 @@ func setup(t *testing.T) *env {
 		events: &fakeEvents{}, maps: m, city: city, centre: centre, signer: signer}
 	store := geostore.Store{Client: vk}
 	e.svc = app.New(app.Deps{Maps: mapsRef{m}, Supply: e.supply, Quotes: store, Surges: store, Events: e.events,
-		Promos: e.promos, Vouchers: postgres.Vouchers{Pool: pool}, VoucherCache: store, Signer: signer, Keys: keys, Tolls: &postgres.Tolls{Pool: pool}, Clock: clk, Params: p, Catalog: cat,
+		Promos: e.promos, Vouchers: postgres.Vouchers{Pool: pool}, VoucherCache: store, CarryCache: store, Signer: signer, Keys: keys, Tolls: &postgres.Tolls{Pool: pool}, Clock: clk, Params: p, Catalog: cat,
 		ParamsVersion: func(_ context.Context, v string) (domain.Params, error) {
 			if v == p.Version {
 				return p, nil
@@ -784,5 +784,45 @@ func TestVoucherLifecycle(t *testing.T) {
 		"rh.pricing.v1.VoucherExpired"}
 	if !slices.Equal(types, want) {
 		t.Fatalf("voucher events %v", types)
+	}
+}
+
+// PAY-BR-13: payments' OPEN carried fees are a separate line on the next quote, not
+// surged or discounted; the final fare keeps the line and names the trips; an older event
+// never brings back what a newer one cleared.
+func TestCarriedFeesOnQuotes(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	rider, from := uuid.NewString(), uuid.NewString()
+	plain, _ := e.quote(t, uuid.NewString(), "", "car")
+	at := e.clk.Now()
+	if err := e.svc.OutstandingChanged(ctx, rider, []app.OutstandingItem{
+		{TripID: from, Kind: "CARRIED_FEE", State: "OPEN", Amount: 500},
+		{TripID: uuid.NewString(), Kind: "CARRIED_FEE", State: "COLLECTING", Amount: 300},
+		{TripID: uuid.NewString(), Kind: "FAILED_CHARGE", State: "OPEN", Amount: 1800},
+	}, at); err != nil {
+		t.Fatal(err)
+	}
+	offers, _ := e.quote(t, rider, "", "car")
+	q := offers[0].Quote
+	if q.GetCarriedMinor() != 500 || len(q.GetCarried()) != 1 || q.GetCarried()[0].GetFromTripId() != from ||
+		q.GetTotalMinor() != plain[0].Quote.GetTotalMinor()+500 || q.GetFare().GetCarriedMinor() != 500 {
+		t.Fatalf("carried quote %d of %d (plain %d)", q.GetCarriedMinor(), q.GetTotalMinor(), plain[0].Quote.GetTotalMinor())
+	}
+	b, _, err := e.svc.FinalizeFare(ctx, app.FinalizeRequest{Snapshot: offers[0].Signed, Actuals: &pricingv1.Actuals{
+		MatchedDistanceM: q.GetRoute().GetDistanceM(), MatchedDurationS: q.GetRoute().GetDurationS(), MatchConfidence: 0.95}})
+	if err != nil || b.Rider.Carried != 500 || len(b.Carried) != 1 || b.Carried[0].FromTripID != from {
+		t.Fatalf("final %+v %v", b, err)
+	}
+
+	if err := e.svc.OutstandingChanged(ctx, rider, nil, at.Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.OutstandingChanged(ctx, rider, []app.OutstandingItem{{TripID: from, Kind: "CARRIED_FEE", State: "OPEN",
+		Amount: 500}}, at); err != nil {
+		t.Fatal(err)
+	}
+	if again, _ := e.quote(t, rider, "", "car"); again[0].Quote.GetCarriedMinor() != 0 {
+		t.Fatal("an older event brought the carried fee back")
 	}
 }

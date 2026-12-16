@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"slices"
 	"testing"
 	"time"
 )
@@ -63,5 +64,27 @@ func TestBlocking(t *testing.T) {
 	}
 	if b, amt := p.Blocking([]Item{{Kind: KindFailedCharge, Amount: 1_860}, {Kind: KindCarriedFee, Amount: 500}}); !b || amt != 1_860 {
 		t.Fatalf("failed charge: %v %d", b, amt)
+	}
+}
+
+func TestAllocateCarried(t *testing.T) {
+	items := []Item{{TripID: "a", Amount: 500}, {TripID: "b", Amount: 300}}
+	for _, tc := range []struct {
+		amount, rest int64
+		paid         []string
+	}{
+		{2_000, 1_200, []string{"a", "b"}},
+		{600, 100, []string{"a"}},
+		{400, 100, []string{"b"}}, // a does not fit whole; b does
+		{200, 200, nil},
+	} {
+		paid, rest := AllocateCarried(tc.amount, items)
+		var ids []string
+		for _, p := range paid {
+			ids = append(ids, p.TripID)
+		}
+		if rest != tc.rest || !slices.Equal(ids, tc.paid) {
+			t.Fatalf("%d: paid %v rest %d", tc.amount, ids, rest)
+		}
 	}
 }

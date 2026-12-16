@@ -88,7 +88,7 @@ func (s *Server) ReviewFare(ctx context.Context, r *pricingv1.ReviewFareRequest)
 // Breakdown converts a final fare to its wire form.
 func Breakdown(b domain.Breakdown, version string) *pricingv1.FareBreakdown {
 	l, d := b.Rider, b.Driver
-	return &pricingv1.FareBreakdown{
+	out := &pricingv1.FareBreakdown{
 		Rider: &pricingv1.FareLines{BaseMinor: l.Base, DistanceMinor: l.Distance, TimeMinor: l.Time, MinimumAdjustmentMinor: l.MinimumAdj,
 			SurgeMinor: l.Surge, BookingFeeMinor: l.BookingFee, TollsMinor: l.Tolls, SurchargesMinor: l.Surcharges,
 			WaitingMinor: l.Waiting, PromoMinor: l.Promo, RoundingMinor: l.Rounding, CarriedMinor: l.Carried,
@@ -98,6 +98,10 @@ func Breakdown(b domain.Breakdown, version string) *pricingv1.FareBreakdown {
 		RiderTotalMinor: l.Total(), DriverNetMinor: d.Net(), TopupMinor: d.Topup, Flags: b.Flags, ParamsVersion: version,
 		VoucherId: b.VoucherID, VoucherRefundId: b.VoucherRefundID,
 	}
+	for _, c := range b.Carried {
+		out.Carried = append(out.Carried, &pricingv1.CarriedItem{FromTripId: c.FromTripID, Kind: c.Kind, AmountMinor: c.Amount})
+	}
+	return out
 }
 
 func (s *Server) GetFeeSchedule(_ context.Context, r *pricingv1.GetFeeScheduleRequest) (*pricingv1.GetFeeScheduleResponse, error) {

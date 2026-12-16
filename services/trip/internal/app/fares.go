@@ -185,7 +185,16 @@ func Fallback(snapshot []byte, waiting time.Duration, f FeeSchedule) (*pricingv1
 	if l.GetVoucherMinor() > 0 {
 		b.VoucherId, b.VoucherRefundId = q.GetVoucherId(), q.GetVoucherRefundId()
 	}
+	b.Carried = q.GetCarried() // the lines keep carried_minor; the items close the earlier trips
 	return b, nil
+}
+
+func carriedItems(items []domain.Carried) []*pricingv1.CarriedItem {
+	var out []*pricingv1.CarriedItem
+	for _, c := range items {
+		out = append(out, &pricingv1.CarriedItem{FromTripId: c.FromTripID, Kind: c.Kind, AmountMinor: c.AmountSen})
+	}
+	return out
 }
 
 // RiderOutstanding applies payments' RiderOutstandingChanged: a blocked rider cannot book

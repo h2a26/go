@@ -20,6 +20,8 @@ message TripRequested {
   // CASH or a payment token reference.
   string payment_method = 10;
   int64 at_ms = 11;
+  // The quote's carried items (PAY-BR-13): payments marks them COLLECTING on this trip.
+  repeated rh.pricing.v1.CarriedItem carried = 12;
 }
 
 message DriverAssigned {

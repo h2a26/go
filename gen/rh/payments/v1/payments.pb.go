@@ -1704,10 +1704,10 @@ func (x *GetOutstandingResponse) GetBlockingMinor() int64 {
 type OutstandingItem struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	TripId string                 `protobuf:"bytes,1,opt,name=trip_id,json=tripId,proto3" json:"trip_id,omitempty"`
-	// FAILED_CHARGE (CARRIED_FEE when cash fees are carried).
+	// FAILED_CHARGE or CARRIED_FEE (a cash cancellation or no-show fee, PAY-BR-13).
 	Kind        string `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
 	AmountMinor int64  `protobuf:"varint,3,opt,name=amount_minor,json=amountMinor,proto3" json:"amount_minor,omitempty"`
-	// OPEN, SETTLED.
+	// OPEN, or COLLECTING (on a booked trip, or by a settlement charge).
 	State         string `protobuf:"bytes,4,opt,name=state,proto3" json:"state,omitempty"`
 	OpenedAtMs    int64  `protobuf:"varint,5,opt,name=opened_at_ms,json=openedAtMs,proto3" json:"opened_at_ms,omitempty"`
 	unknownFields protoimpl.UnknownFields

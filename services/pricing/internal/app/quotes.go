@@ -98,6 +98,7 @@ func (s *Service) CreateQuotes(ctx context.Context, q QuoteRequest) ([]Offer, st
 		promo       *domain.Campaign
 		promoReason string
 		voucher     *domain.Voucher
+		carried     []domain.Carried
 	)
 	wg.Go(func() {
 		ctx, cancel := context.WithTimeout(ctx, s.Budgets.Route)
@@ -113,6 +114,7 @@ func (s *Service) CreateQuotes(ctx context.Context, q QuoteRequest) ([]Offer, st
 		ctx, cancel := context.WithTimeout(ctx, s.Budgets.Promo)
 		defer cancel()
 		voucher = s.voucherFor(ctx, q.RiderID, now)
+		carried = s.carriedFor(ctx, q.RiderID)
 	})
 	if q.PromoCode != "" {
 		wg.Go(func() {
@@ -163,7 +165,8 @@ func (s *Service) CreateQuotes(ctx context.Context, q QuoteRequest) ([]Offer, st
 			terms = &t
 		}
 		in := domain.QuoteInput{Rule: rule, DistanceM: route.DistanceM, DurationS: route.DurationS,
-			DurationP90S: route.DurationP90S, Range: ranged, SurgeX10: x10, Tolls: tollSum, Surcharges: surcharges, Promo: terms}
+			DurationP90S: route.DurationP90S, Range: ranged, SurgeX10: x10, Tolls: tollSum, Surcharges: surcharges, Promo: terms,
+			Carried: domain.CarriedTotal(carried)}
 		if voucher != nil {
 			in.Voucher = voucher.Amount
 		}
@@ -188,6 +191,9 @@ func (s *Service) CreateQuotes(ctx context.Context, q QuoteRequest) ([]Offer, st
 		if terms != nil {
 			pq.PromoCampaignId, pq.PromoDiscountMinor = terms.CampaignID, u.Lines.Promo
 			pq.Promo = &pricingv1.PromoTerms{CampaignId: terms.CampaignID, Kind: terms.Kind, Value: terms.Value, CapMinor: terms.CapMinor}
+		}
+		if len(carried) > 0 {
+			pq.Carried, pq.CarriedMinor = carriedItems(carried), u.Lines.Carried
 		}
 		if u.Lines.Voucher > 0 {
 			pq.VoucherId, pq.VoucherMinor, pq.VoucherRefundId = voucher.ID, u.Lines.Voucher, voucher.RefundID

@@ -245,7 +245,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	svc := app.New(app.Deps{
 		Maps:   mapsPort,
 		Supply: supply, Quotes: store, Surges: store, Events: events.Surge{Producer: producer, Source: service},
-		Promos: postgres.Promos{Pool: pool}, Vouchers: postgres.Vouchers{Pool: pool}, VoucherCache: store, Signer: signer, Keys: keys, Tolls: &postgres.Tolls{Pool: pool},
+		Promos: postgres.Promos{Pool: pool}, Vouchers: postgres.Vouchers{Pool: pool}, VoucherCache: store, CarryCache: store, Signer: signer, Keys: keys, Tolls: &postgres.Tolls{Pool: pool},
 		Clock: clock.System{}, ParamSet: paramSet, ParamsVersion: versionOf(paramSet), CatalogSet: catalogSet, RegistrySet: registrySet,
 	})
 
@@ -271,6 +271,8 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 			events.Promo(svc)},
 		{"voucher", kafkax.ConsumerOptions{Group: "prc-voucher", Topics: []string{events.TopicCharges, events.TopicTripLifecycle},
 			Name: "pricing-voucher"}, events.Voucher(svc)},
+		{"carry", kafkax.ConsumerOptions{Group: "prc-carry", Topics: []string{events.TopicAccount}, Name: "pricing-carry"},
+			events.Carry(svc)},
 	} {
 		cons, err := kafkax.NewConsumer(ctx, s.kafka, c.opts, c.handler)
 		if err != nil {

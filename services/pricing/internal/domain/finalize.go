@@ -47,6 +47,8 @@ type Breakdown struct {
 	Flags  []string
 	// The voucher behind Rider.Voucher and the refund it pays (set from the quote).
 	VoucherID, VoucherRefundID string
+	// Carried are the quote's carried items behind Rider.Carried (set from the quote).
+	Carried []Carried
 }
 
 // Final-fare flags.
