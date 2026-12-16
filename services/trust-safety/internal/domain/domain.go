@@ -1,0 +1,123 @@
+// Package domain holds trust-safety's rules (FSD Safety and Trust, trust-safety TSD): case
+// kinds and priorities, SLA targets and the parameter set.
+package domain
+
+import (
+	"errors"
+	"time"
+)
+
+// Case kinds (TSD §3).
+const (
+	KindSOS          = "SOS"
+	KindRideCheck    = "RIDE_CHECK"
+	KindSafetyReport = "SAFETY_REPORT"
+	KindLostItem     = "LOST_ITEM"
+	KindFraud        = "FRAUD"
+	KindQuality      = "QUALITY_REVIEW"
+	KindAppeal       = "APPEAL_REVIEW"
+)
+
+// Case states.
+const (
+	Open       = "OPEN"
+	Acked      = "ACKED"
+	InProgress = "IN_PROGRESS"
+	Waiting    = "WAITING"
+	Resolved   = "RESOLVED"
+)
+
+// Flag actions (RiskFlagged.action) and the flags T1 raises.
+const (
+	ActionSuspendDriver = "SUSPEND_DRIVER"
+	FlagSOSPending      = "SOS_PENDING_REVIEW"
+	FlagSafetyAction    = "SAFETY_ACTION"
+	SubjectDriver       = "DRIVER"
+	SubjectDevice       = "DEVICE"
+)
+
+// Roles of the staff who work cases (SAF-BR-12).
+const (
+	RoleAgent = "safety_agent"
+	RoleLead  = "safety_lead"
+)
+
+// Reasons for refusals.
+const (
+	ReasonCaseNotFound   = "CASE_NOT_FOUND"
+	ReasonFlagNotFound   = "FLAG_NOT_FOUND"
+	ReasonTripNotFound   = "TRIP_NOT_FOUND"
+	ReasonLeadOnly       = "SAFETY_LEAD_REQUIRED"
+	ReasonCaseResolved   = "CASE_RESOLVED"
+	ReasonSuspensionOpen = "SUSPENSION_OPEN"
+	ReasonNotAssigned    = "CASE_NOT_ASSIGNED"
+	ReasonLinkNotFound   = "SHARE_LINK_NOT_FOUND"
+)
+
+// Target is one priority's acknowledge and resolve targets (SAF-P-06).
+type Target struct {
+	Ack, Resolve time.Duration
+}
+
+// Params are the SAF-P parameters (FSD Safety §4).
+type Params struct {
+	PinFrom, PinTo  string        // SAF-P-01, HH:MM local time (read by trip)
+	ShareLinkExpiry time.Duration // SAF-P-02
+	LongStop        time.Duration // SAF-P-03
+	DeviationM      int           // SAF-P-04
+	SOSAck          time.Duration // SAF-P-05
+	// SAF-P-06 by priority P1..P4; P1's Ack is SOSAck.
+	Targets           [4]Target
+	EvidenceRetention time.Duration // SAF-P-07
+	HoldReview        time.Duration // SAF-P-08
+	Ref               string        `json:"-"`
+}
+
+// DefaultParams are the FSD's values; SAF-P-06 are placeholders for Ops to confirm.
+func DefaultParams() Params {
+	return Params{PinFrom: "22:00", PinTo: "06:00", ShareLinkExpiry: 15 * time.Minute, LongStop: 4 * time.Minute,
+		DeviationM: 1000, SOSAck: 60 * time.Second,
+		Targets: [4]Target{{Resolve: 24 * time.Hour}, {Ack: 15 * time.Minute, Resolve: 24 * time.Hour},
+			{Ack: 4 * time.Hour, Resolve: 72 * time.Hour}, {Ack: 24 * time.Hour, Resolve: 7 * 24 * time.Hour}},
+		EvidenceRetention: 2 * 365 * 24 * time.Hour, HoldReview: 90 * 24 * time.Hour}
+}
+
+// Validate checks a set before it is activated.
+func (p Params) Validate() error {
+	switch {
+	case p.SOSAck <= 0 || p.SOSAck > 5*time.Minute:
+		return errors.New("SOSAck (SAF-P-05) must be between 0 and 5 minutes")
+	case p.ShareLinkExpiry <= 0:
+		return errors.New("ShareLinkExpiry (SAF-P-02) must be positive")
+	case p.EvidenceRetention < 365*24*time.Hour:
+		return errors.New("EvidenceRetention (SAF-P-07) must be at least a year")
+	case p.HoldReview <= 0:
+		return errors.New("HoldReview (SAF-P-08) must be positive")
+	}
+	for i := 1; i < 4; i++ {
+		if p.Targets[i].Ack <= 0 || p.Targets[i].Resolve < p.Targets[i].Ack {
+			return errors.New("each SAF-P-06 target needs an acknowledgement and a resolve time after it")
+		}
+	}
+	if p.Targets[0].Resolve <= 0 {
+		return errors.New("P1 needs a resolve target (SAF-P-06)")
+	}
+	return nil
+}
+
+// Due are a new case's SLA deadlines (SAF-BR-08, SAF-P-05/06).
+func (p Params) Due(priority int, opened time.Time) (ack, resolve time.Time) {
+	t := p.Targets[clampPriority(priority)-1]
+	a := t.Ack
+	if priority == 1 {
+		a = p.SOSAck
+	}
+	return opened.Add(a), opened.Add(t.Resolve)
+}
+
+func clampPriority(p int) int {
+	return min(max(p, 1), 4)
+}
+
+// LeadOnlyResolve: only a safety lead closes a P1 case (SAF-BR-12).
+func LeadOnlyResolve(priority int) bool { return priority == 1 }

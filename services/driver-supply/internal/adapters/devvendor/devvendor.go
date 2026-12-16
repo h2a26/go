@@ -72,11 +72,3 @@ func (l *Liveness) Result(_ context.Context, ref string) (bool, bool, float64, e
 
 // Up implements app.LivenessVendor.
 func (l *Liveness) Up(context.Context) bool { return l.get() != Down }
-
-// AllowRisk allows everyone; the real CheckRisk client comes with trust-safety.
-type AllowRisk struct{}
-
-var _ app.Risk = AllowRisk{}
-
-// CheckGoOnline implements app.Risk.
-func (AllowRisk) CheckGoOnline(context.Context, string, string) (bool, error) { return true, nil }

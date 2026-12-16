@@ -218,6 +218,30 @@ paths:
       responses:
         '200': { description: 'The trip in progress, or an empty object', content: { application/json: { schema: { $ref: '#/components/schemas/ActiveTrip' } } } }
         default: { $ref: '#/components/responses/Problem' }
+  /trips/{tripId}/sos:
+    post:
+      operationId: raiseSos
+      summary: SOS (SAF-FR-03); the app has already shown Call 999
+      description: Never rate-limited. Opens a P1 safety case; when trust-safety cannot be reached the SOS is queued and 202 says so.
+      parameters:
+        - { $ref: '#/components/parameters/TripId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SosRequest' }
+      responses:
+        '200':
+          description: The safety team has the case
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SosRaised' }
+        '202':
+          description: Queued for the safety team (trust-safety unreachable)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SosQueued' }
+        default: { $ref: '#/components/responses/Problem' }
   /trips/{tripId}/arrived:
     post:
       operationId: markArrived
@@ -721,3 +745,25 @@ components:
         payable_minor: { type: integer, format: int64, description: Earnings not yet paid out }
         owed_minor: { type: integer, format: int64, description: Commission owed on cash trips }
         net_minor: { type: integer, format: int64, description: payable minus owed; negative is debt }
+    SosRequest:
+      type: object
+      required: [point]
+      properties:
+        point: { $ref: '#/components/schemas/LatLng' }
+    SosRaised:
+      type: object
+      required: [case_id]
+      properties:
+        case_id: { type: string }
+        share_link: { $ref: '#/components/schemas/ShareLink' }
+    SosQueued:
+      type: object
+      required: [queued]
+      properties:
+        queued: { type: boolean }
+    ShareLink:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string, description: 'Shown once; the shareable page is /v1/s/{token}' }
+        expires_at_ms: { type: integer, format: int64, description: Set once the trip ends }

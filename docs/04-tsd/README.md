@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Draft — all 12 service TSDs written; 10 built locally and kept to as-built in their §12; notification and trust-safety not built |
+| Status | Draft — all 12 service TSDs written; 10 built locally and kept to as-built in their §12; trust-safety's slice T1 built (§13.3); notification not built |
 | Last updated | 2026-12-15 |
 | Inputs | [ADRs](../adr/README.md), [HLA](../02-hla/README.md), [FSD](../03-fsd/README.md), [NFRs](../01-requirements/nfr.md) |
 
@@ -28,7 +28,7 @@ Riskiest first: the booking path and the device connection plane, where correctn
 | 9 | [Driver supply](driver-supply.md) | `driver-supply` | Draft; built locally (§12) |
 | 10 | [BFFs](bffs.md) | `rider-bff`, `driver-bff`, `ops-bff` | Draft; built locally (§12) |
 | 11 | [Notification](notification.md) | `notification` | Draft; not built (stand-ins in push-router and identity); readiness in §13 |
-| 12 | [Trust & safety](trust-safety.md) | `trust-safety` | Draft; not built; readiness in §13 |
+| 12 | [Trust & safety](trust-safety.md) | `trust-safety` | Draft; T1 (cases and SOS) built locally, §13.3; T2–T5 to come |
 
 ## TSD template (sections every service TSD has)
 

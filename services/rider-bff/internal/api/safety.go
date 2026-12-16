@@ -1,0 +1,98 @@
+package api
+
+import (
+	"context"
+	"log/slog"
+	"strings"
+	"time"
+
+	"github.com/h2a26/go/gen/openapi/riderapi"
+	commonv1 "github.com/h2a26/go/gen/rh/common/v1"
+	supplyv1 "github.com/h2a26/go/gen/rh/driversupply/v1"
+	locationv1 "github.com/h2a26/go/gen/rh/location/v1"
+	safetyv1 "github.com/h2a26/go/gen/rh/safety/v1"
+	"github.com/h2a26/go/internal/bffkit"
+	"github.com/h2a26/go/internal/obs"
+)
+
+// Safety (FSD Safety SAF-FR-03/04, trust-safety TSD §13.2): SOS and the live share link.
+
+func shareLink(l *safetyv1.ShareLink) *riderapi.ShareLink {
+	if l == nil {
+		return nil
+	}
+	out := &riderapi.ShareLink{Token: l.GetToken()}
+	if e := l.GetExpiresAtMs(); e > 0 {
+		out.ExpiresAtMs = &e
+	}
+	return out
+}
+
+func (a *API) RaiseSos(ctx context.Context, r riderapi.RaiseSosRequestObject) (riderapi.RaiseSosResponseObject, error) {
+	p := r.Body.Point
+	res, queued, err := a.SOS.Raise(ctx, r.TripId.String(), who(ctx).UserID, "RIDER",
+		&commonv1.LatLng{LatE7: bffkit.E7(p.Lat), LngE7: bffkit.E7(p.Lng)})
+	if err != nil {
+		return nil, err
+	}
+	if queued {
+		return riderapi.RaiseSos202JSONResponse{Queued: true}, nil
+	}
+	return riderapi.RaiseSos200JSONResponse{CaseId: res.GetCaseId(), ShareLink: shareLink(res.GetShareLink())}, nil
+}
+
+func (a *API) CreateShareLink(ctx context.Context, r riderapi.CreateShareLinkRequestObject) (riderapi.CreateShareLinkResponseObject, error) {
+	res, err := a.Safety.CreateShareLink(ctx, &safetyv1.CreateShareLinkRequest{TripId: r.TripId.String(), UserId: who(ctx).UserID})
+	if err != nil {
+		return nil, err
+	}
+	return riderapi.CreateShareLink200JSONResponse(*shareLink(res.GetShareLink())), nil
+}
+
+func (a *API) RevokeShareLink(ctx context.Context, r riderapi.RevokeShareLinkRequestObject) (riderapi.RevokeShareLinkResponseObject, error) {
+	if _, err := a.Safety.RevokeShareLink(ctx, &safetyv1.RevokeShareLinkRequest{TripId: r.TripId.String(),
+		UserId: who(ctx).UserID}); err != nil {
+		return nil, err
+	}
+	return riderapi.RevokeShareLink204Response{}, nil
+}
+
+var noStore = "no-store"
+
+// liveStates show the driver's position on the share page.
+var liveStates = map[string]bool{"DRIVER_ASSIGNED": true, "DRIVER_ARRIVED": true, "IN_PROGRESS": true}
+
+// GetSharedTrip is the public page's data: the driver's first name, plate, vehicle and live
+// position; never a phone number or anything about the rider (SAF-FR-04).
+func (a *API) GetSharedTrip(ctx context.Context, r riderapi.GetSharedTripRequestObject) (riderapi.GetSharedTripResponseObject, error) {
+	link, err := a.Safety.ResolveShareLink(ctx, &safetyv1.ResolveShareLinkRequest{Token: r.Token})
+	if err != nil {
+		return nil, err
+	}
+	out := riderapi.SharedTrip{State: link.GetState()}
+	if e := link.GetExpiresAtMs(); e > 0 {
+		out.ExpiresAtMs = &e
+	}
+	if d := link.GetDriverId(); d != "" {
+		cctx, cancel := context.WithTimeout(ctx, 300*time.Millisecond)
+		card, err := a.Supply.GetDriverCard(cctx, &supplyv1.GetDriverCardRequest{DriverId: d})
+		cancel()
+		if err != nil {
+			slog.WarnContext(ctx, "driver card left out of the share page", obs.TripID(link.GetTripId()), obs.Err(err))
+		} else {
+			first, _, _ := strings.Cut(strings.TrimSpace(card.GetDisplayName()), " ")
+			veh := strings.Join(strings.Fields(card.GetColour()+" "+card.GetMake()+" "+card.GetModel()), " ")
+			out.DriverFirstName, out.Plate, out.Vehicle = opt(first), opt(card.GetPlate()), opt(veh)
+		}
+		if liveStates[link.GetState()] {
+			pctx, cancel := context.WithTimeout(ctx, 300*time.Millisecond)
+			pos, err := a.Location.GetPosition(pctx, &locationv1.GetPositionRequest{DriverId: d})
+			cancel()
+			if err == nil && pos.GetPosition() != nil {
+				ll, at := latLng(pos.GetPosition()), pos.GetAtMs()
+				out.Position, out.PositionAtMs = &ll, &at
+			}
+		}
+	}
+	return riderapi.GetSharedTrip200JSONResponse{Body: out, Headers: riderapi.GetSharedTrip200ResponseHeaders{CacheControl: &noStore}}, nil
+}

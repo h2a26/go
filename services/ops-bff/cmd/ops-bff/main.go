@@ -21,6 +21,7 @@ import (
 	paramsv1 "github.com/h2a26/go/gen/rh/params/v1"
 	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
 	pricingv1 "github.com/h2a26/go/gen/rh/pricing/v1"
+	safetyv1 "github.com/h2a26/go/gen/rh/safety/v1"
 	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
 	"github.com/h2a26/go/internal/bffkit"
 	"github.com/h2a26/go/internal/bffkit/appserver"
@@ -72,7 +73,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 			"default": {User: bffkit.Limit{N: 300, Per: time.Minute}, IP: bffkit.Limit{N: 3000, Per: time.Minute}},
 			"login":   {IP: bffkit.Limit{N: 30, Per: time.Minute}},
 		},
-		Deps: []string{"TRIP", "SUPPLY", "DISPATCH", "PRICING", "PAYMENTS", "MAPS", "IDENTITY"},
+		Deps: []string{"TRIP", "SUPPLY", "DISPATCH", "PRICING", "PAYMENTS", "MAPS", "IDENTITY", "SAFETY"},
 		Auth: func(_ *config.Env, vk valkey.Client) (bffkit.Authenticator, error) {
 			sessions = staff.Store{VK: vk}
 			return staff.Auth{Store: sessions}, nil
@@ -103,6 +104,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 			Dispatch: dispatchv1.NewDispatchServiceClient(s.Conns["DISPATCH"]),
 			Pricing:  pricingv1.NewPricingServiceClient(s.Conns["PRICING"]),
 			Payments: paymentsv1.NewPaymentsServiceClient(s.Conns["PAYMENTS"]),
+			Safety:   safetyv1.NewSafetyServiceClient(s.Conns["SAFETY"]),
 			Params: map[string]paramsv1.ParamsServiceClient{
 				"trip":          paramsv1.NewParamsServiceClient(s.Conns["TRIP"]),
 				"driver-supply": paramsv1.NewParamsServiceClient(s.Conns["SUPPLY"]),
@@ -111,6 +113,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 				"payments":      paramsv1.NewParamsServiceClient(s.Conns["PAYMENTS"]),
 				"maps":          paramsv1.NewParamsServiceClient(s.Conns["MAPS"]),
 				"identity":      paramsv1.NewParamsServiceClient(s.Conns["IDENTITY"]),
+				"trust-safety":  paramsv1.NewParamsServiceClient(s.Conns["SAFETY"]),
 			},
 		},
 		IdP: idp, Sessions: sessions, ConsoleURL: console,

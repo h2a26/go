@@ -10,6 +10,7 @@ import (
 
 	identityv1 "github.com/h2a26/go/gen/rh/identity/v1"
 	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
+	safetyv1 "github.com/h2a26/go/gen/rh/safety/v1"
 	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
 	"github.com/h2a26/go/internal/apperr"
 	"github.com/h2a26/go/internal/kafkax"
@@ -21,6 +22,7 @@ const (
 	TopicAccounts      = "identity.account.lifecycle.v1"
 	TopicTripLifecycle = "trip.trip.lifecycle.v1"
 	TopicAccountStatus = "payment.account.status.v1"
+	TopicSafety        = "safety.case.lifecycle.v1"
 )
 
 func typeOf(m proto.Message) string { return string(m.ProtoReflect().Descriptor().FullName()) }
@@ -30,6 +32,7 @@ var (
 	tripCompleted  = typeOf(&tripv1.TripCompleted{})
 	tripCancelled  = typeOf(&tripv1.TripCancelled{})
 	debtChanged    = typeOf(&paymentsv1.DriverDebtStatusChanged{})
+	riskFlagged    = typeOf(&safetyv1.RiskFlagged{})
 )
 
 func decode(r *kgo.Record, m proto.Message) error {
@@ -97,5 +100,25 @@ func Debt(svc *app.Service) kafkax.Handler {
 		}
 		return svc.DebtChanged(ctx, e.GetDriverId(), app.Debt{CashAllowed: e.GetCashAllowed(), OnlineBlocked: e.GetOnlineBlocked()},
 			time.UnixMilli(e.GetAtMs()).UTC())
+	}
+}
+
+// Safety handles safety.case.lifecycle.v1 for sup-safety: RiskFlagged for drivers and
+// devices (TSD §4); the case's other events are not this service's.
+func Safety(svc *app.Service) kafkax.Handler {
+	return func(ctx context.Context, r *kgo.Record) error {
+		if kafkax.Header(r, kafkax.HeaderType) != riskFlagged {
+			return nil
+		}
+		var e safetyv1.RiskFlagged
+		if err := decode(r, &e); err != nil {
+			return err
+		}
+		if e.GetSubjectType() != "DRIVER" && e.GetSubjectType() != "DEVICE" {
+			return nil
+		}
+		return svc.RiskFlagged(ctx, app.RiskFlag{ID: e.GetFlagId(), CaseID: e.GetCaseId(), SubjectType: e.GetSubjectType(),
+			SubjectID: e.GetSubjectId(), Flag: e.GetFlag(), Action: e.GetAction(), Reason: e.GetReason(), Cleared: e.GetCleared(),
+			At: time.UnixMilli(e.GetAtMs()).UTC()})
 	}
 }

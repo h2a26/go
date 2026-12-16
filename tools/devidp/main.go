@@ -44,6 +44,7 @@ var users = []user{
 	{"cs2", "CS agent (L2)", []string{"cs_l2"}},
 	{"reviewer", "Onboarding reviewer", []string{"onboarding_reviewer"}},
 	{"safety", "Safety agent", []string{"safety_agent"}},
+	{"safetylead", "Safety lead", []string{"safety_lead"}},
 	{"finance", "Finance", []string{"finance"}},
 	{"cityops", "City ops manager", []string{"city_ops"}},
 	{"admin", "Admin", []string{"admin"}},

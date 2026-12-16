@@ -26,7 +26,7 @@ production half of controls that need AWS (§4), measurements on AWS (§5), and 
 |---|---|---|
 | trip | Lifecycle, cancellations and fees, arrival geofence, fare finalisation from the map-matched trace, payment blocks, object-level authorisation, `trip` parameter set recorded on each trip | TRP-BR-04, TRP-BR-12, PIN, destination change, ratings, `ListTrips` |
 | identity | Phone OTP with phone/device/IP limits and a prefix alarm, tokens, refresh families, JWKS, device confirmation, `identity` parameter set | `ResendOtp`, risk scoring, consents, deletion, key rotation, step-up |
-| driver-supply | Onboarding, documents (no upload), liveness (stand-in vendor), online/offline, enforcement, debt flags, `driver-supply` parameter set recorded on sessions and actions; service types: model catalog, held types, weekly run, per-city switch-off | Uploads/S3, OCR/KYC, appeals, quality and its feed into Plus, risk consumer |
+| driver-supply | Onboarding, documents (no upload), liveness (stand-in vendor), online/offline, enforcement, debt flags, `driver-supply` parameter set recorded on sessions and actions; service types: model catalog, held types, weekly run, per-city switch-off; safety holds from trust-safety (`RiskFlagged`, `CheckRisk`) | Uploads/S3, OCR/KYC, appeals, quality and its feed into Plus |
 | location | Ingest, geo index, traces, viewport, reconciler, supply sampler | Trace archive, suspect-ping reports, break-glass writes |
 | maps | Routes, ETA matrices, map matching over Valhalla, zones, `maps` parameter set | Places and autocomplete, pickup points, ETA model, toll list |
 | pricing | Signed quotes and ranges, surge, promos, tolls, final fares by recorded version, refund fare review (`ReviewFare`), refund vouchers (issued, quoted, reserved, used, expired), carried fees on quotes, `pricing` parameter set, the service type registry and catalog (ADR-0020 r2) | Re-quote on change, promo campaign approval, emergency-cap API |
@@ -34,9 +34,10 @@ production half of controls that need AWS (§4), measurements on AWS (§5), and 
 | device-gateway, push-router | HTTP/3 and HTTP/2 streams, delivery with acks, drain, sync | Break-glass mode, QUIC per-IP limits |
 | ledger | Double-entry journals, insert-only by trigger and grants, earnings and positions, refund and voucher postings | Hash chain, payouts, reconciliation |
 | payments | Stand-in card provider, holds, captures with retries (Temporal), unpaid balances, debt evaluation, `payments` parameter set recorded on charges and debt status; refunds with agent review, reason catalog, destination policy and PSP refund (phase 2 slice A1), fare review with automatic approval (A1b), refunds as vouchers (A2), cash fees carried to the next trip (A3), write-offs with recovery and nightly ledger invariant checks (A4) | Payouts, chargebacks, real PSP, e-invoices |
-| rider-bff, driver-bff, ops-bff | The apps' and console's HTTP APIs (OpenAPI), idempotency, rate classes, version gate, staff OIDC and audit, parameter endpoints, refund routes, the rider's vouchers and receipts | Endpoints for unbuilt domains (places, cases) |
+| trust-safety | Slice T1: SOS with P1 cases and the driver hold, share links and the public page, the case queue and actions for safety agents and the safety lead, SLA escalation, paging port (logged locally), SOS fallback import, `trust-safety` parameter set | T2 evidence and retention, T3 ride check, T4 reports and blocks, T5 fraud rules; SMS to emergency contacts |
+| rider-bff, driver-bff, ops-bff | The apps' and console's HTTP APIs (OpenAPI), idempotency, rate classes, version gate, staff OIDC and audit, parameter endpoints, refund routes, the rider's vouchers and receipts, SOS with its fallback, share links, safety cases | Endpoints for unbuilt domains (places, reports) |
 
-Not started: **notification** and **trust-safety** (TSDs drafted; no service).
+Not started: **notification** (TSD drafted; no service).
 
 ### 2.2 Platform kit (`internal/`)
 `obs` (OTel traces, metrics, logs; no PII), `config`, `run` (lifecycle, health), `grpcx` (servers, clients, error
@@ -87,7 +88,7 @@ is complete. Alongside: **notification** (push, SMS and WhatsApp through one ser
 
 Owner questions that shape them are listed once in the [FSD index](../03-fsd/README.md#open-questions-for-the-owner-all-fsds):
 SAF-1 and SAF-2 are decided (2026-12-16: hybrid staffing with an in-house safety lead, SAF-BR-12; case evidence kept
-2 years after resolution with legal hold, SAF-BR-13), so trust and safety can start from its TSD; PAY-1 and PAY-2
+2 years after resolution with legal hold, SAF-BR-13), so trust and safety can start from its TSD, built in slices T1–T5 (trust-safety TSD §13.1, approved 2026-12-16; T1 built, §13.3; T2 next); PAY-1 and PAY-2
 still block payments slices B–D. The trust-safety and notification
 TSDs list what must exist before their code (§13 of each).
 

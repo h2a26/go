@@ -21,6 +21,7 @@ import (
 	paramsv1 "github.com/h2a26/go/gen/rh/params/v1"
 	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
 	pricingv1 "github.com/h2a26/go/gen/rh/pricing/v1"
+	safetyv1 "github.com/h2a26/go/gen/rh/safety/v1"
 	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
 	"github.com/h2a26/go/internal/authn"
 	"github.com/h2a26/go/internal/grpcx"
@@ -39,6 +40,7 @@ const (
 	PushRouter    = "push-router"
 	Ledger        = "ledger"
 	Payments      = "payments"
+	TrustSafety   = "trust-safety"
 	RiderBFF      = "rider-bff"
 	DriverBFF     = "driver-bff"
 	OpsBFF        = grpcx.OpsBFF
@@ -50,6 +52,7 @@ const (
 	CSL2       = "cs_l2"
 	Onboarding = "onboarding_reviewer"
 	Safety     = "safety_agent"
+	SafetyLead = "safety_lead" // in-house, on call (SAF-BR-12)
 	Finance    = "finance"
 	CityOps    = "city_ops"
 	Admin      = "admin"
@@ -58,7 +61,10 @@ const (
 func callers(c ...string) grpcx.Rule { return grpcx.Rule{Callers: c} }
 
 // tripReaders may open a trip in the ops console.
-var tripReaders = []string{CSL1, CSL2, Safety, Finance, CityOps}
+var tripReaders = []string{CSL1, CSL2, Safety, SafetyLead, Finance, CityOps}
+
+// safetyStaff work safety cases (SAF-BR-12); lead-only actions are checked in trust-safety.
+var safetyStaff = []string{Safety, SafetyLead}
 
 // refunders may request, review and read refunds (OPS-FR-04).
 var refunders = []string{CSL1, CSL2, Finance}
@@ -67,7 +73,7 @@ var tables = map[string]grpcx.Policy{
 	Trip: {
 		tripv1.TripService_CreateTrip_FullMethodName:          callers(RiderBFF),
 		tripv1.TripService_CancelPreview_FullMethodName:       callers(RiderBFF),
-		tripv1.TripService_GetTrip_FullMethodName:             {Callers: []string{RiderBFF, DriverBFF, DeviceGateway, Dispatch, Location, Payments}, Staff: tripReaders},
+		tripv1.TripService_GetTrip_FullMethodName:             {Callers: []string{RiderBFF, DriverBFF, DeviceGateway, Dispatch, Location, Payments, TrustSafety}, Staff: tripReaders},
 		tripv1.TripService_GetActiveTrip_FullMethodName:       callers(RiderBFF, DriverBFF, DeviceGateway),
 		tripv1.TripService_GetFareInputs_FullMethodName:       callers(Payments),
 		tripv1.TripService_GetActiveAssignment_FullMethodName: callers(Location),
@@ -114,9 +120,10 @@ var tables = map[string]grpcx.Policy{
 	Location: {
 		locationv1.LocationService_Nearby_FullMethodName:       callers(Dispatch),
 		locationv1.LocationService_NearbySupply_FullMethodName: callers(Pricing),
-		locationv1.LocationService_GetPosition_FullMethodName:  callers(Trip),
-		locationv1.LocationService_GetTrace_FullMethodName:     callers(Trip),
-		locationv1.LocationService_GetViewport_FullMethodName:  callers(RiderBFF),
+		// rider-bff: the driver's point on a live share page (SAF-FR-04).
+		locationv1.LocationService_GetPosition_FullMethodName: callers(Trip, RiderBFF),
+		locationv1.LocationService_GetTrace_FullMethodName:    callers(Trip),
+		locationv1.LocationService_GetViewport_FullMethodName: callers(RiderBFF),
 	},
 	Maps: {
 		mapsv1.MapsService_Route_FullMethodName:         callers(Pricing),
@@ -168,8 +175,32 @@ var tables = map[string]grpcx.Policy{
 	},
 }
 
+func init() {
+	tables[TrustSafety] = grpcx.Policy{
+		safetyv1.SafetyService_RaiseSos_FullMethodName:         callers(RiderBFF, DriverBFF),
+		safetyv1.SafetyService_CreateShareLink_FullMethodName:  callers(RiderBFF),
+		safetyv1.SafetyService_RevokeShareLink_FullMethodName:  callers(RiderBFF),
+		safetyv1.SafetyService_ResolveShareLink_FullMethodName: callers(RiderBFF),
+		safetyv1.SafetyService_CheckRisk_FullMethodName:        callers(DriverSupply),
+		safetyv1.SafetyService_ListCases_FullMethodName:        {Staff: safetyStaff},
+		safetyv1.SafetyService_GetCase_FullMethodName:          {Staff: safetyStaff},
+		safetyv1.SafetyService_AssignCase_FullMethodName:       {Staff: safetyStaff},
+		safetyv1.SafetyService_AckCase_FullMethodName:          {Staff: safetyStaff},
+		safetyv1.SafetyService_AddNote_FullMethodName:          {Staff: safetyStaff},
+		safetyv1.SafetyService_ResolveCase_FullMethodName:      {Staff: safetyStaff},
+		safetyv1.SafetyService_TakeAction_FullMethodName:       {Staff: safetyStaff},
+		// Clearing an allegation's suspension is the safety lead's (SAF-BR-12).
+		safetyv1.SafetyService_ClearFlag_FullMethodName: {Staff: []string{SafetyLead}},
+	}
+	subjects[TrustSafety] = authn.Subjects{
+		safetyv1.SafetyService_RaiseSos_FullMethodName:        {Field: "user_id", NotFound: "TRIP_NOT_FOUND"},
+		safetyv1.SafetyService_CreateShareLink_FullMethodName: rider("user_id", "TRIP_NOT_FOUND"),
+		safetyv1.SafetyService_RevokeShareLink_FullMethodName: rider("user_id", "TRIP_NOT_FOUND"),
+	}
+}
+
 // ParamsOwners serve rh.params.v1.ParamsService for their parameter sets (ADR-0018).
-var ParamsOwners = []string{Trip, DriverSupply, Maps, Pricing, Dispatch, Payments, Identity}
+var ParamsOwners = []string{Trip, DriverSupply, Maps, Pricing, Dispatch, Payments, Identity, TrustSafety}
 
 // Parameter sets are read by the roles that tune or audit them and changed only by admin,
 // through ops-bff; four-eyes is enforced in the owning service (internal/params).

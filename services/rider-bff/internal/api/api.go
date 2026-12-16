@@ -17,8 +17,10 @@ import (
 	locationv1 "github.com/h2a26/go/gen/rh/location/v1"
 	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
 	pricingv1 "github.com/h2a26/go/gen/rh/pricing/v1"
+	safetyv1 "github.com/h2a26/go/gen/rh/safety/v1"
 	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
 	"github.com/h2a26/go/internal/bffkit"
+	"github.com/h2a26/go/internal/bffkit/sos"
 	"github.com/h2a26/go/internal/obs"
 )
 
@@ -33,6 +35,9 @@ type Clients struct {
 	Location locationv1.LocationServiceClient
 	Supply   supplyv1.DriverSupplyServiceClient
 	Payments paymentsv1.PaymentsServiceClient
+	Safety   safetyv1.SafetyServiceClient
+	// SOS raises an SOS with its fallback (trust-safety TSD §6).
+	SOS sos.Raiser
 }
 
 // API implements riderapi.StrictServerInterface.

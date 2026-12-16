@@ -4,6 +4,7 @@ package e2e
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -56,6 +57,7 @@ type run struct {
 	driverApp             *device
 
 	rider                *app
+	shareToken           string
 	riderPhone, riderID  string
 	riderApp             *device
 	cardID               string
@@ -112,6 +114,7 @@ func TestBookingPath(t *testing.T) {
 	step(t, "rider books, replays and reuses the key", r.riderBooks)
 	step(t, "driver accepts the offer from the stream", r.driverAccepts)
 	step(t, "another rider cannot see the trip", r.otherRiderRefused)
+	step(t, "the rider shares the trip on a public page", r.riderShares)
 	step(t, "driver arrives, starts and completes", r.driverCompletes)
 	step(t, "the card is charged and the driver earns", r.paidAndEarned)
 	step(t, "a refund goes back to the card and the driver bears it", r.refunded)
@@ -120,6 +123,7 @@ func TestBookingPath(t *testing.T) {
 	step(t, "a parameter change needs a second admin", r.paramsFourEyes)
 	step(t, "a refund as a voucher comes off the next quote", r.voucherRefund)
 	step(t, "the receipt adds up and shows the refunds", r.receipt)
+	step(t, "an SOS holds the driver until the safety lead clears it", r.sosCase)
 	step(t, "ops writes are audited before and after", r.auditRecorded)
 	step(t, "services refuse callers not on their allowlist", r.callersChecked)
 	step(t, "the booking is one trace", r.oneTrace)
@@ -889,5 +893,106 @@ func (r *run) paramsFourEyes(t *testing.T) {
 	cityops.do(t, http.MethodGet, "/params/dispatch/dispatch/versions/0", nil).expect(t, http.StatusOK, &active)
 	if active.Version != v || active.Body == nil || (*active.Body)["RetryEmpty"] != float64(6*time.Second) {
 		t.Fatalf("active: %+v", active)
+	}
+}
+
+// sharedTrip reads the public share page's data: no token, as a browser would.
+func sharedTrip(t *testing.T, token string) (riderapi.SharedTrip, int) {
+	t.Helper()
+	res, err := http.Get("http://localhost:8100/v1/s/" + token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	var v riderapi.SharedTrip
+	if res.StatusCode == http.StatusOK {
+		if err := json.NewDecoder(res.Body).Decode(&v); err != nil {
+			t.Fatal(err)
+		}
+		if cc := res.Header.Get("Cache-Control"); cc != "no-store" {
+			t.Fatalf("share page Cache-Control %q", cc)
+		}
+	}
+	return v, res.StatusCode
+}
+
+// riderShares is SAF-FR-04: the page shows the driver and car, nothing of the rider, and a new
+// link replaces the old one.
+func (r *run) riderShares(t *testing.T) {
+	var first, link riderapi.ShareLink
+	r.rider.do(t, http.MethodPost, "/trips/"+r.tripID+"/share-link", nil).expect(t, http.StatusOK, &first)
+	r.rider.do(t, http.MethodPost, "/trips/"+r.tripID+"/share-link", nil).expect(t, http.StatusOK, &link)
+	if _, st := sharedTrip(t, first.Token); st != http.StatusNotFound {
+		t.Fatalf("the replaced link answers %d", st)
+	}
+	v, st := sharedTrip(t, link.Token)
+	if st != http.StatusOK || v.State != "DRIVER_ASSIGNED" || v.DriverFirstName == nil || v.Plate == nil || v.ExpiresAtMs != nil {
+		t.Fatalf("share page %d %+v", st, v)
+	}
+	r.shareToken = link.Token
+}
+
+// sosCase is SAF-FR-03, SAF-BR-10 and SAF-BR-12 across the services: a rider's SOS opens a P1
+// case and holds the driver; an agent acknowledges it but cannot close it; the safety lead
+// clears the hold and resolves it. The share link has expired with the trip meanwhile.
+func (r *run) sosCase(t *testing.T) {
+	ctx := context.Background()
+	if err := eventually(ctx, 15*time.Second, func() error {
+		if v, st := sharedTrip(t, r.shareToken); st != http.StatusOK || v.ExpiresAtMs == nil {
+			return fmt.Errorf("share page %d %+v: no expiry after the trip ended", st, v)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	var sos riderapi.SosRaised
+	r.rider.do(t, http.MethodPost, "/trips/"+r.tripID+"/sos", riderapi.SosRequest{
+		Point: riderapi.LatLng{Lat: r.dropoff[0], Lng: r.dropoff[1]}}).expect(t, http.StatusOK, &sos)
+	driverStatus := func(want string) {
+		t.Helper()
+		if err := eventually(ctx, 15*time.Second, func() error {
+			var me driverapi.Driver
+			r.driver.do(t, http.MethodGet, "/me", nil).expect(t, http.StatusOK, &me)
+			if me.Status != want {
+				return fmt.Errorf("driver is %s, want %s", me.Status, want)
+			}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	driverStatus("SUSPENDED")
+
+	agent := signInStaff(t, "safety")
+	var q opsapi.SafetyCaseList
+	agent.do(t, http.MethodGet, "/safety/cases", nil).expect(t, http.StatusOK, &q)
+	if len(q.Cases) == 0 || q.Cases[0].CaseId != sos.CaseId || q.Cases[0].Priority != 1 {
+		t.Fatalf("queue %+v, want case %s first", q.Cases, sos.CaseId)
+	}
+	var c opsapi.SafetyCase
+	agent.do(t, http.MethodPost, "/safety/cases/"+sos.CaseId+"/ack", nil).expect(t, http.StatusOK, &c)
+	if c.AckedAtMs == nil {
+		t.Fatalf("ack: %+v", c)
+	}
+	agent.do(t, http.MethodPost, "/safety/cases/"+sos.CaseId+"/resolve", opsapi.SafetyResolve{ResolutionCode: "NO_ISSUE"}).
+		refused(t, http.StatusForbidden, "https://errors.trust-safety.rh/SAFETY_LEAD_REQUIRED")
+
+	var d opsapi.SafetyCaseDetail
+	agent.do(t, http.MethodGet, "/safety/cases/"+sos.CaseId, nil).expect(t, http.StatusOK, &d)
+	if len(d.Flags) != 1 || d.Flags[0].SubjectId != r.driverID || d.Flags[0].Action != "SUSPEND_DRIVER" {
+		t.Fatalf("flags %+v", d.Flags)
+	}
+	agent.do(t, http.MethodPost, "/safety/flags/"+d.Flags[0].FlagId+"/clear", opsapi.SafetyClear{Reason: "CALLED_BOTH"}).
+		refused(t, http.StatusForbidden, "https://errors.ops-bff.rh/ROLE_REQUIRED")
+
+	lead := signInStaff(t, "safetylead")
+	lead.do(t, http.MethodPost, "/safety/flags/"+d.Flags[0].FlagId+"/clear", opsapi.SafetyClear{Reason: "CALLED_BOTH"}).
+		expect(t, http.StatusOK, &c)
+	driverStatus("ACTIVE")
+	lead.do(t, http.MethodPost, "/safety/cases/"+sos.CaseId+"/resolve", opsapi.SafetyResolve{ResolutionCode: "NO_ISSUE"}).
+		expect(t, http.StatusOK, &c)
+	if c.State != "RESOLVED" {
+		t.Fatalf("resolve: %+v", c)
 	}
 }

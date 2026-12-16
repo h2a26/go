@@ -394,6 +394,33 @@ func (x txn) LocalRiskFlags(ctx context.Context, driverID, deviceID string) (boo
 	return any, err
 }
 
+// PutRiskFlag implements app.Tx.
+func (x txn) PutRiskFlag(ctx context.Context, f app.RiskFlag) (bool, string, error) {
+	var actionID *string
+	err := x.tx.QueryRow(ctx, `SELECT action_id::text FROM risk_flags_local WHERE flag_id = $1 FOR UPDATE`, f.ID).Scan(&actionID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return false, "", err
+	}
+	tag, err := x.tx.Exec(ctx, `INSERT INTO risk_flags_local AS r (flag_id, subject_type, subject_id, flag, action, cleared,
+		updated_at, case_id) VALUES ($1, $2, $3, $4, $5, $6, $7, nullif($8, '')::uuid) ON CONFLICT (flag_id) DO UPDATE
+		SET cleared = true, updated_at = excluded.updated_at WHERE excluded.cleared AND NOT r.cleared`,
+		f.ID, f.SubjectType, f.SubjectID, f.Flag, f.Action, f.Cleared, f.At, f.CaseID)
+	if err != nil {
+		return false, "", err
+	}
+	a := ""
+	if actionID != nil {
+		a = *actionID
+	}
+	return tag.RowsAffected() == 1, a, nil
+}
+
+// SetRiskFlagAction implements app.Tx.
+func (x txn) SetRiskFlagAction(ctx context.Context, flagID, actionID string) error {
+	_, err := x.tx.Exec(ctx, `UPDATE risk_flags_local SET action_id = $2 WHERE flag_id = $1`, flagID, actionID)
+	return err
+}
+
 func (x txn) InsertLiveness(ctx context.Context, l app.Liveness) error {
 	_, err := x.tx.Exec(ctx, `INSERT INTO liveness_checks (id, driver_id, device_id, purpose, vendor_ref, result, at)
 		VALUES ($1, $2, nullif($3, ''), $4, $5, $6, $7)`, l.ID, l.DriverID, l.DeviceID, l.Purpose, l.VendorRef, l.Result, l.At)

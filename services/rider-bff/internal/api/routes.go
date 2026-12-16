@@ -18,14 +18,21 @@ func Routes() bffkit.Routes {
 		"GET /v1/service-types":   {Public: true}, // no personal data; the app caches it by catalog_version
 		// The 300 ms p99 (NFR §2) is the route's SLO; the deadline is only the cut-off past which
 		// the answer is no use, so it sits above it rather than failing the slowest 1%.
-		"POST /v1/quotes":                         {Mutating: true, Class: "quotes", Deadline: 800 * time.Millisecond},
-		"POST /v1/trips":                          {Mutating: true, Class: "book", Deadline: 3 * time.Second},
-		"GET /v1/trips/active":                    {},
-		"GET /v1/trips/{tripId}":                  {},
-		"GET /v1/trips/{tripId}/cancel-preview":   {},
-		"POST /v1/trips/{tripId}/cancel":          {Mutating: true},
-		"GET /v1/trips/{tripId}/payment":          {},
-		"GET /v1/trips/{tripId}/receipt":          {},
+		"POST /v1/quotes":                       {Mutating: true, Class: "quotes", Deadline: 800 * time.Millisecond},
+		"POST /v1/trips":                        {Mutating: true, Class: "book", Deadline: 3 * time.Second},
+		"GET /v1/trips/active":                  {},
+		"GET /v1/trips/{tripId}":                {},
+		"GET /v1/trips/{tripId}/cancel-preview": {},
+		"POST /v1/trips/{tripId}/cancel":        {Mutating: true},
+		"GET /v1/trips/{tripId}/payment":        {},
+		"GET /v1/trips/{tripId}/receipt":        {},
+		// Safety routes skip the version gate, rate limits and idempotency (SAF-FR-03); the SOS
+		// has time for its retries and the fallback (trust-safety TSD §6).
+		"POST /v1/trips/{tripId}/sos":          {Safety: true, Deadline: 8 * time.Second},
+		"POST /v1/trips/{tripId}/share-link":   {Safety: true},
+		"DELETE /v1/trips/{tripId}/share-link": {Safety: true},
+		// The public share page (TSD §5.2), limited per IP.
+		"GET /v1/s/{token}":                       {Public: true, Browser: true, Class: "share"},
 		"GET /v1/payment-methods":                 {},
 		"POST /v1/payment-methods/setup":          {Mutating: true},
 		"POST /v1/payment-methods/confirm":        {Mutating: true},

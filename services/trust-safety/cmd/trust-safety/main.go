@@ -1,0 +1,213 @@
+// Command trust-safety runs the trust and safety service (trust-safety TSD), slice T1:
+// SOS, share links, safety cases and the GO_ONLINE risk check.
+//
+//	trust-safety serve     gRPC API, consumers, the SLA escalation job and the outbox relay
+//	trust-safety migrate   apply the embedded schema migrations and exit
+//
+// Configuration is environment variables (deploy/local/.env.example lists them).
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"os"
+	"time"
+
+	healthpb "google.golang.org/grpc/health/grpc_health_v1"
+
+	paramsv1 "github.com/h2a26/go/gen/rh/params/v1"
+	safetyv1 "github.com/h2a26/go/gen/rh/safety/v1"
+	"github.com/h2a26/go/internal/authn"
+	"github.com/h2a26/go/internal/clock"
+	"github.com/h2a26/go/internal/config"
+	"github.com/h2a26/go/internal/grpcx"
+	"github.com/h2a26/go/internal/kafkax"
+	"github.com/h2a26/go/internal/obs"
+	"github.com/h2a26/go/internal/outbox"
+	"github.com/h2a26/go/internal/params"
+	"github.com/h2a26/go/internal/pgdb"
+	"github.com/h2a26/go/internal/rpcpolicy"
+	"github.com/h2a26/go/internal/run"
+	"github.com/h2a26/go/services/trust-safety/internal/app"
+	"github.com/h2a26/go/services/trust-safety/internal/domain"
+	"github.com/h2a26/go/services/trust-safety/internal/events"
+	"github.com/h2a26/go/services/trust-safety/internal/grpcapi"
+	"github.com/h2a26/go/services/trust-safety/internal/pager"
+	"github.com/h2a26/go/services/trust-safety/internal/store"
+	"github.com/h2a26/go/services/trust-safety/internal/tripclient"
+	"github.com/h2a26/go/services/trust-safety/migrations"
+)
+
+const service = "trust-safety"
+
+// version is set at build time: -ldflags "-X main.version=$(git describe)".
+var version = "dev"
+
+func main() {
+	if len(os.Args) != 2 || (os.Args[1] != "serve" && os.Args[1] != "migrate") {
+		fmt.Fprintln(os.Stderr, "usage: trust-safety serve|migrate")
+		os.Exit(2)
+	}
+	ctx := context.Background()
+	tel, err := obs.Setup(ctx, obs.ConfigFromEnv(service, version))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "telemetry:", err)
+		os.Exit(1)
+	}
+	if os.Args[1] == "migrate" {
+		err = migrate(ctx)
+	} else {
+		err = serve(ctx, tel)
+	}
+	if err != nil {
+		slog.ErrorContext(ctx, "trust-safety exited", obs.Err(err))
+		_ = tel.Shutdown(context.WithoutCancel(ctx))
+		os.Exit(1)
+	}
+}
+
+type settings struct {
+	env            string
+	databaseURL    string
+	grpcAddr       string
+	adminAddr      string
+	migrateOnStart bool
+	kafka          kafkax.Config
+	tripAddr       string
+	slaEvery       time.Duration
+}
+
+func load() (settings, error) {
+	e := config.FromOS()
+	s := settings{
+		env:         e.String("ENV", "local"),
+		databaseURL: e.Required("TRUST_SAFETY_DATABASE_URL"),
+		grpcAddr:    e.String("TRUST_SAFETY_GRPC_ADDR", ":9930"),
+		adminAddr:   e.String("TRUST_SAFETY_ADMIN_ADDR", ":9931"),
+		kafka:       kafkax.ConfigFromEnv(e, service),
+		tripAddr:    e.String("TRUST_SAFETY_TRIP_ADDR", "localhost:9100"),
+		// How often acknowledgement breaches are looked for (TSD §5.6).
+		slaEvery: e.Duration("TRUST_SAFETY_SLA_EVERY", 10*time.Second),
+	}
+	s.migrateOnStart = e.Bool("TRUST_SAFETY_MIGRATE_ON_START", s.env == "local")
+	return s, e.Err()
+}
+
+func migrate(ctx context.Context) error {
+	s, err := load()
+	if err != nil {
+		return err
+	}
+	pool, err := pgdb.Open(ctx, s.databaseURL, pgdb.Options{MaxConns: 2})
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	return pgdb.Migrate(ctx, pool, migrations.FS, ".")
+}
+
+func serve(ctx context.Context, tel *obs.Telemetry) error {
+	if err := grpcx.SetupMesh(service); err != nil {
+		return err
+	}
+	kafkax.UseProducers(rpcpolicy.EventProducers)
+	s, err := load()
+	if err != nil {
+		return err
+	}
+	if s.env != "local" {
+		// The pager is a stand-in and the evidence store, ride check, blocks and fraud
+		// rules are not built (TSD §13.1).
+		return errors.New("trust-safety: only ENV=local is supported")
+	}
+	pool, err := pgdb.Open(ctx, s.databaseURL, pgdb.Options{})
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	if s.migrateOnStart {
+		if err := pgdb.Migrate(ctx, pool, migrations.FS, "."); err != nil {
+			return err
+		}
+	}
+	tripConn, err := grpcx.Dial(s.tripAddr, grpcx.ClientOptions{})
+	if err != nil {
+		return err
+	}
+	defer tripConn.Close()
+	producer, err := kafkax.NewProducer(ctx, s.kafka)
+	if err != nil {
+		return err
+	}
+
+	// SAF-P-01..08 (ADR-0018); not four-eyes (the risk rule set in T5 is).
+	paramStore := &params.Store{Pool: pool, Service: service, Clock: clock.System{}, Emit: params.Outbox(service)}
+	paramSet := params.Register(paramStore, params.Def[domain.Params]{Name: service, Default: domain.DefaultParams,
+		Validate: params.Validator(domain.Params.Validate), Stamp: func(p *domain.Params, v params.Version) { p.Ref = v.Ref }})
+	if err := paramStore.Start(ctx); err != nil {
+		producer.Close()
+		return err
+	}
+	svc := &app.Service{Store: store.Store{Pool: pool}, Trips: tripclient.New(tripConn), Pager: pager.Log{},
+		Clock: clock.System{}, ParamSet: paramSet}
+
+	shareConsumer, err := kafkax.NewConsumer(ctx, s.kafka, kafkax.ConsumerOptions{
+		Group: "ts-share", Topics: []string{events.TopicTripLifecycle}, Name: service}, events.Share(svc))
+	if err != nil {
+		producer.Close()
+		return err
+	}
+	importConsumer, err := kafkax.NewConsumer(ctx, s.kafka, kafkax.ConsumerOptions{
+		Group: "ts-sos-import", Topics: []string{events.TopicSosFallback}, Name: service}, events.Fallback(svc))
+	if err != nil {
+		producer.Close()
+		return err
+	}
+
+	srv := grpcx.NewServer(grpcx.ServerOptions{Service: "trust-safety.rh", Policy: rpcpolicy.For(service),
+		Interceptors: authn.ServerInterceptors(config.FromOS(), "TRUST_SAFETY", nil, rpcpolicy.SubjectsFor(service)),
+		Reflection:   s.env == "local"})
+	safetyv1.RegisterSafetyServiceServer(srv.Server, &grpcapi.Server{App: svc})
+	paramsv1.RegisterParamsServiceServer(srv.Server, &params.Server{Store: paramStore})
+	srv.Health.SetServingStatus(safetyv1.SafetyService_ServiceDesc.ServiceName, healthpb.HealthCheckResponse_SERVING)
+	ln, err := net.Listen("tcp", s.grpcAddr)
+	if err != nil {
+		producer.Close()
+		return err
+	}
+
+	lc := run.New(0)
+	lc.Go("params", paramStore.Run)
+	admin, adminLn, err := lc.AdminServer(s.adminAddr)
+	if err != nil {
+		producer.Close()
+		return err
+	}
+	lc.ReadyCheck(pool.Ping)
+	lc.Go("grpc", func(context.Context) error { return srv.Serve(ln) })
+	lc.Go("admin", func(context.Context) error { return admin.Serve(adminLn) })
+	lc.Go("share-consumer", shareConsumer.Run)
+	lc.Go("sos-import", importConsumer.Run)
+	relay := &outbox.Relay{Pool: pool, Producer: producer, Source: service}
+	lc.Go("outbox-relay", relay.Run)
+	lc.Go("sla", func(ctx context.Context) error {
+		return pgdb.Periodic(ctx, pool, "ts-sla", s.slaEvery, func(ctx context.Context) error {
+			_, err := svc.EscalateOverdue(ctx)
+			return err
+		})
+	})
+
+	lc.OnStop("stop share consumer", shareConsumer.Stop)
+	lc.OnStop("stop sos import", importConsumer.Stop)
+	lc.OnStop("drain rpcs", srv.Drain)
+	lc.OnStop("publish outbox", relay.Stop)
+	lc.OnStop("flush producer", func(ctx context.Context) error { defer producer.Close(); return producer.Flush(ctx) })
+	lc.OnStop("admin", admin.Shutdown)
+	lc.OnStop("flush telemetry", tel.Shutdown)
+
+	slog.InfoContext(ctx, "trust-safety serving", "grpc", s.grpcAddr, "admin", s.adminAddr)
+	return lc.Run(ctx)
+}

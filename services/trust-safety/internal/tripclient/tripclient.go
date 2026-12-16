@@ -1,0 +1,38 @@
+// Package tripclient reads a trip for an SOS or a share link: who rides, who drives and
+// whether it has ended (trust-safety TSD §13.2). trip is called with a short deadline and
+// its absence never stops an SOS.
+package tripclient
+
+import (
+	"context"
+	"fmt"
+
+	"google.golang.org/grpc"
+
+	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
+	"github.com/h2a26/go/internal/apperr"
+	"github.com/h2a26/go/internal/grpcx"
+	"github.com/h2a26/go/services/trust-safety/internal/app"
+)
+
+// Client is app.Trips over gRPC.
+type Client struct{ C tripv1.TripServiceClient }
+
+var _ app.Trips = Client{}
+
+// New wraps a connection from grpcx.Dial.
+func New(conn grpc.ClientConnInterface) Client { return Client{tripv1.NewTripServiceClient(conn)} }
+
+// Get implements app.Trips.
+func (c Client) Get(ctx context.Context, id string) (app.Trip, error) {
+	r, err := c.C.GetTrip(ctx, &tripv1.GetTripRequest{TripId: id})
+	if err != nil {
+		err = grpcx.FromStatus(err)
+		if apperr.KindOf(err) == apperr.NotFound {
+			return app.Trip{}, err
+		}
+		return app.Trip{}, fmt.Errorf("%w: %w", app.ErrTripUnavailable, err)
+	}
+	t := r.GetTrip()
+	return app.Trip{RiderID: t.GetRiderId(), DriverID: t.GetDriverId(), State: t.GetState()}, nil
+}

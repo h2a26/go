@@ -1,0 +1,150 @@
+// Package grpcapi serves rh.safety.v1.SafetyService (trust-safety TSD §2).
+package grpcapi
+
+import (
+	"context"
+	"time"
+
+	safetyv1 "github.com/h2a26/go/gen/rh/safety/v1"
+	"github.com/h2a26/go/services/trust-safety/internal/app"
+	"github.com/h2a26/go/services/trust-safety/internal/store"
+)
+
+// Server adapts app.Service to gRPC.
+type Server struct {
+	safetyv1.UnimplementedSafetyServiceServer
+	App *app.Service
+}
+
+func ms(t *time.Time) int64 {
+	if t == nil {
+		return 0
+	}
+	return t.UnixMilli()
+}
+
+func link(l app.Link) *safetyv1.ShareLink {
+	return &safetyv1.ShareLink{Token: l.Token, ExpiresAtMs: ms(l.Expires)}
+}
+
+// CaseView is a case on the wire.
+func CaseView(c store.Case) *safetyv1.Case {
+	return &safetyv1.Case{CaseId: c.ID, Kind: c.Kind, Priority: int32(c.Priority), State: c.State, TripId: c.TripID, //nolint:gosec // 1..4
+		SubjectRiderId: c.RiderID, SubjectDriverId: c.DriverID, Assignee: c.Assignee, OpenedAtMs: c.Opened.UnixMilli(),
+		SlaAckByMs: c.AckBy.UnixMilli(), SlaResolveByMs: c.ResolveBy.UnixMilli(), AckedAtMs: ms(c.Acked),
+		ResolvedAtMs: ms(c.ResolvedAt), ResolutionCode: c.Resolution, EscalatedAtMs: ms(c.Escalated), ParamsVersion: c.ParamsVersion}
+}
+
+func (s *Server) RaiseSos(ctx context.Context, r *safetyv1.RaiseSosRequest) (*safetyv1.RaiseSosResponse, error) {
+	c, l, err := s.App.RaiseSos(ctx, r.GetTripId(), r.GetUserId(), r.GetRole(), r.GetPoint())
+	if err != nil {
+		return nil, err
+	}
+	return &safetyv1.RaiseSosResponse{CaseId: c.ID, ShareLink: link(l)}, nil
+}
+
+func (s *Server) CreateShareLink(ctx context.Context, r *safetyv1.CreateShareLinkRequest) (*safetyv1.CreateShareLinkResponse, error) {
+	l, err := s.App.CreateShareLink(ctx, r.GetTripId(), r.GetUserId())
+	if err != nil {
+		return nil, err
+	}
+	return &safetyv1.CreateShareLinkResponse{ShareLink: link(l)}, nil
+}
+
+func (s *Server) RevokeShareLink(ctx context.Context, r *safetyv1.RevokeShareLinkRequest) (*safetyv1.RevokeShareLinkResponse, error) {
+	return &safetyv1.RevokeShareLinkResponse{}, s.App.RevokeShareLink(ctx, r.GetTripId(), r.GetUserId())
+}
+
+func (s *Server) ResolveShareLink(ctx context.Context, r *safetyv1.ResolveShareLinkRequest) (*safetyv1.ResolveShareLinkResponse, error) {
+	t, err := s.App.ResolveShareLink(ctx, r.GetToken())
+	if err != nil {
+		return nil, err
+	}
+	return &safetyv1.ResolveShareLinkResponse{TripId: t.TripID, ExpiresAtMs: ms(t.Expires), State: t.State, DriverId: t.DriverID}, nil
+}
+
+func (s *Server) CheckRisk(ctx context.Context, r *safetyv1.CheckRiskRequest) (*safetyv1.CheckRiskResponse, error) {
+	d, reasons, err := s.App.CheckRisk(ctx, r.GetSubjectType(), r.GetSubjectId(), r.GetDeviceId(), r.GetContext())
+	if err != nil {
+		return nil, err
+	}
+	return &safetyv1.CheckRiskResponse{Decision: d, Reasons: reasons}, nil
+}
+
+func (s *Server) ListCases(ctx context.Context, r *safetyv1.ListCasesRequest) (*safetyv1.ListCasesResponse, error) {
+	cs, err := s.App.Cases(ctx, r.GetState(), int(r.GetLimit()))
+	if err != nil {
+		return nil, err
+	}
+	out := &safetyv1.ListCasesResponse{}
+	for _, c := range cs {
+		out.Cases = append(out.Cases, CaseView(c))
+	}
+	return out, nil
+}
+
+func (s *Server) GetCase(ctx context.Context, r *safetyv1.GetCaseRequest) (*safetyv1.GetCaseResponse, error) {
+	c, tl, fs, err := s.App.Case(ctx, r.GetCaseId())
+	if err != nil {
+		return nil, err
+	}
+	out := &safetyv1.GetCaseResponse{Case: CaseView(c)}
+	for _, e := range tl {
+		out.Timeline = append(out.Timeline, &safetyv1.CaseEvent{Seq: int32(e.Seq), Type: e.Type, Actor: e.Actor, //nolint:gosec // small
+			Text: e.Text, AtMs: e.At.UnixMilli()})
+	}
+	for _, f := range fs {
+		out.Flags = append(out.Flags, &safetyv1.Flag{FlagId: f.ID, SubjectType: f.SubjectType, SubjectId: f.SubjectID,
+			Flag: f.Flag, Action: f.Action, Reason: f.Reason, Cleared: f.Cleared != nil, ClearedBy: f.ClearedBy,
+			CreatedAtMs: f.Created.UnixMilli()})
+	}
+	return out, nil
+}
+
+func (s *Server) AssignCase(ctx context.Context, r *safetyv1.AssignCaseRequest) (*safetyv1.AssignCaseResponse, error) {
+	c, err := s.App.Assign(ctx, r.GetCaseId(), r.GetAssignee())
+	if err != nil {
+		return nil, err
+	}
+	return &safetyv1.AssignCaseResponse{Case: CaseView(c)}, nil
+}
+
+func (s *Server) AckCase(ctx context.Context, r *safetyv1.AckCaseRequest) (*safetyv1.AckCaseResponse, error) {
+	c, err := s.App.Ack(ctx, r.GetCaseId())
+	if err != nil {
+		return nil, err
+	}
+	return &safetyv1.AckCaseResponse{Case: CaseView(c)}, nil
+}
+
+func (s *Server) AddNote(ctx context.Context, r *safetyv1.AddNoteRequest) (*safetyv1.AddNoteResponse, error) {
+	c, err := s.App.AddNote(ctx, r.GetCaseId(), r.GetText())
+	if err != nil {
+		return nil, err
+	}
+	return &safetyv1.AddNoteResponse{Case: CaseView(c)}, nil
+}
+
+func (s *Server) ResolveCase(ctx context.Context, r *safetyv1.ResolveCaseRequest) (*safetyv1.ResolveCaseResponse, error) {
+	c, err := s.App.Resolve(ctx, r.GetCaseId(), r.GetResolutionCode(), r.GetKeepSuspension())
+	if err != nil {
+		return nil, err
+	}
+	return &safetyv1.ResolveCaseResponse{Case: CaseView(c)}, nil
+}
+
+func (s *Server) TakeAction(ctx context.Context, r *safetyv1.TakeActionRequest) (*safetyv1.TakeActionResponse, error) {
+	c, err := s.App.TakeAction(ctx, r.GetCaseId(), r.GetAction(), r.GetReason())
+	if err != nil {
+		return nil, err
+	}
+	return &safetyv1.TakeActionResponse{Case: CaseView(c)}, nil
+}
+
+func (s *Server) ClearFlag(ctx context.Context, r *safetyv1.ClearFlagRequest) (*safetyv1.ClearFlagResponse, error) {
+	c, err := s.App.ClearFlag(ctx, r.GetFlagId(), r.GetReason())
+	if err != nil {
+		return nil, err
+	}
+	return &safetyv1.ClearFlagResponse{Case: CaseView(c)}, nil
+}

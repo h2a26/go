@@ -554,3 +554,46 @@ func TestDebtStatusFromPayments(t *testing.T) {
 		t.Fatalf("online with blocking debt: %v", err)
 	}
 }
+
+// trust-safety TSD §13.2: a rider's SOS suspends the driver through RiskFlagged with the case
+// reference; a redelivery changes nothing; clearing the flag resolves exactly that suspension,
+// leaving an ops suspension in place.
+func TestRiskFlaggedSuspends(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	id, vid := e.readyDriver(t)
+	must[app.Online](t)(e.goOnline(id, vid))
+	caseID := uuid.NewString()
+	flag := app.RiskFlag{ID: uuid.NewString(), CaseID: caseID, SubjectType: "DRIVER", SubjectID: id, Flag: "SOS_PENDING_REVIEW",
+		Action: "SUSPEND_DRIVER", Reason: "SOS_PENDING_REVIEW", At: time.Now()}
+	for range 2 {
+		if err := e.svc.RiskFlagged(ctx, flag); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := e.count(t, "SELECT count(*) FROM driver_actions WHERE driver_id = $1 AND action = 'SUSPEND' AND case_id = $2", id, caseID); n != 1 {
+		t.Fatalf("%d suspensions", n)
+	}
+	if snap := must[driverstate.Snapshot](t)(e.state.Get(ctx, id)); snap.State != driverstate.Offline {
+		t.Fatalf("suspended driver state %s", snap.State)
+	}
+	ops, _, err := e.svc.Suspend(ctx, app.ActionRequest{DriverID: id, Reason: "COMPLAINT", Evidence: "RIDER_REPORT", Actor: "ops-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	flag.Cleared = true
+	for range 2 {
+		if err := e.svc.RiskFlagged(ctx, flag); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := e.goOnline(id, vid); reason(err) != domain.ReasonNotActive {
+		t.Fatalf("the ops suspension should remain: %v", err)
+	}
+	if _, st, _ := e.svc.Reactivate(ctx, id, ops.ID, "ops-1"); st != domain.Active {
+		t.Fatalf("after the ops reactivation: %s", st)
+	}
+	if e.count(t, "SELECT count(*) FROM risk_flags_local WHERE flag_id = $1 AND cleared", flag.ID) != 1 {
+		t.Fatal("local flag not cleared")
+	}
+}

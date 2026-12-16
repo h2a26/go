@@ -147,3 +147,54 @@ func (s *Service) Deactivate(ctx context.Context, r ActionRequest) (domain.Actio
 	s.forceOffline(ctx, r.DriverID, domain.OfflineDeactivated)
 	return a, nil
 }
+
+// Evidence and actor of suspensions that come from trust-safety (trust-safety TSD §13.2).
+const (
+	EvidenceSafetyCase = "SAFETY_CASE"
+	ActorTrustSafety   = "trust-safety"
+)
+
+// RiskFlagged applies trust-safety's flag (TSD §4, sup-safety): it is kept for the local
+// risk fallback; a driver's SUSPEND_DRIVER suspends with the case reference, and clearing
+// it resolves that suspension. Redeliveries change nothing. A driver on a trip finishes it.
+func (s *Service) RiskFlagged(ctx context.Context, f RiskFlag) error {
+	now := s.now()
+	suspended := false
+	err := s.Store.Tx(ctx, func(tx Tx) error {
+		changed, actionID, err := tx.PutRiskFlag(ctx, f)
+		if err != nil || !changed || f.SubjectType != "DRIVER" || f.Action != "SUSPEND_DRIVER" {
+			return err
+		}
+		d, err := tx.Driver(ctx, f.SubjectID, true)
+		if apperr.KindOf(err) == apperr.NotFound {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if f.Cleared {
+			if actionID == "" || d.Status != domain.Suspended {
+				return nil
+			}
+			_, err := s.reactivate(ctx, tx, d, actionID, ActorTrustSafety, now)
+			if apperr.KindOf(err) == apperr.NotFound {
+				return nil // ops resolved that suspension already
+			}
+			return err
+		}
+		if !domain.CanSuspend(d.Status) {
+			return nil
+		}
+		a, err := s.suspend(ctx, tx, d, ActionRequest{DriverID: d.ID, Reason: f.Reason, Evidence: EvidenceSafetyCase,
+			CaseID: f.CaseID, Actor: ActorTrustSafety}, now)
+		if err != nil {
+			return err
+		}
+		suspended = true
+		return tx.SetRiskFlagAction(ctx, f.ID, a.ID)
+	})
+	if err == nil && suspended {
+		s.forceOffline(ctx, f.SubjectID, domain.OfflineSuspended)
+	}
+	return err
+}

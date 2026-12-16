@@ -138,6 +138,77 @@ paths:
       responses:
         '200': { description: Reviewed, content: { application/json: { schema: { $ref: '#/components/schemas/Refund' } } } }
         default: { $ref: '#/components/responses/Problem' }
+  /safety/cases:
+    get:
+      operationId: listSafetyCases
+      summary: The safety case queue by priority and age (OPS-FR-07), or the latest resolved cases
+      parameters:
+        - { name: state, in: query, required: false, schema: { type: string, enum: [OPEN, RESOLVED], default: OPEN } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        '200': { description: Cases, content: { application/json: { schema: { $ref: '#/components/schemas/SafetyCaseList' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /safety/cases/{caseId}:
+    get:
+      operationId: getSafetyCase
+      summary: A case with its timeline and flags
+      parameters: [{ $ref: '#/components/parameters/CaseId' }]
+      responses:
+        '200': { description: The case, content: { application/json: { schema: { $ref: '#/components/schemas/SafetyCaseDetail' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /safety/cases/{caseId}/assign:
+    post:
+      operationId: assignSafetyCase
+      summary: Assign the case (to the caller when no assignee is given)
+      parameters: [{ $ref: '#/components/parameters/CaseId' }, { $ref: '#/components/parameters/CSRF' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SafetyAssign' } } } }
+      responses:
+        '200': { description: Assigned, content: { application/json: { schema: { $ref: '#/components/schemas/SafetyCase' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /safety/cases/{caseId}/ack:
+    post:
+      operationId: ackSafetyCase
+      summary: Acknowledge the case (SAF-BR-08)
+      parameters: [{ $ref: '#/components/parameters/CaseId' }, { $ref: '#/components/parameters/CSRF' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      responses:
+        '200': { description: Acknowledged, content: { application/json: { schema: { $ref: '#/components/schemas/SafetyCase' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /safety/cases/{caseId}/notes:
+    post:
+      operationId: addSafetyNote
+      summary: Add a note to the timeline
+      parameters: [{ $ref: '#/components/parameters/CaseId' }, { $ref: '#/components/parameters/CSRF' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SafetyNote' } } } }
+      responses:
+        '200': { description: Noted, content: { application/json: { schema: { $ref: '#/components/schemas/SafetyCase' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /safety/cases/{caseId}/resolve:
+    post:
+      operationId: resolveSafetyCase
+      summary: Resolve; a P1 needs a safety lead, and an open suspension must be cleared or kept (SAF-BR-12)
+      parameters: [{ $ref: '#/components/parameters/CaseId' }, { $ref: '#/components/parameters/CSRF' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SafetyResolve' } } } }
+      responses:
+        '200': { description: Resolved, content: { application/json: { schema: { $ref: '#/components/schemas/SafetyCase' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /safety/cases/{caseId}/actions:
+    post:
+      operationId: takeSafetyAction
+      summary: Act on the case (suspend its driver)
+      parameters: [{ $ref: '#/components/parameters/CaseId' }, { $ref: '#/components/parameters/CSRF' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SafetyAction' } } } }
+      responses:
+        '200': { description: Done, content: { application/json: { schema: { $ref: '#/components/schemas/SafetyCase' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /safety/flags/{flagId}/clear:
+    post:
+      operationId: clearSafetyFlag
+      summary: Clear a flag and undo its suspension (safety lead only, SAF-BR-10/12)
+      parameters: [{ name: flagId, in: path, required: true, schema: { type: string, format: uuid } }, { $ref: '#/components/parameters/CSRF' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SafetyClear' } } } }
+      responses:
+        '200': { description: Cleared, content: { application/json: { schema: { $ref: '#/components/schemas/SafetyCase' } } } }
+        default: { $ref: '#/components/responses/Problem' }
   /review-queue:
     get:
       operationId: getReviewQueue
@@ -247,13 +318,14 @@ components:
       schema: { type: string }
     TripId: { name: tripId, in: path, required: true, schema: { type: string, format: uuid } }
     RefundId: { name: refundId, in: path, required: true, schema: { type: string, format: uuid } }
+    CaseId: { name: caseId, in: path, required: true, schema: { type: string, format: uuid } }
     DriverId: { name: driverId, in: path, required: true, schema: { type: string, format: uuid } }
     ParamService:
       name: service
       in: path
       required: true
       description: The service that owns the set (internal/rpcpolicy ParamsOwners)
-      schema: { type: string, enum: [trip, dispatch, pricing, driver-supply, payments, maps, identity] }
+      schema: { type: string, enum: [trip, dispatch, pricing, driver-supply, payments, maps, identity, trust-safety] }
     ParamName: { name: name, in: path, required: true, schema: { type: string, pattern: '^[a-z][a-z0-9.-]{1,40}$' } }
     ParamScope:
       name: scope
@@ -536,3 +608,82 @@ components:
         amount_minor: { type: integer, format: int64, minimum: 0 }
         destination: { type: string, enum: [ORIGINAL_METHOD, VOUCHER, BANK_TRANSFER] }
         note: { type: string, maxLength: 500 }
+    SafetyCase:
+      type: object
+      required: [case_id, kind, priority, state, opened_at_ms, sla_ack_by_ms, sla_resolve_by_ms]
+      properties:
+        case_id: { type: string }
+        kind: { type: string, description: 'SOS, RIDE_CHECK, SAFETY_REPORT, LOST_ITEM, FRAUD, QUALITY_REVIEW or APPEAL_REVIEW' }
+        priority: { type: integer, description: 1 (P1) to 4 }
+        state: { type: string }
+        trip_id: { type: string }
+        subject_rider_id: { type: string }
+        subject_driver_id: { type: string }
+        assignee: { type: string }
+        opened_at_ms: { type: integer, format: int64 }
+        sla_ack_by_ms: { type: integer, format: int64 }
+        sla_resolve_by_ms: { type: integer, format: int64 }
+        acked_at_ms: { type: integer, format: int64 }
+        resolved_at_ms: { type: integer, format: int64 }
+        escalated_at_ms: { type: integer, format: int64 }
+        resolution_code: { type: string }
+        params_version: { type: string }
+    SafetyCaseList:
+      type: object
+      required: [cases]
+      properties:
+        cases: { type: array, items: { $ref: '#/components/schemas/SafetyCase' } }
+    SafetyCaseDetail:
+      type: object
+      required: [case, timeline, flags]
+      properties:
+        case: { $ref: '#/components/schemas/SafetyCase' }
+        timeline: { type: array, items: { $ref: '#/components/schemas/SafetyCaseEvent' } }
+        flags: { type: array, items: { $ref: '#/components/schemas/SafetyFlag' } }
+    SafetyCaseEvent:
+      type: object
+      required: [seq, type, actor, at_ms]
+      properties:
+        seq: { type: integer }
+        type: { type: string }
+        actor: { type: string }
+        text: { type: string }
+        at_ms: { type: integer, format: int64 }
+    SafetyFlag:
+      type: object
+      required: [flag_id, subject_type, subject_id, flag, action, cleared]
+      properties:
+        flag_id: { type: string }
+        subject_type: { type: string }
+        subject_id: { type: string }
+        flag: { type: string }
+        action: { type: string }
+        reason: { type: string }
+        cleared: { type: boolean }
+        cleared_by: { type: string }
+    SafetyAssign:
+      type: object
+      properties:
+        assignee: { type: string }
+    SafetyNote:
+      type: object
+      required: [text]
+      properties:
+        text: { type: string, minLength: 1, maxLength: 4000 }
+    SafetyResolve:
+      type: object
+      required: [resolution_code]
+      properties:
+        resolution_code: { type: string }
+        keep_suspension: { type: boolean }
+    SafetyAction:
+      type: object
+      required: [action, reason]
+      properties:
+        action: { type: string, enum: [SUSPEND_DRIVER] }
+        reason: { type: string }
+    SafetyClear:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string }

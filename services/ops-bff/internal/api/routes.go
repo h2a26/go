@@ -8,6 +8,7 @@ const (
 	CSL2       = "cs_l2"
 	Onboarding = "onboarding_reviewer"
 	Safety     = "safety_agent"
+	SafetyLead = "safety_lead"
 	Finance    = "finance"
 	CityOps    = "city_ops"
 	Admin      = "admin"
@@ -36,6 +37,17 @@ func Routes() bffkit.Routes {
 		"POST /v1/documents/{documentId}/review": write(Onboarding),
 
 		"GET /v1/ops-map": read(CityOps, Safety),
+
+		// Safety cases (OPS-FR-07): trust-safety keeps P1 resolution and clearing a flag to the
+		// safety lead (SAF-BR-12).
+		"GET /v1/safety/cases":                   read(Safety, SafetyLead),
+		"GET /v1/safety/cases/{caseId}":          read(Safety, SafetyLead),
+		"POST /v1/safety/cases/{caseId}/assign":  write(Safety, SafetyLead),
+		"POST /v1/safety/cases/{caseId}/ack":     write(Safety, SafetyLead),
+		"POST /v1/safety/cases/{caseId}/notes":   write(Safety, SafetyLead),
+		"POST /v1/safety/cases/{caseId}/resolve": write(Safety, SafetyLead),
+		"POST /v1/safety/cases/{caseId}/actions": write(Safety, SafetyLead),
+		"POST /v1/safety/flags/{flagId}/clear":   write(SafetyLead),
 
 		// Refunds (OPS-FR-04): payments enforces each role's limit (OPS-P-01/02) and that
 		// the requester does not review their own.

@@ -24,7 +24,7 @@ import (
 
 // Names are every deployable that serves or calls internal gRPC, and the developer.
 var Names = []string{"trip", "identity", "driver-supply", "location", "maps", "pricing", "dispatch", "device-gateway",
-	"push-router", "ledger", "payments", "rider-bff", "driver-bff", "ops-bff", grpcx.Developer}
+	"push-router", "ledger", "payments", "trust-safety", "rider-bff", "driver-bff", "ops-bff", grpcx.Developer}
 
 // Ensure creates dir's CA if missing (or every file with force) and a certificate for
 // each name that has none.

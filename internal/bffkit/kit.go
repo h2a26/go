@@ -117,7 +117,7 @@ func (k *Kit) Gate(next http.Handler) http.Handler {
 			return
 		}
 		// 2. App version gate.
-		if !pol.Safety && len(k.cfg.MinVersions) > 0 {
+		if !pol.Safety && !pol.Browser && len(k.cfg.MinVersions) > 0 {
 			if p := k.versionGate(r); p != nil {
 				WriteProblem(w, r, p)
 				return

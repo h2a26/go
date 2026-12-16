@@ -116,6 +116,10 @@ type Tx interface {
 	SetDebt(ctx context.Context, driverID string, d Debt, at time.Time) error
 	// LocalRiskFlags reports an uncleared flag on the driver or the device (TSD §6).
 	LocalRiskFlags(ctx context.Context, driverID, deviceID string) (bool, error)
+	// PutRiskFlag keeps trust-safety's flag (cleared is final) and reports whether it
+	// changed; ActionID is the suspension the flag caused, if any.
+	PutRiskFlag(ctx context.Context, f RiskFlag) (changed bool, actionID string, err error)
+	SetRiskFlagAction(ctx context.Context, flagID, actionID string) error
 
 	InsertLiveness(ctx context.Context, l Liveness) error
 	Liveness(ctx context.Context, id string) (Liveness, error)
@@ -136,6 +140,13 @@ type DriverState interface {
 	SetAttrs(ctx context.Context, driverID string, a driverstate.Attrs) (bool, error)
 	Get(ctx context.Context, driverID string) (driverstate.Snapshot, error)
 	GetMany(ctx context.Context, driverIDs []string) ([]driverstate.Snapshot, error)
+}
+
+// RiskFlag is trust-safety's RiskFlagged for a driver or a device.
+type RiskFlag struct {
+	ID, CaseID, SubjectType, SubjectID, Flag, Action, Reason string
+	Cleared                                                  bool
+	At                                                       time.Time
 }
 
 // Risk is trust-safety's CheckRisk; an error means unavailable (TSD §6).

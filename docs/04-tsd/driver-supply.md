@@ -332,8 +332,8 @@ the `TripCompleted` / `TripCancelled` consumer. `internal/driverstate` holds `st
 Local stand-ins and interpretations:
 - Onboarding runs synchronously in the service instead of the Temporal workflow; `SubmitDocument` records a document
   without an upload (no S3, OCR or KYC vendor), and every document goes to manual review.
-- `adapters/devvendor`: liveness answers by `SUPPLY_DEV_LIVENESS` (`pass`, `mismatch`, `down`); `CheckRisk` allows
-  everyone. IC and legal name are sealed with `internal/fieldcrypt` local keys.
+- `adapters/devvendor`: liveness answers by `SUPPLY_DEV_LIVENESS` (`pass`, `mismatch`, `down`); `CheckRisk` is
+  trust-safety's (`internal/adapters/riskclient`; only `DENY` refuses). IC and legal name are sealed with `internal/fieldcrypt` local keys.
 - Service types (§5.7, migration `0004_service_types`): the rules set with the FSD's proposed values (ages pending
   APAD, decision S3), the vehicle model catalog seeded with 23 models (the nine pictured, the rest of the 6 Seats and
   Plus lists, common cars and one pickup), `AddVehicle` by `model_id` and `colour_code` (make, model and seats come
@@ -357,12 +357,14 @@ Local stand-ins and interpretations:
 - The expiry job runs every 5 minutes rather than once at 00:00 MYT, so it also catches up after downtime; reminders
   are sent once per document and day count (`document_reminders`).
 
+Safety (trust-safety TSD §13.3): the `sup-safety` consumer on `safety.case.lifecycle.v1` keeps `risk_flags_local`
+(migration `0005_risk_flag_actions` adds the suspension it caused and the case), suspends on a `SUSPEND_DRIVER` flag with
+evidence `SAFETY_CASE` and actor `trust-safety`, and on clearing reactivates that suspension only.
+
 Not built yet: `CreateUploadUrl` and S3, OCR/KYC vendors, the Temporal workflow, appeals, `GetQuality` and the quality
-consumers, the risk consumer (`safety.case.lifecycle.v1`; its contract does not exist yet, so `risk_flags_local` is
-read but nothing writes it), forcing an online driver offline on `online_blocked` (the debt consumer, group
+consumers, forcing an online driver offline on `online_blocked` (the debt consumer, group
 `driver-supply-debt` rather than `sup-debt`, keeps `driver_debt` and recomputes `cash_ok`; `online_blocked` stops the
-next `GoOnline`), the CheckRisk
-client, accrual of open sessions' hours every 15 min, the §9 metrics, and selfie storage and deletion.
+next `GoOnline`), accrual of open sessions' hours every 15 min, the §9 metrics, and selfie storage and deletion.
 
 Built in hardening round 1 (`docs/06-delivery/hardening.md`): callers are checked by SPIFFE ID over mTLS against
 `internal/rpcpolicy` (the ops RPCs only from ops-bff, with the staff role checked per RPC); every driver RPC refuses a

@@ -21,7 +21,7 @@ apps is the in-app ride-check `Notice` on `device.outbound.v1`.
 | RPC | Caller | Notes |
 |---|---|---|
 | `RaiseSos(trip_id, user_id, role, point)` | rider-bff, driver-bff | Never rate-limited; P1 case in one transaction (§5.1) |
-| `CreateShareLink(trip_id, user_id)` / `ResolveShareLink(token)` | rider-bff | Public page data: first name, plate, live point, ETA (SAF-FR-04) |
+| `CreateShareLink(trip_id, user_id)` / `ResolveShareLink(token)` | rider-bff | The link's trip, its state and driver; rider-bff adds first name, plate, vehicle and live point for the public page (SAF-FR-04, §13.2) |
 | `RespondRideCheck(check_id, user_id, answer)` | BFFs | `OK` / `NEED_HELP` (SAF-FR-05) |
 | `ReportIssue(trip_id, reporter, category, text)` | BFFs | Serious categories → priority case (SAF-FR-07) |
 | `ReportLostItem(trip_id, rider_id, description)` | rider-bff | SAF-FR-09 |
@@ -277,7 +277,7 @@ Alerts: any SOS not acked within `SAF-P-05` (page); ride-check consumer lag > 30
 
 ## 13. Build readiness (checked against the conventions, 2026-12-15)
 
-Not built. Before code, in the docs-first order:
+T1 is built (§13.3); the list below was the readiness check before it. Before code, in the docs-first order:
 1. **FSD decisions:** SAF open questions 1 (staffing) and 2 (retention) are decided (2026-12-16: SAF-BR-12, SAF-BR-13,
    `SAF-P-06..08`); §5.6 and §5.7 carry them. The staff role `safety_lead` is new: identity's staff sign-in and the
    ops-bff role claim need it, and `internal/rpcpolicy` a `SafetyLead` role.
@@ -294,3 +294,85 @@ Not built. Before code, in the docs-first order:
    driver-supply risk consumer that applies `RiskFlagged` (its table `risk_flags_local` exists), dispatch's call to
    `GetBlocks`, and notification for SOS contacts. Today driver-supply calls a stand-in `CheckRisk` that allows
    everyone.
+
+### 13.1 Build slices (approved 2026-12-16)
+Backend only: the apps' safety screens follow their Figma flows. Each slice is tested (unit, Postgres and Kafka
+integration, an e2e step) and committed before the next.
+
+| Slice | Builds | Waits on, stays out |
+|---|---|---|
+| **T1 Cases and SOS** | `services/trust-safety` and `rh.safety.v1`; the `trust-safety` parameter set (`SAF-P-01..08`); cases with SLA timers from `SAF-P-05/06`, the case queue and actions for `safety_agent` and the new `safety_lead` (§5.6, lead-only actions); `RaiseSos` with its P1 case, share link and `RiskFlagged{SUSPEND_DRIVER}` for a rider's SOS (§5.1, SAF-BR-10); share links (§5.2); paging through a stand-in pager port (log and metric locally); the BFF fallback topic and `ts-sos-import`; driver-supply applying `RiskFlagged` (suspend, reactivate on clear) into `risk_flags_local`, and a real `CheckRisk` from open flags in place of the allow-everyone stand-in; routes in rider-bff, driver-bff (SOS, share link) and ops-bff (queue, case, actions) | SMS to emergency contacts and dial-out (notification is not built): the app's Call 999 stays the user's first step |
+| **T2 Evidence and retention** | `case_evidence` capture of the trip and trace (`location.GetTrace`) at case open and trip end; `ts-retention` purge; legal holds and their review (§5.7) | Chat and call evidence until notification has `ListChat`/`ListCalls` |
+| **T3 Ride check** | `ts-trip-router`, `ts-ridecheck` (co-partitioned), cell speeds, `RideCheckPrompted` as `Notice` through push-router, `RespondRideCheck`, escalation to P1/P2 (§5.3) | — |
+| **T4 Reports and blocks** | `ReportIssue`, `ReportLostItem`, `Block`/`GetBlocks` with the `blk:` cache, dispatch calling `GetBlocks` with its fallback copy (§5.5), rider block from trip history | The 1-star block (DSP-BR-06) until trip ratings exist; lost-item masked calls (notification) |
+| **T5 Fraud and integrity** | `ts-integrity` (mock location, impossible speed), `CheckRisk` rules for `GO_ONLINE`, `ADD_CARD`, `REFUND`, `ts-pay`, `ts-identity` counters, the four-eyes risk rule set (§5.4) | The nightly lake jobs (SAF-BR-03 pairs, SAF-BR-05 nightly part): no lake locally |
+
+### 13.2 T1 contract decisions (2026-12-16)
+- **Service:** `services/trust-safety`, gRPC `:9930`, admin `:9931`, schema `trust_safety` in the `platform`
+  database; mesh identity `trust-safety`.
+- **SOS:** `RaiseSos(trip_id, user_id, role, point)` reads the trip with `trip.GetTrip` (1 s deadline) to check the
+  caller is its rider or driver and to find the driver. If trip cannot answer, the P1 case still opens with the trip ID
+  and the reporter, without the driver flag, and the timeline records `TRIP_LOOKUP_FAILED`; the agent can suspend
+  with `TakeAction`. A second SOS on the same trip returns the open case. The answer carries the case ID and a share
+  link (token and expiry); `SosRaised` carries no token (a token is a bearer secret and stays out of the event log),
+  so notification will ask for a link when it is built.
+- **Share links:** only a token's hash is kept, so `CreateShareLink` (and an SOS) replaces the owner's live link for
+  the trip with a new one and returns its token; the consumer `ts-share` on `trip.trip.lifecycle.v1` sets
+  `expires_at` to the trip's end + `SAF-P-02` on `TripCompleted` and `TripCancelled`;
+  `RevokeShareLink(trip_id, user_id)`; `ResolveShareLink(token)` returns the trip ID, expiry, trip state and driver
+  ID. trust-safety reads the trip with its own identity: the page has no signed-in user and trip refuses rider-bff
+  calls without the rider's token (`USER_TOKEN_REQUIRED`), which stays so. rider-bff adds the driver's first name,
+  plate and vehicle (driver-supply) and, while the trip is live, the driver's point (`location.GetPosition`, rider-bff
+  now an allowed caller). The page shows no ETA until the rider view has a trip ETA. `GET /v1/s/{token}` is public, a
+  `Browser` route (no app version gate), limited to 120 a minute per IP, and answered `Cache-Control: no-store`.
+- **Flags:** `RiskFlagged{flag_id, case_id, subject_type, subject_id, flag, action, reason, cleared, actor, at_ms}`,
+  key `case_id` (a flag and its clearing share the key). T1 raises `SUSPEND_DRIVER` only: from a rider's SOS
+  (`SOS_PENDING_REVIEW`) and from `TakeAction`. `ClearFlag(flag_id, reason)` is lead-only for an allegation's
+  suspension (SAF-BR-12).
+- **Case actions:** `ListCases(state, limit)`, `GetCase` (case, timeline, flags), `AssignCase`, `AckCase`,
+  `AddNote`, `ResolveCase(resolution_code)` (P1 lead-only; an open `SUSPEND_DRIVER` flag must be cleared or kept by
+  an explicit `keep_suspension`), `TakeAction(case_id, action=SUSPEND_DRIVER, reason)`. Actor and roles come from
+  the staff token; every action is a timeline entry and an ops-bff audit record.
+- **Escalation and paging:** a `Pager` port; locally it logs the page (case ID and priority only) and counts
+  `rh_safety_pages_total{target}`. The job `ts-sla` (every 10 s, one pod) escalates acknowledgement breaches once
+  (`cases.escalated_at`).
+- **CheckRisk (GO_ONLINE):** `DENY` while the driver or the device has an uncleared flag with action
+  `SUSPEND_DRIVER`; `ALLOW` otherwise. driver-supply's `sup-safety` consumer keeps `risk_flags_local`, suspends with
+  the case reference (reason from the flag, evidence `SAFETY_CASE`, actor `trust-safety`) and reactivates when the
+  flag is cleared; a driver on a trip finishes it (driver-supply's pending offline).
+- **Fallback:** rider-bff and driver-bff write `SosFallback{trip_id, user_id, role, point, at_ms}` to
+  `safety.sos.fallback.v1` when `RaiseSos` fails after retries, and answer `202` with no case; `ts-sos-import`
+  raises the SOS from it (idempotent on the trip).
+- **Parameters:** the `trust-safety` set holds `SAF-P-01..08` (not four-eyes; the risk rule set in T5 is).
+
+### 13.3 Implementation status (T1, 2026-12-16)
+Built in `services/trust-safety` (gRPC `:9930`, admin `:9931`; `trust-safety serve` or `migrate`) as §13.2 says, with
+`make run-trust-safety` / `migrate-trust-safety` and its settings in `deploy/local/.env.example`:
+- **Store:** migrations `0001_init` (cases with `escalated_at` and `params_version`, `case_events`, `risk_flags`,
+  `share_links` with one live link per trip and owner, outbox, `processed_events`) and `0002_param_sets`. One open SOS
+  case per trip (a partial unique index); a second SOS returns it.
+- **Jobs and consumers:** `ts-sla` (leader-only, `TRUST_SAFETY_SLA_EVERY`, 10 s) escalates acknowledgement breaches
+  once; `ts-share` sets link expiry on `TripCompleted`/`TripCancelled`; `ts-sos-import` raises an SOS from
+  `safety.sos.fallback.v1` and drops records it can never raise (unknown trip, bad IDs).
+- **Paging:** the `Pager` port's local adapter logs the case ID and priority and counts `rh_safety_pages_total{target}`;
+  every P1 pages the on-call queue and the lead. Metrics `rh_safety_sos_total{role}`, `rh_safety_sos_ack_seconds`,
+  `rh_safety_sla_breaches_total`.
+- **driver-supply:** the `sup-safety` consumer applies `RiskFlagged` (migration `0005_risk_flag_actions` links the
+  flag to its suspension): it suspends with the case reference, ignores redeliveries, and reactivates exactly that
+  suspension when the flag is cleared, leaving any other suspension in place. `GoOnline` calls the real `CheckRisk`
+  (`SUPPLY_TRUST_SAFETY_ADDR`); only `DENY` refuses.
+- **BFFs:** rider-bff `POST /v1/trips/{id}/sos`, `POST`/`DELETE /v1/trips/{id}/share-link`, public
+  `GET /v1/s/{token}`; driver-bff `POST /v1/trips/{id}/sos`. SOS and share-link routes are safety routes (no version
+  gate, rate limit or idempotency key). `internal/bffkit/sos` retries `RaiseSos` three times within the route's 8 s and
+  then writes `SosFallback` and answers `202 {queued: true}`; a refusal (not found, invalid) is returned as is.
+  ops-bff `GET /v1/safety/cases`, `GET /v1/safety/cases/{id}`, `POST .../assign`, `/ack`, `/notes`, `/resolve`,
+  `/actions` for `safety_agent` and `safety_lead`, `POST /v1/safety/flags/{id}/clear` for `safety_lead`; every write
+  is audited, with note text kept in the case timeline, not in the audit record. `trust-safety` is in the parameter
+  endpoints. `tools/devidp` has a `safetylead` user.
+- **Tests:** Postgres and Kafka integration tests (SOS through resolution, SOS without a driver flag, share links,
+  escalation, fallback import; driver-supply `TestRiskFlaggedSuspends`), domain and `bffkit/sos` unit tests, and two
+  e2e steps: the rider shares the trip on a public page; an SOS holds the driver until the safety lead clears it (agent
+  acknowledges, cannot resolve the P1 or clear the flag; the lead clears and resolves; the driver is active again).
+
+Not built in T1 (later slices, §13.1): evidence capture and retention (T2), ride check (T3), reports and blocks (T4),
+fraud rules (T5), SMS to emergency contacts and identity session revocation.

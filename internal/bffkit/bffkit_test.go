@@ -69,6 +69,7 @@ func newHarness(t *testing.T, vk valkey.Client, routes Routes) *harness {
 		JSON(w, http.StatusOK, map[string]any{"ok": ok, "left_ms": time.Until(d).Milliseconds()})
 	})
 	h.kit.Mux().Get("/v1/sos", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	h.kit.Mux().Get("/v1/page", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	h.kit.Mux().Get("/v1/unlisted", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	return h
 }
@@ -102,6 +103,7 @@ var testRoutes = Routes{
 	"POST /v1/limited": {Mutating: true, Class: "tight"},
 	"GET /v1/deadline": {Deadline: 50 * time.Millisecond},
 	"GET /v1/sos":      {Safety: true, Public: true},
+	"GET /v1/page":     {Public: true, Browser: true},
 }
 
 func TestGateRefusesRoutesWithoutPolicy(t *testing.T) {
@@ -131,6 +133,10 @@ func TestVersionGate(t *testing.T) {
 	// Safety routes work from an outdated app.
 	if res, _ = h.do(t, "GET", "/v1/sos", "", map[string]string{"X-App-Version": "0.1"}); res.Code != 204 {
 		t.Fatalf("sos from an old app: %d", res.Code)
+	}
+	// Browser routes (the share page) carry no app headers at all.
+	if res, _ = h.do(t, "GET", "/v1/page", "", map[string]string{"X-Platform": "", "X-App-Version": ""}); res.Code != 204 {
+		t.Fatalf("page from a browser: %d", res.Code)
 	}
 }
 

@@ -163,6 +163,21 @@ func (e ReviewRequestRejectReasonCode) Valid() bool {
 	}
 }
 
+// Defines values for SafetyActionAction.
+const (
+	SUSPENDDRIVER SafetyActionAction = "SUSPEND_DRIVER"
+)
+
+// Valid indicates whether the value is a known member of the SafetyActionAction enum.
+func (e SafetyActionAction) Valid() bool {
+	switch e {
+	case SUSPENDDRIVER:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ParamService.
 const (
 	ParamServiceDispatch     ParamService = "dispatch"
@@ -172,6 +187,7 @@ const (
 	ParamServicePayments     ParamService = "payments"
 	ParamServicePricing      ParamService = "pricing"
 	ParamServiceTrip         ParamService = "trip"
+	ParamServiceTrustSafety  ParamService = "trust-safety"
 )
 
 // Valid indicates whether the value is a known member of the ParamService enum.
@@ -190,6 +206,8 @@ func (e ParamService) Valid() bool {
 	case ParamServicePricing:
 		return true
 	case ParamServiceTrip:
+		return true
+	case ParamServiceTrustSafety:
 		return true
 	default:
 		return false
@@ -226,6 +244,7 @@ const (
 	ListParamSetsParamsServicePayments     ListParamSetsParamsService = "payments"
 	ListParamSetsParamsServicePricing      ListParamSetsParamsService = "pricing"
 	ListParamSetsParamsServiceTrip         ListParamSetsParamsService = "trip"
+	ListParamSetsParamsServiceTrustSafety  ListParamSetsParamsService = "trust-safety"
 )
 
 // Valid indicates whether the value is a known member of the ListParamSetsParamsService enum.
@@ -245,6 +264,8 @@ func (e ListParamSetsParamsService) Valid() bool {
 		return true
 	case ListParamSetsParamsServiceTrip:
 		return true
+	case ListParamSetsParamsServiceTrustSafety:
+		return true
 	default:
 		return false
 	}
@@ -259,6 +280,7 @@ const (
 	ProposeParamSetParamsServicePayments     ProposeParamSetParamsService = "payments"
 	ProposeParamSetParamsServicePricing      ProposeParamSetParamsService = "pricing"
 	ProposeParamSetParamsServiceTrip         ProposeParamSetParamsService = "trip"
+	ProposeParamSetParamsServiceTrustSafety  ProposeParamSetParamsService = "trust-safety"
 )
 
 // Valid indicates whether the value is a known member of the ProposeParamSetParamsService enum.
@@ -278,6 +300,8 @@ func (e ProposeParamSetParamsService) Valid() bool {
 		return true
 	case ProposeParamSetParamsServiceTrip:
 		return true
+	case ProposeParamSetParamsServiceTrustSafety:
+		return true
 	default:
 		return false
 	}
@@ -292,6 +316,7 @@ const (
 	GetParamSetParamsServicePayments     GetParamSetParamsService = "payments"
 	GetParamSetParamsServicePricing      GetParamSetParamsService = "pricing"
 	GetParamSetParamsServiceTrip         GetParamSetParamsService = "trip"
+	GetParamSetParamsServiceTrustSafety  GetParamSetParamsService = "trust-safety"
 )
 
 // Valid indicates whether the value is a known member of the GetParamSetParamsService enum.
@@ -311,6 +336,8 @@ func (e GetParamSetParamsService) Valid() bool {
 		return true
 	case GetParamSetParamsServiceTrip:
 		return true
+	case GetParamSetParamsServiceTrustSafety:
+		return true
 	default:
 		return false
 	}
@@ -325,6 +352,7 @@ const (
 	ApproveParamSetParamsServicePayments     ApproveParamSetParamsService = "payments"
 	ApproveParamSetParamsServicePricing      ApproveParamSetParamsService = "pricing"
 	ApproveParamSetParamsServiceTrip         ApproveParamSetParamsService = "trip"
+	ApproveParamSetParamsServiceTrustSafety  ApproveParamSetParamsService = "trust-safety"
 )
 
 // Valid indicates whether the value is a known member of the ApproveParamSetParamsService enum.
@@ -344,6 +372,8 @@ func (e ApproveParamSetParamsService) Valid() bool {
 		return true
 	case ApproveParamSetParamsServiceTrip:
 		return true
+	case ApproveParamSetParamsServiceTrustSafety:
+		return true
 	default:
 		return false
 	}
@@ -358,6 +388,7 @@ const (
 	RejectParamSetParamsServicePayments     RejectParamSetParamsService = "payments"
 	RejectParamSetParamsServicePricing      RejectParamSetParamsService = "pricing"
 	RejectParamSetParamsServiceTrip         RejectParamSetParamsService = "trip"
+	RejectParamSetParamsServiceTrustSafety  RejectParamSetParamsService = "trust-safety"
 )
 
 // Valid indicates whether the value is a known member of the RejectParamSetParamsService enum.
@@ -376,6 +407,26 @@ func (e RejectParamSetParamsService) Valid() bool {
 	case RejectParamSetParamsServicePricing:
 		return true
 	case RejectParamSetParamsServiceTrip:
+		return true
+	case RejectParamSetParamsServiceTrustSafety:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListSafetyCasesParamsState.
+const (
+	OPEN     ListSafetyCasesParamsState = "OPEN"
+	RESOLVED ListSafetyCasesParamsState = "RESOLVED"
+)
+
+// Valid indicates whether the value is a known member of the ListSafetyCasesParamsState enum.
+func (e ListSafetyCasesParamsState) Valid() bool {
+	switch e {
+	case OPEN:
+		return true
+	case RESOLVED:
 		return true
 	default:
 		return false
@@ -610,6 +661,93 @@ type ReviewRequest struct {
 // ReviewRequestRejectReasonCode defines model for ReviewRequest.RejectReasonCode.
 type ReviewRequestRejectReasonCode string
 
+// SafetyAction defines model for SafetyAction.
+type SafetyAction struct {
+	Action SafetyActionAction `json:"action"`
+	Reason string             `json:"reason"`
+}
+
+// SafetyActionAction defines model for SafetyAction.Action.
+type SafetyActionAction string
+
+// SafetyAssign defines model for SafetyAssign.
+type SafetyAssign struct {
+	Assignee *string `json:"assignee,omitempty"`
+}
+
+// SafetyCase defines model for SafetyCase.
+type SafetyCase struct {
+	AckedAtMs     *int64  `json:"acked_at_ms,omitempty"`
+	Assignee      *string `json:"assignee,omitempty"`
+	CaseId        string  `json:"case_id"`
+	EscalatedAtMs *int64  `json:"escalated_at_ms,omitempty"`
+
+	// Kind SOS, RIDE_CHECK, SAFETY_REPORT, LOST_ITEM, FRAUD, QUALITY_REVIEW or APPEAL_REVIEW
+	Kind          string  `json:"kind"`
+	OpenedAtMs    int64   `json:"opened_at_ms"`
+	ParamsVersion *string `json:"params_version,omitempty"`
+
+	// Priority 1 (P1) to 4
+	Priority        int     `json:"priority"`
+	ResolutionCode  *string `json:"resolution_code,omitempty"`
+	ResolvedAtMs    *int64  `json:"resolved_at_ms,omitempty"`
+	SlaAckByMs      int64   `json:"sla_ack_by_ms"`
+	SlaResolveByMs  int64   `json:"sla_resolve_by_ms"`
+	State           string  `json:"state"`
+	SubjectDriverId *string `json:"subject_driver_id,omitempty"`
+	SubjectRiderId  *string `json:"subject_rider_id,omitempty"`
+	TripId          *string `json:"trip_id,omitempty"`
+}
+
+// SafetyCaseDetail defines model for SafetyCaseDetail.
+type SafetyCaseDetail struct {
+	Case     SafetyCase        `json:"case"`
+	Flags    []SafetyFlag      `json:"flags"`
+	Timeline []SafetyCaseEvent `json:"timeline"`
+}
+
+// SafetyCaseEvent defines model for SafetyCaseEvent.
+type SafetyCaseEvent struct {
+	Actor string  `json:"actor"`
+	AtMs  int64   `json:"at_ms"`
+	Seq   int     `json:"seq"`
+	Text  *string `json:"text,omitempty"`
+	Type  string  `json:"type"`
+}
+
+// SafetyCaseList defines model for SafetyCaseList.
+type SafetyCaseList struct {
+	Cases []SafetyCase `json:"cases"`
+}
+
+// SafetyClear defines model for SafetyClear.
+type SafetyClear struct {
+	Reason string `json:"reason"`
+}
+
+// SafetyFlag defines model for SafetyFlag.
+type SafetyFlag struct {
+	Action      string  `json:"action"`
+	Cleared     bool    `json:"cleared"`
+	ClearedBy   *string `json:"cleared_by,omitempty"`
+	Flag        string  `json:"flag"`
+	FlagId      string  `json:"flag_id"`
+	Reason      *string `json:"reason,omitempty"`
+	SubjectId   string  `json:"subject_id"`
+	SubjectType string  `json:"subject_type"`
+}
+
+// SafetyNote defines model for SafetyNote.
+type SafetyNote struct {
+	Text string `json:"text"`
+}
+
+// SafetyResolve defines model for SafetyResolve.
+type SafetyResolve struct {
+	KeepSuspension *bool  `json:"keep_suspension,omitempty"`
+	ResolutionCode string `json:"resolution_code"`
+}
+
 // Staff defines model for Staff.
 type Staff struct {
 	CsrfToken   string   `json:"csrf_token"`
@@ -668,6 +806,9 @@ type TripCase struct {
 
 // CSRF defines model for CSRF.
 type CSRF = string
+
+// CaseId defines model for CaseId.
+type CaseId = openapi_types.UUID
 
 // DriverId defines model for DriverId.
 type DriverId = openapi_types.UUID
@@ -814,6 +955,57 @@ type GetReviewQueueParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// ListSafetyCasesParams defines parameters for ListSafetyCases.
+type ListSafetyCasesParams struct {
+	State *ListSafetyCasesParamsState `form:"state,omitempty" json:"state,omitempty"`
+	Limit *int                        `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListSafetyCasesParamsState defines parameters for ListSafetyCases.
+type ListSafetyCasesParamsState string
+
+// AckSafetyCaseParams defines parameters for AckSafetyCase.
+type AckSafetyCaseParams struct {
+	// XCSRFToken The session's token from GET /me
+	XCSRFToken     CSRF           `json:"X-CSRF-Token"`
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// TakeSafetyActionParams defines parameters for TakeSafetyAction.
+type TakeSafetyActionParams struct {
+	// XCSRFToken The session's token from GET /me
+	XCSRFToken     CSRF           `json:"X-CSRF-Token"`
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// AssignSafetyCaseParams defines parameters for AssignSafetyCase.
+type AssignSafetyCaseParams struct {
+	// XCSRFToken The session's token from GET /me
+	XCSRFToken     CSRF           `json:"X-CSRF-Token"`
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// AddSafetyNoteParams defines parameters for AddSafetyNote.
+type AddSafetyNoteParams struct {
+	// XCSRFToken The session's token from GET /me
+	XCSRFToken     CSRF           `json:"X-CSRF-Token"`
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// ResolveSafetyCaseParams defines parameters for ResolveSafetyCase.
+type ResolveSafetyCaseParams struct {
+	// XCSRFToken The session's token from GET /me
+	XCSRFToken     CSRF           `json:"X-CSRF-Token"`
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// ClearSafetyFlagParams defines parameters for ClearSafetyFlag.
+type ClearSafetyFlagParams struct {
+	// XCSRFToken The session's token from GET /me
+	XCSRFToken     CSRF           `json:"X-CSRF-Token"`
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
 // CancelTripParams defines parameters for CancelTrip.
 type CancelTripParams struct {
 	// XCSRFToken The session's token from GET /me
@@ -851,6 +1043,21 @@ type RejectParamSetJSONRequestBody = ParamDecision
 
 // ReviewRefundJSONRequestBody defines body for ReviewRefund for application/json ContentType.
 type ReviewRefundJSONRequestBody = RefundReview
+
+// TakeSafetyActionJSONRequestBody defines body for TakeSafetyAction for application/json ContentType.
+type TakeSafetyActionJSONRequestBody = SafetyAction
+
+// AssignSafetyCaseJSONRequestBody defines body for AssignSafetyCase for application/json ContentType.
+type AssignSafetyCaseJSONRequestBody = SafetyAssign
+
+// AddSafetyNoteJSONRequestBody defines body for AddSafetyNote for application/json ContentType.
+type AddSafetyNoteJSONRequestBody = SafetyNote
+
+// ResolveSafetyCaseJSONRequestBody defines body for ResolveSafetyCase for application/json ContentType.
+type ResolveSafetyCaseJSONRequestBody = SafetyResolve
+
+// ClearSafetyFlagJSONRequestBody defines body for ClearSafetyFlag for application/json ContentType.
+type ClearSafetyFlagJSONRequestBody = SafetyClear
 
 // CancelTripJSONRequestBody defines body for CancelTrip for application/json ContentType.
 type CancelTripJSONRequestBody = CancelRequest
@@ -917,6 +1124,30 @@ type ServerInterface interface {
 	// GetReviewQueue Driver documents waiting for review, oldest first
 	// (GET /review-queue)
 	GetReviewQueue(w http.ResponseWriter, r *http.Request, params GetReviewQueueParams)
+	// ListSafetyCases The safety case queue by priority and age (OPS-FR-07), or the latest resolved cases
+	// (GET /safety/cases)
+	ListSafetyCases(w http.ResponseWriter, r *http.Request, params ListSafetyCasesParams)
+	// GetSafetyCase A case with its timeline and flags
+	// (GET /safety/cases/{caseId})
+	GetSafetyCase(w http.ResponseWriter, r *http.Request, caseId CaseId)
+	// AckSafetyCase Acknowledge the case (SAF-BR-08)
+	// (POST /safety/cases/{caseId}/ack)
+	AckSafetyCase(w http.ResponseWriter, r *http.Request, caseId CaseId, params AckSafetyCaseParams)
+	// TakeSafetyAction Act on the case (suspend its driver)
+	// (POST /safety/cases/{caseId}/actions)
+	TakeSafetyAction(w http.ResponseWriter, r *http.Request, caseId CaseId, params TakeSafetyActionParams)
+	// AssignSafetyCase Assign the case (to the caller when no assignee is given)
+	// (POST /safety/cases/{caseId}/assign)
+	AssignSafetyCase(w http.ResponseWriter, r *http.Request, caseId CaseId, params AssignSafetyCaseParams)
+	// AddSafetyNote Add a note to the timeline
+	// (POST /safety/cases/{caseId}/notes)
+	AddSafetyNote(w http.ResponseWriter, r *http.Request, caseId CaseId, params AddSafetyNoteParams)
+	// ResolveSafetyCase Resolve; a P1 needs a safety lead, and an open suspension must be cleared or kept (SAF-BR-12)
+	// (POST /safety/cases/{caseId}/resolve)
+	ResolveSafetyCase(w http.ResponseWriter, r *http.Request, caseId CaseId, params ResolveSafetyCaseParams)
+	// ClearSafetyFlag Clear a flag and undo its suspension (safety lead only, SAF-BR-10/12)
+	// (POST /safety/flags/{flagId}/clear)
+	ClearSafetyFlag(w http.ResponseWriter, r *http.Request, flagId openapi_types.UUID, params ClearSafetyFlagParams)
 	// GetTrip A trip with its dispatch history (offers, ranked candidates)
 	// (GET /trips/{tripId})
 	GetTrip(w http.ResponseWriter, r *http.Request, tripId TripId)
@@ -1036,6 +1267,54 @@ func (_ Unimplemented) ReviewRefund(w http.ResponseWriter, r *http.Request, refu
 // GetReviewQueue Driver documents waiting for review, oldest first
 // (GET /review-queue)
 func (_ Unimplemented) GetReviewQueue(w http.ResponseWriter, r *http.Request, params GetReviewQueueParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListSafetyCases The safety case queue by priority and age (OPS-FR-07), or the latest resolved cases
+// (GET /safety/cases)
+func (_ Unimplemented) ListSafetyCases(w http.ResponseWriter, r *http.Request, params ListSafetyCasesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetSafetyCase A case with its timeline and flags
+// (GET /safety/cases/{caseId})
+func (_ Unimplemented) GetSafetyCase(w http.ResponseWriter, r *http.Request, caseId CaseId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AckSafetyCase Acknowledge the case (SAF-BR-08)
+// (POST /safety/cases/{caseId}/ack)
+func (_ Unimplemented) AckSafetyCase(w http.ResponseWriter, r *http.Request, caseId CaseId, params AckSafetyCaseParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// TakeSafetyAction Act on the case (suspend its driver)
+// (POST /safety/cases/{caseId}/actions)
+func (_ Unimplemented) TakeSafetyAction(w http.ResponseWriter, r *http.Request, caseId CaseId, params TakeSafetyActionParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AssignSafetyCase Assign the case (to the caller when no assignee is given)
+// (POST /safety/cases/{caseId}/assign)
+func (_ Unimplemented) AssignSafetyCase(w http.ResponseWriter, r *http.Request, caseId CaseId, params AssignSafetyCaseParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AddSafetyNote Add a note to the timeline
+// (POST /safety/cases/{caseId}/notes)
+func (_ Unimplemented) AddSafetyNote(w http.ResponseWriter, r *http.Request, caseId CaseId, params AddSafetyNoteParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ResolveSafetyCase Resolve; a P1 needs a safety lead, and an open suspension must be cleared or kept (SAF-BR-12)
+// (POST /safety/cases/{caseId}/resolve)
+func (_ Unimplemented) ResolveSafetyCase(w http.ResponseWriter, r *http.Request, caseId CaseId, params ResolveSafetyCaseParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ClearSafetyFlag Clear a flag and undo its suspension (safety lead only, SAF-BR-10/12)
+// (POST /safety/flags/{flagId}/clear)
+func (_ Unimplemented) ClearSafetyFlag(w http.ResponseWriter, r *http.Request, flagId openapi_types.UUID, params ClearSafetyFlagParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2184,6 +2463,540 @@ func (siw *ServerInterfaceWrapper) GetReviewQueue(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// ListSafetyCases operation middleware
+func (siw *ServerInterfaceWrapper) ListSafetyCases(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListSafetyCasesParams
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSafetyCases(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSafetyCase operation middleware
+func (siw *ServerInterfaceWrapper) GetSafetyCase(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "caseId" -------------
+	var caseId CaseId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "caseId", chi.URLParam(r, "caseId"), &caseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "caseId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSafetyCase(w, r, caseId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AckSafetyCase operation middleware
+func (siw *ServerInterfaceWrapper) AckSafetyCase(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "caseId" -------------
+	var caseId CaseId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "caseId", chi.URLParam(r, "caseId"), &caseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "caseId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AckSafetyCaseParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-CSRF-Token" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-CSRF-Token")]; found {
+		var XCSRFToken CSRF
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-CSRF-Token", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-CSRF-Token", valueList[0], &XCSRFToken, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-CSRF-Token", Err: err})
+			return
+		}
+
+		params.XCSRFToken = XCSRFToken
+
+	} else {
+		err := fmt.Errorf("Header parameter X-CSRF-Token is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-CSRF-Token", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AckSafetyCase(w, r, caseId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TakeSafetyAction operation middleware
+func (siw *ServerInterfaceWrapper) TakeSafetyAction(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "caseId" -------------
+	var caseId CaseId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "caseId", chi.URLParam(r, "caseId"), &caseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "caseId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params TakeSafetyActionParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-CSRF-Token" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-CSRF-Token")]; found {
+		var XCSRFToken CSRF
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-CSRF-Token", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-CSRF-Token", valueList[0], &XCSRFToken, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-CSRF-Token", Err: err})
+			return
+		}
+
+		params.XCSRFToken = XCSRFToken
+
+	} else {
+		err := fmt.Errorf("Header parameter X-CSRF-Token is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-CSRF-Token", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TakeSafetyAction(w, r, caseId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AssignSafetyCase operation middleware
+func (siw *ServerInterfaceWrapper) AssignSafetyCase(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "caseId" -------------
+	var caseId CaseId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "caseId", chi.URLParam(r, "caseId"), &caseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "caseId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AssignSafetyCaseParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-CSRF-Token" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-CSRF-Token")]; found {
+		var XCSRFToken CSRF
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-CSRF-Token", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-CSRF-Token", valueList[0], &XCSRFToken, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-CSRF-Token", Err: err})
+			return
+		}
+
+		params.XCSRFToken = XCSRFToken
+
+	} else {
+		err := fmt.Errorf("Header parameter X-CSRF-Token is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-CSRF-Token", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AssignSafetyCase(w, r, caseId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddSafetyNote operation middleware
+func (siw *ServerInterfaceWrapper) AddSafetyNote(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "caseId" -------------
+	var caseId CaseId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "caseId", chi.URLParam(r, "caseId"), &caseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "caseId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AddSafetyNoteParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-CSRF-Token" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-CSRF-Token")]; found {
+		var XCSRFToken CSRF
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-CSRF-Token", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-CSRF-Token", valueList[0], &XCSRFToken, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-CSRF-Token", Err: err})
+			return
+		}
+
+		params.XCSRFToken = XCSRFToken
+
+	} else {
+		err := fmt.Errorf("Header parameter X-CSRF-Token is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-CSRF-Token", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddSafetyNote(w, r, caseId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResolveSafetyCase operation middleware
+func (siw *ServerInterfaceWrapper) ResolveSafetyCase(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "caseId" -------------
+	var caseId CaseId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "caseId", chi.URLParam(r, "caseId"), &caseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "caseId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ResolveSafetyCaseParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-CSRF-Token" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-CSRF-Token")]; found {
+		var XCSRFToken CSRF
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-CSRF-Token", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-CSRF-Token", valueList[0], &XCSRFToken, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-CSRF-Token", Err: err})
+			return
+		}
+
+		params.XCSRFToken = XCSRFToken
+
+	} else {
+		err := fmt.Errorf("Header parameter X-CSRF-Token is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-CSRF-Token", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResolveSafetyCase(w, r, caseId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ClearSafetyFlag operation middleware
+func (siw *ServerInterfaceWrapper) ClearSafetyFlag(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "flagId" -------------
+	var flagId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "flagId", chi.URLParam(r, "flagId"), &flagId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "flagId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ClearSafetyFlagParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-CSRF-Token" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-CSRF-Token")]; found {
+		var XCSRFToken CSRF
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-CSRF-Token", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-CSRF-Token", valueList[0], &XCSRFToken, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-CSRF-Token", Err: err})
+			return
+		}
+
+		params.XCSRFToken = XCSRFToken
+
+	} else {
+		err := fmt.Errorf("Header parameter X-CSRF-Token is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-CSRF-Token", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ClearSafetyFlag(w, r, flagId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetTrip operation middleware
 func (siw *ServerInterfaceWrapper) GetTrip(w http.ResponseWriter, r *http.Request) {
 
@@ -2547,6 +3360,30 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/refunds/{refundId}/review", wrapper.ReviewRefund)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/safety/cases", wrapper.ListSafetyCases)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/safety/cases/{caseId}", wrapper.GetSafetyCase)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/safety/cases/{caseId}/assign", wrapper.AssignSafetyCase)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/safety/cases/{caseId}/ack", wrapper.AckSafetyCase)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/safety/cases/{caseId}/notes", wrapper.AddSafetyNote)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/safety/cases/{caseId}/resolve", wrapper.ResolveSafetyCase)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/safety/cases/{caseId}/actions", wrapper.TakeSafetyAction)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/safety/flags/{flagId}/clear", wrapper.ClearSafetyFlag)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/review-queue", wrapper.GetReviewQueue)
@@ -3352,6 +4189,329 @@ func (response GetReviewQueuedefaultApplicationProblemPlusJSONResponse) VisitGet
 	return err
 }
 
+type ListSafetyCasesRequestObject struct {
+	Params ListSafetyCasesParams
+}
+
+type ListSafetyCasesResponseObject interface {
+	VisitListSafetyCasesResponse(w http.ResponseWriter) error
+}
+
+type ListSafetyCases200JSONResponse SafetyCaseList
+
+func (response ListSafetyCases200JSONResponse) VisitListSafetyCasesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSafetyCasesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListSafetyCasesdefaultApplicationProblemPlusJSONResponse) VisitListSafetyCasesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSafetyCaseRequestObject struct {
+	CaseId CaseId `json:"caseId"`
+}
+
+type GetSafetyCaseResponseObject interface {
+	VisitGetSafetyCaseResponse(w http.ResponseWriter) error
+}
+
+type GetSafetyCase200JSONResponse SafetyCaseDetail
+
+func (response GetSafetyCase200JSONResponse) VisitGetSafetyCaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSafetyCasedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetSafetyCasedefaultApplicationProblemPlusJSONResponse) VisitGetSafetyCaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AckSafetyCaseRequestObject struct {
+	CaseId CaseId `json:"caseId"`
+	Params AckSafetyCaseParams
+}
+
+type AckSafetyCaseResponseObject interface {
+	VisitAckSafetyCaseResponse(w http.ResponseWriter) error
+}
+
+type AckSafetyCase200JSONResponse SafetyCase
+
+func (response AckSafetyCase200JSONResponse) VisitAckSafetyCaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AckSafetyCasedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response AckSafetyCasedefaultApplicationProblemPlusJSONResponse) VisitAckSafetyCaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TakeSafetyActionRequestObject struct {
+	CaseId CaseId `json:"caseId"`
+	Params TakeSafetyActionParams
+	Body   *TakeSafetyActionJSONRequestBody
+}
+
+type TakeSafetyActionResponseObject interface {
+	VisitTakeSafetyActionResponse(w http.ResponseWriter) error
+}
+
+type TakeSafetyAction200JSONResponse SafetyCase
+
+func (response TakeSafetyAction200JSONResponse) VisitTakeSafetyActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TakeSafetyActiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response TakeSafetyActiondefaultApplicationProblemPlusJSONResponse) VisitTakeSafetyActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AssignSafetyCaseRequestObject struct {
+	CaseId CaseId `json:"caseId"`
+	Params AssignSafetyCaseParams
+	Body   *AssignSafetyCaseJSONRequestBody
+}
+
+type AssignSafetyCaseResponseObject interface {
+	VisitAssignSafetyCaseResponse(w http.ResponseWriter) error
+}
+
+type AssignSafetyCase200JSONResponse SafetyCase
+
+func (response AssignSafetyCase200JSONResponse) VisitAssignSafetyCaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AssignSafetyCasedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response AssignSafetyCasedefaultApplicationProblemPlusJSONResponse) VisitAssignSafetyCaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddSafetyNoteRequestObject struct {
+	CaseId CaseId `json:"caseId"`
+	Params AddSafetyNoteParams
+	Body   *AddSafetyNoteJSONRequestBody
+}
+
+type AddSafetyNoteResponseObject interface {
+	VisitAddSafetyNoteResponse(w http.ResponseWriter) error
+}
+
+type AddSafetyNote200JSONResponse SafetyCase
+
+func (response AddSafetyNote200JSONResponse) VisitAddSafetyNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddSafetyNotedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response AddSafetyNotedefaultApplicationProblemPlusJSONResponse) VisitAddSafetyNoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResolveSafetyCaseRequestObject struct {
+	CaseId CaseId `json:"caseId"`
+	Params ResolveSafetyCaseParams
+	Body   *ResolveSafetyCaseJSONRequestBody
+}
+
+type ResolveSafetyCaseResponseObject interface {
+	VisitResolveSafetyCaseResponse(w http.ResponseWriter) error
+}
+
+type ResolveSafetyCase200JSONResponse SafetyCase
+
+func (response ResolveSafetyCase200JSONResponse) VisitResolveSafetyCaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResolveSafetyCasedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ResolveSafetyCasedefaultApplicationProblemPlusJSONResponse) VisitResolveSafetyCaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ClearSafetyFlagRequestObject struct {
+	FlagId openapi_types.UUID `json:"flagId"`
+	Params ClearSafetyFlagParams
+	Body   *ClearSafetyFlagJSONRequestBody
+}
+
+type ClearSafetyFlagResponseObject interface {
+	VisitClearSafetyFlagResponse(w http.ResponseWriter) error
+}
+
+type ClearSafetyFlag200JSONResponse SafetyCase
+
+func (response ClearSafetyFlag200JSONResponse) VisitClearSafetyFlagResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ClearSafetyFlagdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ClearSafetyFlagdefaultApplicationProblemPlusJSONResponse) VisitClearSafetyFlagResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetTripRequestObject struct {
 	TripId TripId `json:"tripId"`
 }
@@ -3571,6 +4731,30 @@ type StrictServerInterface interface {
 	// GetReviewQueue Driver documents waiting for review, oldest first
 	// (GET /review-queue)
 	GetReviewQueue(ctx context.Context, request GetReviewQueueRequestObject) (GetReviewQueueResponseObject, error)
+	// ListSafetyCases The safety case queue by priority and age (OPS-FR-07), or the latest resolved cases
+	// (GET /safety/cases)
+	ListSafetyCases(ctx context.Context, request ListSafetyCasesRequestObject) (ListSafetyCasesResponseObject, error)
+	// GetSafetyCase A case with its timeline and flags
+	// (GET /safety/cases/{caseId})
+	GetSafetyCase(ctx context.Context, request GetSafetyCaseRequestObject) (GetSafetyCaseResponseObject, error)
+	// AckSafetyCase Acknowledge the case (SAF-BR-08)
+	// (POST /safety/cases/{caseId}/ack)
+	AckSafetyCase(ctx context.Context, request AckSafetyCaseRequestObject) (AckSafetyCaseResponseObject, error)
+	// TakeSafetyAction Act on the case (suspend its driver)
+	// (POST /safety/cases/{caseId}/actions)
+	TakeSafetyAction(ctx context.Context, request TakeSafetyActionRequestObject) (TakeSafetyActionResponseObject, error)
+	// AssignSafetyCase Assign the case (to the caller when no assignee is given)
+	// (POST /safety/cases/{caseId}/assign)
+	AssignSafetyCase(ctx context.Context, request AssignSafetyCaseRequestObject) (AssignSafetyCaseResponseObject, error)
+	// AddSafetyNote Add a note to the timeline
+	// (POST /safety/cases/{caseId}/notes)
+	AddSafetyNote(ctx context.Context, request AddSafetyNoteRequestObject) (AddSafetyNoteResponseObject, error)
+	// ResolveSafetyCase Resolve; a P1 needs a safety lead, and an open suspension must be cleared or kept (SAF-BR-12)
+	// (POST /safety/cases/{caseId}/resolve)
+	ResolveSafetyCase(ctx context.Context, request ResolveSafetyCaseRequestObject) (ResolveSafetyCaseResponseObject, error)
+	// ClearSafetyFlag Clear a flag and undo its suspension (safety lead only, SAF-BR-10/12)
+	// (POST /safety/flags/{flagId}/clear)
+	ClearSafetyFlag(ctx context.Context, request ClearSafetyFlagRequestObject) (ClearSafetyFlagResponseObject, error)
 	// GetTrip A trip with its dispatch history (offers, ranked candidates)
 	// (GET /trips/{tripId})
 	GetTrip(ctx context.Context, request GetTripRequestObject) (GetTripResponseObject, error)
@@ -4188,6 +5372,255 @@ func (sh *strictHandler) GetReviewQueue(w http.ResponseWriter, r *http.Request, 
 	}
 }
 
+// ListSafetyCases operation middleware
+func (sh *strictHandler) ListSafetyCases(w http.ResponseWriter, r *http.Request, params ListSafetyCasesParams) {
+	var request ListSafetyCasesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListSafetyCases(ctx, request.(ListSafetyCasesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListSafetyCases")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListSafetyCasesResponseObject); ok {
+		if err := validResponse.VisitListSafetyCasesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSafetyCase operation middleware
+func (sh *strictHandler) GetSafetyCase(w http.ResponseWriter, r *http.Request, caseId CaseId) {
+	var request GetSafetyCaseRequestObject
+
+	request.CaseId = caseId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetSafetyCase(ctx, request.(GetSafetyCaseRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSafetyCase")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSafetyCaseResponseObject); ok {
+		if err := validResponse.VisitGetSafetyCaseResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AckSafetyCase operation middleware
+func (sh *strictHandler) AckSafetyCase(w http.ResponseWriter, r *http.Request, caseId CaseId, params AckSafetyCaseParams) {
+	var request AckSafetyCaseRequestObject
+
+	request.CaseId = caseId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AckSafetyCase(ctx, request.(AckSafetyCaseRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AckSafetyCase")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AckSafetyCaseResponseObject); ok {
+		if err := validResponse.VisitAckSafetyCaseResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// TakeSafetyAction operation middleware
+func (sh *strictHandler) TakeSafetyAction(w http.ResponseWriter, r *http.Request, caseId CaseId, params TakeSafetyActionParams) {
+	var request TakeSafetyActionRequestObject
+
+	request.CaseId = caseId
+	request.Params = params
+
+	var body TakeSafetyActionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.TakeSafetyAction(ctx, request.(TakeSafetyActionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "TakeSafetyAction")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(TakeSafetyActionResponseObject); ok {
+		if err := validResponse.VisitTakeSafetyActionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AssignSafetyCase operation middleware
+func (sh *strictHandler) AssignSafetyCase(w http.ResponseWriter, r *http.Request, caseId CaseId, params AssignSafetyCaseParams) {
+	var request AssignSafetyCaseRequestObject
+
+	request.CaseId = caseId
+	request.Params = params
+
+	var body AssignSafetyCaseJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AssignSafetyCase(ctx, request.(AssignSafetyCaseRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AssignSafetyCase")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AssignSafetyCaseResponseObject); ok {
+		if err := validResponse.VisitAssignSafetyCaseResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddSafetyNote operation middleware
+func (sh *strictHandler) AddSafetyNote(w http.ResponseWriter, r *http.Request, caseId CaseId, params AddSafetyNoteParams) {
+	var request AddSafetyNoteRequestObject
+
+	request.CaseId = caseId
+	request.Params = params
+
+	var body AddSafetyNoteJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AddSafetyNote(ctx, request.(AddSafetyNoteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddSafetyNote")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddSafetyNoteResponseObject); ok {
+		if err := validResponse.VisitAddSafetyNoteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ResolveSafetyCase operation middleware
+func (sh *strictHandler) ResolveSafetyCase(w http.ResponseWriter, r *http.Request, caseId CaseId, params ResolveSafetyCaseParams) {
+	var request ResolveSafetyCaseRequestObject
+
+	request.CaseId = caseId
+	request.Params = params
+
+	var body ResolveSafetyCaseJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ResolveSafetyCase(ctx, request.(ResolveSafetyCaseRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ResolveSafetyCase")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ResolveSafetyCaseResponseObject); ok {
+		if err := validResponse.VisitResolveSafetyCaseResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ClearSafetyFlag operation middleware
+func (sh *strictHandler) ClearSafetyFlag(w http.ResponseWriter, r *http.Request, flagId openapi_types.UUID, params ClearSafetyFlagParams) {
+	var request ClearSafetyFlagRequestObject
+
+	request.FlagId = flagId
+	request.Params = params
+
+	var body ClearSafetyFlagJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ClearSafetyFlag(ctx, request.(ClearSafetyFlagRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ClearSafetyFlag")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ClearSafetyFlagResponseObject); ok {
+		if err := validResponse.VisitClearSafetyFlagResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetTrip operation middleware
 func (sh *strictHandler) GetTrip(w http.ResponseWriter, r *http.Request, tripId TripId) {
 	var request GetTripRequestObject
@@ -4313,76 +5746,91 @@ func (sh *strictHandler) CreateRefund(w http.ResponseWriter, r *http.Request, tr
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"uMmBlYoIt3Hz5hDfX97/bwAAAP//",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

@@ -43,6 +43,7 @@ import (
 	"github.com/h2a26/go/services/driver-supply/internal/adapters/grpcapi"
 	"github.com/h2a26/go/services/driver-supply/internal/adapters/identityclient"
 	"github.com/h2a26/go/services/driver-supply/internal/adapters/postgres"
+	"github.com/h2a26/go/services/driver-supply/internal/adapters/riskclient"
 	"github.com/h2a26/go/services/driver-supply/internal/app"
 	"github.com/h2a26/go/services/driver-supply/internal/domain"
 	"github.com/h2a26/go/services/driver-supply/migrations"
@@ -82,6 +83,7 @@ type settings struct {
 	grpcAddr       string
 	adminAddr      string
 	identityAddr   string
+	safetyAddr     string
 	pricingAddr    string
 	tokenIssuer    string
 	jwksURL        string
@@ -102,14 +104,16 @@ func load() (settings, error) {
 		grpcAddr:     e.String("SUPPLY_GRPC_ADDR", ":9300"),
 		adminAddr:    e.String("SUPPLY_ADMIN_ADDR", ":9301"),
 		identityAddr: e.String("SUPPLY_IDENTITY_ADDR", "localhost:9200"),
-		pricingAddr:  e.String("SUPPLY_PRICING_ADDR", "localhost:9500"),
-		tokenIssuer:  e.String("SUPPLY_TOKEN_ISSUER", "http://localhost:9202"),
-		localSecret:  e.String("SUPPLY_LOCAL_SECRET", ""),
-		devLiveness:  e.String("SUPPLY_DEV_LIVENESS", devvendor.Pass),
-		sweepEvery:   e.Duration("SUPPLY_SWEEP_EVERY", time.Minute),
-		expiryEvery:  e.Duration("SUPPLY_EXPIRY_EVERY", 5*time.Minute),
-		kafka:        kafkax.ConfigFromEnv(e, service),
-		valkey:       valkeyx.ConfigFromEnv(e),
+		// trust-safety's CheckRisk (GO_ONLINE); unreachable means the local flags decide (TSD §6).
+		safetyAddr:  e.String("SUPPLY_TRUST_SAFETY_ADDR", "localhost:9930"),
+		pricingAddr: e.String("SUPPLY_PRICING_ADDR", "localhost:9500"),
+		tokenIssuer: e.String("SUPPLY_TOKEN_ISSUER", "http://localhost:9202"),
+		localSecret: e.String("SUPPLY_LOCAL_SECRET", ""),
+		devLiveness: e.String("SUPPLY_DEV_LIVENESS", devvendor.Pass),
+		sweepEvery:  e.Duration("SUPPLY_SWEEP_EVERY", time.Minute),
+		expiryEvery: e.Duration("SUPPLY_EXPIRY_EVERY", 5*time.Minute),
+		kafka:       kafkax.ConfigFromEnv(e, service),
+		valkey:      valkeyx.ConfigFromEnv(e),
 	}
 	s.jwksURL = e.String("SUPPLY_JWKS_URL", s.tokenIssuer+"/.well-known/jwks.json")
 	s.migrateOnStart = e.Bool("SUPPLY_MIGRATE_ON_START", s.env == "local")
@@ -175,6 +179,10 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	if err != nil {
 		return err
 	}
+	safetyConn, err := grpcx.Dial(s.safetyAddr, grpcx.ClientOptions{})
+	if err != nil {
+		return err
+	}
 	producer, err := kafkax.NewProducer(ctx, s.kafka)
 	if err != nil {
 		return err
@@ -205,7 +213,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		pool.Close()
 		return err
 	}
-	svc := app.New(app.Deps{Store: postgres.Store{Pool: pool}, State: driverstate.Store{Client: vk}, Risk: devvendor.AllowRisk{},
+	svc := app.New(app.Deps{Store: postgres.Store{Pool: pool}, State: driverstate.Store{Client: vk}, Risk: riskclient.New(safetyConn),
 		Vendor: devvendor.NewLiveness(s.devLiveness), Identity: identityclient.New(identityConn), Crypto: crypto,
 		Clock: clock.System{}, ParamSet: paramSet, RuleSet: ruleSet, Types: types, LivenessSecret: crypto.Index("liveness-draw")})
 
@@ -221,6 +229,11 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	}
 	debts, err := kafkax.NewConsumer(ctx, s.kafka, kafkax.ConsumerOptions{
 		Group: "driver-supply-debt", Topics: []string{events.TopicAccountStatus}, Name: service}, events.Debt(svc))
+	if err != nil {
+		return err
+	}
+	safety, err := kafkax.NewConsumer(ctx, s.kafka, kafkax.ConsumerOptions{
+		Group: "sup-safety", Topics: []string{events.TopicSafety}, Name: service}, events.Safety(svc))
 	if err != nil {
 		return err
 	}
@@ -249,6 +262,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	lc.Go("consumer accounts", accounts.Run)
 	lc.Go("consumer trips", trips.Run)
 	lc.Go("consumer debt", debts.Run)
+	lc.Go("consumer safety", safety.Run)
 	relay := &outbox.Relay{Pool: pool, Producer: producer, Source: service}
 	lc.Go("outbox-relay", relay.Run)
 
@@ -269,13 +283,16 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 
 	// Shutdown order (conventions §8).
 	lc.OnStop("stop consuming", func(ctx context.Context) error {
-		return errors.Join(accounts.Stop(ctx), trips.Stop(ctx), debts.Stop(ctx))
+		return errors.Join(accounts.Stop(ctx), trips.Stop(ctx), debts.Stop(ctx), safety.Stop(ctx))
 	})
 	lc.OnStop("drain rpcs", srv.Drain)
 	lc.OnStop("stop jobs", func(context.Context) error { stopJobs(); jobs.Wait(); return nil })
 	lc.OnStop("publish outbox", relay.Stop)
 	lc.OnStop("flush producer", func(ctx context.Context) error { defer producer.Close(); return producer.Flush(ctx) })
-	lc.OnStop("close clients", func(context.Context) error { vk.Close(); return errors.Join(identityConn.Close(), pricingConn.Close()) })
+	lc.OnStop("close clients", func(context.Context) error {
+		vk.Close()
+		return errors.Join(identityConn.Close(), pricingConn.Close(), safetyConn.Close())
+	})
 	lc.OnStop("close pool", func(context.Context) error { pool.Close(); return nil })
 	lc.OnStop("admin", admin.Shutdown)
 	lc.OnStop("flush telemetry", tel.Shutdown)

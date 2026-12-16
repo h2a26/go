@@ -28,6 +28,7 @@ var defaultAddrs = map[string]string{
 	"TRIP": "localhost:9100", "IDENTITY": "localhost:9200", "SUPPLY": "localhost:9300",
 	"LOCATION": "localhost:9400", "PRICING": "localhost:9500", "DISPATCH": "localhost:9600",
 	"LEDGER": "localhost:9900", "PAYMENTS": "localhost:9910", "MAPS": "localhost:9920",
+	"SAFETY": "localhost:9930",
 }
 
 // Options describe one BFF.

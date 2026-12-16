@@ -9,7 +9,7 @@ TEST_ENV := TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/trip?s
             TEST_KAFKA_BROKERS=localhost:9092 \
             TEST_VALKEY_ADDR=localhost:6379
 
-.PHONY: ci ci-tools check fmt-check generated meshpolicy vuln secrets certs maps-tiles migrate-maps run-maps up down reset ps logs tools proto test test-integration e2e vet lint build run-trip migrate-trip run-identity migrate-identity run-driver-supply migrate-driver-supply run-location run-pricing migrate-pricing run-dispatch migrate-dispatch run-device-gateway run-push-router openapi run-rider-bff run-driver-bff run-ops-bff run-devidp migrate-ledger run-ledger migrate-payments run-payments
+.PHONY: ci ci-tools check fmt-check generated meshpolicy vuln secrets certs maps-tiles migrate-maps run-maps up down reset ps logs tools proto test test-integration e2e vet lint build run-trip migrate-trip run-identity migrate-identity run-driver-supply migrate-driver-supply run-location run-pricing migrate-pricing run-dispatch migrate-dispatch run-device-gateway run-push-router openapi run-rider-bff run-driver-bff run-ops-bff run-devidp migrate-ledger run-ledger migrate-payments run-payments migrate-trust-safety run-trust-safety
 
 VALHALLA_IMAGE := ghcr.io/valhalla/valhalla:3.9.3
 OSM_EXTRACT    := https://download.openstreetmap.fr/extracts/asia/malaysia-latest.osm.pbf
@@ -176,3 +176,9 @@ migrate-payments: ## apply the payments schema to the local database
 
 run-payments: ## run payments on the host (gRPC :9910, admin :9911, test card page :9912); needs Temporal and run-ledger
 	set -a && . deploy/local/.env && set +a && go run ./services/payments/cmd/payments serve
+
+migrate-trust-safety: ## apply the trust-safety schema to the local database
+	set -a && . deploy/local/.env && set +a && go run ./services/trust-safety/cmd/trust-safety migrate
+
+run-trust-safety: ## run trust-safety on the host (gRPC :9930, admin :9931); SOS, safety cases, share links
+	set -a && . deploy/local/.env && set +a && go run ./services/trust-safety/cmd/trust-safety serve

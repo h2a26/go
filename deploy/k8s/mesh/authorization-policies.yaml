@@ -406,6 +406,7 @@ spec:
       to:
         - operation:
             paths:
+              - "/rh.location.v1.LocationService/GetPosition"
               - "/rh.location.v1.LocationService/GetViewport"
     - from:
         - source:
@@ -775,6 +776,13 @@ spec:
               - "/rh.trip.v1.TripService/CreateTrip"
               - "/rh.trip.v1.TripService/GetActiveTrip"
               - "/rh.trip.v1.TripService/GetTrip"
+    - from:
+        - source:
+            principals: ["cluster.local/ns/rh/sa/trust-safety"]
+      to:
+        - operation:
+            paths:
+              - "/rh.trip.v1.TripService/GetTrip"
 ---
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
@@ -786,6 +794,90 @@ spec:
     - kind: Service
       group: ""
       name: trip
+  action: DENY
+  rules:
+    - from:
+        - source:
+            notPrincipals: ["cluster.local/ns/rh/sa/ops-bff"]
+      when:
+        - key: request.headers[x-staff-id]
+          values: ["*"]
+    - from:
+        - source:
+            notPrincipals: ["cluster.local/ns/rh/sa/ops-bff"]
+      when:
+        - key: request.headers[x-staff-roles]
+          values: ["*"]
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: trust-safety-callers
+  namespace: rh
+spec:
+  targetRefs:
+    - kind: Service
+      group: ""
+      name: trust-safety
+  action: ALLOW
+  rules:
+    - to:
+        - operation:
+            paths: ["/grpc.health.v1.Health/*"]
+    - from:
+        - source:
+            principals: ["cluster.local/ns/rh/sa/driver-bff"]
+      to:
+        - operation:
+            paths:
+              - "/rh.safety.v1.SafetyService/RaiseSos"
+    - from:
+        - source:
+            principals: ["cluster.local/ns/rh/sa/driver-supply"]
+      to:
+        - operation:
+            paths:
+              - "/rh.safety.v1.SafetyService/CheckRisk"
+    - from:
+        - source:
+            principals: ["cluster.local/ns/rh/sa/ops-bff"]
+      to:
+        - operation:
+            paths:
+              - "/rh.params.v1.ParamsService/Approve"
+              - "/rh.params.v1.ParamsService/GetSet"
+              - "/rh.params.v1.ParamsService/ListSets"
+              - "/rh.params.v1.ParamsService/Propose"
+              - "/rh.params.v1.ParamsService/Reject"
+              - "/rh.safety.v1.SafetyService/AckCase"
+              - "/rh.safety.v1.SafetyService/AddNote"
+              - "/rh.safety.v1.SafetyService/AssignCase"
+              - "/rh.safety.v1.SafetyService/ClearFlag"
+              - "/rh.safety.v1.SafetyService/GetCase"
+              - "/rh.safety.v1.SafetyService/ListCases"
+              - "/rh.safety.v1.SafetyService/ResolveCase"
+              - "/rh.safety.v1.SafetyService/TakeAction"
+    - from:
+        - source:
+            principals: ["cluster.local/ns/rh/sa/rider-bff"]
+      to:
+        - operation:
+            paths:
+              - "/rh.safety.v1.SafetyService/CreateShareLink"
+              - "/rh.safety.v1.SafetyService/RaiseSos"
+              - "/rh.safety.v1.SafetyService/ResolveShareLink"
+              - "/rh.safety.v1.SafetyService/RevokeShareLink"
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: trust-safety-staff-only-from-ops-bff
+  namespace: rh
+spec:
+  targetRefs:
+    - kind: Service
+      group: ""
+      name: trust-safety
   action: DENY
   rules:
     - from:

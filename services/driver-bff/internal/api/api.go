@@ -19,6 +19,7 @@ import (
 	pricingv1 "github.com/h2a26/go/gen/rh/pricing/v1"
 	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
 	"github.com/h2a26/go/internal/bffkit"
+	"github.com/h2a26/go/internal/bffkit/sos"
 )
 
 // Domain is driver-bff's error domain.
@@ -32,6 +33,8 @@ type Clients struct {
 	Trip     tripv1.TripServiceClient
 	Pricing  pricingv1.PricingServiceClient
 	Ledger   ledgerv1.LedgerServiceClient
+	// SOS raises an SOS with its fallback (trust-safety TSD §6).
+	SOS sos.Raiser
 }
 
 // API implements driverapi.StrictServerInterface.
@@ -458,4 +461,22 @@ func optInt(n int) *int {
 		return nil
 	}
 	return &n
+}
+
+// RaiseSos is the driver's SOS (SAF-FR-03): it never flags the driver (SAF-BR-10).
+func (a *API) RaiseSos(ctx context.Context, r driverapi.RaiseSosRequestObject) (driverapi.RaiseSosResponseObject, error) {
+	p := r.Body.Point
+	res, queued, err := a.SOS.Raise(ctx, r.TripId.String(), me(ctx).UserID, "DRIVER",
+		&commonv1.LatLng{LatE7: bffkit.E7(p.Lat), LngE7: bffkit.E7(p.Lng)})
+	if err != nil {
+		return nil, err
+	}
+	if queued {
+		return driverapi.RaiseSos202JSONResponse{Queued: true}, nil
+	}
+	out := driverapi.RaiseSos200JSONResponse{CaseId: res.GetCaseId()}
+	if l := res.GetShareLink(); l != nil {
+		out.ShareLink = &driverapi.ShareLink{Token: l.GetToken()}
+	}
+	return out, nil
 }

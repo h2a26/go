@@ -1,0 +1,216 @@
+// Trust and safety API: SOS, share links, safety cases and risk checks.
+// Source of truth: docs/04-tsd/trust-safety.md §2 and §13.2.
+syntax = "proto3";
+
+package rh.safety.v1;
+
+import "rh/common/v1/geo.proto";
+
+service SafetyService {
+  // SAF-FR-03: a P1 case at once; never rate-limited; a second SOS on the trip returns the
+  // open case.
+  rpc RaiseSos(RaiseSosRequest) returns (RaiseSosResponse);
+  // SAF-FR-04: the live link for the trip and owner, made if there is none.
+  rpc CreateShareLink(CreateShareLinkRequest) returns (CreateShareLinkResponse);
+  rpc RevokeShareLink(RevokeShareLinkRequest) returns (RevokeShareLinkResponse);
+  // The trip a live link shows; the BFF composes the page.
+  rpc ResolveShareLink(ResolveShareLinkRequest) returns (ResolveShareLinkResponse);
+  // DRV GO_ONLINE today; ADD_CARD and REFUND come with the fraud rules (T5).
+  rpc CheckRisk(CheckRiskRequest) returns (CheckRiskResponse);
+
+  // Case management through ops-bff (SAF-BR-08..12): safety_agent and safety_lead.
+  rpc ListCases(ListCasesRequest) returns (ListCasesResponse);
+  rpc GetCase(GetCaseRequest) returns (GetCaseResponse);
+  rpc AssignCase(AssignCaseRequest) returns (AssignCaseResponse);
+  rpc AckCase(AckCaseRequest) returns (AckCaseResponse);
+  rpc AddNote(AddNoteRequest) returns (AddNoteResponse);
+  rpc ResolveCase(ResolveCaseRequest) returns (ResolveCaseResponse);
+  rpc TakeAction(TakeActionRequest) returns (TakeActionResponse);
+  // Lead-only for an allegation's suspension (SAF-BR-10, SAF-BR-12).
+  rpc ClearFlag(ClearFlagRequest) returns (ClearFlagResponse);
+}
+
+message RaiseSosRequest {
+  string trip_id = 1;
+  string user_id = 2;
+  // RIDER or DRIVER.
+  string role = 3;
+  rh.common.v1.LatLng point = 4;
+}
+
+message RaiseSosResponse {
+  string case_id = 1;
+  ShareLink share_link = 2;
+}
+
+message ShareLink {
+  // Shown once to the owner; only its hash is stored.
+  string token = 1;
+  int64 expires_at_ms = 2; // 0 while the trip runs
+}
+
+message CreateShareLinkRequest {
+  string trip_id = 1;
+  string user_id = 2;
+}
+
+message CreateShareLinkResponse {
+  ShareLink share_link = 1;
+}
+
+message RevokeShareLinkRequest {
+  string trip_id = 1;
+  string user_id = 2;
+}
+
+message RevokeShareLinkResponse {}
+
+message ResolveShareLinkRequest {
+  string token = 1;
+}
+
+message ResolveShareLinkResponse {
+  string trip_id = 1;
+  int64 expires_at_ms = 2;
+  // The trip as trust-safety read it: rider-bff serves the page without a user, so it cannot
+  // read the trip itself (trip refuses BFF calls without the user's token).
+  string state = 3;
+  // Empty until a driver is assigned.
+  string driver_id = 4;
+}
+
+message CheckRiskRequest {
+  // DRIVER or RIDER.
+  string subject_type = 1;
+  string subject_id = 2;
+  string device_id = 3;
+  // GO_ONLINE.
+  string context = 4;
+}
+
+message CheckRiskResponse {
+  // ALLOW, STEP_UP or DENY.
+  string decision = 1;
+  repeated string reasons = 2;
+}
+
+message ListCasesRequest {
+  // OPEN (every state but RESOLVED, the default) or RESOLVED.
+  string state = 1;
+  int32 limit = 2;
+}
+
+message ListCasesResponse {
+  repeated Case cases = 1;
+}
+
+message GetCaseRequest {
+  string case_id = 1;
+}
+
+message GetCaseResponse {
+  Case case = 1;
+  repeated CaseEvent timeline = 2;
+  repeated Flag flags = 3;
+}
+
+message AssignCaseRequest {
+  string case_id = 1;
+  // Staff ID; empty assigns the caller.
+  string assignee = 2;
+}
+
+message AckCaseRequest {
+  string case_id = 1;
+}
+
+message AddNoteRequest {
+  string case_id = 1;
+  string text = 2;
+}
+
+message ResolveCaseRequest {
+  string case_id = 1;
+  string resolution_code = 2;
+  // An open SUSPEND_DRIVER flag must be cleared first, or kept on purpose.
+  bool keep_suspension = 3;
+}
+
+message TakeActionRequest {
+  string case_id = 1;
+  // SUSPEND_DRIVER.
+  string action = 2;
+  string reason = 3;
+}
+
+message ClearFlagRequest {
+  string flag_id = 1;
+  string reason = 2;
+}
+
+message AssignCaseResponse {
+  Case case = 1;
+}
+
+message AckCaseResponse {
+  Case case = 1;
+}
+
+message AddNoteResponse {
+  Case case = 1;
+}
+
+message ResolveCaseResponse {
+  Case case = 1;
+}
+
+message TakeActionResponse {
+  Case case = 1;
+}
+
+message ClearFlagResponse {
+  Case case = 1;
+}
+
+
+message Case {
+  string case_id = 1;
+  // SOS, RIDE_CHECK, SAFETY_REPORT, LOST_ITEM, FRAUD, QUALITY_REVIEW, APPEAL_REVIEW.
+  string kind = 2;
+  int32 priority = 3;
+  // OPEN, ACKED, IN_PROGRESS, WAITING, RESOLVED.
+  string state = 4;
+  string trip_id = 5;
+  string subject_rider_id = 6;
+  string subject_driver_id = 7;
+  string assignee = 8;
+  int64 opened_at_ms = 9;
+  int64 sla_ack_by_ms = 10;
+  int64 sla_resolve_by_ms = 11;
+  int64 acked_at_ms = 12;
+  int64 resolved_at_ms = 13;
+  string resolution_code = 14;
+  int64 escalated_at_ms = 15;
+  string params_version = 16;
+}
+
+message CaseEvent {
+  int32 seq = 1;
+  string type = 2;
+  string actor = 3;
+  // Free text a staff member wrote, or a short machine note.
+  string text = 4;
+  int64 at_ms = 5;
+}
+
+message Flag {
+  string flag_id = 1;
+  string subject_type = 2;
+  string subject_id = 3;
+  string flag = 4;
+  string action = 5;
+  string reason = 6;
+  bool cleared = 7;
+  string cleared_by = 8;
+  int64 created_at_ms = 9;
+}

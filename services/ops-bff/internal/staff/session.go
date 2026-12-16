@@ -28,7 +28,7 @@ const (
 )
 
 // Roles are the staff roles the console knows (FSD Ops Console §1); others from the IdP are dropped.
-var Roles = []string{"cs_l1", "cs_l2", "onboarding_reviewer", "safety_agent", "finance", "city_ops", "admin"}
+var Roles = []string{"cs_l1", "cs_l2", "onboarding_reviewer", "safety_agent", "safety_lead", "finance", "city_ops", "admin"}
 
 // Session is a signed-in staff member.
 type Session struct {

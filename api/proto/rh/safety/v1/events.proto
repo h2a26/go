@@ -1,0 +1,63 @@
+// Events of trust-safety. CloudEvents type = full message name.
+//   safety.case.lifecycle.v1  key case_id: SosRaised, CaseOpened, CaseResolved, RiskFlagged
+//   safety.sos.fallback.v1    key trip_id: SosFallback (rider-bff, driver-bff)
+// Source of truth: docs/04-tsd/trust-safety.md §4 and §13.2.
+syntax = "proto3";
+
+package rh.safety.v1;
+
+import "rh/common/v1/geo.proto";
+
+// An SOS (SAF-FR-03). No share-link token: a token is a bearer secret.
+message SosRaised {
+  string case_id = 1;
+  string trip_id = 2;
+  string user_id = 3;
+  string role = 4;
+  rh.common.v1.LatLng point = 5;
+  int64 at_ms = 6;
+}
+
+message CaseOpened {
+  string case_id = 1;
+  string kind = 2;
+  int32 priority = 3;
+  string trip_id = 4;
+  string subject_rider_id = 5;
+  string subject_driver_id = 6;
+  int64 sla_ack_by_ms = 7;
+  int64 at_ms = 8;
+  string params_version = 9;
+}
+
+message CaseResolved {
+  string case_id = 1;
+  string resolution_code = 2;
+  int64 at_ms = 3;
+}
+
+// An action on another context, applied by its owner (context map rule 6). A cleared flag
+// undoes it.
+message RiskFlagged {
+  string flag_id = 1;
+  string case_id = 2;
+  // DRIVER, RIDER, DEVICE or PAYMENT_FINGERPRINT.
+  string subject_type = 3;
+  string subject_id = 4;
+  string flag = 5;
+  // SUSPEND_DRIVER, LOCK_RIDER, HOLD_PAYOUT, BLOCK_PROMO or NONE.
+  string action = 6;
+  string reason = 7;
+  bool cleared = 8;
+  string actor = 9;
+  int64 at_ms = 10;
+}
+
+// Written by a BFF only when trust-safety cannot take an SOS (TSD §6).
+message SosFallback {
+  string trip_id = 1;
+  string user_id = 2;
+  string role = 3;
+  rh.common.v1.LatLng point = 4;
+  int64 at_ms = 5;
+}

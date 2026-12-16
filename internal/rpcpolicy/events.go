@@ -22,5 +22,7 @@ var EventProducers = map[string][]string{
 	"payment.account.status.v1":     {Payments},
 	"ledger.journal.posted.v1":      {Ledger},
 	"ops.audit.v1":                  {OpsBFF},
-	"platform.params.activated.v1":  {Trip, DriverSupply, Pricing, Dispatch, Payments, Identity}, // maps has no outbox: NOTIFY only
+	"safety.case.lifecycle.v1":      {TrustSafety},
+	"safety.sos.fallback.v1":        {RiderBFF, DriverBFF},                                                    // only when trust-safety cannot take an SOS
+	"platform.params.activated.v1":  {Trip, DriverSupply, Pricing, Dispatch, Payments, Identity, TrustSafety}, // maps has no outbox: NOTIFY only
 }

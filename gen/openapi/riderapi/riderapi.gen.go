@@ -469,6 +469,44 @@ type Session struct {
 	UserId             string `json:"user_id"`
 }
 
+// ShareLink defines model for ShareLink.
+type ShareLink struct {
+	// ExpiresAtMs Set once the trip ends
+	ExpiresAtMs *int64 `json:"expires_at_ms,omitempty"`
+
+	// Token Shown once; the shareable page is /v1/s/{token}
+	Token string `json:"token"`
+}
+
+// SharedTrip defines model for SharedTrip.
+type SharedTrip struct {
+	DriverFirstName *string `json:"driver_first_name,omitempty"`
+	ExpiresAtMs     *int64  `json:"expires_at_ms,omitempty"`
+	Plate           *string `json:"plate,omitempty"`
+	Position        *LatLng `json:"position,omitempty"`
+	PositionAtMs    *int64  `json:"position_at_ms,omitempty"`
+	State           string  `json:"state"`
+
+	// Vehicle Colour, make and model
+	Vehicle *string `json:"vehicle,omitempty"`
+}
+
+// SosQueued defines model for SosQueued.
+type SosQueued struct {
+	Queued bool `json:"queued"`
+}
+
+// SosRaised defines model for SosRaised.
+type SosRaised struct {
+	CaseId    string     `json:"case_id"`
+	ShareLink *ShareLink `json:"share_link,omitempty"`
+}
+
+// SosRequest defines model for SosRequest.
+type SosRequest struct {
+	Point LatLng `json:"point"`
+}
+
 // StartOtpRequest defines model for StartOtpRequest.
 type StartOtpRequest struct {
 	// Attestation Play Integrity or App Attest verdict
@@ -673,6 +711,9 @@ type CancelTripJSONRequestBody = CancelRequest
 // RequestRefundJSONRequestBody defines body for RequestRefund for application/json ContentType.
 type RequestRefundJSONRequestBody = RefundRequest
 
+// RaiseSosJSONRequestBody defines body for RaiseSos for application/json ContentType.
+type RaiseSosJSONRequestBody = SosRequest
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// Logout End this session
@@ -720,6 +761,9 @@ type ServerInterface interface {
 	// GetRefund One of the rider's refunds
 	// (GET /refunds/{refundId})
 	GetRefund(w http.ResponseWriter, r *http.Request, refundId openapi_types.UUID)
+	// GetSharedTrip The public share page's data (SAF-FR-04); no phone numbers, no rider details
+	// (GET /s/{token})
+	GetSharedTrip(w http.ResponseWriter, r *http.Request, token string)
 	// GetServiceTypes The service types a city offers, in order, with names and car pictures (SVC-FR-01)
 	// (GET /service-types)
 	GetServiceTypes(w http.ResponseWriter, r *http.Request, params GetServiceTypesParams)
@@ -747,6 +791,15 @@ type ServerInterface interface {
 	// RequestRefund Ask for a refund on a completed trip (PAY-BR-14); one open request per trip
 	// (POST /trips/{tripId}/refund-requests)
 	RequestRefund(w http.ResponseWriter, r *http.Request, tripId TripId, params RequestRefundParams)
+	// RevokeShareLink Stop sharing the trip
+	// (DELETE /trips/{tripId}/share-link)
+	RevokeShareLink(w http.ResponseWriter, r *http.Request, tripId TripId)
+	// CreateShareLink Share the live trip (SAF-FR-04); replaces any earlier link
+	// (POST /trips/{tripId}/share-link)
+	CreateShareLink(w http.ResponseWriter, r *http.Request, tripId TripId)
+	// RaiseSos SOS (SAF-FR-03); the app has already shown Call 999
+	// (POST /trips/{tripId}/sos)
+	RaiseSos(w http.ResponseWriter, r *http.Request, tripId TripId)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
@@ -843,6 +896,12 @@ func (_ Unimplemented) GetRefund(w http.ResponseWriter, r *http.Request, refundI
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetSharedTrip The public share page's data (SAF-FR-04); no phone numbers, no rider details
+// (GET /s/{token})
+func (_ Unimplemented) GetSharedTrip(w http.ResponseWriter, r *http.Request, token string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetServiceTypes The service types a city offers, in order, with names and car pictures (SVC-FR-01)
 // (GET /service-types)
 func (_ Unimplemented) GetServiceTypes(w http.ResponseWriter, r *http.Request, params GetServiceTypesParams) {
@@ -894,6 +953,24 @@ func (_ Unimplemented) GetTripReceipt(w http.ResponseWriter, r *http.Request, tr
 // RequestRefund Ask for a refund on a completed trip (PAY-BR-14); one open request per trip
 // (POST /trips/{tripId}/refund-requests)
 func (_ Unimplemented) RequestRefund(w http.ResponseWriter, r *http.Request, tripId TripId, params RequestRefundParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RevokeShareLink Stop sharing the trip
+// (DELETE /trips/{tripId}/share-link)
+func (_ Unimplemented) RevokeShareLink(w http.ResponseWriter, r *http.Request, tripId TripId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateShareLink Share the live trip (SAF-FR-04); replaces any earlier link
+// (POST /trips/{tripId}/share-link)
+func (_ Unimplemented) CreateShareLink(w http.ResponseWriter, r *http.Request, tripId TripId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RaiseSos SOS (SAF-FR-03); the app has already shown Call 999
+// (POST /trips/{tripId}/sos)
+func (_ Unimplemented) RaiseSos(w http.ResponseWriter, r *http.Request, tripId TripId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1448,6 +1525,32 @@ func (siw *ServerInterfaceWrapper) GetRefund(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// GetSharedTrip operation middleware
+func (siw *ServerInterfaceWrapper) GetSharedTrip(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "token" -------------
+	var token string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "token", chi.URLParam(r, "token"), &token, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "token", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSharedTrip(w, r, token)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetServiceTypes operation middleware
 func (siw *ServerInterfaceWrapper) GetServiceTypes(w http.ResponseWriter, r *http.Request) {
 
@@ -1791,6 +1894,84 @@ func (siw *ServerInterfaceWrapper) RequestRefund(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// RevokeShareLink operation middleware
+func (siw *ServerInterfaceWrapper) RevokeShareLink(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tripId" -------------
+	var tripId TripId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tripId", chi.URLParam(r, "tripId"), &tripId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tripId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeShareLink(w, r, tripId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateShareLink operation middleware
+func (siw *ServerInterfaceWrapper) CreateShareLink(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tripId" -------------
+	var tripId TripId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tripId", chi.URLParam(r, "tripId"), &tripId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tripId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateShareLink(w, r, tripId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RaiseSos operation middleware
+func (siw *ServerInterfaceWrapper) RaiseSos(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tripId" -------------
+	var tripId TripId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tripId", chi.URLParam(r, "tripId"), &tripId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tripId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RaiseSos(w, r, tripId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -1939,6 +2120,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/trips/{tripId}/cancel", wrapper.CancelTrip)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/trips/{tripId}/sos", wrapper.RaiseSos)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/trips/{tripId}/share-link", wrapper.RevokeShareLink)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/trips/{tripId}/share-link", wrapper.CreateShareLink)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/s/{token}", wrapper.GetSharedTrip)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/trips/{tripId}/payment", wrapper.GetTripPayment)
@@ -2568,6 +2761,55 @@ func (response GetRefunddefaultApplicationProblemPlusJSONResponse) VisitGetRefun
 	return err
 }
 
+type GetSharedTripRequestObject struct {
+	Token string `json:"token"`
+}
+
+type GetSharedTripResponseObject interface {
+	VisitGetSharedTripResponse(w http.ResponseWriter) error
+}
+
+type GetSharedTrip200ResponseHeaders struct {
+	CacheControl *string
+}
+
+type GetSharedTrip200JSONResponse struct {
+	Body    SharedTrip
+	Headers GetSharedTrip200ResponseHeaders
+}
+
+func (response GetSharedTrip200JSONResponse) VisitGetSharedTripResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		w.Header().Set("Cache-Control", fmt.Sprint(*response.Headers.CacheControl))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSharedTripdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetSharedTripdefaultApplicationProblemPlusJSONResponse) VisitGetSharedTripResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetServiceTypesRequestObject struct {
 	Params GetServiceTypesParams
 }
@@ -2923,6 +3165,132 @@ func (response RequestRefunddefaultApplicationProblemPlusJSONResponse) VisitRequ
 	return err
 }
 
+type RevokeShareLinkRequestObject struct {
+	TripId TripId `json:"tripId"`
+}
+
+type RevokeShareLinkResponseObject interface {
+	VisitRevokeShareLinkResponse(w http.ResponseWriter) error
+}
+
+type RevokeShareLink204Response struct {
+}
+
+func (response RevokeShareLink204Response) VisitRevokeShareLinkResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RevokeShareLinkdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RevokeShareLinkdefaultApplicationProblemPlusJSONResponse) VisitRevokeShareLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateShareLinkRequestObject struct {
+	TripId TripId `json:"tripId"`
+}
+
+type CreateShareLinkResponseObject interface {
+	VisitCreateShareLinkResponse(w http.ResponseWriter) error
+}
+
+type CreateShareLink200JSONResponse ShareLink
+
+func (response CreateShareLink200JSONResponse) VisitCreateShareLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateShareLinkdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateShareLinkdefaultApplicationProblemPlusJSONResponse) VisitCreateShareLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RaiseSosRequestObject struct {
+	TripId TripId `json:"tripId"`
+	Body   *RaiseSosJSONRequestBody
+}
+
+type RaiseSosResponseObject interface {
+	VisitRaiseSosResponse(w http.ResponseWriter) error
+}
+
+type RaiseSos200JSONResponse SosRaised
+
+func (response RaiseSos200JSONResponse) VisitRaiseSosResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RaiseSos202JSONResponse SosQueued
+
+func (response RaiseSos202JSONResponse) VisitRaiseSosResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RaiseSosdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RaiseSosdefaultApplicationProblemPlusJSONResponse) VisitRaiseSosResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// Logout End this session
@@ -2970,6 +3338,9 @@ type StrictServerInterface interface {
 	// GetRefund One of the rider's refunds
 	// (GET /refunds/{refundId})
 	GetRefund(ctx context.Context, request GetRefundRequestObject) (GetRefundResponseObject, error)
+	// GetSharedTrip The public share page's data (SAF-FR-04); no phone numbers, no rider details
+	// (GET /s/{token})
+	GetSharedTrip(ctx context.Context, request GetSharedTripRequestObject) (GetSharedTripResponseObject, error)
 	// GetServiceTypes The service types a city offers, in order, with names and car pictures (SVC-FR-01)
 	// (GET /service-types)
 	GetServiceTypes(ctx context.Context, request GetServiceTypesRequestObject) (GetServiceTypesResponseObject, error)
@@ -2997,6 +3368,15 @@ type StrictServerInterface interface {
 	// RequestRefund Ask for a refund on a completed trip (PAY-BR-14); one open request per trip
 	// (POST /trips/{tripId}/refund-requests)
 	RequestRefund(ctx context.Context, request RequestRefundRequestObject) (RequestRefundResponseObject, error)
+	// RevokeShareLink Stop sharing the trip
+	// (DELETE /trips/{tripId}/share-link)
+	RevokeShareLink(ctx context.Context, request RevokeShareLinkRequestObject) (RevokeShareLinkResponseObject, error)
+	// CreateShareLink Share the live trip (SAF-FR-04); replaces any earlier link
+	// (POST /trips/{tripId}/share-link)
+	CreateShareLink(ctx context.Context, request CreateShareLinkRequestObject) (CreateShareLinkResponseObject, error)
+	// RaiseSos SOS (SAF-FR-03); the app has already shown Call 999
+	// (POST /trips/{tripId}/sos)
+	RaiseSos(ctx context.Context, request RaiseSosRequestObject) (RaiseSosResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error)
@@ -3463,6 +3843,32 @@ func (sh *strictHandler) GetRefund(w http.ResponseWriter, r *http.Request, refun
 	}
 }
 
+// GetSharedTrip operation middleware
+func (sh *strictHandler) GetSharedTrip(w http.ResponseWriter, r *http.Request, token string) {
+	var request GetSharedTripRequestObject
+
+	request.Token = token
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetSharedTrip(ctx, request.(GetSharedTripRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSharedTrip")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSharedTripResponseObject); ok {
+		if err := validResponse.VisitGetSharedTripResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetServiceTypes operation middleware
 func (sh *strictHandler) GetServiceTypes(w http.ResponseWriter, r *http.Request, params GetServiceTypesParams) {
 	var request GetServiceTypesRequestObject
@@ -3718,103 +4124,196 @@ func (sh *strictHandler) RequestRefund(w http.ResponseWriter, r *http.Request, t
 	}
 }
 
+// RevokeShareLink operation middleware
+func (sh *strictHandler) RevokeShareLink(w http.ResponseWriter, r *http.Request, tripId TripId) {
+	var request RevokeShareLinkRequestObject
+
+	request.TripId = tripId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RevokeShareLink(ctx, request.(RevokeShareLinkRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RevokeShareLink")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RevokeShareLinkResponseObject); ok {
+		if err := validResponse.VisitRevokeShareLinkResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateShareLink operation middleware
+func (sh *strictHandler) CreateShareLink(w http.ResponseWriter, r *http.Request, tripId TripId) {
+	var request CreateShareLinkRequestObject
+
+	request.TripId = tripId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateShareLink(ctx, request.(CreateShareLinkRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateShareLink")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateShareLinkResponseObject); ok {
+		if err := validResponse.VisitCreateShareLinkResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RaiseSos operation middleware
+func (sh *strictHandler) RaiseSos(w http.ResponseWriter, r *http.Request, tripId TripId) {
+	var request RaiseSosRequestObject
+
+	request.TripId = tripId
+
+	var body RaiseSosJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RaiseSos(ctx, request.(RaiseSosRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RaiseSos")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RaiseSosResponseObject); ok {
+		if err := validResponse.VisitRaiseSosResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
 // Stored as a slice of fixed-width chunks rather than one concatenated
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"/w==",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

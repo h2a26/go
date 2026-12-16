@@ -201,6 +201,67 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/CancelFee' }
         default: { $ref: '#/components/responses/Problem' }
+  /trips/{tripId}/sos:
+    post:
+      operationId: raiseSos
+      summary: SOS (SAF-FR-03); the app has already shown Call 999
+      description: Never rate-limited. Opens a P1 safety case; when trust-safety cannot be reached the SOS is queued and 202 says so.
+      parameters:
+        - { $ref: '#/components/parameters/TripId' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SosRequest' }
+      responses:
+        '200':
+          description: The safety team has the case
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SosRaised' }
+        '202':
+          description: Queued for the safety team (trust-safety unreachable)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SosQueued' }
+        default: { $ref: '#/components/responses/Problem' }
+  /trips/{tripId}/share-link:
+    post:
+      operationId: createShareLink
+      summary: Share the live trip (SAF-FR-04); replaces any earlier link
+      parameters:
+        - { $ref: '#/components/parameters/TripId' }
+      responses:
+        '200':
+          description: A new link
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShareLink' }
+        default: { $ref: '#/components/responses/Problem' }
+    delete:
+      operationId: revokeShareLink
+      summary: Stop sharing the trip
+      parameters:
+        - { $ref: '#/components/parameters/TripId' }
+      responses:
+        '204': { description: No live link }
+        default: { $ref: '#/components/responses/Problem' }
+  /s/{token}:
+    get:
+      operationId: getSharedTrip
+      summary: The public share page's data (SAF-FR-04); no phone numbers, no rider details
+      security: []
+      parameters:
+        - { name: token, in: path, required: true, schema: { type: string, pattern: '^[A-Za-z0-9_-]{22}$' } }
+      responses:
+        '200':
+          description: The trip as shared
+          headers:
+            Cache-Control: { schema: { type: string }, description: no-store }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SharedTrip' }
+        default: { $ref: '#/components/responses/Problem' }
   /trips/{tripId}/payment:
     get:
       operationId: getTripPayment
@@ -761,3 +822,36 @@ components:
         state: { type: string }
         amount_minor: { type: integer, format: int64 }
         destination: { type: string, description: 'ORIGINAL_METHOD, VOUCHER or BANK_TRANSFER, once approved' }
+    SosRequest:
+      type: object
+      required: [point]
+      properties:
+        point: { $ref: '#/components/schemas/LatLng' }
+    SosRaised:
+      type: object
+      required: [case_id]
+      properties:
+        case_id: { type: string }
+        share_link: { $ref: '#/components/schemas/ShareLink' }
+    SosQueued:
+      type: object
+      required: [queued]
+      properties:
+        queued: { type: boolean }
+    ShareLink:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string, description: 'Shown once; the shareable page is /v1/s/{token}' }
+        expires_at_ms: { type: integer, format: int64, description: Set once the trip ends }
+    SharedTrip:
+      type: object
+      required: [state]
+      properties:
+        state: { type: string }
+        driver_first_name: { type: string }
+        plate: { type: string }
+        vehicle: { type: string, description: 'Colour, make and model' }
+        position: { $ref: '#/components/schemas/LatLng' }
+        position_at_ms: { type: integer, format: int64 }
+        expires_at_ms: { type: integer, format: int64 }

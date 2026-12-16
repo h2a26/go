@@ -47,6 +47,7 @@ var services = []service{
 	{"push-router", "PUSH", false},
 	{"ledger", "LEDGER", true},
 	{"payments", "PAYMENTS", true},
+	{"trust-safety", "TRUST_SAFETY", true},
 	{"rider-bff", "RIDER_BFF", false},
 	{"driver-bff", "DRIVER_BFF", false},
 	{"ops-bff", "OPS_BFF", false},

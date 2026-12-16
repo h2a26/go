@@ -15,6 +15,9 @@ type Policy struct {
 	// Safety routes (SOS, share links, ride-check answers) skip the version gate, rate limits
 	// and idempotency and work during an identity incident.
 	Safety bool
+	// Browser routes are opened in a browser, not the app (the trip share page): no app
+	// version gate; rate limits still apply.
+	Browser bool
 	// Mutating routes require an Idempotency-Key and replay the first answer on retries.
 	Mutating bool
 	// Class names the rate-limit class (Config.Classes); "" is "default".
