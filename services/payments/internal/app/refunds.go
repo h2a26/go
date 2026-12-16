@@ -21,9 +21,11 @@ import (
 	"github.com/h2a26/go/services/payments/internal/store"
 )
 
-// Trips reads trips (trip.GetTrip) for refunds.
+// Trips reads trips for refunds: the trip (trip.GetTrip) and what its fare was computed
+// from (trip.GetFareInputs).
 type Trips interface {
 	Trip(ctx context.Context, id string) (*tripv1.Trip, error)
+	FareInputs(ctx context.Context, id string) (*tripv1.GetFareInputsResponse, error)
 }
 
 // RefundRuns starts the refund workflow (refund-{id}); one that already exists is not an
@@ -98,8 +100,9 @@ func commissionOf(t *tripv1.Trip, amount int64) int64 {
 }
 
 // RequestRefund opens a refund on a completed trip (PAY-BR-14): a rider's on their own
-// trip within PAY-P-09, or an agent's at any time. It waits for an agent (IN_REVIEW);
-// the automatic fare review comes with pricing.ReviewFare (slice A1b).
+// trip within PAY-P-09, or an agent's at any time. A reason with a fare review is replayed
+// by pricing first and approved automatically when the review allows it; everything
+// else waits for an agent (IN_REVIEW), with the review as a suggestion.
 func (s *Service) RequestRefund(ctx context.Context, r *paymentsv1.RequestRefundRequest) (*store.Refund, error) {
 	if r.GetRequestId() == "" {
 		return nil, apperr.New(apperr.Invalid, "REQUEST_ID_REQUIRED", "request_id is required")
@@ -162,20 +165,46 @@ func (s *Service) RequestRefund(ctx context.Context, r *paymentsv1.RequestRefund
 	case amount == 0:
 		amount = left
 	}
+	review, commission, auto := []byte(`{}`), commissionOf(t, amount), false
+	if reason.FareReview != domain.ReviewNone {
+		var rv fareReview
+		rv, auto = s.reviewFare(ctx, t, reason, p, left)
+		review = rv.json()
+		if rv.Difference > 0 && rv.Difference <= left && (auto || r.GetAmountMinor() == 0) {
+			// The review's difference is the refund, or the agent's starting suggestion.
+			amount, commission = rv.Difference, rv.Commission
+		}
+	}
 	id, err := uuid.NewV7()
 	if err != nil {
 		return nil, err
 	}
 	f, err := store.InsertRefund(ctx, s.Store.Pool, &store.Refund{ID: id.String(), TripID: t.GetTripId(), RiderID: t.GetRiderId(),
 		DriverID: t.GetDriverId(), City: t.GetCity(), PaymentMethod: t.GetPaymentMethod(),
-		MethodKind: s.methodKind(ctx, t.GetPaymentMethod()), Amount: amount, Commission: commissionOf(t, amount),
-		Reason: reason.Code, Liable: reason.Liable, State: domain.RefundInReview, Review: []byte(`{}`), RequestedBy: by,
+		MethodKind: s.methodKind(ctx, t.GetPaymentMethod()), Amount: amount, Commission: commission,
+		Reason: reason.Code, Liable: reason.Liable, State: domain.RefundInReview, Review: review, RequestedBy: by,
 		RequesterID: requester, Note: r.GetNote(), RequestID: r.GetRequestId(), ParamsVersion: p.Ref}, now)
-	if err == nil {
-		slog.InfoContext(ctx, "refund requested", obs.TripID(f.TripID), "refund_id", f.ID, "reason", f.Reason,
-			"requested_by", f.RequestedBy, "amount_minor", f.Amount)
+	if err != nil {
+		return nil, err
 	}
-	return f, err
+	slog.InfoContext(ctx, "refund requested", obs.TripID(f.TripID), "refund_id", f.ID, "reason", f.Reason,
+		"requested_by", f.RequestedBy, "amount_minor", f.Amount, "auto", auto)
+	if !auto || f.State != domain.RefundInReview {
+		return f, nil // a replayed request returns the stored refund as it is
+	}
+	_, charge, err := s.paidFor(ctx, t)
+	if err != nil {
+		return nil, err
+	}
+	f.ReviewerID = FareReviewer
+	approved, err := s.approve(ctx, f, charge, "", commission, p, now)
+	if apperr.KindOf(err) == apperr.FailedPrecondition {
+		// No destination or charge can take it automatically: an agent decides.
+		slog.WarnContext(ctx, "fare review approval not possible; refund waits for an agent", obs.TripID(f.TripID),
+			"refund_id", f.ID, obs.Err(err))
+		return store.GetRefund(ctx, s.Store.Pool, f.ID)
+	}
+	return approved, err
 }
 
 // ReviewRefund is an agent's decision (OPS-FR-04): within the role's limit (OPS-P-01/02),
@@ -240,7 +269,16 @@ func (s *Service) ReviewRefund(ctx context.Context, r *paymentsv1.ReviewRefundRe
 		}
 		f.Liable = l
 	}
-	if f.Destination, err = p.Refunds.Destination(f.City, f.MethodKind, r.GetDestination()); err != nil {
+	return s.approve(ctx, f, charge, r.GetDestination(), commissionOf(t, f.Amount), p, now)
+}
+
+// approve decides the destination (PAY-P-12; want when allowed), records the approval and,
+// for a voucher, Refunded at once; a card refund is then paid by its workflow. commission
+// is the platform's share of the refund (DRIVER liable).
+func (s *Service) approve(ctx context.Context, f *store.Refund, charge *store.Charge, want string, commission int64,
+	p domain.Params, now time.Time) (*store.Refund, error) {
+	var err error
+	if f.Destination, err = p.Refunds.Destination(f.City, f.MethodKind, want); err != nil {
 		return nil, apperr.New(apperr.FailedPrecondition, domain.ReasonRefundDestination, err.Error())
 	}
 	if f.Destination == domain.DestOriginal {
@@ -250,7 +288,7 @@ func (s *Service) ReviewRefund(ctx context.Context, r *paymentsv1.ReviewRefundRe
 		}
 		f.ChargeID, f.PSP = charge.ID, charge.PSP
 	}
-	f.Commission = commissionOf(t, f.Amount)
+	f.Commission = min(max(commission, 0), f.Amount)
 	f.ParamsVersion = p.Ref
 	f.State = domain.RefundApproved
 	var ev []outbox.Message

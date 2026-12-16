@@ -52,6 +52,9 @@ const (
 	TripServiceCancelPreviewProcedure = "/rh.trip.v1.TripService/CancelPreview"
 	// TripServiceGetTripProcedure is the fully-qualified name of the TripService's GetTrip RPC.
 	TripServiceGetTripProcedure = "/rh.trip.v1.TripService/GetTrip"
+	// TripServiceGetFareInputsProcedure is the fully-qualified name of the TripService's GetFareInputs
+	// RPC.
+	TripServiceGetFareInputsProcedure = "/rh.trip.v1.TripService/GetFareInputs"
 	// TripServiceAssignDriverProcedure is the fully-qualified name of the TripService's AssignDriver
 	// RPC.
 	TripServiceAssignDriverProcedure = "/rh.trip.v1.TripService/AssignDriver"
@@ -76,6 +79,8 @@ type TripServiceClient interface {
 	// What a rider cancel would cost now, without cancelling (rider app's confirm dialog).
 	CancelPreview(context.Context, *connect.Request[v1.CancelPreviewRequest]) (*connect.Response[v1.CancelPreviewResponse], error)
 	GetTrip(context.Context, *connect.Request[v1.GetTripRequest]) (*connect.Response[v1.GetTripResponse], error)
+	// What the final fare was computed from, for a refund's fare review (payments only).
+	GetFareInputs(context.Context, *connect.Request[v1.GetFareInputsRequest]) (*connect.Response[v1.GetFareInputsResponse], error)
 	// Authoritative driver assignment, called by dispatch when a driver accepts (trip TSD §5.1).
 	// Idempotent: a retry for the same driver and search round succeeds again.
 	AssignDriver(context.Context, *connect.Request[v1.AssignDriverRequest]) (*connect.Response[v1.AssignDriverResponse], error)
@@ -138,6 +143,12 @@ func NewTripServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(tripServiceMethods.ByName("GetTrip")),
 			connect.WithClientOptions(opts...),
 		),
+		getFareInputs: connect.NewClient[v1.GetFareInputsRequest, v1.GetFareInputsResponse](
+			httpClient,
+			baseURL+TripServiceGetFareInputsProcedure,
+			connect.WithSchema(tripServiceMethods.ByName("GetFareInputs")),
+			connect.WithClientOptions(opts...),
+		),
 		assignDriver: connect.NewClient[v1.AssignDriverRequest, v1.AssignDriverResponse](
 			httpClient,
 			baseURL+TripServiceAssignDriverProcedure,
@@ -168,6 +179,7 @@ type tripServiceClient struct {
 	cancelTrip          *connect.Client[v1.CancelTripRequest, v1.CancelTripResponse]
 	cancelPreview       *connect.Client[v1.CancelPreviewRequest, v1.CancelPreviewResponse]
 	getTrip             *connect.Client[v1.GetTripRequest, v1.GetTripResponse]
+	getFareInputs       *connect.Client[v1.GetFareInputsRequest, v1.GetFareInputsResponse]
 	assignDriver        *connect.Client[v1.AssignDriverRequest, v1.AssignDriverResponse]
 	getActiveAssignment *connect.Client[v1.GetActiveAssignmentRequest, v1.GetActiveAssignmentResponse]
 	getActiveTrip       *connect.Client[v1.GetActiveTripRequest, v1.GetActiveTripResponse]
@@ -208,6 +220,11 @@ func (c *tripServiceClient) GetTrip(ctx context.Context, req *connect.Request[v1
 	return c.getTrip.CallUnary(ctx, req)
 }
 
+// GetFareInputs calls rh.trip.v1.TripService.GetFareInputs.
+func (c *tripServiceClient) GetFareInputs(ctx context.Context, req *connect.Request[v1.GetFareInputsRequest]) (*connect.Response[v1.GetFareInputsResponse], error) {
+	return c.getFareInputs.CallUnary(ctx, req)
+}
+
 // AssignDriver calls rh.trip.v1.TripService.AssignDriver.
 func (c *tripServiceClient) AssignDriver(ctx context.Context, req *connect.Request[v1.AssignDriverRequest]) (*connect.Response[v1.AssignDriverResponse], error) {
 	return c.assignDriver.CallUnary(ctx, req)
@@ -236,6 +253,8 @@ type TripServiceHandler interface {
 	// What a rider cancel would cost now, without cancelling (rider app's confirm dialog).
 	CancelPreview(context.Context, *connect.Request[v1.CancelPreviewRequest]) (*connect.Response[v1.CancelPreviewResponse], error)
 	GetTrip(context.Context, *connect.Request[v1.GetTripRequest]) (*connect.Response[v1.GetTripResponse], error)
+	// What the final fare was computed from, for a refund's fare review (payments only).
+	GetFareInputs(context.Context, *connect.Request[v1.GetFareInputsRequest]) (*connect.Response[v1.GetFareInputsResponse], error)
 	// Authoritative driver assignment, called by dispatch when a driver accepts (trip TSD §5.1).
 	// Idempotent: a retry for the same driver and search round succeeds again.
 	AssignDriver(context.Context, *connect.Request[v1.AssignDriverRequest]) (*connect.Response[v1.AssignDriverResponse], error)
@@ -294,6 +313,12 @@ func NewTripServiceHandler(svc TripServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(tripServiceMethods.ByName("GetTrip")),
 		connect.WithHandlerOptions(opts...),
 	)
+	tripServiceGetFareInputsHandler := connect.NewUnaryHandler(
+		TripServiceGetFareInputsProcedure,
+		svc.GetFareInputs,
+		connect.WithSchema(tripServiceMethods.ByName("GetFareInputs")),
+		connect.WithHandlerOptions(opts...),
+	)
 	tripServiceAssignDriverHandler := connect.NewUnaryHandler(
 		TripServiceAssignDriverProcedure,
 		svc.AssignDriver,
@@ -328,6 +353,8 @@ func NewTripServiceHandler(svc TripServiceHandler, opts ...connect.HandlerOption
 			tripServiceCancelPreviewHandler.ServeHTTP(w, r)
 		case TripServiceGetTripProcedure:
 			tripServiceGetTripHandler.ServeHTTP(w, r)
+		case TripServiceGetFareInputsProcedure:
+			tripServiceGetFareInputsHandler.ServeHTTP(w, r)
 		case TripServiceAssignDriverProcedure:
 			tripServiceAssignDriverHandler.ServeHTTP(w, r)
 		case TripServiceGetActiveAssignmentProcedure:
@@ -369,6 +396,10 @@ func (UnimplementedTripServiceHandler) CancelPreview(context.Context, *connect.R
 
 func (UnimplementedTripServiceHandler) GetTrip(context.Context, *connect.Request[v1.GetTripRequest]) (*connect.Response[v1.GetTripResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.trip.v1.TripService.GetTrip is not implemented"))
+}
+
+func (UnimplementedTripServiceHandler) GetFareInputs(context.Context, *connect.Request[v1.GetFareInputsRequest]) (*connect.Response[v1.GetFareInputsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.trip.v1.TripService.GetFareInputs is not implemented"))
 }
 
 func (UnimplementedTripServiceHandler) AssignDriver(context.Context, *connect.Request[v1.AssignDriverRequest]) (*connect.Response[v1.AssignDriverResponse], error) {

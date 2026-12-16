@@ -81,7 +81,8 @@ const selectTrip = `SELECT t.id::text, t.code, t.rider_id::text, coalesce(t.driv
 	t.quote_snapshot, t.upfront_fare_minor, coalesce(q.quote_id, ''), t.payment_method, t.review_flags,
 	a.assigned_at, t.waiting_started_at, t.started_at, t.completed_at, coalesce(t.final_seq, 0), coalesce(t.final_fare_minor, 0), t.final_fare,
 	coalesce(t.cancel_actor, ''), coalesce(t.cancel_reason, ''), coalesce(t.cancel_fee_minor, 0), t.created_at, t.updated_at,
-	t.est_driver_net_minor, t.route_distance_m, t.route_duration_s, t.surge_x10, coalesce(t.params_version, '')
+	t.est_driver_net_minor, t.route_distance_m, t.route_duration_s, t.surge_x10, coalesce(t.params_version, ''),
+	t.fare_actuals, coalesce(t.fare_waiting_s, 0), coalesce(t.fare_source, '')
 	FROM trips t
 	LEFT JOIN trip_quotes q ON q.trip_id = t.id
 	LEFT JOIN driver_active_assignment a ON a.trip_id = t.id`
@@ -96,7 +97,8 @@ func scanTrip(row pgx.Row) (*domain.Trip, error) {
 		&t.Quote.Snapshot, &t.Quote.FareSen, &t.Quote.ID, &t.PaymentMethod, &t.ReviewFlags,
 		&assigned, &waiting, &started, &completed, &t.FinalSeq, &t.FinalFareSen, &t.FinalFare,
 		&t.CancelActor, &t.CancelReason, &t.CancelFeeSen, &t.CreatedAt, &t.UpdatedAt,
-		&t.Quote.EstDriverNetSen, &t.Quote.DistanceM, &t.Quote.DurationS, &t.Quote.SurgeX10, &t.ParamsVersion)
+		&t.Quote.EstDriverNetSen, &t.Quote.DistanceM, &t.Quote.DurationS, &t.Quote.SurgeX10, &t.ParamsVersion,
+		&t.FareActuals, &t.FareWaitingS, &t.FareSource)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, apperr.New(apperr.NotFound, domain.ReasonTripNotFound, "trip not found")
 	}
@@ -132,6 +134,14 @@ func finalFare(t *domain.Trip) any {
 	return t.FinalFareSen
 }
 
+// fareWaiting is fare_waiting_s: NULL until the fare's inputs are recorded.
+func fareWaiting(t *domain.Trip) any {
+	if t.FareSource == "" {
+		return nil
+	}
+	return t.FareWaitingS
+}
+
 type txn struct{ tx pgx.Tx }
 
 func (x txn) LockTrip(ctx context.Context, id string) (*domain.Trip, error) {
@@ -154,12 +164,13 @@ func (x txn) UpdateTrip(ctx context.Context, t *domain.Trip) error {
 	tag, err := x.tx.Exec(ctx, `UPDATE trips SET driver_id = $3, vehicle_id = $4, state = $5, version = $6, search_round = $7,
 		review_flags = coalesce($8::text[], '{}'), waiting_started_at = $9, started_at = $10, completed_at = $11, final_seq = $12,
 		cancel_actor = $13, cancel_reason = $14, cancel_fee_minor = $15, updated_at = $16,
-		final_fare_minor = $17, final_fare = $18, params_version = $19
+		final_fare_minor = $17, final_fare = $18, params_version = $19,
+		fare_actuals = $20, fare_waiting_s = $21, fare_source = $22
 		WHERE id = $1 AND version = $2`,
 		t.ID, t.Version-1, null(t.DriverID), null(t.VehicleID), string(t.State), t.Version, t.SearchRound,
 		t.ReviewFlags, null(t.WaitingStartedAt), null(t.StartedAt), null(t.CompletedAt), null(t.FinalSeq),
 		null(t.CancelActor), null(t.CancelReason), null(t.CancelFeeSen), t.UpdatedAt,
-		finalFare(t), t.FinalFare, null(t.ParamsVersion))
+		finalFare(t), t.FinalFare, null(t.ParamsVersion), t.FareActuals, fareWaiting(t), null(t.FareSource))
 	if err == nil && tag.RowsAffected() != 1 {
 		err = errors.New("trip changed under its row lock") // a bug, never a race
 	}

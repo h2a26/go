@@ -40,6 +40,7 @@ import (
 	"github.com/h2a26/go/services/payments/internal/events"
 	"github.com/h2a26/go/services/payments/internal/grpcapi"
 	"github.com/h2a26/go/services/payments/internal/ledgerclient"
+	"github.com/h2a26/go/services/payments/internal/pricingclient"
 	pspport "github.com/h2a26/go/services/payments/internal/psp"
 	"github.com/h2a26/go/services/payments/internal/psp/devpsp"
 	"github.com/h2a26/go/services/payments/internal/store"
@@ -87,6 +88,7 @@ type settings struct {
 	temporalNS     string
 	ledgerAddr     string
 	tripAddr       string
+	pricingAddr    string
 	devPSPAddr     string
 	devPSPURL      string
 	params         domain.Params
@@ -106,6 +108,7 @@ func load() (settings, error) {
 		temporalNS:   e.String("TEMPORAL_NAMESPACE", "rh"),
 		ledgerAddr:   e.Required("PAYMENTS_LEDGER_ADDR"),
 		tripAddr:     e.String("PAYMENTS_TRIP_ADDR", "localhost:9100"),
+		pricingAddr:  e.String("PAYMENTS_PRICING_ADDR", "localhost:9500"),
 		devPSPAddr:   e.String("PAYMENTS_DEVPSP_ADDR", "localhost:9912"),
 		devPSPURL:    e.String("PAYMENTS_DEVPSP_URL", "http://localhost:9912"),
 		debtSweep:    e.Duration("PAYMENTS_DEBT_SWEEP", 15*time.Minute),
@@ -180,6 +183,11 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		return err
 	}
 	defer tripConn.Close()
+	pricingConn, err := grpcx.Dial(s.pricingAddr, grpcx.ClientOptions{})
+	if err != nil {
+		return err
+	}
+	defer pricingConn.Close()
 	producer, err := kafkax.NewProducer(ctx, s.kafka)
 	if err != nil {
 		return err
@@ -211,7 +219,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	}
 	starter := workflows.Starter{C: tc}
 	svc := &app.Service{Store: store.Store{Pool: pool}, PSP: psp, PSPs: adapters, Workflows: starter, RefundRuns: starter,
-		Trips: tripclient.New(tripConn), Ledger: ledgerclient.New(ledgerConn), Clock: clock.System{}, ParamSet: paramSet}
+		Trips: tripclient.New(tripConn), Fares: pricingclient.New(pricingConn), Ledger: ledgerclient.New(ledgerConn), Clock: clock.System{}, ParamSet: paramSet}
 
 	w := worker.New(tc, workflows.TaskQueue, worker.Options{})
 	workflows.Register(w, &workflows.Activities{App: svc})

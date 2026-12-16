@@ -75,6 +75,16 @@ func (s *Server) FinalizeFare(ctx context.Context, r *pricingv1.FinalizeFareRequ
 	return &pricingv1.FinalizeFareResponse{Breakdown: Breakdown(b, version)}, nil
 }
 
+func (s *Server) ReviewFare(ctx context.Context, r *pricingv1.ReviewFareRequest) (*pricingv1.ReviewFareResponse, error) {
+	orig, corr, evidence, version, err := s.App.ReviewFare(ctx, app.ReviewRequest{FinalizeRequest: app.FinalizeRequest{
+		Snapshot: r.GetQuoteSnapshot(), Actuals: r.GetActuals(), BillableWaitingS: int(r.GetBillableWaitingS()),
+		ParamsVersion: r.GetParamsVersion()}, Correction: r.GetCorrection(), ArrivalVerified: r.GetArrivalVerified()})
+	if err != nil {
+		return nil, err
+	}
+	return &pricingv1.ReviewFareResponse{Original: Breakdown(orig, version), Corrected: Breakdown(corr, version), Evidence: evidence}, nil
+}
+
 // Breakdown converts a final fare to its wire form.
 func Breakdown(b domain.Breakdown, version string) *pricingv1.FareBreakdown {
 	l, d := b.Rider, b.Driver

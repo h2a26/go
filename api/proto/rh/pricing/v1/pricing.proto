@@ -17,6 +17,9 @@ service PricingService {
   rpc GetQuoteKeys(GetQuoteKeysRequest) returns (GetQuoteKeysResponse);
   // Pure: the same snapshot, actuals and parameter version always give the same fare (TSD §5.5).
   rpc FinalizeFare(FinalizeFareRequest) returns (FinalizeFareResponse);
+  // A refund's fare review (TSD §5.7): FinalizeFare replayed with one input corrected.
+  // Pure: writes nothing.
+  rpc ReviewFare(ReviewFareRequest) returns (ReviewFareResponse);
   // Cancellation, no-show and waiting fees at the current parameter version (TSD §5.6).
   rpc GetFeeSchedule(GetFeeScheduleRequest) returns (GetFeeScheduleResponse);
   // Res-7 cells with multiplier >= 1.1 (DRV-FR-12). Caller: driver-bff.
@@ -229,6 +232,25 @@ message TollCrossing {
 
 message FinalizeFareResponse {
   FareBreakdown breakdown = 1;
+}
+
+message ReviewFareRequest {
+  bytes quote_snapshot = 1;
+  Actuals actuals = 2;
+  int32 billable_waiting_s = 3;
+  // The final fare's parameter version.
+  string params_version = 4;
+  // ROUTE_DETOUR, UNPLANNED_TOLL, FALSE_WAITING or NONE.
+  string correction = 5;
+  bool arrival_verified = 6;
+}
+
+message ReviewFareResponse {
+  // The replay as computed; it must equal the trip's final fare.
+  FareBreakdown original = 1;
+  FareBreakdown corrected = 2;
+  // Whether the inputs support the correction (TSD §5.7); without it an agent decides.
+  bool evidence = 3;
 }
 
 message FareBreakdown {

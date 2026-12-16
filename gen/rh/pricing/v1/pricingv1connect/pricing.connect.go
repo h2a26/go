@@ -48,6 +48,9 @@ const (
 	// PricingServiceFinalizeFareProcedure is the fully-qualified name of the PricingService's
 	// FinalizeFare RPC.
 	PricingServiceFinalizeFareProcedure = "/rh.pricing.v1.PricingService/FinalizeFare"
+	// PricingServiceReviewFareProcedure is the fully-qualified name of the PricingService's ReviewFare
+	// RPC.
+	PricingServiceReviewFareProcedure = "/rh.pricing.v1.PricingService/ReviewFare"
 	// PricingServiceGetFeeScheduleProcedure is the fully-qualified name of the PricingService's
 	// GetFeeSchedule RPC.
 	PricingServiceGetFeeScheduleProcedure = "/rh.pricing.v1.PricingService/GetFeeSchedule"
@@ -77,6 +80,9 @@ type PricingServiceClient interface {
 	GetQuoteKeys(context.Context, *connect.Request[v1.GetQuoteKeysRequest]) (*connect.Response[v1.GetQuoteKeysResponse], error)
 	// Pure: the same snapshot, actuals and parameter version always give the same fare (TSD §5.5).
 	FinalizeFare(context.Context, *connect.Request[v1.FinalizeFareRequest]) (*connect.Response[v1.FinalizeFareResponse], error)
+	// A refund's fare review (TSD §5.7): FinalizeFare replayed with one input corrected.
+	// Pure: writes nothing.
+	ReviewFare(context.Context, *connect.Request[v1.ReviewFareRequest]) (*connect.Response[v1.ReviewFareResponse], error)
 	// Cancellation, no-show and waiting fees at the current parameter version (TSD §5.6).
 	GetFeeSchedule(context.Context, *connect.Request[v1.GetFeeScheduleRequest]) (*connect.Response[v1.GetFeeScheduleResponse], error)
 	// Res-7 cells with multiplier >= 1.1 (DRV-FR-12). Caller: driver-bff.
@@ -126,6 +132,12 @@ func NewPricingServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(pricingServiceMethods.ByName("FinalizeFare")),
 			connect.WithClientOptions(opts...),
 		),
+		reviewFare: connect.NewClient[v1.ReviewFareRequest, v1.ReviewFareResponse](
+			httpClient,
+			baseURL+PricingServiceReviewFareProcedure,
+			connect.WithSchema(pricingServiceMethods.ByName("ReviewFare")),
+			connect.WithClientOptions(opts...),
+		),
 		getFeeSchedule: connect.NewClient[v1.GetFeeScheduleRequest, v1.GetFeeScheduleResponse](
 			httpClient,
 			baseURL+PricingServiceGetFeeScheduleProcedure,
@@ -165,6 +177,7 @@ type pricingServiceClient struct {
 	claimQuote             *connect.Client[v1.ClaimQuoteRequest, v1.ClaimQuoteResponse]
 	getQuoteKeys           *connect.Client[v1.GetQuoteKeysRequest, v1.GetQuoteKeysResponse]
 	finalizeFare           *connect.Client[v1.FinalizeFareRequest, v1.FinalizeFareResponse]
+	reviewFare             *connect.Client[v1.ReviewFareRequest, v1.ReviewFareResponse]
 	getFeeSchedule         *connect.Client[v1.GetFeeScheduleRequest, v1.GetFeeScheduleResponse]
 	getSurgeMap            *connect.Client[v1.GetSurgeMapRequest, v1.GetSurgeMapResponse]
 	checkPromo             *connect.Client[v1.CheckPromoRequest, v1.CheckPromoResponse]
@@ -190,6 +203,11 @@ func (c *pricingServiceClient) GetQuoteKeys(ctx context.Context, req *connect.Re
 // FinalizeFare calls rh.pricing.v1.PricingService.FinalizeFare.
 func (c *pricingServiceClient) FinalizeFare(ctx context.Context, req *connect.Request[v1.FinalizeFareRequest]) (*connect.Response[v1.FinalizeFareResponse], error) {
 	return c.finalizeFare.CallUnary(ctx, req)
+}
+
+// ReviewFare calls rh.pricing.v1.PricingService.ReviewFare.
+func (c *pricingServiceClient) ReviewFare(ctx context.Context, req *connect.Request[v1.ReviewFareRequest]) (*connect.Response[v1.ReviewFareResponse], error) {
+	return c.reviewFare.CallUnary(ctx, req)
 }
 
 // GetFeeSchedule calls rh.pricing.v1.PricingService.GetFeeSchedule.
@@ -229,6 +247,9 @@ type PricingServiceHandler interface {
 	GetQuoteKeys(context.Context, *connect.Request[v1.GetQuoteKeysRequest]) (*connect.Response[v1.GetQuoteKeysResponse], error)
 	// Pure: the same snapshot, actuals and parameter version always give the same fare (TSD §5.5).
 	FinalizeFare(context.Context, *connect.Request[v1.FinalizeFareRequest]) (*connect.Response[v1.FinalizeFareResponse], error)
+	// A refund's fare review (TSD §5.7): FinalizeFare replayed with one input corrected.
+	// Pure: writes nothing.
+	ReviewFare(context.Context, *connect.Request[v1.ReviewFareRequest]) (*connect.Response[v1.ReviewFareResponse], error)
 	// Cancellation, no-show and waiting fees at the current parameter version (TSD §5.6).
 	GetFeeSchedule(context.Context, *connect.Request[v1.GetFeeScheduleRequest]) (*connect.Response[v1.GetFeeScheduleResponse], error)
 	// Res-7 cells with multiplier >= 1.1 (DRV-FR-12). Caller: driver-bff.
@@ -274,6 +295,12 @@ func NewPricingServiceHandler(svc PricingServiceHandler, opts ...connect.Handler
 		connect.WithSchema(pricingServiceMethods.ByName("FinalizeFare")),
 		connect.WithHandlerOptions(opts...),
 	)
+	pricingServiceReviewFareHandler := connect.NewUnaryHandler(
+		PricingServiceReviewFareProcedure,
+		svc.ReviewFare,
+		connect.WithSchema(pricingServiceMethods.ByName("ReviewFare")),
+		connect.WithHandlerOptions(opts...),
+	)
 	pricingServiceGetFeeScheduleHandler := connect.NewUnaryHandler(
 		PricingServiceGetFeeScheduleProcedure,
 		svc.GetFeeSchedule,
@@ -314,6 +341,8 @@ func NewPricingServiceHandler(svc PricingServiceHandler, opts ...connect.Handler
 			pricingServiceGetQuoteKeysHandler.ServeHTTP(w, r)
 		case PricingServiceFinalizeFareProcedure:
 			pricingServiceFinalizeFareHandler.ServeHTTP(w, r)
+		case PricingServiceReviewFareProcedure:
+			pricingServiceReviewFareHandler.ServeHTTP(w, r)
 		case PricingServiceGetFeeScheduleProcedure:
 			pricingServiceGetFeeScheduleHandler.ServeHTTP(w, r)
 		case PricingServiceGetSurgeMapProcedure:
@@ -347,6 +376,10 @@ func (UnimplementedPricingServiceHandler) GetQuoteKeys(context.Context, *connect
 
 func (UnimplementedPricingServiceHandler) FinalizeFare(context.Context, *connect.Request[v1.FinalizeFareRequest]) (*connect.Response[v1.FinalizeFareResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.pricing.v1.PricingService.FinalizeFare is not implemented"))
+}
+
+func (UnimplementedPricingServiceHandler) ReviewFare(context.Context, *connect.Request[v1.ReviewFareRequest]) (*connect.Response[v1.ReviewFareResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.pricing.v1.PricingService.ReviewFare is not implemented"))
 }
 
 func (UnimplementedPricingServiceHandler) GetFeeSchedule(context.Context, *connect.Request[v1.GetFeeScheduleRequest]) (*connect.Response[v1.GetFeeScheduleResponse], error) {

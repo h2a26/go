@@ -16,6 +16,7 @@ import (
 	"github.com/h2a26/go/internal/authn"
 	"github.com/h2a26/go/services/payments/internal/app"
 	"github.com/h2a26/go/services/payments/internal/domain"
+	"github.com/h2a26/go/services/payments/internal/store"
 )
 
 type trips map[string]*tripv1.Trip
@@ -25,6 +26,34 @@ func (t trips) Trip(_ context.Context, id string) (*tripv1.Trip, error) {
 		return v, nil
 	}
 	return nil, apperr.New(apperr.NotFound, "TRIP_NOT_FOUND", "trip not found")
+}
+
+func (trips) FareInputs(context.Context, string) (*tripv1.GetFareInputsResponse, error) {
+	return nil, apperr.New(apperr.NotFound, "TRIP_NOT_FOUND", "trip not found")
+}
+
+// reviewed is trips with fare inputs, and pricing's fare review answering from a table.
+type reviewed struct {
+	trips
+	inputs  map[string]*tripv1.GetFareInputsResponse
+	answers map[string]*pricingv1.ReviewFareResponse // by correction
+	asked   []*pricingv1.ReviewFareRequest
+}
+
+func (r *reviewed) FareInputs(_ context.Context, id string) (*tripv1.GetFareInputsResponse, error) {
+	if in, ok := r.inputs[id]; ok {
+		return in, nil
+	}
+	return nil, apperr.New(apperr.NotFound, "TRIP_NOT_FOUND", "trip not found")
+}
+
+func (r *reviewed) Review(_ context.Context, q *pricingv1.ReviewFareRequest) (*pricingv1.ReviewFareResponse, error) {
+	r.asked = append(r.asked, q)
+	return r.answers[q.GetCorrection()], nil
+}
+
+func fare(total, commission int64) *pricingv1.FareBreakdown {
+	return &pricingv1.FareBreakdown{RiderTotalMinor: total, Driver: &pricingv1.DriverLines{CommissionMinor: commission}}
 }
 
 type refundRuns struct{ started []string }
@@ -175,5 +204,74 @@ func TestRefundWindow(t *testing.T) {
 	if _, err := e.svc.RequestRefund(staffCtx("agent-1", "cs_l1"), &paymentsv1.RequestRefundRequest{RequestId: "w3",
 		TripId: tr.TripId, Reason: "GOODWILL"}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// PAY-BR-14: a fare complaint is replayed by pricing first. A difference with evidence,
+// within PAY-P-11 (RM10) and reproducing the final fare is refunded without an agent;
+// anything else waits for one, with the review's difference as the suggested amount.
+func TestFareReview(t *testing.T) {
+	e, _, runs := refundEnv(t)
+	rv := &reviewed{trips: trips{}, inputs: map[string]*tripv1.GetFareInputsResponse{},
+		answers: map[string]*pricingv1.ReviewFareResponse{
+			domain.ReviewRouteDetour:  {Original: fare(1200, 240), Corrected: fare(900, 180), Evidence: true},
+			domain.ReviewFalseWaiting: {Original: fare(1200, 240), Corrected: fare(1050, 240)},
+		}}
+	e.svc.Trips, e.svc.Fares = rv, rv
+	trip := func(source string, final int64) *tripv1.Trip {
+		tr := completed(e, uuid.NewString(), app.Cash, 1200, 240)
+		rv.trips[tr.TripId] = tr
+		rv.inputs[tr.TripId] = &tripv1.GetFareInputsResponse{QuoteSnapshot: []byte("q"), Source: source, FinalFareSen: final,
+			ParamsVersion: "pricing@/v3", ArrivalVerified: true}
+		return tr
+	}
+	ask := func(tr *tripv1.Trip, reason string) *store.Refund {
+		t.Helper()
+		f, err := e.svc.RequestRefund(riderCtx(tr.RiderId), &paymentsv1.RequestRefundRequest{RequestId: uuid.NewString(),
+			TripId: tr.TripId, RiderId: tr.RiderId, Reason: reason})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return f
+	}
+	outcome := func(id string) (out string) {
+		t.Helper()
+		if err := e.pool.QueryRow(context.Background(), "SELECT review->>'outcome' FROM refunds WHERE id = $1", id).Scan(&out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+
+	tr := trip("PRICED", 1200)
+	f := ask(tr, "ROUTE_DETOUR")
+	if f.State != domain.RefundPaid || f.Destination != domain.DestVoucher || f.Amount != 300 || f.Commission != 60 ||
+		f.ReviewerID != app.FareReviewer || outcome(f.ID) != app.ReviewAutoApproved || len(runs.started) != 0 {
+		t.Fatalf("not approved by the review: %+v", f)
+	}
+	if q := rv.asked[0]; q.GetParamsVersion() != "pricing@/v3" || !q.GetArrivalVerified() || string(q.GetQuoteSnapshot()) != "q" {
+		t.Fatalf("review asked with %+v", q)
+	}
+
+	for _, c := range []struct {
+		name, reason string
+		tr           *tripv1.Trip
+		amount       int64
+	}{
+		{"no evidence", "FALSE_WAITING", trip("PRICED", 1200), 150},
+		{"replay does not reproduce", "ROUTE_DETOUR", trip("PRICED", 1250), 300},
+		{"fallback fare", "ROUTE_DETOUR", trip("FALLBACK", 1200), 1200},
+	} {
+		f := ask(c.tr, c.reason)
+		if f.State != domain.RefundInReview || f.Amount != c.amount || outcome(f.ID) != app.ReviewToAgent {
+			t.Errorf("%s: %+v", c.name, f)
+		}
+	}
+	rv.answers[domain.ReviewRouteDetour] = &pricingv1.ReviewFareResponse{Original: fare(1200, 240), Corrected: fare(100, 20),
+		Evidence: true}
+	if f := ask(trip("PRICED", 1200), "ROUTE_DETOUR"); f.State != domain.RefundInReview || f.Amount != 1100 {
+		t.Errorf("above PAY-P-11 was approved without an agent: %+v", f)
+	}
+	if f := ask(trip("PRICED", 1200), "APP_ERROR"); f.State != domain.RefundInReview || f.Amount != 1200 {
+		t.Errorf("a reason without a fare review: %+v", f)
 	}
 }

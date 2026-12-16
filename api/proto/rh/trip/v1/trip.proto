@@ -19,6 +19,8 @@ service TripService {
   // What a rider cancel would cost now, without cancelling (rider app's confirm dialog).
   rpc CancelPreview(CancelPreviewRequest) returns (CancelPreviewResponse);
   rpc GetTrip(GetTripRequest) returns (GetTripResponse);
+  // What the final fare was computed from, for a refund's fare review (payments only).
+  rpc GetFareInputs(GetFareInputsRequest) returns (GetFareInputsResponse);
   // Authoritative driver assignment, called by dispatch when a driver accepts (trip TSD §5.1).
   // Idempotent: a retry for the same driver and search round succeeds again.
   rpc AssignDriver(AssignDriverRequest) returns (AssignDriverResponse);
@@ -116,6 +118,26 @@ message GetTripRequest {
 
 message GetTripResponse {
   Trip trip = 1;
+}
+
+message GetFareInputsRequest {
+  string trip_id = 1;
+}
+
+message GetFareInputsResponse {
+  // The signed quote the fare was computed from.
+  bytes quote_snapshot = 1;
+  // As sent to pricing.FinalizeFare; unset when there were none (the upfront fare stood).
+  rh.pricing.v1.Actuals actuals = 2;
+  int32 billable_waiting_s = 3;
+  // The final fare's parameter version.
+  string params_version = 4;
+  // PRICED (by pricing.FinalizeFare), FALLBACK (the sweeper's upfront fare), or empty for
+  // a trip finalised before the inputs were kept.
+  string source = 5;
+  int64 final_fare_sen = 6;
+  // False when the arrival was allowed without a geofence check (ARRIVAL_UNVERIFIED).
+  bool arrival_verified = 7;
 }
 
 message Trip {

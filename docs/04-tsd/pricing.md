@@ -26,7 +26,7 @@ NFR §3 invariant 5 testable.
 | `GetQuoteKeys(include_retired)` | trip, ops-bff (disputes) | Ed25519 public keys by `kid`: active ones for booking, all historical ones for audit |
 | `RequoteForChange(trip_id, quote_snapshot, from_point, new_dropoff, stops[])` | trip (TRP-FR-06) | New quote from the current position; carries the original surge (PRC-BR-07) |
 | `FinalizeFare(quote_snapshot, actuals, billable_waiting_s, changes[], params_version?)` | trip finaliser | Pure; §5.5. Trip applies its own grace (TRP-P-04) before passing waiting time. `params_version` set only when replaying a dispute |
-| `ReviewFare(quote_snapshot, actuals, billable_waiting_s, changes[], params_version, correction)` | payments (refund fare review) | Pure, writes nothing: the `FinalizeFare` computation at the recorded parameter version with one input corrected (§5.7). Returns the original and corrected fare lines |
+| `ReviewFare(quote_snapshot, actuals, billable_waiting_s, params_version, correction, arrival_verified)` | payments (refund fare review) | Pure, writes nothing: the `FinalizeFare` computation at the recorded parameter version with one input corrected (§5.7). Returns the original and corrected fare lines |
 | `ListVouchers(rider_id)` | rider-bff | The rider's refund vouchers: amount left, expiry, state (PAY-BR-18) |
 | `GetFeeSchedule(city, tier)` | trip | Cancellation, no-show and waiting fees; cached by trip per parameter version |
 | `GetSurgeMap(city, tier)` | driver-bff (DRV-FR-12) | Res-7 cells with multiplier ≥ 1.1; edge-cached 30 s |
@@ -340,14 +340,15 @@ with that version ID; trip stores the version used in the cancellation decision.
 
 ### 5.7 ReviewFare (PAY-BR-14 fare review)
 Runs the §5.5 function at the quote's recorded parameter version with exactly one input replaced, then returns both
-results; payments stores them as the refund's evidence and refunds the difference. Corrections:
+results and whether the correction has evidence; payments stores them as the refund's evidence and refunds the
+rider-total difference, with the commission difference as the platform's share. Corrections:
 
-| `correction` | Replaced input |
-|---|---|
-| `ROUTE_DETOUR` | Matched distance and duration → the snapshot's planned route (the upfront fare stands, no short-trip or top-up step on the detour) |
-| `UNPLANNED_TOLL` | Crossings not on the planned route or a confirmed change are removed from the rider lines |
-| `FALSE_WAITING` | Billable waiting → recomputed from the arrival and boarding times in the trip's trace (`trip.GetTrip`), with trip's grace removed |
-| `NONE` | Nothing; used to check that the stored fare reproduces (it must, NFR §3 invariant 5) |
+| `correction` | Replaced input | Evidence (for automatic approval) |
+|---|---|---|
+| `ROUTE_DETOUR` | Matched distance and duration → the snapshot's planned route (the upfront fare stands, no short-trip or top-up step on the detour) | Actuals present, at or above `PRC-P-17` match confidence, and longer than the planned route |
+| `UNPLANNED_TOLL` | Crossings not on the planned route or a confirmed change are removed | Actuals with at least one crossing. Step 6 already charges the rider only planned crossings, so this usually finds no difference |
+| `FALSE_WAITING` | Billable waiting → 0 when the arrival was not geofence-verified (`ARRIVAL_UNVERIFIED`); a verified arrival keeps it | None: an unverified arrival proves nothing either way, so the result is a suggestion for the agent. Recomputing arrival from the trace is later work |
+| `NONE` | Nothing; used to check that the stored fare reproduces (it must, NFR §3 invariant 5) | — |
 
 The correction kinds are code, because each changes the computation; the reason catalog (`PAY-P-14`) names which kind
 a reason uses, and its validator refuses a kind pricing does not know. `ReviewFare` reads only the request and the
@@ -449,6 +450,13 @@ Built on 2026-12-15 (ADR-0020 revision 2): the set `pricing.service_types` (`int
 append-only checks through `params.Def.Change`), `GetServiceTypeRegistry` (callers driver-supply and location),
 `GetCatalog` and `CreateQuotes` dropping types the registry does not have active and taking each type's family from it.
 The catalog keeps an ignored `Family` field so versions stored before revision 2 still read and patch.
+
+**Fare review (payments slice A1b, 2026-12-16):** `ReviewFare` (§5.7) shares `FinalizeFare`'s input resolution
+(snapshot verified, parameter version loaded, upfront fare rebuilt and checked, tolls priced at crossing time) and
+runs `domain.Review`: `Finalize` as it ran and again with one correction, plus whether the inputs are evidence for it.
+Caller: payments only. Unit tests cover a detour on a range quote (replayed on the planned route), no evidence without
+a confident match, a fixed fare that a detour never raised, unplanned tolls that were never the rider's, waiting
+dropped on an unverified arrival (no evidence) and kept on a verified one, and an unknown correction.
 
 Not built yet: `RequoteForChange` and destination changes in `FinalizeFare` (step 5), `ApprovePromoCampaign` and
 `SetEmergencyCap` (the emergency cap is `SET ecap:{city} 1`), carried fees (`prc-carry`, `carry:{rider_id}`), risk flags

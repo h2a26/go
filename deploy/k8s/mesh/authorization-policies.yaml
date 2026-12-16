@@ -641,6 +641,13 @@ spec:
               - "/rh.pricing.v1.PricingService/GetSurgeMap"
     - from:
         - source:
+            principals: ["cluster.local/ns/rh/sa/payments"]
+      to:
+        - operation:
+            paths:
+              - "/rh.pricing.v1.PricingService/ReviewFare"
+    - from:
+        - source:
             principals: ["cluster.local/ns/rh/sa/rider-bff"]
       to:
         - operation:
@@ -753,6 +760,7 @@ spec:
       to:
         - operation:
             paths:
+              - "/rh.trip.v1.TripService/GetFareInputs"
               - "/rh.trip.v1.TripService/GetTrip"
     - from:
         - source:

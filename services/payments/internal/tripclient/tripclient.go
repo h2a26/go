@@ -29,3 +29,9 @@ func (c Client) Trip(ctx context.Context, id string) (*tripv1.Trip, error) {
 	}
 	return r.GetTrip(), nil
 }
+
+// FareInputs implements app.Trips.
+func (c Client) FareInputs(ctx context.Context, id string) (*tripv1.GetFareInputsResponse, error) {
+	r, err := c.C.GetFareInputs(ctx, &tripv1.GetFareInputsRequest{TripId: id})
+	return r, grpcx.FromStatus(err)
+}

@@ -254,6 +254,10 @@ func TestCompleteTripWaitsForTheFare(t *testing.T) {
 	if time.Since(start) > 5*time.Second {
 		t.Fatalf("woke only after %s", time.Since(start))
 	}
+	// The fare's inputs are stored for a refund's fare review.
+	if count(t, pool, "SELECT count(*) FROM trips WHERE id = $1 AND fare_source = 'PRICED' AND fare_waiting_s IS NOT NULL", tr.ID) != 1 {
+		t.Fatal("the final fare's inputs were not stored")
+	}
 	// The fare's billable waiting records the parameter version behind it (ADR-0018).
 	if count(t, pool, "SELECT count(*) FROM trips WHERE id = $1 AND params_version = 'trip@/v7'", tr.ID) != 1 {
 		t.Fatal("the final fare did not record its parameter version")

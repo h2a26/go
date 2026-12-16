@@ -140,3 +140,61 @@ func Finalize(p Params, city City, rule FareRule, s Snapshot, a Actuals, billabl
 	b.Driver.Commission = divRound(l.Surged()*int64(rule.CommissionBP), 10000)
 	return b
 }
+
+// Fare-review corrections (TSD §5.7). Each changes the computation, so they are code; the
+// refund reason catalog (payments PAY-P-14) names which one a reason uses.
+const (
+	ReviewNone          = "NONE"
+	ReviewRouteDetour   = "ROUTE_DETOUR"
+	ReviewUnplannedToll = "UNPLANNED_TOLL"
+	ReviewFalseWaiting  = "FALSE_WAITING"
+)
+
+// ReviewInput is a fare review: the final fare's inputs, the correction, and whether the
+// driver's arrival was geofence-verified.
+type ReviewInput struct {
+	Snapshot         Snapshot
+	Actuals          Actuals
+	BillableWaitingS int
+	Correction       string
+	ArrivalVerified  bool
+}
+
+// Review is a refund's fare review (TSD §5.7): Finalize as it ran, and again with exactly
+// one input corrected. Evidence says whether the inputs support the correction; without
+// it the corrected fare is only a suggestion for an agent. ok is false for an unknown
+// correction.
+func Review(p Params, city City, rule FareRule, in ReviewInput) (original, corrected Breakdown, evidence, ok bool) {
+	original = Finalize(p, city, rule, in.Snapshot, in.Actuals, in.BillableWaitingS)
+	a, waiting := in.Actuals, in.BillableWaitingS
+	matched := a.Present && a.Confidence >= p.MatchConfidence
+	switch in.Correction {
+	case ReviewNone:
+	case ReviewRouteDetour:
+		// The planned route instead of the matched one: no range step or top-up on the detour.
+		a.DistanceM, a.DurationS = in.Snapshot.DistanceM, in.Snapshot.DurationS
+		evidence = matched && in.Actuals.DistanceM > in.Snapshot.DistanceM
+	case ReviewUnplannedToll:
+		planned := map[[2]string]int{}
+		for _, t := range in.Snapshot.PlannedTolls {
+			planned[[2]string{t.Entry, t.Exit}]++
+		}
+		a.Crossings = nil
+		for _, c := range in.Actuals.Crossings {
+			if k := [2]string{c.Entry, c.Exit}; planned[k] > 0 {
+				planned[k]--
+				a.Crossings = append(a.Crossings, c)
+			}
+		}
+		evidence = matched && len(in.Actuals.Crossings) > 0
+	case ReviewFalseWaiting:
+		// An arrival allowed without the geofence (location was down) does not prove the
+		// waiting; a verified one does. Neither is evidence against the driver.
+		if !in.ArrivalVerified {
+			waiting = 0
+		}
+	default:
+		return original, original, false, false
+	}
+	return original, Finalize(p, city, rule, in.Snapshot, a, waiting), evidence, true
+}

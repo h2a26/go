@@ -151,6 +151,33 @@ func (s *Server) GetActiveTrip(ctx context.Context, r *tripv1.GetActiveTripReque
 	return &tripv1.GetActiveTripResponse{Trip: View(t)}, nil
 }
 
+// GetFareInputs implements tripv1.TripServiceServer.
+func (s *Server) GetFareInputs(ctx context.Context, r *tripv1.GetFareInputsRequest) (*tripv1.GetFareInputsResponse, error) {
+	if uuid.Validate(r.GetTripId()) != nil {
+		return nil, apperr.New(apperr.NotFound, domain.ReasonTripNotFound, "trip not found")
+	}
+	t, err := s.App.GetFareInputs(ctx, r.GetTripId())
+	if err != nil {
+		return nil, err
+	}
+	out := &tripv1.GetFareInputsResponse{QuoteSnapshot: t.Quote.Snapshot, BillableWaitingS: int32(t.FareWaitingS), //nolint:gosec // seconds of waiting
+		Source: t.FareSource, FinalFareSen: t.FinalFareSen, ArrivalVerified: !t.Flagged(domain.FlagArrivalUnverified)}
+	if len(t.FinalFare) > 0 {
+		var bd pricingv1.FareBreakdown
+		if err := proto.Unmarshal(t.FinalFare, &bd); err != nil {
+			return nil, err
+		}
+		out.ParamsVersion = bd.GetParamsVersion()
+	}
+	if len(t.FareActuals) > 0 {
+		out.Actuals = &pricingv1.Actuals{}
+		if err := proto.Unmarshal(t.FareActuals, out.Actuals); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
 // View maps a trip to its API shape.
 func View(t *domain.Trip) *tripv1.Trip {
 	ll := func(p domain.LatLng) *commonv1.LatLng { return &commonv1.LatLng{LatE7: p.LatE7, LngE7: p.LngE7} }

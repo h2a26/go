@@ -58,6 +58,12 @@ const (
 	ActorSystem = "SYSTEM"
 )
 
+// Sources of a final fare (TSD §5.3).
+const (
+	FareSourcePriced   = "PRICED"   // pricing.FinalizeFare
+	FareSourceFallback = "FALLBACK" // the upfront fare plus waiting, without pricing
+)
+
 // Review flags.
 const (
 	FlagArrivalUnverified = "ARRIVAL_UNVERIFIED"
@@ -120,9 +126,14 @@ type Trip struct {
 	FinalSeq            int64
 	FinalFareSen        int64
 	FinalFare           []byte // the serialised rh.pricing.v1.FareBreakdown
-	CancelActor         string
-	CancelReason        string
-	CancelFeeSen        int64
+	// The final fare's inputs (TSD §5.3): the serialised rh.pricing.v1.Actuals sent to
+	// pricing (nil: none), the billable waiting, and PRICED or FALLBACK.
+	FareActuals  []byte
+	FareWaitingS int
+	FareSource   string
+	CancelActor  string
+	CancelReason string
+	CancelFeeSen int64
 	// ParamsVersion is the parameter set version (trip@/v3) behind the trip's last
 	// parameter-dependent decision: a cancellation fee, a no-show or the billable waiting
 	// in the final fare (ADR-0018).

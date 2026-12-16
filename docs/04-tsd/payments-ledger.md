@@ -417,8 +417,14 @@ flowchart LR
 ```
 - **Inputs:** `trip.GetTrip` gives the snapshot, actuals, flags (`LOW_MATCH_CONFIDENCE`, `UNPLANNED_TOLL`) and the
   payment method; the parameter set gives the window, limits and destinations, and its version is stored on the row.
-- **Fare review** calls `pricing.ReviewFare`, which replays the `FinalizeFare` computation with the stored snapshot
-  and actuals and the original parameter versions, changing only the disputed input, and writes nothing:
+- **Fare review** (reasons whose `fare_review` is not `NONE`) reads `trip.GetFareInputs` and calls
+  `pricing.ReviewFare`, which replays the `FinalizeFare` computation with the stored snapshot
+  and actuals and the original parameter versions, changing only the disputed input, and writes nothing. It is
+  approved automatically, with the reason's liable party and the default destination, only when all hold: the
+  replay reproduces the trip's final total, the correction has evidence, the difference is positive, at most
+  `PAY-P-11` for the trip's city and at most what is refundable. Otherwise the refund waits for an agent with the
+  review stored as a suggestion (no automatic rejection). A trip without stored inputs (finalised before they were
+  kept, or `FALLBACK`) goes to an agent. The commission share is the replay's commission difference. Corrections:
   planned-route distance instead of an unexplained detour, unplanned tolls removed, waiting time recomputed from the
   driver's GPS at pickup. The refund is the difference. Evidence (trace, matched route, timestamps) is stored in `review`.
 - **Reason catalog** (`PAY-P-14`, four-eyes, Finance and Ops): each entry has `code`, `liable_party`,
@@ -562,7 +568,9 @@ Built as two services, local only (`ENV=local`), on Temporal SDK v1.51.0 (ADR-00
   authorisation does not use an attempt), payments scenarios against Postgres, and the e2e ride (card held,
   captured, driver earnings; a refund approved by CS L1 goes back to the card and lowers the driver's payable by
   the refund less its commission; a failed capture blocks the rider until paid). Refund scenarios against Postgres:
-  agent-only reasons refused to riders, a retried request, a second open refund, another rider's refund and trip
+  the fare review (approved automatically within PAY-P-11 with evidence; to an agent with the difference as the
+  suggestion when there is no evidence, the replay does not reproduce, the fare was a fallback, or the difference is
+  above the limit; no review for other reasons), agent-only reasons refused to riders, a retried request, a second open refund, another rider's refund and trip
   are not found, role limits, the requester cannot review their own, at most what was paid, a retried PSP activity
   refunds once, a cash refund is a voucher, the window.
 
@@ -585,9 +593,16 @@ Deviations from the sections above:
   `internal/params` (four-eyes, changed through ops-bff); the others are not used yet. Each decision records the
   version behind it in `params_version`: a `TRIP` charge's hold, a `TRIP_DIFF` or `CANCEL_FEE` charge's retry
   schedule (carried in the workflow input from the event that started it), and `driver_debt_status`'s limits.
-- **Refunds in A1 always wait for an agent.** The automatic fare review (§5.9 through `pricing.ReviewFare`) and so
-  automatic approval up to PAY-P-11 come in slice A1b: trip keeps no actuals, so the replay needs a new trip read
-  first (the trip TSD changes before the code). PAY-P-11 is stored and validated, not used.
+- **Fare review (slice A1b, 2026-12-16):** a reason with a `fare_review` reads `trip.GetFareInputs` and calls
+  `pricing.ReviewFare` (`PAYMENTS_PRICING_ADDR`) when the refund is requested, and stores the result in `review`
+  (correction, original and corrected totals, difference, commission difference, evidence, outcome, and why an agent
+  is needed). It approves automatically, as reviewer `system:fare-review`, with the default destination and the
+  replay's commission difference, under the §5.9 conditions; otherwise the difference becomes the agent's suggested
+  amount. A review that cannot run (no inputs kept, a `FALLBACK` fare, trip or pricing unavailable) never fails the
+  request: the refund goes to an agent. Approval is one step shared with `ReviewRefund`.
+- **`FALSE_WAITING` has no evidence yet.** The review removes the waiting only when the arrival was not
+  geofence-verified, and that is a suggestion for the agent, never automatic: recomputing the arrival from the trace
+  is later work (pricing TSD §5.7).
 - **Staff refund limits are in the `payments` set** (`Refunds.RoleLimits`: `cs_l1` RM20, `cs_l2` RM200, `finance`
   unlimited), not read from the ops console's OPS-P-01/02, so the service that moves the money checks them; ops-bff
   only routes and audits. A role that is not listed cannot approve.

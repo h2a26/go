@@ -41,47 +41,12 @@ type FinalizeRequest struct {
 // snapshot whose rebuilt total differs from the one shown to the rider. The only I/O is
 // the toll-rate cache and the key set.
 func (s *Service) FinalizeFare(ctx context.Context, f FinalizeRequest) (domain.Breakdown, string, error) {
-	q, err := s.verify(ctx, f.Snapshot)
+	in, err := s.fareInputs(ctx, f)
 	if err != nil {
 		return domain.Breakdown{}, "", err
 	}
-	version := q.GetParamsVersion()
-	if f.ParamsVersion != "" {
-		version = f.ParamsVersion
-	}
-	p, err := s.ParamsVersion(ctx, version)
-	if err != nil {
-		return domain.Breakdown{}, "", apperr.Wrap(apperr.FailedPrecondition, "", err)
-	}
-	city, okc := p.City(q.GetCity())
-	rule, okr := p.Rule(q.GetCity(), q.GetTier())
-	if !okc || !okr {
-		return domain.Breakdown{}, "", apperr.New(apperr.FailedPrecondition, "", "no fares for the quote's city and tier at "+version)
-	}
-
-	snap := snapshotOf(q, rule)
-	if version == q.GetParamsVersion() && snap.Lines.Total() != q.GetTotalMinor() {
-		// The fare code or the parameter set changed under a stored version: never charge
-		// a price the rider was not shown.
-		return domain.Breakdown{}, "", apperr.New(apperr.Internal, "", "rebuilt upfront fare differs from the quote")
-	}
-
-	a := domain.Actuals{}
-	if act := f.Actuals; act != nil {
-		a = domain.Actuals{Present: true, DistanceM: int(act.GetMatchedDistanceM()), DurationS: int(act.GetMatchedDurationS()),
-			Confidence: act.GetMatchConfidence()}
-		for _, c := range act.GetTolls() {
-			amt, ok, err := s.Tolls.Rate(ctx, c.GetEntryPlazaId(), c.GetExitPlazaId(), time.UnixMilli(c.GetAtMs()))
-			if err != nil {
-				return domain.Breakdown{}, "", apperr.Wrap(apperr.Unavailable, "", err)
-			}
-			if !ok {
-				slog.WarnContext(ctx, "no toll rate for a crossing", "entry", c.GetEntryPlazaId(), "exit", c.GetExitPlazaId())
-			}
-			a.Crossings = append(a.Crossings, domain.Toll{Entry: c.GetEntryPlazaId(), Exit: c.GetExitPlazaId(), AmountMinor: amt})
-		}
-	}
-	b := domain.Finalize(p, city, rule, snap, a, f.BillableWaitingS)
+	q := in.quote
+	b := domain.Finalize(in.p, in.city, in.rule, in.snap, in.actuals, f.BillableWaitingS)
 
 	for _, fl := range b.Flags {
 		s.m.flags.Add(ctx, 1, kv("flag", fl))
@@ -92,7 +57,87 @@ func (s *Service) FinalizeFare(ctx context.Context, f FinalizeRequest) (domain.B
 	if q.GetTotalMinor() > 0 {
 		s.m.finalRatio.Record(ctx, float64(b.Rider.Total())/float64(q.GetTotalMinor()))
 	}
-	return b, version, nil
+	return b, in.version, nil
+}
+
+// resolved are a final fare's inputs, verified and at their parameter version.
+type resolved struct {
+	quote   *pricingv1.Quote
+	version string
+	p       domain.Params
+	city    domain.City
+	rule    domain.FareRule
+	snap    domain.Snapshot
+	actuals domain.Actuals
+}
+
+// fareInputs verifies the snapshot, loads the parameter version, rebuilds the upfront
+// lines (refusing a snapshot whose rebuilt total differs from the one shown to the rider)
+// and prices the toll crossings at the rates in force when crossed.
+func (s *Service) fareInputs(ctx context.Context, f FinalizeRequest) (resolved, error) {
+	q, err := s.verify(ctx, f.Snapshot)
+	if err != nil {
+		return resolved{}, err
+	}
+	version := q.GetParamsVersion()
+	if f.ParamsVersion != "" {
+		version = f.ParamsVersion
+	}
+	p, err := s.ParamsVersion(ctx, version)
+	if err != nil {
+		return resolved{}, apperr.Wrap(apperr.FailedPrecondition, "", err)
+	}
+	city, okc := p.City(q.GetCity())
+	rule, okr := p.Rule(q.GetCity(), q.GetTier())
+	if !okc || !okr {
+		return resolved{}, apperr.New(apperr.FailedPrecondition, "", "no fares for the quote's city and tier at "+version)
+	}
+
+	snap := snapshotOf(q, rule)
+	if version == q.GetParamsVersion() && snap.Lines.Total() != q.GetTotalMinor() {
+		// The fare code or the parameter set changed under a stored version: never charge
+		// a price the rider was not shown.
+		return resolved{}, apperr.New(apperr.Internal, "", "rebuilt upfront fare differs from the quote")
+	}
+
+	a := domain.Actuals{}
+	if act := f.Actuals; act != nil {
+		a = domain.Actuals{Present: true, DistanceM: int(act.GetMatchedDistanceM()), DurationS: int(act.GetMatchedDurationS()),
+			Confidence: act.GetMatchConfidence()}
+		for _, c := range act.GetTolls() {
+			amt, ok, err := s.Tolls.Rate(ctx, c.GetEntryPlazaId(), c.GetExitPlazaId(), time.UnixMilli(c.GetAtMs()))
+			if err != nil {
+				return resolved{}, apperr.Wrap(apperr.Unavailable, "", err)
+			}
+			if !ok {
+				slog.WarnContext(ctx, "no toll rate for a crossing", "entry", c.GetEntryPlazaId(), "exit", c.GetExitPlazaId())
+			}
+			a.Crossings = append(a.Crossings, domain.Toll{Entry: c.GetEntryPlazaId(), Exit: c.GetExitPlazaId(), AmountMinor: amt})
+		}
+	}
+	return resolved{quote: q, version: version, p: p, city: city, rule: rule, snap: snap, actuals: a}, nil
+}
+
+// ReviewRequest is ReviewFare's input: the final fare's inputs and the correction.
+type ReviewRequest struct {
+	FinalizeRequest
+	Correction      string
+	ArrivalVerified bool
+}
+
+// ReviewFare is a refund's fare review (TSD §5.7). It reads only the request, the key set,
+// the parameter store and toll rates, and writes nothing.
+func (s *Service) ReviewFare(ctx context.Context, r ReviewRequest) (original, corrected domain.Breakdown, evidence bool, version string, err error) {
+	in, err := s.fareInputs(ctx, r.FinalizeRequest)
+	if err != nil {
+		return
+	}
+	original, corrected, evidence, ok := domain.Review(in.p, in.city, in.rule, domain.ReviewInput{Snapshot: in.snap,
+		Actuals: in.actuals, BillableWaitingS: r.BillableWaitingS, Correction: r.Correction, ArrivalVerified: r.ArrivalVerified})
+	if !ok {
+		err = apperr.New(apperr.Invalid, "CORRECTION_UNKNOWN", "unknown fare-review correction "+r.Correction)
+	}
+	return original, corrected, evidence, in.version, err
 }
 
 // snapshotOf rebuilds the upfront lines of a quote from its inputs: the same inputs and

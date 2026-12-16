@@ -440,6 +440,16 @@ func (s *Service) GetTrip(ctx context.Context, tripID string) (*domain.Trip, err
 	return t, err
 }
 
+// GetFareInputs returns a completed trip for its fare's inputs (refund fare review). It is
+// for service callers: a user's token never reads it.
+func (s *Service) GetFareInputs(ctx context.Context, tripID string) (*domain.Trip, error) {
+	t, err := s.Store.Trip(ctx, tripID)
+	if err == nil && (authn.FromContext(ctx) != nil || t.State != domain.Completed) {
+		return nil, apperr.New(apperr.NotFound, domain.ReasonTripNotFound, "trip not found")
+	}
+	return t, err
+}
+
 // GetActiveAssignment returns the trip holding the driver, or "".
 func (s *Service) GetActiveAssignment(ctx context.Context, driverID string) (string, error) {
 	return s.Store.ActiveAssignment(ctx, driverID)

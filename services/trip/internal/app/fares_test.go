@@ -71,6 +71,17 @@ func TestFinalizeFareSettlesOnceWithWaiting(t *testing.T) {
 	if err := proto.Unmarshal(got.FinalFare, &b); err != nil || b.GetRider().GetWaitingMinor() != 60 {
 		t.Fatalf("stored breakdown %v %v", &b, err)
 	}
+	// The inputs are kept for a refund's fare review, which a user's token cannot read.
+	if got.FareSource != domain.FareSourcePriced || got.FareWaitingS != 120 {
+		t.Fatalf("fare inputs %s %d", got.FareSource, got.FareWaitingS)
+	}
+	if in, err := s.GetFareInputs(ctx, tr.ID); err != nil || in.ID != tr.ID {
+		t.Fatalf("fare inputs: %v", err)
+	}
+	user := authn.WithClaims(ctx, &authn.Claims{RegisteredClaims: jwt.RegisteredClaims{Subject: tr.RiderID}, Role: "RIDER"})
+	if _, err := s.GetFareInputs(user, tr.ID); apperr.KindOf(err) != apperr.NotFound {
+		t.Fatalf("a rider read the fare inputs: %v", err)
+	}
 	evs := fareEvents(st)
 	if len(evs) != 1 {
 		t.Fatalf("%d FareFinalized events", len(evs))
@@ -101,7 +112,7 @@ func TestSweeperFallsBackAfterPendingMax(t *testing.T) {
 	}
 	got, _ := s.GetTrip(ctx, tr.ID)
 	evs := fareEvents(st)
-	if got.State != domain.Completed || got.FinalFareSen != 1800 || len(evs) != 1 ||
+	if got.State != domain.Completed || got.FinalFareSen != 1800 || len(evs) != 1 || got.FareSource != domain.FareSourceFallback ||
 		!slices.Contains(evs[0].Flags, domain.FlagFareFallback) || !slices.Contains(got.ReviewFlags, domain.FlagFareFallback) {
 		t.Fatalf("fallback %+v %v", got, evs)
 	}

@@ -291,3 +291,47 @@ func TestSurgeCurveSmoothDecay(t *testing.T) {
 		}
 	}
 }
+
+// TSD §5.7: a fare review replays Finalize with one input corrected and says whether the
+// inputs support the correction.
+func TestReview(t *testing.T) {
+	p, c, r := kul(t)
+	ranged := Quote(QuoteInput{Rule: r, DistanceM: 8000, DurationS: 900, DurationP90S: 1500, Range: true})
+	rs := Snapshot{City: "KUL", Tier: "car", DistanceM: 8000, DurationS: 900, DurationP90S: 1500, SurgeX10: 10, IsRange: true,
+		Lines: ranged.Lines, Low: ranged.Low}
+	plain := Quote(QuoteInput{Rule: r, DistanceM: 8000, DurationS: 900})
+	ps := Snapshot{City: "KUL", Tier: "car", DistanceM: 8000, DurationS: 900, SurgeX10: 10, Lines: plain.Lines, Low: plain.Lines}
+	ok := func(d, s int) Actuals { return Actuals{Present: true, DistanceM: d, DurationS: s, Confidence: 0.9} }
+
+	for _, tc := range []struct {
+		name            string
+		in              ReviewInput
+		orig, corrected int64
+		evidence        bool
+	}{
+		{"detour on a range is replayed on the planned route", ReviewInput{Snapshot: rs, Actuals: ok(12000, 1500),
+			Correction: ReviewRouteDetour}, 1320, 1120, true},
+		{"no detour without a confident match", ReviewInput{Snapshot: rs, Actuals: Actuals{Present: true, DistanceM: 12000,
+			DurationS: 1500, Confidence: 0.4}, Correction: ReviewRouteDetour}, 1320, 1320, false},
+		{"a fixed fare does not rise with a detour", ReviewInput{Snapshot: ps, Actuals: ok(12000, 1000),
+			Correction: ReviewRouteDetour}, 1120, 1120, true},
+		{"unplanned tolls were never the rider's", ReviewInput{Snapshot: ps, Actuals: Actuals{Present: true, DistanceM: 8000,
+			DurationS: 900, Confidence: 0.9, Crossings: []Toll{{"X", "", 250}}}, Correction: ReviewUnplannedToll}, 1120, 1120, true},
+		{"unverified arrival drops the waiting, as a suggestion", ReviewInput{Snapshot: ps, Actuals: ok(8000, 900),
+			BillableWaitingS: 300, Correction: ReviewFalseWaiting}, 1270, 1120, false},
+		{"a verified arrival keeps the waiting", ReviewInput{Snapshot: ps, Actuals: ok(8000, 900), BillableWaitingS: 300,
+			Correction: ReviewFalseWaiting, ArrivalVerified: true}, 1270, 1270, false},
+		{"none reproduces", ReviewInput{Snapshot: ps, Actuals: ok(8000, 900), Correction: ReviewNone}, 1120, 1120, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			o, k, ev, valid := Review(p, c, r, tc.in)
+			if !valid || o.Rider.Total() != tc.orig || k.Rider.Total() != tc.corrected || ev != tc.evidence {
+				t.Errorf("valid %v; %d → %d evidence %v; want %d → %d %v", valid, o.Rider.Total(), k.Rider.Total(), ev,
+					tc.orig, tc.corrected, tc.evidence)
+			}
+		})
+	}
+	if _, _, _, valid := Review(p, c, r, ReviewInput{Snapshot: ps, Correction: "SURGE"}); valid {
+		t.Error("an unknown correction was replayed")
+	}
+}

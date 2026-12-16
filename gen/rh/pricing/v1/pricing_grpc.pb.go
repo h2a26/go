@@ -26,6 +26,7 @@ const (
 	PricingService_ClaimQuote_FullMethodName             = "/rh.pricing.v1.PricingService/ClaimQuote"
 	PricingService_GetQuoteKeys_FullMethodName           = "/rh.pricing.v1.PricingService/GetQuoteKeys"
 	PricingService_FinalizeFare_FullMethodName           = "/rh.pricing.v1.PricingService/FinalizeFare"
+	PricingService_ReviewFare_FullMethodName             = "/rh.pricing.v1.PricingService/ReviewFare"
 	PricingService_GetFeeSchedule_FullMethodName         = "/rh.pricing.v1.PricingService/GetFeeSchedule"
 	PricingService_GetSurgeMap_FullMethodName            = "/rh.pricing.v1.PricingService/GetSurgeMap"
 	PricingService_CheckPromo_FullMethodName             = "/rh.pricing.v1.PricingService/CheckPromo"
@@ -47,6 +48,9 @@ type PricingServiceClient interface {
 	GetQuoteKeys(ctx context.Context, in *GetQuoteKeysRequest, opts ...grpc.CallOption) (*GetQuoteKeysResponse, error)
 	// Pure: the same snapshot, actuals and parameter version always give the same fare (TSD §5.5).
 	FinalizeFare(ctx context.Context, in *FinalizeFareRequest, opts ...grpc.CallOption) (*FinalizeFareResponse, error)
+	// A refund's fare review (TSD §5.7): FinalizeFare replayed with one input corrected.
+	// Pure: writes nothing.
+	ReviewFare(ctx context.Context, in *ReviewFareRequest, opts ...grpc.CallOption) (*ReviewFareResponse, error)
 	// Cancellation, no-show and waiting fees at the current parameter version (TSD §5.6).
 	GetFeeSchedule(ctx context.Context, in *GetFeeScheduleRequest, opts ...grpc.CallOption) (*GetFeeScheduleResponse, error)
 	// Res-7 cells with multiplier >= 1.1 (DRV-FR-12). Caller: driver-bff.
@@ -103,6 +107,16 @@ func (c *pricingServiceClient) FinalizeFare(ctx context.Context, in *FinalizeFar
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(FinalizeFareResponse)
 	err := c.cc.Invoke(ctx, PricingService_FinalizeFare_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *pricingServiceClient) ReviewFare(ctx context.Context, in *ReviewFareRequest, opts ...grpc.CallOption) (*ReviewFareResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReviewFareResponse)
+	err := c.cc.Invoke(ctx, PricingService_ReviewFare_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -173,6 +187,9 @@ type PricingServiceServer interface {
 	GetQuoteKeys(context.Context, *GetQuoteKeysRequest) (*GetQuoteKeysResponse, error)
 	// Pure: the same snapshot, actuals and parameter version always give the same fare (TSD §5.5).
 	FinalizeFare(context.Context, *FinalizeFareRequest) (*FinalizeFareResponse, error)
+	// A refund's fare review (TSD §5.7): FinalizeFare replayed with one input corrected.
+	// Pure: writes nothing.
+	ReviewFare(context.Context, *ReviewFareRequest) (*ReviewFareResponse, error)
 	// Cancellation, no-show and waiting fees at the current parameter version (TSD §5.6).
 	GetFeeSchedule(context.Context, *GetFeeScheduleRequest) (*GetFeeScheduleResponse, error)
 	// Res-7 cells with multiplier >= 1.1 (DRV-FR-12). Caller: driver-bff.
@@ -206,6 +223,9 @@ func (UnimplementedPricingServiceServer) GetQuoteKeys(context.Context, *GetQuote
 }
 func (UnimplementedPricingServiceServer) FinalizeFare(context.Context, *FinalizeFareRequest) (*FinalizeFareResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method FinalizeFare not implemented")
+}
+func (UnimplementedPricingServiceServer) ReviewFare(context.Context, *ReviewFareRequest) (*ReviewFareResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReviewFare not implemented")
 }
 func (UnimplementedPricingServiceServer) GetFeeSchedule(context.Context, *GetFeeScheduleRequest) (*GetFeeScheduleResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetFeeSchedule not implemented")
@@ -311,6 +331,24 @@ func _PricingService_FinalizeFare_Handler(srv interface{}, ctx context.Context, 
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(PricingServiceServer).FinalizeFare(ctx, req.(*FinalizeFareRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PricingService_ReviewFare_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReviewFareRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PricingServiceServer).ReviewFare(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PricingService_ReviewFare_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PricingServiceServer).ReviewFare(ctx, req.(*ReviewFareRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -427,6 +465,10 @@ var PricingService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "FinalizeFare",
 			Handler:    _PricingService_FinalizeFare_Handler,
+		},
+		{
+			MethodName: "ReviewFare",
+			Handler:    _PricingService_ReviewFare_Handler,
 		},
 		{
 			MethodName: "GetFeeSchedule",

@@ -29,6 +29,7 @@ const (
 	TripService_CancelTrip_FullMethodName          = "/rh.trip.v1.TripService/CancelTrip"
 	TripService_CancelPreview_FullMethodName       = "/rh.trip.v1.TripService/CancelPreview"
 	TripService_GetTrip_FullMethodName             = "/rh.trip.v1.TripService/GetTrip"
+	TripService_GetFareInputs_FullMethodName       = "/rh.trip.v1.TripService/GetFareInputs"
 	TripService_AssignDriver_FullMethodName        = "/rh.trip.v1.TripService/AssignDriver"
 	TripService_GetActiveAssignment_FullMethodName = "/rh.trip.v1.TripService/GetActiveAssignment"
 	TripService_GetActiveTrip_FullMethodName       = "/rh.trip.v1.TripService/GetActiveTrip"
@@ -49,6 +50,8 @@ type TripServiceClient interface {
 	// What a rider cancel would cost now, without cancelling (rider app's confirm dialog).
 	CancelPreview(ctx context.Context, in *CancelPreviewRequest, opts ...grpc.CallOption) (*CancelPreviewResponse, error)
 	GetTrip(ctx context.Context, in *GetTripRequest, opts ...grpc.CallOption) (*GetTripResponse, error)
+	// What the final fare was computed from, for a refund's fare review (payments only).
+	GetFareInputs(ctx context.Context, in *GetFareInputsRequest, opts ...grpc.CallOption) (*GetFareInputsResponse, error)
 	// Authoritative driver assignment, called by dispatch when a driver accepts (trip TSD §5.1).
 	// Idempotent: a retry for the same driver and search round succeeds again.
 	AssignDriver(ctx context.Context, in *AssignDriverRequest, opts ...grpc.CallOption) (*AssignDriverResponse, error)
@@ -136,6 +139,16 @@ func (c *tripServiceClient) GetTrip(ctx context.Context, in *GetTripRequest, opt
 	return out, nil
 }
 
+func (c *tripServiceClient) GetFareInputs(ctx context.Context, in *GetFareInputsRequest, opts ...grpc.CallOption) (*GetFareInputsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetFareInputsResponse)
+	err := c.cc.Invoke(ctx, TripService_GetFareInputs_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *tripServiceClient) AssignDriver(ctx context.Context, in *AssignDriverRequest, opts ...grpc.CallOption) (*AssignDriverResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(AssignDriverResponse)
@@ -181,6 +194,8 @@ type TripServiceServer interface {
 	// What a rider cancel would cost now, without cancelling (rider app's confirm dialog).
 	CancelPreview(context.Context, *CancelPreviewRequest) (*CancelPreviewResponse, error)
 	GetTrip(context.Context, *GetTripRequest) (*GetTripResponse, error)
+	// What the final fare was computed from, for a refund's fare review (payments only).
+	GetFareInputs(context.Context, *GetFareInputsRequest) (*GetFareInputsResponse, error)
 	// Authoritative driver assignment, called by dispatch when a driver accepts (trip TSD §5.1).
 	// Idempotent: a retry for the same driver and search round succeeds again.
 	AssignDriver(context.Context, *AssignDriverRequest) (*AssignDriverResponse, error)
@@ -218,6 +233,9 @@ func (UnimplementedTripServiceServer) CancelPreview(context.Context, *CancelPrev
 }
 func (UnimplementedTripServiceServer) GetTrip(context.Context, *GetTripRequest) (*GetTripResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetTrip not implemented")
+}
+func (UnimplementedTripServiceServer) GetFareInputs(context.Context, *GetFareInputsRequest) (*GetFareInputsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetFareInputs not implemented")
 }
 func (UnimplementedTripServiceServer) AssignDriver(context.Context, *AssignDriverRequest) (*AssignDriverResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method AssignDriver not implemented")
@@ -375,6 +393,24 @@ func _TripService_GetTrip_Handler(srv interface{}, ctx context.Context, dec func
 	return interceptor(ctx, in, info, handler)
 }
 
+func _TripService_GetFareInputs_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetFareInputsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TripServiceServer).GetFareInputs(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TripService_GetFareInputs_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TripServiceServer).GetFareInputs(ctx, req.(*GetFareInputsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _TripService_AssignDriver_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(AssignDriverRequest)
 	if err := dec(in); err != nil {
@@ -463,6 +499,10 @@ var TripService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetTrip",
 			Handler:    _TripService_GetTrip_Handler,
+		},
+		{
+			MethodName: "GetFareInputs",
+			Handler:    _TripService_GetFareInputs_Handler,
 		},
 		{
 			MethodName: "AssignDriver",

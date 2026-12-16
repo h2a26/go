@@ -18,6 +18,7 @@ cancellation and fee decisions; fare finalisation orchestration; ratings.
 |---|---|---|
 | `CreateTrip(request_id, rider_id, quote_id, payment_method_id, note, signed_quote?)` | rider-bff | Idempotent by `request_id`; verifies the quote and reserves its promo via `pricing.ClaimQuote(quote_id, request_id)`, or verifies `signed_quote` (the app's copy from `CreateQuotes`) locally if pricing is down; single use via `trip_quotes` (`QUOTE_ALREADY_CLAIMED`) |
 | `GetTrip(trip_id)` / `GetActiveTrip(user_id)` | BFFs, device-gateway `Sync()`, trust-safety (ride-check polyline), payments (refunds: rider, driver, method, `completed_at_ms`, `final_breakdown`) | Reads from writer for active trips, reader for history |
+| `GetFareInputs(trip_id)` | payments (refund fare review, PAY-BR-14) | What the fare was computed from: the quote snapshot, the actuals and billable waiting sent to `pricing.FinalizeFare`, the parameter version and source of the final fare (`PRICED`, `FALLBACK`), the final total, and whether the arrival was geofence-verified. Service callers only; `NOT_FOUND` before the fare is final |
 | `AssignDriver(trip_id, search_round, offer_id, driver_id, vehicle_id)` | dispatch | Authoritative assignment (§5.1); a retry for the same driver and round succeeds again |
 | `MarkArrived(trip_id, driver_id)` | driver-bff | Geofence check via `location.GetPosition` |
 | `StartTrip(trip_id, driver_id, pin?)` | driver-bff | PIN check when required (SAF-FR-02) |
@@ -61,6 +62,9 @@ CREATE TABLE trips (
   payment_action_deadline timestamptz,           -- set when pre-auth fails (PAY-BR-02)
   final_fare       bytea,                          -- pricing.v1.FareBreakdown
   final_fare_minor bigint,
+  fare_actuals     bytea,                          -- pricing.v1.Actuals sent to FinalizeFare; NULL: none (upfront)
+  fare_waiting_s   int,                            -- billable waiting sent to FinalizeFare (after TRP-P-04)
+  fare_source      text,                           -- PRICED | FALLBACK; NULL before the fare is final
   review_flags     text[] NOT NULL DEFAULT '{}',
   waiting_started_at timestamptz, started_at timestamptz, completed_at timestamptz,
   final_seq        bigint,
@@ -154,7 +158,9 @@ One transaction: `state='SEARCHING'`, `search_round=search_round+1`, `driver_id=
    CreateTrip inserts `rider_active_trip` in its transaction; every terminal transition deletes it.
 2. **Fare finaliser** (consumer group in `trip` on its own `TripCompleted`): `location.GetTrace(trip, until=final_seq, wait≤3 s)`
    → `maps.MatchTrace` → `pricing.FinalizeFare(snapshot, actuals, billable_waiting_s, changes)` (waiting time after the TRP-P-04 grace) → transaction: `COMPLETED`,
-   `final_fare`, outbox `FareFinalized` + `TripUpdated`. Idempotent: no-op if already `COMPLETED`.
+   `final_fare`, the inputs (`fare_actuals`, `fare_waiting_s`, `fare_source`), outbox `FareFinalized` + `TripUpdated`.
+   Idempotent: no-op if already `COMPLETED`. The inputs are kept so a refund's fare review can replay the fare
+   exactly (NFR §3 invariant 5); the trace itself may since have been archived.
 3. `CompleteTrip` waits on a Postgres `LISTEN` for that trip (max 5 s) and returns the final fare, else the pending view.
 4. **Sweeper** every 60 s: trips in `COMPLETED_PENDING_FARE` older than `TRP-P-08` → finalise at upfront fare + waiting
    + quoted tolls, flag `FARE_FALLBACK`. The same sweeper cancels trips whose `payment_action_deadline` has passed
@@ -235,6 +241,11 @@ driver, and every rider or driver RPC refuses a request for another user); and t
 set in `internal/params` with four-eyes. `trips.params_version` records the version behind the trip's last
 parameter-dependent decision: the cancellation fee window (TRP-P-02, 03), the no-show wait (TRP-P-05) or the
 billable waiting in the final fare (TRP-P-04).
+
+Since payments slice A1b (2026-12-16), the finaliser keeps the fare's inputs (`fare_actuals`, `fare_waiting_s`,
+`fare_source`; migration `0005_fare_inputs.sql`), for `PRICED` fares and for `FALLBACK` ones from the pricing refusal
+and the sweeper, and `GetFareInputs` serves them to payments only (a user's token gets `TRIP_NOT_FOUND`, as does a trip
+not yet `COMPLETED`). Trips finalised before 0005 have no inputs; their refunds go to an agent.
 
 Since payments slice A1 (2026-12-15), `Trip` carries `completed_at_ms` (22) and `final_breakdown` (23, the stored
 `FareBreakdown`), and payments may call `GetTrip` (rpcpolicy), for the refund window and commission share.

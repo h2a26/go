@@ -1542,6 +1542,154 @@ func (x *FinalizeFareResponse) GetBreakdown() *FareBreakdown {
 	return nil
 }
 
+type ReviewFareRequest struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	QuoteSnapshot    []byte                 `protobuf:"bytes,1,opt,name=quote_snapshot,json=quoteSnapshot,proto3" json:"quote_snapshot,omitempty"`
+	Actuals          *Actuals               `protobuf:"bytes,2,opt,name=actuals,proto3" json:"actuals,omitempty"`
+	BillableWaitingS int32                  `protobuf:"varint,3,opt,name=billable_waiting_s,json=billableWaitingS,proto3" json:"billable_waiting_s,omitempty"`
+	// The final fare's parameter version.
+	ParamsVersion string `protobuf:"bytes,4,opt,name=params_version,json=paramsVersion,proto3" json:"params_version,omitempty"`
+	// ROUTE_DETOUR, UNPLANNED_TOLL, FALSE_WAITING or NONE.
+	Correction      string `protobuf:"bytes,5,opt,name=correction,proto3" json:"correction,omitempty"`
+	ArrivalVerified bool   `protobuf:"varint,6,opt,name=arrival_verified,json=arrivalVerified,proto3" json:"arrival_verified,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ReviewFareRequest) Reset() {
+	*x = ReviewFareRequest{}
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReviewFareRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReviewFareRequest) ProtoMessage() {}
+
+func (x *ReviewFareRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReviewFareRequest.ProtoReflect.Descriptor instead.
+func (*ReviewFareRequest) Descriptor() ([]byte, []int) {
+	return file_rh_pricing_v1_pricing_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *ReviewFareRequest) GetQuoteSnapshot() []byte {
+	if x != nil {
+		return x.QuoteSnapshot
+	}
+	return nil
+}
+
+func (x *ReviewFareRequest) GetActuals() *Actuals {
+	if x != nil {
+		return x.Actuals
+	}
+	return nil
+}
+
+func (x *ReviewFareRequest) GetBillableWaitingS() int32 {
+	if x != nil {
+		return x.BillableWaitingS
+	}
+	return 0
+}
+
+func (x *ReviewFareRequest) GetParamsVersion() string {
+	if x != nil {
+		return x.ParamsVersion
+	}
+	return ""
+}
+
+func (x *ReviewFareRequest) GetCorrection() string {
+	if x != nil {
+		return x.Correction
+	}
+	return ""
+}
+
+func (x *ReviewFareRequest) GetArrivalVerified() bool {
+	if x != nil {
+		return x.ArrivalVerified
+	}
+	return false
+}
+
+type ReviewFareResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The replay as computed; it must equal the trip's final fare.
+	Original  *FareBreakdown `protobuf:"bytes,1,opt,name=original,proto3" json:"original,omitempty"`
+	Corrected *FareBreakdown `protobuf:"bytes,2,opt,name=corrected,proto3" json:"corrected,omitempty"`
+	// Whether the inputs support the correction (TSD §5.7); without it an agent decides.
+	Evidence      bool `protobuf:"varint,3,opt,name=evidence,proto3" json:"evidence,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReviewFareResponse) Reset() {
+	*x = ReviewFareResponse{}
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReviewFareResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReviewFareResponse) ProtoMessage() {}
+
+func (x *ReviewFareResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReviewFareResponse.ProtoReflect.Descriptor instead.
+func (*ReviewFareResponse) Descriptor() ([]byte, []int) {
+	return file_rh_pricing_v1_pricing_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *ReviewFareResponse) GetOriginal() *FareBreakdown {
+	if x != nil {
+		return x.Original
+	}
+	return nil
+}
+
+func (x *ReviewFareResponse) GetCorrected() *FareBreakdown {
+	if x != nil {
+		return x.Corrected
+	}
+	return nil
+}
+
+func (x *ReviewFareResponse) GetEvidence() bool {
+	if x != nil {
+		return x.Evidence
+	}
+	return false
+}
+
 type FareBreakdown struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	Rider           *FareLines             `protobuf:"bytes,1,opt,name=rider,proto3" json:"rider,omitempty"`
@@ -1558,7 +1706,7 @@ type FareBreakdown struct {
 
 func (x *FareBreakdown) Reset() {
 	*x = FareBreakdown{}
-	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[19]
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1570,7 +1718,7 @@ func (x *FareBreakdown) String() string {
 func (*FareBreakdown) ProtoMessage() {}
 
 func (x *FareBreakdown) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[19]
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1583,7 +1731,7 @@ func (x *FareBreakdown) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FareBreakdown.ProtoReflect.Descriptor instead.
 func (*FareBreakdown) Descriptor() ([]byte, []int) {
-	return file_rh_pricing_v1_pricing_proto_rawDescGZIP(), []int{19}
+	return file_rh_pricing_v1_pricing_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *FareBreakdown) GetRider() *FareLines {
@@ -1651,7 +1799,7 @@ type DriverLines struct {
 
 func (x *DriverLines) Reset() {
 	*x = DriverLines{}
-	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[20]
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1663,7 +1811,7 @@ func (x *DriverLines) String() string {
 func (*DriverLines) ProtoMessage() {}
 
 func (x *DriverLines) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[20]
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1676,7 +1824,7 @@ func (x *DriverLines) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DriverLines.ProtoReflect.Descriptor instead.
 func (*DriverLines) Descriptor() ([]byte, []int) {
-	return file_rh_pricing_v1_pricing_proto_rawDescGZIP(), []int{20}
+	return file_rh_pricing_v1_pricing_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *DriverLines) GetFareMinor() int64 {
@@ -1731,7 +1879,7 @@ type GetFeeScheduleRequest struct {
 
 func (x *GetFeeScheduleRequest) Reset() {
 	*x = GetFeeScheduleRequest{}
-	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[21]
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1743,7 +1891,7 @@ func (x *GetFeeScheduleRequest) String() string {
 func (*GetFeeScheduleRequest) ProtoMessage() {}
 
 func (x *GetFeeScheduleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[21]
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1756,7 +1904,7 @@ func (x *GetFeeScheduleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetFeeScheduleRequest.ProtoReflect.Descriptor instead.
 func (*GetFeeScheduleRequest) Descriptor() ([]byte, []int) {
-	return file_rh_pricing_v1_pricing_proto_rawDescGZIP(), []int{21}
+	return file_rh_pricing_v1_pricing_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *GetFeeScheduleRequest) GetCity() string {
@@ -1787,7 +1935,7 @@ type GetFeeScheduleResponse struct {
 
 func (x *GetFeeScheduleResponse) Reset() {
 	*x = GetFeeScheduleResponse{}
-	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[22]
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1799,7 +1947,7 @@ func (x *GetFeeScheduleResponse) String() string {
 func (*GetFeeScheduleResponse) ProtoMessage() {}
 
 func (x *GetFeeScheduleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[22]
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1812,7 +1960,7 @@ func (x *GetFeeScheduleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetFeeScheduleResponse.ProtoReflect.Descriptor instead.
 func (*GetFeeScheduleResponse) Descriptor() ([]byte, []int) {
-	return file_rh_pricing_v1_pricing_proto_rawDescGZIP(), []int{22}
+	return file_rh_pricing_v1_pricing_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *GetFeeScheduleResponse) GetCancellationFeeMinor() int64 {
@@ -1860,7 +2008,7 @@ type GetSurgeMapRequest struct {
 
 func (x *GetSurgeMapRequest) Reset() {
 	*x = GetSurgeMapRequest{}
-	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[23]
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1872,7 +2020,7 @@ func (x *GetSurgeMapRequest) String() string {
 func (*GetSurgeMapRequest) ProtoMessage() {}
 
 func (x *GetSurgeMapRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[23]
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1885,7 +2033,7 @@ func (x *GetSurgeMapRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSurgeMapRequest.ProtoReflect.Descriptor instead.
 func (*GetSurgeMapRequest) Descriptor() ([]byte, []int) {
-	return file_rh_pricing_v1_pricing_proto_rawDescGZIP(), []int{23}
+	return file_rh_pricing_v1_pricing_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *GetSurgeMapRequest) GetCity() string {
@@ -1913,7 +2061,7 @@ type SurgeCell struct {
 
 func (x *SurgeCell) Reset() {
 	*x = SurgeCell{}
-	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[24]
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1925,7 +2073,7 @@ func (x *SurgeCell) String() string {
 func (*SurgeCell) ProtoMessage() {}
 
 func (x *SurgeCell) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[24]
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1938,7 +2086,7 @@ func (x *SurgeCell) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SurgeCell.ProtoReflect.Descriptor instead.
 func (*SurgeCell) Descriptor() ([]byte, []int) {
-	return file_rh_pricing_v1_pricing_proto_rawDescGZIP(), []int{24}
+	return file_rh_pricing_v1_pricing_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *SurgeCell) GetCell() string {
@@ -1966,7 +2114,7 @@ type GetSurgeMapResponse struct {
 
 func (x *GetSurgeMapResponse) Reset() {
 	*x = GetSurgeMapResponse{}
-	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[25]
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1978,7 +2126,7 @@ func (x *GetSurgeMapResponse) String() string {
 func (*GetSurgeMapResponse) ProtoMessage() {}
 
 func (x *GetSurgeMapResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[25]
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1991,7 +2139,7 @@ func (x *GetSurgeMapResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSurgeMapResponse.ProtoReflect.Descriptor instead.
 func (*GetSurgeMapResponse) Descriptor() ([]byte, []int) {
-	return file_rh_pricing_v1_pricing_proto_rawDescGZIP(), []int{25}
+	return file_rh_pricing_v1_pricing_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *GetSurgeMapResponse) GetVersion() string {
@@ -2026,7 +2174,7 @@ type CheckPromoRequest struct {
 
 func (x *CheckPromoRequest) Reset() {
 	*x = CheckPromoRequest{}
-	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[26]
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2038,7 +2186,7 @@ func (x *CheckPromoRequest) String() string {
 func (*CheckPromoRequest) ProtoMessage() {}
 
 func (x *CheckPromoRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[26]
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2051,7 +2199,7 @@ func (x *CheckPromoRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckPromoRequest.ProtoReflect.Descriptor instead.
 func (*CheckPromoRequest) Descriptor() ([]byte, []int) {
-	return file_rh_pricing_v1_pricing_proto_rawDescGZIP(), []int{26}
+	return file_rh_pricing_v1_pricing_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *CheckPromoRequest) GetRiderId() string {
@@ -2085,7 +2233,7 @@ type CheckPromoResponse struct {
 
 func (x *CheckPromoResponse) Reset() {
 	*x = CheckPromoResponse{}
-	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[27]
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2097,7 +2245,7 @@ func (x *CheckPromoResponse) String() string {
 func (*CheckPromoResponse) ProtoMessage() {}
 
 func (x *CheckPromoResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[27]
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2110,7 +2258,7 @@ func (x *CheckPromoResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckPromoResponse.ProtoReflect.Descriptor instead.
 func (*CheckPromoResponse) Descriptor() ([]byte, []int) {
-	return file_rh_pricing_v1_pricing_proto_rawDescGZIP(), []int{27}
+	return file_rh_pricing_v1_pricing_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *CheckPromoResponse) GetTerms() *PromoTerms {
@@ -2140,7 +2288,7 @@ type GetCatalogRequest struct {
 
 func (x *GetCatalogRequest) Reset() {
 	*x = GetCatalogRequest{}
-	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[28]
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2152,7 +2300,7 @@ func (x *GetCatalogRequest) String() string {
 func (*GetCatalogRequest) ProtoMessage() {}
 
 func (x *GetCatalogRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[28]
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2165,7 +2313,7 @@ func (x *GetCatalogRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCatalogRequest.ProtoReflect.Descriptor instead.
 func (*GetCatalogRequest) Descriptor() ([]byte, []int) {
-	return file_rh_pricing_v1_pricing_proto_rawDescGZIP(), []int{28}
+	return file_rh_pricing_v1_pricing_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *GetCatalogRequest) GetCity() string {
@@ -2209,7 +2357,7 @@ type ServiceTypeDisplay struct {
 
 func (x *ServiceTypeDisplay) Reset() {
 	*x = ServiceTypeDisplay{}
-	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[29]
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2221,7 +2369,7 @@ func (x *ServiceTypeDisplay) String() string {
 func (*ServiceTypeDisplay) ProtoMessage() {}
 
 func (x *ServiceTypeDisplay) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[29]
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2234,7 +2382,7 @@ func (x *ServiceTypeDisplay) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ServiceTypeDisplay.ProtoReflect.Descriptor instead.
 func (*ServiceTypeDisplay) Descriptor() ([]byte, []int) {
-	return file_rh_pricing_v1_pricing_proto_rawDescGZIP(), []int{29}
+	return file_rh_pricing_v1_pricing_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ServiceTypeDisplay) GetTier() string {
@@ -2306,7 +2454,7 @@ type GetCatalogResponse struct {
 
 func (x *GetCatalogResponse) Reset() {
 	*x = GetCatalogResponse{}
-	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[30]
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2318,7 +2466,7 @@ func (x *GetCatalogResponse) String() string {
 func (*GetCatalogResponse) ProtoMessage() {}
 
 func (x *GetCatalogResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[30]
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2331,7 +2479,7 @@ func (x *GetCatalogResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCatalogResponse.ProtoReflect.Descriptor instead.
 func (*GetCatalogResponse) Descriptor() ([]byte, []int) {
-	return file_rh_pricing_v1_pricing_proto_rawDescGZIP(), []int{30}
+	return file_rh_pricing_v1_pricing_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *GetCatalogResponse) GetCity() string {
@@ -2370,7 +2518,7 @@ type GetServiceTypeRegistryRequest struct {
 
 func (x *GetServiceTypeRegistryRequest) Reset() {
 	*x = GetServiceTypeRegistryRequest{}
-	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[31]
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2382,7 +2530,7 @@ func (x *GetServiceTypeRegistryRequest) String() string {
 func (*GetServiceTypeRegistryRequest) ProtoMessage() {}
 
 func (x *GetServiceTypeRegistryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[31]
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2395,7 +2543,7 @@ func (x *GetServiceTypeRegistryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetServiceTypeRegistryRequest.ProtoReflect.Descriptor instead.
 func (*GetServiceTypeRegistryRequest) Descriptor() ([]byte, []int) {
-	return file_rh_pricing_v1_pricing_proto_rawDescGZIP(), []int{31}
+	return file_rh_pricing_v1_pricing_proto_rawDescGZIP(), []int{33}
 }
 
 type RegisteredServiceType struct {
@@ -2415,7 +2563,7 @@ type RegisteredServiceType struct {
 
 func (x *RegisteredServiceType) Reset() {
 	*x = RegisteredServiceType{}
-	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[32]
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2427,7 +2575,7 @@ func (x *RegisteredServiceType) String() string {
 func (*RegisteredServiceType) ProtoMessage() {}
 
 func (x *RegisteredServiceType) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[32]
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2440,7 +2588,7 @@ func (x *RegisteredServiceType) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RegisteredServiceType.ProtoReflect.Descriptor instead.
 func (*RegisteredServiceType) Descriptor() ([]byte, []int) {
-	return file_rh_pricing_v1_pricing_proto_rawDescGZIP(), []int{32}
+	return file_rh_pricing_v1_pricing_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *RegisteredServiceType) GetId() string {
@@ -2490,7 +2638,7 @@ type GetServiceTypeRegistryResponse struct {
 
 func (x *GetServiceTypeRegistryResponse) Reset() {
 	*x = GetServiceTypeRegistryResponse{}
-	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[33]
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2502,7 +2650,7 @@ func (x *GetServiceTypeRegistryResponse) String() string {
 func (*GetServiceTypeRegistryResponse) ProtoMessage() {}
 
 func (x *GetServiceTypeRegistryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[33]
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2515,7 +2663,7 @@ func (x *GetServiceTypeRegistryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetServiceTypeRegistryResponse.ProtoReflect.Descriptor instead.
 func (*GetServiceTypeRegistryResponse) Descriptor() ([]byte, []int) {
-	return file_rh_pricing_v1_pricing_proto_rawDescGZIP(), []int{33}
+	return file_rh_pricing_v1_pricing_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *GetServiceTypeRegistryResponse) GetTypes() []*RegisteredServiceType {
@@ -2681,7 +2829,20 @@ const file_rh_pricing_v1_pricing_proto_rawDesc = "" +
 	"\rexit_plaza_id\x18\x02 \x01(\tR\vexitPlazaId\x12\x13\n" +
 	"\x05at_ms\x18\x03 \x01(\x03R\x04atMs\"R\n" +
 	"\x14FinalizeFareResponse\x12:\n" +
-	"\tbreakdown\x18\x01 \x01(\v2\x1c.rh.pricing.v1.FareBreakdownR\tbreakdown\"\xa7\x02\n" +
+	"\tbreakdown\x18\x01 \x01(\v2\x1c.rh.pricing.v1.FareBreakdownR\tbreakdown\"\x8c\x02\n" +
+	"\x11ReviewFareRequest\x12%\n" +
+	"\x0equote_snapshot\x18\x01 \x01(\fR\rquoteSnapshot\x120\n" +
+	"\aactuals\x18\x02 \x01(\v2\x16.rh.pricing.v1.ActualsR\aactuals\x12,\n" +
+	"\x12billable_waiting_s\x18\x03 \x01(\x05R\x10billableWaitingS\x12%\n" +
+	"\x0eparams_version\x18\x04 \x01(\tR\rparamsVersion\x12\x1e\n" +
+	"\n" +
+	"correction\x18\x05 \x01(\tR\n" +
+	"correction\x12)\n" +
+	"\x10arrival_verified\x18\x06 \x01(\bR\x0farrivalVerified\"\xa6\x01\n" +
+	"\x12ReviewFareResponse\x128\n" +
+	"\boriginal\x18\x01 \x01(\v2\x1c.rh.pricing.v1.FareBreakdownR\boriginal\x12:\n" +
+	"\tcorrected\x18\x02 \x01(\v2\x1c.rh.pricing.v1.FareBreakdownR\tcorrected\x12\x1a\n" +
+	"\bevidence\x18\x03 \x01(\bR\bevidence\"\xa7\x02\n" +
 	"\rFareBreakdown\x12.\n" +
 	"\x05rider\x18\x01 \x01(\v2\x18.rh.pricing.v1.FareLinesR\x05rider\x122\n" +
 	"\x06driver\x18\x02 \x01(\v2\x1a.rh.pricing.v1.DriverLinesR\x06driver\x12*\n" +
@@ -2758,13 +2919,15 @@ const file_rh_pricing_v1_pricing_proto_rawDesc = "" +
 	"\x1eGetServiceTypeRegistryResponse\x12:\n" +
 	"\x05types\x18\x01 \x03(\v2$.rh.pricing.v1.RegisteredServiceTypeR\x05types\x12\x1a\n" +
 	"\bfamilies\x18\x02 \x03(\tR\bfamilies\x12\x18\n" +
-	"\aversion\x18\x03 \x01(\tR\aversion2\xc0\x06\n" +
+	"\aversion\x18\x03 \x01(\tR\aversion2\x93\a\n" +
 	"\x0ePricingService\x12W\n" +
 	"\fCreateQuotes\x12\".rh.pricing.v1.CreateQuotesRequest\x1a#.rh.pricing.v1.CreateQuotesResponse\x12Q\n" +
 	"\n" +
 	"ClaimQuote\x12 .rh.pricing.v1.ClaimQuoteRequest\x1a!.rh.pricing.v1.ClaimQuoteResponse\x12W\n" +
 	"\fGetQuoteKeys\x12\".rh.pricing.v1.GetQuoteKeysRequest\x1a#.rh.pricing.v1.GetQuoteKeysResponse\x12W\n" +
-	"\fFinalizeFare\x12\".rh.pricing.v1.FinalizeFareRequest\x1a#.rh.pricing.v1.FinalizeFareResponse\x12]\n" +
+	"\fFinalizeFare\x12\".rh.pricing.v1.FinalizeFareRequest\x1a#.rh.pricing.v1.FinalizeFareResponse\x12Q\n" +
+	"\n" +
+	"ReviewFare\x12 .rh.pricing.v1.ReviewFareRequest\x1a!.rh.pricing.v1.ReviewFareResponse\x12]\n" +
 	"\x0eGetFeeSchedule\x12$.rh.pricing.v1.GetFeeScheduleRequest\x1a%.rh.pricing.v1.GetFeeScheduleResponse\x12T\n" +
 	"\vGetSurgeMap\x12!.rh.pricing.v1.GetSurgeMapRequest\x1a\".rh.pricing.v1.GetSurgeMapResponse\x12Q\n" +
 	"\n" +
@@ -2786,7 +2949,7 @@ func file_rh_pricing_v1_pricing_proto_rawDescGZIP() []byte {
 	return file_rh_pricing_v1_pricing_proto_rawDescData
 }
 
-var file_rh_pricing_v1_pricing_proto_msgTypes = make([]protoimpl.MessageInfo, 34)
+var file_rh_pricing_v1_pricing_proto_msgTypes = make([]protoimpl.MessageInfo, 36)
 var file_rh_pricing_v1_pricing_proto_goTypes = []any{
 	(*CreateQuotesRequest)(nil),            // 0: rh.pricing.v1.CreateQuotesRequest
 	(*CreateQuotesResponse)(nil),           // 1: rh.pricing.v1.CreateQuotesResponse
@@ -2807,30 +2970,32 @@ var file_rh_pricing_v1_pricing_proto_goTypes = []any{
 	(*Actuals)(nil),                        // 16: rh.pricing.v1.Actuals
 	(*TollCrossing)(nil),                   // 17: rh.pricing.v1.TollCrossing
 	(*FinalizeFareResponse)(nil),           // 18: rh.pricing.v1.FinalizeFareResponse
-	(*FareBreakdown)(nil),                  // 19: rh.pricing.v1.FareBreakdown
-	(*DriverLines)(nil),                    // 20: rh.pricing.v1.DriverLines
-	(*GetFeeScheduleRequest)(nil),          // 21: rh.pricing.v1.GetFeeScheduleRequest
-	(*GetFeeScheduleResponse)(nil),         // 22: rh.pricing.v1.GetFeeScheduleResponse
-	(*GetSurgeMapRequest)(nil),             // 23: rh.pricing.v1.GetSurgeMapRequest
-	(*SurgeCell)(nil),                      // 24: rh.pricing.v1.SurgeCell
-	(*GetSurgeMapResponse)(nil),            // 25: rh.pricing.v1.GetSurgeMapResponse
-	(*CheckPromoRequest)(nil),              // 26: rh.pricing.v1.CheckPromoRequest
-	(*CheckPromoResponse)(nil),             // 27: rh.pricing.v1.CheckPromoResponse
-	(*GetCatalogRequest)(nil),              // 28: rh.pricing.v1.GetCatalogRequest
-	(*ServiceTypeDisplay)(nil),             // 29: rh.pricing.v1.ServiceTypeDisplay
-	(*GetCatalogResponse)(nil),             // 30: rh.pricing.v1.GetCatalogResponse
-	(*GetServiceTypeRegistryRequest)(nil),  // 31: rh.pricing.v1.GetServiceTypeRegistryRequest
-	(*RegisteredServiceType)(nil),          // 32: rh.pricing.v1.RegisteredServiceType
-	(*GetServiceTypeRegistryResponse)(nil), // 33: rh.pricing.v1.GetServiceTypeRegistryResponse
-	(*v1.LatLng)(nil),                      // 34: rh.common.v1.LatLng
+	(*ReviewFareRequest)(nil),              // 19: rh.pricing.v1.ReviewFareRequest
+	(*ReviewFareResponse)(nil),             // 20: rh.pricing.v1.ReviewFareResponse
+	(*FareBreakdown)(nil),                  // 21: rh.pricing.v1.FareBreakdown
+	(*DriverLines)(nil),                    // 22: rh.pricing.v1.DriverLines
+	(*GetFeeScheduleRequest)(nil),          // 23: rh.pricing.v1.GetFeeScheduleRequest
+	(*GetFeeScheduleResponse)(nil),         // 24: rh.pricing.v1.GetFeeScheduleResponse
+	(*GetSurgeMapRequest)(nil),             // 25: rh.pricing.v1.GetSurgeMapRequest
+	(*SurgeCell)(nil),                      // 26: rh.pricing.v1.SurgeCell
+	(*GetSurgeMapResponse)(nil),            // 27: rh.pricing.v1.GetSurgeMapResponse
+	(*CheckPromoRequest)(nil),              // 28: rh.pricing.v1.CheckPromoRequest
+	(*CheckPromoResponse)(nil),             // 29: rh.pricing.v1.CheckPromoResponse
+	(*GetCatalogRequest)(nil),              // 30: rh.pricing.v1.GetCatalogRequest
+	(*ServiceTypeDisplay)(nil),             // 31: rh.pricing.v1.ServiceTypeDisplay
+	(*GetCatalogResponse)(nil),             // 32: rh.pricing.v1.GetCatalogResponse
+	(*GetServiceTypeRegistryRequest)(nil),  // 33: rh.pricing.v1.GetServiceTypeRegistryRequest
+	(*RegisteredServiceType)(nil),          // 34: rh.pricing.v1.RegisteredServiceType
+	(*GetServiceTypeRegistryResponse)(nil), // 35: rh.pricing.v1.GetServiceTypeRegistryResponse
+	(*v1.LatLng)(nil),                      // 36: rh.common.v1.LatLng
 }
 var file_rh_pricing_v1_pricing_proto_depIdxs = []int32{
-	34, // 0: rh.pricing.v1.CreateQuotesRequest.pickup:type_name -> rh.common.v1.LatLng
-	34, // 1: rh.pricing.v1.CreateQuotesRequest.dropoff:type_name -> rh.common.v1.LatLng
+	36, // 0: rh.pricing.v1.CreateQuotesRequest.pickup:type_name -> rh.common.v1.LatLng
+	36, // 1: rh.pricing.v1.CreateQuotesRequest.dropoff:type_name -> rh.common.v1.LatLng
 	2,  // 2: rh.pricing.v1.CreateQuotesResponse.offers:type_name -> rh.pricing.v1.QuoteOffer
 	4,  // 3: rh.pricing.v1.QuoteOffer.quote:type_name -> rh.pricing.v1.Quote
-	34, // 4: rh.pricing.v1.Quote.pickup:type_name -> rh.common.v1.LatLng
-	34, // 5: rh.pricing.v1.Quote.dropoff:type_name -> rh.common.v1.LatLng
+	36, // 4: rh.pricing.v1.Quote.pickup:type_name -> rh.common.v1.LatLng
+	36, // 5: rh.pricing.v1.Quote.dropoff:type_name -> rh.common.v1.LatLng
 	5,  // 6: rh.pricing.v1.Quote.route:type_name -> rh.pricing.v1.RouteSummary
 	7,  // 7: rh.pricing.v1.Quote.fare:type_name -> rh.pricing.v1.FareLines
 	8,  // 8: rh.pricing.v1.Quote.carried:type_name -> rh.pricing.v1.CarriedItem
@@ -2840,37 +3005,42 @@ var file_rh_pricing_v1_pricing_proto_depIdxs = []int32{
 	13, // 12: rh.pricing.v1.GetQuoteKeysResponse.keys:type_name -> rh.pricing.v1.QuoteKey
 	16, // 13: rh.pricing.v1.FinalizeFareRequest.actuals:type_name -> rh.pricing.v1.Actuals
 	17, // 14: rh.pricing.v1.Actuals.tolls:type_name -> rh.pricing.v1.TollCrossing
-	19, // 15: rh.pricing.v1.FinalizeFareResponse.breakdown:type_name -> rh.pricing.v1.FareBreakdown
-	7,  // 16: rh.pricing.v1.FareBreakdown.rider:type_name -> rh.pricing.v1.FareLines
-	20, // 17: rh.pricing.v1.FareBreakdown.driver:type_name -> rh.pricing.v1.DriverLines
-	24, // 18: rh.pricing.v1.GetSurgeMapResponse.cells:type_name -> rh.pricing.v1.SurgeCell
-	9,  // 19: rh.pricing.v1.CheckPromoResponse.terms:type_name -> rh.pricing.v1.PromoTerms
-	34, // 20: rh.pricing.v1.GetCatalogRequest.point:type_name -> rh.common.v1.LatLng
-	29, // 21: rh.pricing.v1.GetCatalogResponse.types:type_name -> rh.pricing.v1.ServiceTypeDisplay
-	32, // 22: rh.pricing.v1.GetServiceTypeRegistryResponse.types:type_name -> rh.pricing.v1.RegisteredServiceType
-	0,  // 23: rh.pricing.v1.PricingService.CreateQuotes:input_type -> rh.pricing.v1.CreateQuotesRequest
-	10, // 24: rh.pricing.v1.PricingService.ClaimQuote:input_type -> rh.pricing.v1.ClaimQuoteRequest
-	12, // 25: rh.pricing.v1.PricingService.GetQuoteKeys:input_type -> rh.pricing.v1.GetQuoteKeysRequest
-	15, // 26: rh.pricing.v1.PricingService.FinalizeFare:input_type -> rh.pricing.v1.FinalizeFareRequest
-	21, // 27: rh.pricing.v1.PricingService.GetFeeSchedule:input_type -> rh.pricing.v1.GetFeeScheduleRequest
-	23, // 28: rh.pricing.v1.PricingService.GetSurgeMap:input_type -> rh.pricing.v1.GetSurgeMapRequest
-	26, // 29: rh.pricing.v1.PricingService.CheckPromo:input_type -> rh.pricing.v1.CheckPromoRequest
-	28, // 30: rh.pricing.v1.PricingService.GetCatalog:input_type -> rh.pricing.v1.GetCatalogRequest
-	31, // 31: rh.pricing.v1.PricingService.GetServiceTypeRegistry:input_type -> rh.pricing.v1.GetServiceTypeRegistryRequest
-	1,  // 32: rh.pricing.v1.PricingService.CreateQuotes:output_type -> rh.pricing.v1.CreateQuotesResponse
-	11, // 33: rh.pricing.v1.PricingService.ClaimQuote:output_type -> rh.pricing.v1.ClaimQuoteResponse
-	14, // 34: rh.pricing.v1.PricingService.GetQuoteKeys:output_type -> rh.pricing.v1.GetQuoteKeysResponse
-	18, // 35: rh.pricing.v1.PricingService.FinalizeFare:output_type -> rh.pricing.v1.FinalizeFareResponse
-	22, // 36: rh.pricing.v1.PricingService.GetFeeSchedule:output_type -> rh.pricing.v1.GetFeeScheduleResponse
-	25, // 37: rh.pricing.v1.PricingService.GetSurgeMap:output_type -> rh.pricing.v1.GetSurgeMapResponse
-	27, // 38: rh.pricing.v1.PricingService.CheckPromo:output_type -> rh.pricing.v1.CheckPromoResponse
-	30, // 39: rh.pricing.v1.PricingService.GetCatalog:output_type -> rh.pricing.v1.GetCatalogResponse
-	33, // 40: rh.pricing.v1.PricingService.GetServiceTypeRegistry:output_type -> rh.pricing.v1.GetServiceTypeRegistryResponse
-	32, // [32:41] is the sub-list for method output_type
-	23, // [23:32] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	21, // 15: rh.pricing.v1.FinalizeFareResponse.breakdown:type_name -> rh.pricing.v1.FareBreakdown
+	16, // 16: rh.pricing.v1.ReviewFareRequest.actuals:type_name -> rh.pricing.v1.Actuals
+	21, // 17: rh.pricing.v1.ReviewFareResponse.original:type_name -> rh.pricing.v1.FareBreakdown
+	21, // 18: rh.pricing.v1.ReviewFareResponse.corrected:type_name -> rh.pricing.v1.FareBreakdown
+	7,  // 19: rh.pricing.v1.FareBreakdown.rider:type_name -> rh.pricing.v1.FareLines
+	22, // 20: rh.pricing.v1.FareBreakdown.driver:type_name -> rh.pricing.v1.DriverLines
+	26, // 21: rh.pricing.v1.GetSurgeMapResponse.cells:type_name -> rh.pricing.v1.SurgeCell
+	9,  // 22: rh.pricing.v1.CheckPromoResponse.terms:type_name -> rh.pricing.v1.PromoTerms
+	36, // 23: rh.pricing.v1.GetCatalogRequest.point:type_name -> rh.common.v1.LatLng
+	31, // 24: rh.pricing.v1.GetCatalogResponse.types:type_name -> rh.pricing.v1.ServiceTypeDisplay
+	34, // 25: rh.pricing.v1.GetServiceTypeRegistryResponse.types:type_name -> rh.pricing.v1.RegisteredServiceType
+	0,  // 26: rh.pricing.v1.PricingService.CreateQuotes:input_type -> rh.pricing.v1.CreateQuotesRequest
+	10, // 27: rh.pricing.v1.PricingService.ClaimQuote:input_type -> rh.pricing.v1.ClaimQuoteRequest
+	12, // 28: rh.pricing.v1.PricingService.GetQuoteKeys:input_type -> rh.pricing.v1.GetQuoteKeysRequest
+	15, // 29: rh.pricing.v1.PricingService.FinalizeFare:input_type -> rh.pricing.v1.FinalizeFareRequest
+	19, // 30: rh.pricing.v1.PricingService.ReviewFare:input_type -> rh.pricing.v1.ReviewFareRequest
+	23, // 31: rh.pricing.v1.PricingService.GetFeeSchedule:input_type -> rh.pricing.v1.GetFeeScheduleRequest
+	25, // 32: rh.pricing.v1.PricingService.GetSurgeMap:input_type -> rh.pricing.v1.GetSurgeMapRequest
+	28, // 33: rh.pricing.v1.PricingService.CheckPromo:input_type -> rh.pricing.v1.CheckPromoRequest
+	30, // 34: rh.pricing.v1.PricingService.GetCatalog:input_type -> rh.pricing.v1.GetCatalogRequest
+	33, // 35: rh.pricing.v1.PricingService.GetServiceTypeRegistry:input_type -> rh.pricing.v1.GetServiceTypeRegistryRequest
+	1,  // 36: rh.pricing.v1.PricingService.CreateQuotes:output_type -> rh.pricing.v1.CreateQuotesResponse
+	11, // 37: rh.pricing.v1.PricingService.ClaimQuote:output_type -> rh.pricing.v1.ClaimQuoteResponse
+	14, // 38: rh.pricing.v1.PricingService.GetQuoteKeys:output_type -> rh.pricing.v1.GetQuoteKeysResponse
+	18, // 39: rh.pricing.v1.PricingService.FinalizeFare:output_type -> rh.pricing.v1.FinalizeFareResponse
+	20, // 40: rh.pricing.v1.PricingService.ReviewFare:output_type -> rh.pricing.v1.ReviewFareResponse
+	24, // 41: rh.pricing.v1.PricingService.GetFeeSchedule:output_type -> rh.pricing.v1.GetFeeScheduleResponse
+	27, // 42: rh.pricing.v1.PricingService.GetSurgeMap:output_type -> rh.pricing.v1.GetSurgeMapResponse
+	29, // 43: rh.pricing.v1.PricingService.CheckPromo:output_type -> rh.pricing.v1.CheckPromoResponse
+	32, // 44: rh.pricing.v1.PricingService.GetCatalog:output_type -> rh.pricing.v1.GetCatalogResponse
+	35, // 45: rh.pricing.v1.PricingService.GetServiceTypeRegistry:output_type -> rh.pricing.v1.GetServiceTypeRegistryResponse
+	36, // [36:46] is the sub-list for method output_type
+	26, // [26:36] is the sub-list for method input_type
+	26, // [26:26] is the sub-list for extension type_name
+	26, // [26:26] is the sub-list for extension extendee
+	0,  // [0:26] is the sub-list for field type_name
 }
 
 func init() { file_rh_pricing_v1_pricing_proto_init() }
@@ -2884,7 +3054,7 @@ func file_rh_pricing_v1_pricing_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_rh_pricing_v1_pricing_proto_rawDesc), len(file_rh_pricing_v1_pricing_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   34,
+			NumMessages:   36,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

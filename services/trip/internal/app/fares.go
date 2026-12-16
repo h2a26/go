@@ -42,6 +42,7 @@ func (s *Service) FinalizeFare(ctx context.Context, tripID string) error {
 			actuals = nil
 		}
 	}
+	in := fareInputs{source: domain.FareSourcePriced, actuals: actuals, waiting: waiting}
 	b, err := s.Fares.Finalize(ctx, cur.Quote.Snapshot, waiting, actuals)
 	if apperr.KindOf(err) == apperr.FailedPrecondition {
 		// pricing refuses the snapshot (QUOTE_INVALID, e.g. signed by a retired key) and
@@ -54,10 +55,18 @@ func (s *Service) FinalizeFare(ctx context.Context, tripID string) error {
 		if b, err = Fallback(cur.Quote.Snapshot, waiting, sched); err != nil {
 			return s.unpriced(ctx, tripID, err)
 		}
+		in = fareInputs{source: domain.FareSourceFallback, waiting: waiting}
 	} else if err != nil {
 		return err // the consumer retries; the sweeper falls back after TRP-P-08
 	}
-	return s.settle(ctx, tripID, b, p.Ref)
+	return s.settle(ctx, tripID, b, p.Ref, in)
+}
+
+// fareInputs are what a final fare was computed from, kept for refund fare reviews.
+type fareInputs struct {
+	source  string
+	actuals *pricingv1.Actuals
+	waiting time.Duration
 }
 
 // SweepPendingFares finalises trips whose fare is still pending after TRP-P-08 at the
@@ -84,14 +93,15 @@ func (s *Service) SweepPendingFares(ctx context.Context) (int, error) {
 		if err != nil {
 			return n, err
 		}
-		b, err := Fallback(cur.Quote.Snapshot, cur.BillableWaiting(p.WaitingGrace), sched)
+		waiting := cur.BillableWaiting(p.WaitingGrace)
+		b, err := Fallback(cur.Quote.Snapshot, waiting, sched)
 		if err != nil {
 			if err := s.unpriced(ctx, id, err); err != nil {
 				return n, err
 			}
 			continue
 		}
-		if err := s.settle(ctx, id, b, p.Ref); err != nil {
+		if err := s.settle(ctx, id, b, p.Ref, fareInputs{source: domain.FareSourceFallback, waiting: waiting}); err != nil {
 			return n, err
 		}
 		n++
@@ -113,10 +123,16 @@ func (s *Service) unpriced(ctx context.Context, tripID string, cause error) erro
 
 // settle records the final fare: COMPLETED, FareFinalized with every line the ledger and
 // payments need, and TripUpdated for both apps.
-func (s *Service) settle(ctx context.Context, tripID string, b *pricingv1.FareBreakdown, paramsRef string) error {
+func (s *Service) settle(ctx context.Context, tripID string, b *pricingv1.FareBreakdown, paramsRef string, in fareInputs) error {
 	raw, err := proto.Marshal(b)
 	if err != nil {
 		return err
+	}
+	var actuals []byte
+	if in.actuals != nil {
+		if actuals, err = proto.Marshal(in.actuals); err != nil {
+			return err
+		}
 	}
 	_, err = s.change(ctx, tripID, "FareFinalized", domain.ActorSystem, func(tx Tx, t *domain.Trip, now time.Time) (bool, []Event, error) {
 		var review []string // pricing's own flags travel on the event; only a fallback needs a person
@@ -128,6 +144,7 @@ func (s *Service) settle(ctx context.Context, tripID string, b *pricingv1.FareBr
 			return false, nil, err
 		}
 		t.ParamsVersion = paramsRef // the waiting grace behind the billable waiting
+		t.FareActuals, t.FareWaitingS, t.FareSource = actuals, int(in.waiting/time.Second), in.source
 		if err := tx.NotifyFare(ctx, t.ID); err != nil {
 			return false, nil, err
 		}

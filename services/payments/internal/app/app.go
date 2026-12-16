@@ -85,8 +85,10 @@ type Service struct {
 	Params    domain.Params
 	// ParamSet, when set, is the parameter store (ADR-0018); Params is then unused.
 	ParamSet *params.Set[domain.Params]
-	// Trips reads trips for refunds; RefundRuns starts refund workflows.
+	// Trips reads trips for refunds; Fares is pricing's fare review; RefundRuns starts
+	// refund workflows.
 	Trips      Trips
+	Fares      Fares
 	RefundRuns RefundRuns
 	// PSPs are the registered adapters by name (PAY-P-15); PSP is the one new charges use.
 	PSPs psp.Registry
