@@ -133,6 +133,7 @@ var tables = map[string]grpcx.Policy{
 		pricingv1.PricingService_GetQuoteKeys_FullMethodName:           callers(Trip),
 		pricingv1.PricingService_FinalizeFare_FullMethodName:           callers(Trip),
 		pricingv1.PricingService_ReviewFare_FullMethodName:             callers(Payments),
+		pricingv1.PricingService_ListVouchers_FullMethodName:           callers(RiderBFF),
 		pricingv1.PricingService_GetFeeSchedule_FullMethodName:         callers(Trip),
 		pricingv1.PricingService_GetSurgeMap_FullMethodName:            {Callers: []string{DriverBFF}, Staff: []string{CityOps, Safety}},
 	},
@@ -262,6 +263,7 @@ var subjects = map[string]authn.Subjects{
 	},
 	Pricing: {
 		pricingv1.PricingService_CreateQuotes_FullMethodName: rider("rider_id", "QUOTE_NOT_FOUND"),
+		pricingv1.PricingService_ListVouchers_FullMethodName: rider("rider_id", "VOUCHER_NOT_FOUND"),
 		pricingv1.PricingService_GetSurgeMap_FullMethodName:  {Role: Driver},
 	},
 }

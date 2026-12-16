@@ -18,6 +18,7 @@ type Snapshot struct {
 	PlannedTolls     []Toll
 	Promo            *Promo
 	ReservedDiscount int64
+	Voucher          int64 // the voucher applied at quote time: the most step 11 may use
 }
 
 // Actuals come from the map-matched trace (maps.MatchTrace). Present is false when there
@@ -44,6 +45,8 @@ type Breakdown struct {
 	Rider  Lines
 	Driver DriverLines
 	Flags  []string
+	// The voucher behind Rider.Voucher and the refund it pays (set from the quote).
+	VoucherID, VoucherRefundID string
 }
 
 // Final-fare flags.
@@ -132,6 +135,8 @@ func Finalize(p Params, city City, rule FareRule, s Snapshot, a Actuals, billabl
 	// 9. Promo: recomputed on the final lines, never above the reserved discount.
 	// 9a. Carried fees stay as quoted. 10. Round.
 	l = settle(l, s.Promo, s.ReservedDiscount)
+	// 11. Voucher: never more than at quote time; the driver lines are unchanged.
+	l = withVoucher(l, s.Voucher)
 
 	b.Rider = l
 	b.Driver.Fare = l.Surged()

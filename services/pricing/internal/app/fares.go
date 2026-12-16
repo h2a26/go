@@ -47,6 +47,9 @@ func (s *Service) FinalizeFare(ctx context.Context, f FinalizeRequest) (domain.B
 	}
 	q := in.quote
 	b := domain.Finalize(in.p, in.city, in.rule, in.snap, in.actuals, f.BillableWaitingS)
+	if b.Rider.Voucher > 0 {
+		b.VoucherID, b.VoucherRefundID = q.GetVoucherId(), q.GetVoucherRefundId()
+	}
 
 	for _, fl := range b.Flags {
 		s.m.flags.Add(ctx, 1, kv("flag", fl))
@@ -157,8 +160,8 @@ func snapshotOf(q *pricingv1.Quote, rule domain.FareRule) domain.Snapshot {
 	x10 := int(q.GetSurgeMultiplier()*10 + 0.5)
 	u := domain.Quote(domain.QuoteInput{Rule: rule, DistanceM: int(r.GetDistanceM()), DurationS: int(r.GetDurationS()),
 		DurationP90S: int(r.GetDurationP90S()), Range: q.GetIsRange(), SurgeX10: x10, Tolls: tolls,
-		Surcharges: q.GetFare().GetSurchargesMinor(), Promo: promo, Carried: q.GetCarriedMinor()})
+		Surcharges: q.GetFare().GetSurchargesMinor(), Promo: promo, Carried: q.GetCarriedMinor(), Voucher: q.GetVoucherMinor()})
 	return domain.Snapshot{City: q.GetCity(), Tier: q.GetTier(), DistanceM: int(r.GetDistanceM()), DurationS: int(r.GetDurationS()),
 		DurationP90S: int(r.GetDurationP90S()), SurgeX10: x10, IsRange: u.IsRange, Lines: u.Lines, Low: u.Low,
-		PlannedTolls: planned, Promo: promo, ReservedDiscount: q.GetPromoDiscountMinor()}
+		PlannedTolls: planned, Promo: promo, ReservedDiscount: q.GetPromoDiscountMinor(), Voucher: q.GetVoucherMinor()}
 }

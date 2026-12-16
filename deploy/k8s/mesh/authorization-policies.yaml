@@ -654,6 +654,7 @@ spec:
             paths:
               - "/rh.pricing.v1.PricingService/CreateQuotes"
               - "/rh.pricing.v1.PricingService/GetCatalog"
+              - "/rh.pricing.v1.PricingService/ListVouchers"
     - from:
         - source:
             principals: ["cluster.local/ns/rh/sa/trip"]

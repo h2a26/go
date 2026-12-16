@@ -344,7 +344,7 @@ fees** (those are already receivable from the earlier trip), `K` = carried fees,
 | Cash-trip refund paid by bank transfer | `refund_payable:{r}` | `payout_clearing`, then `bank` on settlement | `refund:{id}:transfer` |
 | `Refunded`, liable `GOODWILL` | `expense:goodwill` | `psp_clearing:{psp}`, or `refund_payable:{r}` for cash trips | `refund:{id}` |
 | `VoucherIssued` without `parent_id` (refund as voucher, PAY-BR-18) | `refund_payable:{r}` | `voucher_liability:{refund}` | `voucher:{id}:issued` |
-| `FareFinalized` with a voucher line V | as the rows above, with V debited to `voucher_liability:{refund}` instead of `expense:promo` | unchanged | `trip:{id}:completion` |
+| `FareFinalized` with a voucher line V | cashless: `rider_receivable:{r}` R (already net of V) and `voucher_liability:{refund}` V; cash: `voucher_liability:{refund}` V, as promo | cashless unchanged; cash: `driver_payable:{d}` also V (the driver collected V less) | `trip:{id}:completion` |
 | `VoucherExpired` | `voucher_liability:{refund}` (the amount left) | `revenue:voucher_breakage` (provisional; Finance decides, PAY FSD open question) | `voucher:{id}:expired` |
 | Write-off after `PAY-P-10` (PAY-BR-17) | `expense:failed_capture` | `rider_receivable:{r}` | `trip:{id}:writeoff` |
 | Payment received after write-off | `psp_clearing:{psp}` | `revenue:bad_debt_recovery` | `charge:{id}:recovery` |
@@ -608,8 +608,14 @@ Deviations from the sections above:
   only routes and audits. A role that is not listed cannot approve.
 - **PSP routing (PAY-P-15)** is validated (known kinds; on proposal, only registered adapters) and refunds go back to
   the adapter that took the money, but new charges still use the only adapter, the stand-in, until a second exists.
-- **Not built:** vouchers (A2: a `VOUCHER` refund is owed on `refund_payable` until pricing issues it), carried fees
-  (A3), write-offs, receipts and invariant checks (A4), payouts and bank accounts, reconciliation, chargebacks, e-invoices,
+- **Vouchers (slice A2, 2026-12-16):** pricing issues the voucher from `Refunded` (pricing TSD §12). The ledger's
+  group `led-voucher` on `pricing.promo.lifecycle.v1` posts `VoucherIssued` without a parent (Dr `refund_payable`,
+  Cr `voucher_liability:{refund}`) and `VoucherExpired` (Dr `voucher_liability`, Cr `revenue:voucher_breakage`,
+  provisional); a completion with a voucher line debits `voucher_liability` (§4). The accounts are per refund, owner
+  type `REFUND`. Because `Refunded` and `VoucherIssued` are posted by different groups, `refund_payable` or a voucher
+  liability can be below zero for a moment; nothing checks that yet (A4). A voucher's journal names its refund as
+  subject.
+- **Not built:** carried fees (A3), write-offs, receipts and invariant checks (A4), payouts and bank accounts, reconciliation, chargebacks, e-invoices,
   write-offs, `CARRIED_FEE` collection on the next trip (a cash rider's cancellation fee is posted, not carried),
   `pay-outstanding`, `pay-risk`, the `SYNTHETIC` method, `Notice`s to the apps, the nightly invariant monitors and
   a real PSP adapter.

@@ -192,6 +192,9 @@ func (a *API) CreateQuotes(ctx context.Context, r riderapi.CreateQuotesRequestOb
 		if d := q.GetPromoDiscountMinor(); d > 0 {
 			v.PromoDiscountMinor = &d
 		}
+		if d := q.GetVoucherMinor(); d > 0 {
+			v.VoucherMinor = &d
+		}
 		if q.GetNoSupply() {
 			t := true
 			v.NoSupply = &t

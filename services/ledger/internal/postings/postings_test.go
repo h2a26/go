@@ -25,8 +25,14 @@ func fare(t *rapid.T) *pricingv1.FareBreakdown {
 	d := &pricingv1.DriverLines{FareMinor: surged, TollsMinor: r.TollsMinor, WaitingMinor: r.WaitingMinor,
 		TopupMinor: n("topup", 300), CommissionMinor: (surged*2000 + 5000) / 10000}
 	total := surged + r.BookingFeeMinor + r.TollsMinor + r.SurchargesMinor + r.WaitingMinor - r.PromoMinor + r.RoundingMinor + r.CarriedMinor
-	return &pricingv1.FareBreakdown{Rider: r, Driver: d, RiderTotalMinor: total, TopupMinor: d.TopupMinor,
+	b := &pricingv1.FareBreakdown{Rider: r, Driver: d, TopupMinor: d.TopupMinor,
 		DriverNetMinor: d.FareMinor + d.TollsMinor + d.WaitingMinor + d.TopupMinor - d.CommissionMinor}
+	if total > 0 && rapid.Bool().Draw(t, "voucher") {
+		r.VoucherMinor = rapid.Int64Range(1, total).Draw(t, "voucher_minor")
+		b.VoucherId, b.VoucherRefundId = uuid.NewString(), uuid.NewString()
+	}
+	b.RiderTotalMinor = total - r.VoucherMinor
+	return b
 }
 
 func netOf(j Journal) (net int64) {
@@ -68,6 +74,9 @@ func TestCompletionBalancesAndPaysTheDriverTheirNet(t *testing.T) {
 			t.Fatal(err)
 		}
 		collected := bd.RiderTotalMinor - bd.Rider.CarriedMinor
+		if bd.Rider.VoucherMinor > 0 && balanceOf(j, VoucherLiability(bd.VoucherRefundId)) != -bd.Rider.VoucherMinor {
+			t.Fatalf("voucher %d: liability %d", bd.Rider.VoucherMinor, balanceOf(j, VoucherLiability(bd.VoucherRefundId)))
+		}
 		payable := balanceOf(j, DriverPayable(e.DriverId)) - balanceOf(j, DriverCommissionReceivable(e.DriverId))
 		if cash {
 			if netOf(j) != bd.DriverNetMinor+bd.Rider.RoundingMinor || payable != netOf(j)-collected {
@@ -182,5 +191,29 @@ func TestRefund(t *testing.T) {
 	e.CommissionMinor, e.LiableParty = 0, "RIDER"
 	if _, err := Refund(e); err == nil {
 		t.Fatal("unknown liable party was posted")
+	}
+}
+
+func TestVoucherIssueAndExpiry(t *testing.T) {
+	rider, refund, voucher := uuid.NewString(), uuid.NewString(), uuid.NewString()
+	at := mustTime("2026-12-04T17:30:00Z").UnixMilli()
+	j, ok, err := VoucherIssue(&pricingv1.VoucherIssued{VoucherId: voucher, RefundId: refund, RiderId: rider, AmountMinor: 1500, AtMs: at})
+	if err != nil || !ok || balanceOf(j, RefundPayable(rider)) != -1500 || balanceOf(j, VoucherLiability(refund)) != 1500 ||
+		j.Ref != "voucher:"+voucher+":issued" {
+		t.Fatalf("%v %v %+v", ok, err, j)
+	}
+	// A remainder moves no money: its parent's liability still holds it.
+	if _, ok, err := VoucherIssue(&pricingv1.VoucherIssued{VoucherId: uuid.NewString(), RefundId: refund, RiderId: rider,
+		AmountMinor: 500, ParentId: voucher, AtMs: at}); ok || err != nil {
+		t.Fatalf("remainder posted: %v %v", ok, err)
+	}
+	if j, err = VoucherExpiry(&pricingv1.VoucherExpired{VoucherId: voucher, RefundId: refund, RiderId: rider, AmountMinor: 500,
+		AtMs: at}); err != nil || balanceOf(j, VoucherLiability(refund)) != -500 || balanceOf(j, RevenueVoucherBreakage) != 500 {
+		t.Fatalf("%v %+v", err, j)
+	}
+	if _, err := Completion(&tripv1.FareFinalized{TripId: uuid.NewString(), RiderId: rider, DriverId: uuid.NewString(),
+		PaymentMethod: "pm-1", Breakdown: &pricingv1.FareBreakdown{Rider: &pricingv1.FareLines{BaseMinor: 1000, VoucherMinor: 1000},
+			Driver: &pricingv1.DriverLines{FareMinor: 1000}}}); apperr.KindOf(err) != apperr.Invalid {
+		t.Fatalf("voucher line without its refund: %v", err)
 	}
 }

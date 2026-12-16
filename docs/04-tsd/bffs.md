@@ -299,8 +299,10 @@ Deviations from the sections above:
   trip's refunds and an agent's request, for CS L1, CS L2 and Finance, audited before and after. The reviewer's
   limit and the self-review check are payments' (payments-ledger TSD §12), not the console's; fare-review evidence
   is not built (A1b). The rider's 5-a-day rate class is not built.
+- **Vouchers (payments slice A2, 2026-12-16):** rider `GET /me/vouchers` (pricing's `ListVouchers`), and
+  `voucher_minor` on each quote offer.
 - **Not built:** every endpoint that needs maps, trust-safety or notification, or the payments and ledger features
-  that are not built (payments-ledger TSD §12): places, pickup points, receipts, vouchers, debt detail, bank accounts,
+  that are not built (payments-ledger TSD §12): places, pickup points, receipts, debt detail, bank accounts,
   payouts, SOS and the other safety routes, chat
   and calls, push tokens, share page); rider `/me`, trip history and rating; driver documents upload URL, `cash-collected`,
   `no-show`, quality and appeals; ops search, PII reveal, safety cases, finance, broadcasts and the

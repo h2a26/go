@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
+	pricingv1 "github.com/h2a26/go/gen/rh/pricing/v1"
 	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
 	"github.com/h2a26/go/internal/apperr"
 )
@@ -32,6 +33,8 @@ const (
 	TypeCompensation = "TRIP_COMPENSATION"
 	TypeCapture      = "CHARGE_CAPTURED"
 	TypeRefund       = "REFUND"
+	TypeVoucherIssue = "VOUCHER_ISSUED"
+	TypeVoucherExp   = "VOUCHER_EXPIRED"
 )
 
 // Line kinds. KindCashCollected is a memo on the earnings read model only: what the driver
@@ -55,6 +58,10 @@ const (
 	KindRefund        = "REFUND"
 	// KindRefundRecovery is a driver-liable refund taken back from earnings (PAY-BR-15).
 	KindRefundRecovery = "REFUND_RECOVERY"
+	// KindVoucher is the part of a fare a refund voucher paid (PAY-BR-18).
+	KindVoucher = "VOUCHER"
+	// KindVoucherExpired is a voucher's unused amount at expiry.
+	KindVoucherExpired = "VOUCHER_EXPIRED"
 )
 
 // Memo reports whether an earnings kind is information only, outside the driver's net.
@@ -110,6 +117,10 @@ func PSPClearing(psp string) string { return "psp_clearing:" + psp }
 // yet issued, a bank transfer not yet made). Never a balance the rider can spend (REG-04).
 func RefundPayable(riderID string) string { return "refund_payable:" + riderID }
 
+// VoucherLiability is what a refund issued as a voucher still owes the rider in rides
+// (PAY-BR-18), per refund: the voucher and any remainder of it draw on the same account.
+func VoucherLiability(refundID string) string { return "voucher_liability:" + refundID }
+
 // Platform accounts.
 const (
 	RevenueCommission   = "revenue:commission"
@@ -122,13 +133,16 @@ const (
 	ExpenseCompensation = "expense:driver_compensation"
 	ExpenseRefunds      = "expense:refunds"
 	ExpenseGoodwill     = "expense:goodwill"
+	// RevenueVoucherBreakage is provisional: Finance decides the treatment of expired
+	// vouchers (PAY FSD open question).
+	RevenueVoucherBreakage = "revenue:voucher_breakage"
 )
 
 // Account describes an account code: how it is kept and who owns it.
 type Account struct {
 	Code       string
 	Kind       string // ASSET, LIABILITY, REVENUE, EXPENSE
-	OwnerType  string // RIDER, DRIVER or ""
+	OwnerType  string // RIDER, DRIVER, REFUND or ""
 	OwnerID    string
 	NormalSide Side
 	// Maintained accounts keep a running balance (per-user accounts); hot platform
@@ -154,6 +168,8 @@ func Describe(code string) (Account, error) {
 		return owned("ASSET", "DRIVER", Debit)
 	case "refund_payable":
 		return owned("LIABILITY", "RIDER", Credit)
+	case "voucher_liability":
+		return owned("LIABILITY", "REFUND", Credit)
 	case "psp_clearing":
 		if rest != "" {
 			return Account{Code: code, Kind: "ASSET", NormalSide: Debit}, nil
@@ -245,7 +261,9 @@ func need(what string, ids ...string) error {
 // Completion posts a FareFinalized (ref trip:{id}:completion). Cashless: the rider owes
 // the total and the driver is owed their lines. Cash: the driver collected the total and
 // owes the platform's share; promo and top-up are paid to them. Carried fees are already
-// receivable from their own trip and are left out of the rider total here.
+// receivable from their own trip and are left out of the rider total here. A refund
+// voucher's line (already out of the rider total) is paid from its voucher liability: to
+// the driver like promo for cash, alongside the rider's receivable for cashless.
 func Completion(e *tripv1.FareFinalized) (Journal, error) {
 	if err := need("FareFinalized", e.GetTripId(), e.GetRiderId(), e.GetDriverId()); err != nil {
 		return Journal{}, err
@@ -261,6 +279,11 @@ func Completion(e *tripv1.FareFinalized) (Journal, error) {
 	fare, toll, wait, topup, comm := d.GetFareMinor()-surge, d.GetTollsMinor(), d.GetWaitingMinor(), max(d.GetTopupMinor(), bd.GetTopupMinor()), d.GetCommissionMinor()
 	book, sur, promo, round := r.GetBookingFeeMinor(), r.GetSurchargesMinor(), r.GetPromoMinor(), r.GetRoundingMinor()
 	total := bd.GetRiderTotalMinor() - r.GetCarriedMinor()
+	voucher := r.GetVoucherMinor()
+	if voucher > 0 && bd.GetVoucherRefundId() == "" {
+		return Journal{}, apperr.New(apperr.Invalid, "", "FareFinalized with a voucher line but no voucher refund")
+	}
+	liability := VoucherLiability(bd.GetVoucherRefundId())
 
 	b := &builder{drv: driver, date: BusinessDate(at)}
 	b.earning(KindFare, fare, 1)
@@ -274,17 +297,20 @@ func Completion(e *tripv1.FareFinalized) (Journal, error) {
 		b.add(DriverCommissionReceivable(driver), Debit, book, KindBookingFee, trip)
 		b.add(DriverCommissionReceivable(driver), Debit, sur, KindSurcharge, trip)
 		b.add(ExpensePromo, Debit, promo, KindPromo, trip)
+		b.add(liability, Debit, voucher, KindVoucher, trip)
 		b.add(ExpenseTopup, Debit, topup, KindTopup, trip)
 		b.add(RevenueCommission, Credit, comm, KindCommission, trip)
 		b.add(RevenueBookingFee, Credit, book, KindBookingFee, trip)
 		b.add(RevenueSurcharge, Credit, sur, KindSurcharge, trip)
 		b.add(DriverPayable(driver), Credit, promo, KindPromo, trip)
+		b.add(DriverPayable(driver), Credit, voucher, KindVoucher, trip)
 		b.add(DriverPayable(driver), Credit, topup, KindTopup, trip)
 		// Cash rounding stays with the driver, who collects the rounded total.
 		b.earning(KindRounding, round, 0)
 		b.earning(KindCashCollected, total, 0)
 	} else {
 		b.add(RiderReceivable(rider), Debit, total, KindRiderTotal, trip)
+		b.add(liability, Debit, voucher, KindVoucher, trip)
 		b.add(ExpensePromo, Debit, promo, KindPromo, trip)
 		b.add(ExpenseTopup, Debit, topup, KindTopup, trip)
 		b.add(DriverPayable(driver), Credit, fare, KindFare, trip)
@@ -404,4 +430,41 @@ func Refund(e *paymentsv1.Refunded) (Journal, error) {
 		return Journal{}, apperr.New(apperr.Invalid, "", "Refunded with unknown destination "+e.GetDestination())
 	}
 	return b.journal("refund:"+e.GetRefundId(), TypeRefund, at)
+}
+
+// VoucherIssue posts a VoucherIssued (ref voucher:{id}:issued): the refund owed to the rider
+// becomes a voucher liability. ok is false for the remainder of a part-used voucher, which
+// moves no money.
+func VoucherIssue(e *pricingv1.VoucherIssued) (j Journal, ok bool, err error) {
+	if e.GetParentId() != "" {
+		return Journal{}, false, nil
+	}
+	if err := need("VoucherIssued", e.GetVoucherId(), e.GetRefundId(), e.GetRiderId()); err != nil {
+		return Journal{}, false, err
+	}
+	if e.GetAmountMinor() <= 0 {
+		return Journal{}, false, apperr.New(apperr.Invalid, "", "VoucherIssued without an amount")
+	}
+	at := time.UnixMilli(e.GetAtMs()).UTC()
+	b := &builder{date: BusinessDate(at)}
+	b.add(RefundPayable(e.GetRiderId()), Debit, e.GetAmountMinor(), KindRefund, e.GetRefundId())
+	b.add(VoucherLiability(e.GetRefundId()), Credit, e.GetAmountMinor(), KindRefund, e.GetRefundId())
+	j, err = b.journal("voucher:"+e.GetVoucherId()+":issued", TypeVoucherIssue, at)
+	return j, err == nil, err
+}
+
+// VoucherExpiry posts a VoucherExpired (ref voucher:{id}:expired): what was left of the
+// voucher leaves the liability as provisional breakage.
+func VoucherExpiry(e *pricingv1.VoucherExpired) (Journal, error) {
+	if err := need("VoucherExpired", e.GetVoucherId(), e.GetRefundId(), e.GetRiderId()); err != nil {
+		return Journal{}, err
+	}
+	if e.GetAmountMinor() <= 0 {
+		return Journal{}, apperr.New(apperr.Invalid, "", "VoucherExpired without an amount")
+	}
+	at := time.UnixMilli(e.GetAtMs()).UTC()
+	b := &builder{date: BusinessDate(at)}
+	b.add(VoucherLiability(e.GetRefundId()), Debit, e.GetAmountMinor(), KindVoucherExpired, e.GetRefundId())
+	b.add(RevenueVoucherBreakage, Credit, e.GetAmountMinor(), KindVoucherExpired, e.GetRefundId())
+	return b.journal("voucher:"+e.GetVoucherId()+":expired", TypeVoucherExp, at)
 }

@@ -320,6 +320,17 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Refund' }
         default: { $ref: '#/components/responses/Problem' }
+  /me/vouchers:
+    get:
+      operationId: listVouchers
+      summary: The rider's refund vouchers (PAY-BR-18); quotes apply the one that expires first
+      responses:
+        '200':
+          description: Usable first, by expiry
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VoucherList' }
+        default: { $ref: '#/components/responses/Problem' }
   /refunds/{refundId}:
     get:
       operationId: getRefund
@@ -505,6 +516,7 @@ components:
         is_range: { type: boolean }
         surge_multiplier: { type: number, format: double }
         promo_discount_minor: { type: integer, format: int64 }
+        voucher_minor: { type: integer, format: int64, description: 'Paid by a refund voucher (PAY-BR-18); total_minor is already net of it' }
         pickup_eta_s: { type: integer }
         distance_m: { type: integer }
         duration_s: { type: integer }
@@ -688,3 +700,20 @@ components:
             properties:
               code: { type: string }
               fare_review: { type: string, description: 'The fare-review correction the reason uses, or NONE' }
+    VoucherList:
+      type: object
+      required: [vouchers]
+      properties:
+        vouchers:
+          type: array
+          items: { $ref: '#/components/schemas/Voucher' }
+    Voucher:
+      type: object
+      required: [voucher_id, amount_minor, state, expires_at_ms]
+      properties:
+        voucher_id: { type: string }
+        amount_minor: { type: integer, format: int64 }
+        state: { type: string, description: 'ISSUED, RESERVED, CONSUMED or EXPIRED' }
+        expires_at_ms: { type: integer, format: int64 }
+        trip_id: { type: string, description: The trip that used it }
+        used_minor: { type: integer, format: int64 }

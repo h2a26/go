@@ -178,9 +178,14 @@ func Fallback(snapshot []byte, waiting time.Duration, f FeeSchedule) (*pricingv1
 	surged := l.GetBaseMinor() + l.GetDistanceMinor() + l.GetTimeMinor() + l.GetMinimumAdjustmentMinor() + l.GetSurgeMinor()
 	d := &pricingv1.DriverLines{FareMinor: surged, TollsMinor: l.GetTollsMinor(), WaitingMinor: l.GetWaitingMinor(),
 		CommissionMinor: f.Commission(surged)}
-	return &pricingv1.FareBreakdown{Rider: l, Driver: d, RiderTotalMinor: q.GetTotalMinor() + l.GetWaitingMinor(),
+	// The quote's lines keep its voucher line, and its total is already net of it.
+	b := &pricingv1.FareBreakdown{Rider: l, Driver: d, RiderTotalMinor: q.GetTotalMinor() + l.GetWaitingMinor(),
 		DriverNetMinor: d.GetFareMinor() + d.GetTollsMinor() + d.GetWaitingMinor() - d.GetCommissionMinor(),
-		Flags:          []string{domain.FlagFareFallback}, ParamsVersion: q.GetParamsVersion()}, nil
+		Flags:          []string{domain.FlagFareFallback}, ParamsVersion: q.GetParamsVersion()}
+	if l.GetVoucherMinor() > 0 {
+		b.VoucherId, b.VoucherRefundId = q.GetVoucherId(), q.GetVoucherRefundId()
+	}
+	return b, nil
 }
 
 // RiderOutstanding applies payments' RiderOutstandingChanged: a blocked rider cannot book

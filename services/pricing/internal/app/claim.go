@@ -57,6 +57,13 @@ func (s *Service) ClaimQuote(ctx context.Context, c ClaimRequest) (*pricingv1.Qu
 			return nil, nil, err
 		}
 	}
+	if v := q.GetVoucherId(); v != "" && s.Vouchers != nil {
+		if err := s.Vouchers.Reserve(ctx, v, q.GetQuoteId(), q.GetRiderId(), s.now()); err != nil {
+			s.m.claims.Add(ctx, 1, kv("outcome", "voucher_"+apperr.ReasonOf(err)))
+			return nil, nil, err
+		}
+		s.refreshVouchers(ctx, q.GetRiderId())
+	}
 	s.m.claims.Add(ctx, 1, kv("outcome", "ok"))
 	return q, signed, nil
 }

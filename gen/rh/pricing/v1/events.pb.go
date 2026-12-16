@@ -377,6 +377,262 @@ func (x *PromoReleased) GetAtMs() int64 {
 	return 0
 }
 
+// pricing.promo.lifecycle.v1, key rider_id (outbox). Refund vouchers (PAY-BR-18): the
+// ledger moves the refund into the voucher liability on an issue without a parent, and
+// releases what is left on expiry.
+type VoucherIssued struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	VoucherId   string                 `protobuf:"bytes,1,opt,name=voucher_id,json=voucherId,proto3" json:"voucher_id,omitempty"`
+	RefundId    string                 `protobuf:"bytes,2,opt,name=refund_id,json=refundId,proto3" json:"refund_id,omitempty"`
+	RiderId     string                 `protobuf:"bytes,3,opt,name=rider_id,json=riderId,proto3" json:"rider_id,omitempty"`
+	AmountMinor int64                  `protobuf:"varint,4,opt,name=amount_minor,json=amountMinor,proto3" json:"amount_minor,omitempty"`
+	ExpiresAtMs int64                  `protobuf:"varint,5,opt,name=expires_at_ms,json=expiresAtMs,proto3" json:"expires_at_ms,omitempty"`
+	// Set on the remainder of a part-used voucher: no new money, so no ledger posting.
+	ParentId      string `protobuf:"bytes,6,opt,name=parent_id,json=parentId,proto3" json:"parent_id,omitempty"`
+	AtMs          int64  `protobuf:"varint,7,opt,name=at_ms,json=atMs,proto3" json:"at_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VoucherIssued) Reset() {
+	*x = VoucherIssued{}
+	mi := &file_rh_pricing_v1_events_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VoucherIssued) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VoucherIssued) ProtoMessage() {}
+
+func (x *VoucherIssued) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_pricing_v1_events_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VoucherIssued.ProtoReflect.Descriptor instead.
+func (*VoucherIssued) Descriptor() ([]byte, []int) {
+	return file_rh_pricing_v1_events_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *VoucherIssued) GetVoucherId() string {
+	if x != nil {
+		return x.VoucherId
+	}
+	return ""
+}
+
+func (x *VoucherIssued) GetRefundId() string {
+	if x != nil {
+		return x.RefundId
+	}
+	return ""
+}
+
+func (x *VoucherIssued) GetRiderId() string {
+	if x != nil {
+		return x.RiderId
+	}
+	return ""
+}
+
+func (x *VoucherIssued) GetAmountMinor() int64 {
+	if x != nil {
+		return x.AmountMinor
+	}
+	return 0
+}
+
+func (x *VoucherIssued) GetExpiresAtMs() int64 {
+	if x != nil {
+		return x.ExpiresAtMs
+	}
+	return 0
+}
+
+func (x *VoucherIssued) GetParentId() string {
+	if x != nil {
+		return x.ParentId
+	}
+	return ""
+}
+
+func (x *VoucherIssued) GetAtMs() int64 {
+	if x != nil {
+		return x.AtMs
+	}
+	return 0
+}
+
+type VoucherConsumed struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	VoucherId     string                 `protobuf:"bytes,1,opt,name=voucher_id,json=voucherId,proto3" json:"voucher_id,omitempty"`
+	RefundId      string                 `protobuf:"bytes,2,opt,name=refund_id,json=refundId,proto3" json:"refund_id,omitempty"`
+	RiderId       string                 `protobuf:"bytes,3,opt,name=rider_id,json=riderId,proto3" json:"rider_id,omitempty"`
+	TripId        string                 `protobuf:"bytes,4,opt,name=trip_id,json=tripId,proto3" json:"trip_id,omitempty"`
+	UsedMinor     int64                  `protobuf:"varint,5,opt,name=used_minor,json=usedMinor,proto3" json:"used_minor,omitempty"`
+	AtMs          int64                  `protobuf:"varint,6,opt,name=at_ms,json=atMs,proto3" json:"at_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VoucherConsumed) Reset() {
+	*x = VoucherConsumed{}
+	mi := &file_rh_pricing_v1_events_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VoucherConsumed) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VoucherConsumed) ProtoMessage() {}
+
+func (x *VoucherConsumed) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_pricing_v1_events_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VoucherConsumed.ProtoReflect.Descriptor instead.
+func (*VoucherConsumed) Descriptor() ([]byte, []int) {
+	return file_rh_pricing_v1_events_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *VoucherConsumed) GetVoucherId() string {
+	if x != nil {
+		return x.VoucherId
+	}
+	return ""
+}
+
+func (x *VoucherConsumed) GetRefundId() string {
+	if x != nil {
+		return x.RefundId
+	}
+	return ""
+}
+
+func (x *VoucherConsumed) GetRiderId() string {
+	if x != nil {
+		return x.RiderId
+	}
+	return ""
+}
+
+func (x *VoucherConsumed) GetTripId() string {
+	if x != nil {
+		return x.TripId
+	}
+	return ""
+}
+
+func (x *VoucherConsumed) GetUsedMinor() int64 {
+	if x != nil {
+		return x.UsedMinor
+	}
+	return 0
+}
+
+func (x *VoucherConsumed) GetAtMs() int64 {
+	if x != nil {
+		return x.AtMs
+	}
+	return 0
+}
+
+type VoucherExpired struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	VoucherId     string                 `protobuf:"bytes,1,opt,name=voucher_id,json=voucherId,proto3" json:"voucher_id,omitempty"`
+	RefundId      string                 `protobuf:"bytes,2,opt,name=refund_id,json=refundId,proto3" json:"refund_id,omitempty"`
+	RiderId       string                 `protobuf:"bytes,3,opt,name=rider_id,json=riderId,proto3" json:"rider_id,omitempty"`
+	AmountMinor   int64                  `protobuf:"varint,4,opt,name=amount_minor,json=amountMinor,proto3" json:"amount_minor,omitempty"`
+	AtMs          int64                  `protobuf:"varint,5,opt,name=at_ms,json=atMs,proto3" json:"at_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VoucherExpired) Reset() {
+	*x = VoucherExpired{}
+	mi := &file_rh_pricing_v1_events_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VoucherExpired) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VoucherExpired) ProtoMessage() {}
+
+func (x *VoucherExpired) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_pricing_v1_events_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VoucherExpired.ProtoReflect.Descriptor instead.
+func (*VoucherExpired) Descriptor() ([]byte, []int) {
+	return file_rh_pricing_v1_events_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *VoucherExpired) GetVoucherId() string {
+	if x != nil {
+		return x.VoucherId
+	}
+	return ""
+}
+
+func (x *VoucherExpired) GetRefundId() string {
+	if x != nil {
+		return x.RefundId
+	}
+	return ""
+}
+
+func (x *VoucherExpired) GetRiderId() string {
+	if x != nil {
+		return x.RiderId
+	}
+	return ""
+}
+
+func (x *VoucherExpired) GetAmountMinor() int64 {
+	if x != nil {
+		return x.AmountMinor
+	}
+	return 0
+}
+
+func (x *VoucherExpired) GetAtMs() int64 {
+	if x != nil {
+		return x.AtMs
+	}
+	return 0
+}
+
 var File_rh_pricing_v1_events_proto protoreflect.FileDescriptor
 
 const file_rh_pricing_v1_events_proto_rawDesc = "" +
@@ -414,7 +670,32 @@ const file_rh_pricing_v1_events_proto_rawDesc = "" +
 	"\brider_id\x18\x04 \x01(\tR\ariderId\x12%\n" +
 	"\x0ediscount_minor\x18\x05 \x01(\x03R\rdiscountMinor\x12\x16\n" +
 	"\x06reason\x18\x06 \x01(\tR\x06reason\x12\x13\n" +
-	"\x05at_ms\x18\a \x01(\x03R\x04atMsB\xa7\x01\n" +
+	"\x05at_ms\x18\a \x01(\x03R\x04atMs\"\xdf\x01\n" +
+	"\rVoucherIssued\x12\x1d\n" +
+	"\n" +
+	"voucher_id\x18\x01 \x01(\tR\tvoucherId\x12\x1b\n" +
+	"\trefund_id\x18\x02 \x01(\tR\brefundId\x12\x19\n" +
+	"\brider_id\x18\x03 \x01(\tR\ariderId\x12!\n" +
+	"\famount_minor\x18\x04 \x01(\x03R\vamountMinor\x12\"\n" +
+	"\rexpires_at_ms\x18\x05 \x01(\x03R\vexpiresAtMs\x12\x1b\n" +
+	"\tparent_id\x18\x06 \x01(\tR\bparentId\x12\x13\n" +
+	"\x05at_ms\x18\a \x01(\x03R\x04atMs\"\xb5\x01\n" +
+	"\x0fVoucherConsumed\x12\x1d\n" +
+	"\n" +
+	"voucher_id\x18\x01 \x01(\tR\tvoucherId\x12\x1b\n" +
+	"\trefund_id\x18\x02 \x01(\tR\brefundId\x12\x19\n" +
+	"\brider_id\x18\x03 \x01(\tR\ariderId\x12\x17\n" +
+	"\atrip_id\x18\x04 \x01(\tR\x06tripId\x12\x1d\n" +
+	"\n" +
+	"used_minor\x18\x05 \x01(\x03R\tusedMinor\x12\x13\n" +
+	"\x05at_ms\x18\x06 \x01(\x03R\x04atMs\"\x9f\x01\n" +
+	"\x0eVoucherExpired\x12\x1d\n" +
+	"\n" +
+	"voucher_id\x18\x01 \x01(\tR\tvoucherId\x12\x1b\n" +
+	"\trefund_id\x18\x02 \x01(\tR\brefundId\x12\x19\n" +
+	"\brider_id\x18\x03 \x01(\tR\ariderId\x12!\n" +
+	"\famount_minor\x18\x04 \x01(\x03R\vamountMinor\x12\x13\n" +
+	"\x05at_ms\x18\x05 \x01(\x03R\x04atMsB\xa7\x01\n" +
 	"\x11com.rh.pricing.v1B\vEventsProtoP\x01Z/github.com/h2a26/go/gen/rh/pricing/v1;pricingv1\xa2\x02\x03RPX\xaa\x02\rRh.Pricing.V1\xca\x02\rRh\\Pricing\\V1\xe2\x02\x19Rh\\Pricing\\V1\\GPBMetadata\xea\x02\x0fRh::Pricing::V1b\x06proto3"
 
 var (
@@ -429,16 +710,19 @@ func file_rh_pricing_v1_events_proto_rawDescGZIP() []byte {
 	return file_rh_pricing_v1_events_proto_rawDescData
 }
 
-var file_rh_pricing_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_rh_pricing_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_rh_pricing_v1_events_proto_goTypes = []any{
-	(*SurgeUpdated)(nil),  // 0: rh.pricing.v1.SurgeUpdated
-	(*PromoRedeemed)(nil), // 1: rh.pricing.v1.PromoRedeemed
-	(*PromoConsumed)(nil), // 2: rh.pricing.v1.PromoConsumed
-	(*PromoReleased)(nil), // 3: rh.pricing.v1.PromoReleased
-	(*SurgeCell)(nil),     // 4: rh.pricing.v1.SurgeCell
+	(*SurgeUpdated)(nil),    // 0: rh.pricing.v1.SurgeUpdated
+	(*PromoRedeemed)(nil),   // 1: rh.pricing.v1.PromoRedeemed
+	(*PromoConsumed)(nil),   // 2: rh.pricing.v1.PromoConsumed
+	(*PromoReleased)(nil),   // 3: rh.pricing.v1.PromoReleased
+	(*VoucherIssued)(nil),   // 4: rh.pricing.v1.VoucherIssued
+	(*VoucherConsumed)(nil), // 5: rh.pricing.v1.VoucherConsumed
+	(*VoucherExpired)(nil),  // 6: rh.pricing.v1.VoucherExpired
+	(*SurgeCell)(nil),       // 7: rh.pricing.v1.SurgeCell
 }
 var file_rh_pricing_v1_events_proto_depIdxs = []int32{
-	4, // 0: rh.pricing.v1.SurgeUpdated.changed:type_name -> rh.pricing.v1.SurgeCell
+	7, // 0: rh.pricing.v1.SurgeUpdated.changed:type_name -> rh.pricing.v1.SurgeCell
 	1, // [1:1] is the sub-list for method output_type
 	1, // [1:1] is the sub-list for method input_type
 	1, // [1:1] is the sub-list for extension type_name
@@ -458,7 +742,7 @@ func file_rh_pricing_v1_events_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_rh_pricing_v1_events_proto_rawDesc), len(file_rh_pricing_v1_events_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   4,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

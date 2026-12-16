@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| As of | 2026-12-16, after service types (ADR-0020 r2), the documents refresh (00 → 06) and payments slices A1 (refunds) and A1b (fare review) |
+| As of | 2026-12-16, after service types (ADR-0020 r2), the documents refresh (00 → 06) and payments slices A1 (refunds), A1b (fare review) and A2 (vouchers) |
 | Sources | Each TSD's implementation-status section (the detail lives there), [ADR index](../adr/README.md), [threat model §9](../05-cross-cutting/threat-model.md) |
 | Next | The owner picks the next backend feature from the queue (§3.2), starting at its FSD. Apps: the [Figma prototype](app-prototype.md) stages 1–2 before more app code (§6) |
 
@@ -29,12 +29,12 @@ production half of controls that need AWS (§4), measurements on AWS (§5), and 
 | driver-supply | Onboarding, documents (no upload), liveness (stand-in vendor), online/offline, enforcement, debt flags, `driver-supply` parameter set recorded on sessions and actions; service types: model catalog, held types, weekly run, per-city switch-off | Uploads/S3, OCR/KYC, appeals, quality and its feed into Plus, risk consumer |
 | location | Ingest, geo index, traces, viewport, reconciler, supply sampler | Trace archive, suspect-ping reports, break-glass writes |
 | maps | Routes, ETA matrices, map matching over Valhalla, zones, `maps` parameter set | Places and autocomplete, pickup points, ETA model, toll list |
-| pricing | Signed quotes and ranges, surge, promos, tolls, final fares by recorded version, refund fare review (`ReviewFare`), `pricing` parameter set, the service type registry and catalog (ADR-0020 r2) | Re-quote on change, promo campaign approval, emergency-cap API, carried fees |
+| pricing | Signed quotes and ranges, surge, promos, tolls, final fares by recorded version, refund fare review (`ReviewFare`), refund vouchers (issued, quoted, reserved, used, expired), `pricing` parameter set, the service type registry and catalog (ADR-0020 r2) | Re-quote on change, promo campaign approval, emergency-cap API, carried fees |
 | dispatch | Region actors, sequential offers, scoring, timeouts, auto-offline, explain, `dispatch` parameter set | Trust-safety blocks, zone rules and airport queue, batching |
 | device-gateway, push-router | HTTP/3 and HTTP/2 streams, delivery with acks, drain, sync | Break-glass mode, QUIC per-IP limits |
-| ledger | Double-entry journals, insert-only by trigger and grants, earnings and positions | Hash chain, payouts, reconciliation |
-| payments | Stand-in card provider, holds, captures with retries (Temporal), unpaid balances, debt evaluation, `payments` parameter set recorded on charges and debt status; refunds with agent review, reason catalog, destination policy and PSP refund (phase 2 slice A1), fare review with automatic approval (A1b) | Vouchers (A2), carried fees (A3), write-offs, receipts, invariant checks (A4), payouts, chargebacks, real PSP, e-invoices |
-| rider-bff, driver-bff, ops-bff | The apps' and console's HTTP APIs (OpenAPI), idempotency, rate classes, version gate, staff OIDC and audit, parameter endpoints, refund routes | Endpoints for unbuilt domains (places, receipts, vouchers, cases) |
+| ledger | Double-entry journals, insert-only by trigger and grants, earnings and positions, refund and voucher postings | Hash chain, payouts, reconciliation |
+| payments | Stand-in card provider, holds, captures with retries (Temporal), unpaid balances, debt evaluation, `payments` parameter set recorded on charges and debt status; refunds with agent review, reason catalog, destination policy and PSP refund (phase 2 slice A1), fare review with automatic approval (A1b), refunds as vouchers (A2) | Carried fees (A3), write-offs, receipts, invariant checks (A4), payouts, chargebacks, real PSP, e-invoices |
+| rider-bff, driver-bff, ops-bff | The apps' and console's HTTP APIs (OpenAPI), idempotency, rate classes, version gate, staff OIDC and audit, parameter endpoints, refund routes, the rider's vouchers | Endpoints for unbuilt domains (places, receipts, cases) |
 
 Not started: **notification** and **trust-safety** (TSDs drafted; no service).
 
@@ -82,7 +82,7 @@ Left:
 Each starts at its FSD and follows the order in [docs/README.md](../README.md#how-to-contribute). In the agreed order: **trust and safety** (service, SOS, cases, blocks into dispatch and
 pricing), then **payments phase 2**: scoped 2026-12-15 (PAY FSD §7) into slices A (money corrections), B (real PSP),
 C (payouts) and D (tax). Slice A is being built in parts: **A1 refunds built** (agent review; 2026-12-15), **A1b fare
-review built** (2026-12-16), then A2 vouchers, A3 carried fees, A4 write-offs, receipts and invariant checks. Alongside: **notification** (push, SMS and WhatsApp through one service), maps places and pickup points,
+review built** (2026-12-16), **A2 vouchers built** (2026-12-16), then A3 carried fees, A4 write-offs, receipts and invariant checks. Alongside: **notification** (push, SMS and WhatsApp through one service), maps places and pickup points,
 receipts. The apps need some of these to be complete products (§6.4).
 
 Owner questions that shape them are listed once in the [FSD index](../03-fsd/README.md#open-questions-for-the-owner-all-fsds):

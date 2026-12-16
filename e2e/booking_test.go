@@ -118,6 +118,7 @@ func TestBookingPath(t *testing.T) {
 	step(t, "a failed capture blocks the rider until paid", r.unpaidBlocks)
 	step(t, "ops suspends and reactivates the driver", r.opsEnforces)
 	step(t, "a parameter change needs a second admin", r.paramsFourEyes)
+	step(t, "a refund as a voucher comes off the next quote", r.voucherRefund)
 	step(t, "ops writes are audited before and after", r.auditRecorded)
 	step(t, "services refuse callers not on their allowlist", r.callersChecked)
 	step(t, "the booking is one trace", r.oneTrace)
@@ -763,6 +764,60 @@ func (r *run) callersChecked(t *testing.T) {
 	defer cc.Close()
 	if _, err := tripv1.NewTripServiceClient(cc).GetTrip(context.Background(), &tripv1.GetTripRequest{TripId: r.tripID}); status.Code(err) != codes.Unavailable {
 		t.Errorf("plaintext call: %v", err)
+	}
+}
+
+// voucherRefund is PAY-BR-18 across the services: a four-eyes change lets card trips be
+// refunded as a voucher (PAY-P-12), a CS agent asks on the rider's behalf, a second agent
+// approves it to a voucher, pricing issues it from payments' Refunded, and the rider's next
+// quote takes it off the total.
+func (r *run) voucherRefund(t *testing.T) {
+	admin, admin2 := signInStaff(t, "admin"), signInStaff(t, "admin2")
+	var proposed opsapi.ParamResult
+	admin.do(t, http.MethodPost, "/params/payments/payments/proposals", opsapi.ParamProposal{
+		Patch: map[string]any{"Refunds": map[string]any{"Destinations": map[string]any{"Default": map[string]any{
+			"CARD": []string{"ORIGINAL_METHOD", "VOUCHER"}}}}}, Note: "e2e: card refunds may be vouchers"}).
+		expect(t, http.StatusOK, &proposed)
+	r.audits = append(r.audits, proposed.AuditId)
+	var approved opsapi.ParamResult
+	admin2.do(t, http.MethodPost, fmt.Sprintf("/params/payments/payments/versions/%d/approve", proposed.Set.Version),
+		opsapi.ParamDecision{Note: "e2e: second pair of eyes"}).expect(t, http.StatusOK, &approved)
+	r.audits = append(r.audits, approved.AuditId)
+	if approved.Set.State != opsapi.ACTIVE {
+		t.Fatalf("approval: %+v", approved.Set)
+	}
+
+	var f opsapi.Refund // what the earlier refund left
+	signInStaff(t, "cs1").do(t, http.MethodPost, "/trips/"+r.tripID+"/refunds",
+		opsapi.AgentRefundRequest{Reason: "PRICING_ERROR"}).expect(t, http.StatusOK, &f)
+	amount := f.AmountMinor
+	dest, liable := opsapi.VOUCHER, opsapi.GOODWILL
+	var out opsapi.Refund
+	signInStaff(t, "cs2").do(t, http.MethodPost, "/refunds/"+f.RefundId+"/review", opsapi.RefundReview{
+		Decision: opsapi.APPROVE, Destination: &dest, LiableParty: &liable}).expect(t, http.StatusOK, &out)
+	if out.State != "PAID" || out.Destination == nil || *out.Destination != "VOUCHER" || amount <= 0 {
+		t.Fatalf("review: %+v", out)
+	}
+
+	var vs riderapi.VoucherList
+	if err := eventually(context.Background(), 20*time.Second, func() error {
+		r.rider.do(t, http.MethodGet, "/me/vouchers", nil).expect(t, http.StatusOK, &vs)
+		if !slices.ContainsFunc(vs.Vouchers, func(v riderapi.Voucher) bool { return v.State == "ISSUED" && v.AmountMinor == amount }) {
+			return fmt.Errorf("vouchers %+v", vs.Vouchers)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	tiers := []riderapi.Tier{tier}
+	var q riderapi.Quotes
+	r.rider.do(t, http.MethodPost, "/quotes", riderapi.QuoteRequest{Tiers: &tiers,
+		Pickup: riderapi.LatLng{Lat: r.pickup[0], Lng: r.pickup[1]}, Dropoff: riderapi.LatLng{Lat: r.dropoff[0], Lng: r.dropoff[1]}}).
+		expect(t, http.StatusOK, &q)
+	// At most the voucher, in whole RM 0.10.
+	if len(q.Offers) == 0 || q.Offers[0].VoucherMinor == nil || *q.Offers[0].VoucherMinor > amount ||
+		*q.Offers[0].VoucherMinor < amount/10*10 && q.Offers[0].TotalMinor > 0 {
+		t.Fatalf("quote without the voucher: %+v", q.Offers)
 	}
 }
 

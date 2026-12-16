@@ -97,6 +97,7 @@ func (s *Service) CreateQuotes(ctx context.Context, q QuoteRequest) ([]Offer, st
 		etaErr      error
 		promo       *domain.Campaign
 		promoReason string
+		voucher     *domain.Voucher
 	)
 	wg.Go(func() {
 		ctx, cancel := context.WithTimeout(ctx, s.Budgets.Route)
@@ -107,6 +108,11 @@ func (s *Service) CreateQuotes(ctx context.Context, q QuoteRequest) ([]Offer, st
 		ctx, cancel := context.WithTimeout(ctx, s.Budgets.Supply)
 		defer cancel()
 		etas, etaErr = s.pickupETAs(ctx, q.Pickup, tiers)
+	})
+	wg.Go(func() {
+		ctx, cancel := context.WithTimeout(ctx, s.Budgets.Promo)
+		defer cancel()
+		voucher = s.voucherFor(ctx, q.RiderID, now)
 	})
 	if q.PromoCode != "" {
 		wg.Go(func() {
@@ -156,8 +162,12 @@ func (s *Service) CreateQuotes(ctx context.Context, q QuoteRequest) ([]Offer, st
 			t := promo.Terms()
 			terms = &t
 		}
-		u := domain.Quote(domain.QuoteInput{Rule: rule, DistanceM: route.DistanceM, DurationS: route.DurationS,
-			DurationP90S: route.DurationP90S, Range: ranged, SurgeX10: x10, Tolls: tollSum, Surcharges: surcharges, Promo: terms})
+		in := domain.QuoteInput{Rule: rule, DistanceM: route.DistanceM, DurationS: route.DurationS,
+			DurationP90S: route.DurationP90S, Range: ranged, SurgeX10: x10, Tolls: tollSum, Surcharges: surcharges, Promo: terms}
+		if voucher != nil {
+			in.Voucher = voucher.Amount
+		}
+		u := domain.Quote(in)
 		id, err := uuid.NewV7()
 		if err != nil {
 			return nil, "", err
@@ -178,6 +188,9 @@ func (s *Service) CreateQuotes(ctx context.Context, q QuoteRequest) ([]Offer, st
 		if terms != nil {
 			pq.PromoCampaignId, pq.PromoDiscountMinor = terms.CampaignID, u.Lines.Promo
 			pq.Promo = &pricingv1.PromoTerms{CampaignId: terms.CampaignID, Kind: terms.Kind, Value: terms.Value, CapMinor: terms.CapMinor}
+		}
+		if u.Lines.Voucher > 0 {
+			pq.VoucherId, pq.VoucherMinor, pq.VoucherRefundId = voucher.ID, u.Lines.Voucher, voucher.RefundID
 		}
 		if etaErr == nil {
 			eta, ok := etas[tier]
@@ -322,5 +335,5 @@ func fareLines(l domain.Lines) *pricingv1.FareLines {
 	return &pricingv1.FareLines{BaseMinor: l.Base, DistanceMinor: l.Distance, TimeMinor: l.Time,
 		MinimumAdjustmentMinor: l.MinimumAdj, SurgeMinor: l.Surge, BookingFeeMinor: l.BookingFee, TollsMinor: l.Tolls,
 		SurchargesMinor: l.Surcharges, WaitingMinor: l.Waiting, PromoMinor: l.Promo, RoundingMinor: l.Rounding,
-		CarriedMinor: l.Carried}
+		CarriedMinor: l.Carried, VoucherMinor: l.Voucher}
 }

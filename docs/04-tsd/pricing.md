@@ -58,7 +58,9 @@ message Quote {
   int32 dispatch_region_id = 28;                 // dispatch partition for the pickup (trip copies it to the job)
   bool no_supply = 29;                           // no driver of this tier nearby: "no cars nearby", still bookable
   PromoTerms promo = 30;                         // the campaign's terms, so FinalizeFare recomputes without a lookup
-  string voucher_id = 31;  int64 voucher_minor = 32;  // refund voucher applied (PAY-BR-18): after promo, at most this much
+  int64 est_driver_net_minor = 31;               // the offer's worth to the driver (DSP-FR-04)
+  string voucher_id = 32;  int64 voucher_minor = 33;  // refund voucher applied (PAY-BR-18): after promo, at most this much
+  string voucher_refund_id = 34;                 // the refund the voucher pays, for the ledger's voucher liability
 }
 message CarriedItem { string from_trip_id = 1; string kind = 2; int64 amount_minor = 3; }
 message SignedQuote { bytes quote = 1; bytes signature = 2; }   // Ed25519 over the serialised Quote bytes
@@ -284,7 +286,8 @@ COMMIT;
   `RESERVED` on the same quote is an idempotent retry; anything else → `VOUCHER_NO_LONGER_VALID`, and the app
   re-quotes). Vouchers have no budget row, so the degraded path reserves from `TripRequested`. If that voucher was meanwhile
   used on another trip, the shown price still stands (RID-BR-04) and the discount is posted as `expense:promo`, not
-  against the voucher. Orphaned reservations return to
+  against the voucher (not built in slice A2: the completion debits the voucher liability, which then shows below
+  zero for the A4 invariant check). Orphaned reservations return to
   `ISSUED` with the promo sweeper.
 - **Expiry:** a nightly job (`pgdb.Periodic`, one pod) moves `ISSUED` vouchers past `expires_at` to `EXPIRED` and
   writes `VoucherExpired`; a `RESERVED` voucher is left to its trip. The job checks what is due, so a missed night
@@ -326,7 +329,7 @@ parameter version recorded in the quote.
 | 9. Promo | Discount from the reservation, recomputed if the fare fell (percent promos) and never above the reserved amount |
 | 9a. Carried fees | Copied unchanged from the snapshot's `carried` items; not affected by any step above |
 | 10. Round | Rider total to RM 0.10; driver lines and commission in sen |
-| 11. Voucher | `min(voucher_minor, rounded total)`, rounded down to RM 0.10, as a separate line funded by the voucher; the driver lines are unchanged (the ledger pays the driver from the voucher liability, as from promo expense) |
+| 11. Voucher | `min(voucher_minor, rounded total)`, rounded down to RM 0.10, as a separate line (`FareLines.voucher_minor`) funded by the voucher; the driver lines are unchanged (the ledger pays the driver from the voucher liability, as from promo expense). The breakdown names the voucher and its refund (`FareBreakdown.voucher_id`, `voucher_refund_id`) |
 
 Top-up note: as in the FSD worked example (34 − 20 = 14 min), the **whole excess over the quoted duration** is paid
 once the ratio is crossed. The ratio is a trigger, not a deductible. The top-up goes to the driver lines only; the
@@ -457,6 +460,23 @@ runs `domain.Review`: `Finalize` as it ran and again with one correction, plus w
 Caller: payments only. Unit tests cover a detour on a range quote (replayed on the planned route), no evidence without
 a confident match, a fixed fare that a detour never raised, unplanned tolls that were never the rider's, waiting
 dropped on an unverified arrival (no evidence) and kept on a verified one, and an unknown correction.
+
+**Refund vouchers (payments slice A2, 2026-12-16):** the `vouchers` table (migration `0003_vouchers.sql`; one voucher
+per refund, one remainder per voucher), the `vch:{rider_id}` cache rewritten from Postgres after every change, and
+consumer `prc-voucher` on `payment.charge.lifecycle.v1` (`Refunded` to `VOUCHER` issues one) and
+`trip.trip.lifecycle.v1` (`TripRequested` names the trip or, for a booking verified locally, reserves the voucher;
+`FareFinalized` consumes what the final fare used and issues the rest as a new voucher; `TripCancelled` gives it
+back). `CreateQuotes` applies the usable voucher that expires first after promo, carried fees and rounding, rounded
+down to RM 0.10 (`Quote.voucher_*`, `FareLines.voucher_minor`); `ClaimQuote` reserves it (`VOUCHER_NO_LONGER_VALID`
+otherwise); `FinalizeFare` step 11 uses at most the quoted amount and names the voucher and its refund in the
+breakdown. The orphan sweeper also releases voucher reservations no trip named; a periodic job (`pricing:voucher-expiry`)
+expires them with `VoucherExpired`. `ListVouchers` serves rider-bff. Events go to `pricing.promo.lifecycle.v1` keyed by
+rider. Tests: fare properties with a voucher (never more than quoted, whole RM 0.10, the ledger identity), a worked
+example, and the lifecycle against Postgres and Valkey (once per refund, quoted, reserved, refused on a second claim,
+part-used with a remainder, reserved by a degraded booking and released by a cancellation, expired, its events).
+Deviations: a voucher used twice through the degraded path is logged, and its completion still debits the voucher
+liability rather than `expense:promo` (§5.3); the A4 invariant checks are to catch the liability going below zero.
+A voucher's line is also kept by trip's fallback fare.
 
 Not built yet: `RequoteForChange` and destination changes in `FinalizeFare` (step 5), `ApprovePromoCampaign` and
 `SetEmergencyCap` (the emergency cap is `SET ecap:{city} 1`), carried fees (`prc-carry`, `carry:{rider_id}`), risk flags

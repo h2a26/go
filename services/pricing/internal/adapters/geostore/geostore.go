@@ -11,8 +11,12 @@ import (
 	"time"
 
 	"github.com/valkey-io/valkey-go"
+	"google.golang.org/protobuf/proto"
+
+	pricingv1 "github.com/h2a26/go/gen/rh/pricing/v1"
 
 	"github.com/h2a26/go/services/pricing/internal/app"
+	"github.com/h2a26/go/services/pricing/internal/domain"
 )
 
 var (
@@ -234,4 +238,44 @@ func first(rs []valkey.ValkeyResult) error {
 		}
 	}
 	return nil
+}
+
+func voucherKey(riderID string) string { return "vch:{" + riderID + "}" }
+
+// Vouchers implements app.VoucherCache.
+func (s Store) Vouchers(ctx context.Context, riderID string) ([]domain.Voucher, error) {
+	v, err := s.Client.Do(ctx, s.Client.B().Get().Key(voucherKey(riderID)).Build()).AsBytes()
+	if valkey.IsValkeyNil(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var l pricingv1.ListVouchersResponse
+	if err := proto.Unmarshal(v, &l); err != nil {
+		return nil, err
+	}
+	out := make([]domain.Voucher, 0, len(l.GetVouchers()))
+	for _, x := range l.GetVouchers() {
+		out = append(out, domain.Voucher{ID: x.GetVoucherId(), RefundID: x.GetRefundId(), RiderID: riderID,
+			Amount: x.GetAmountMinor(), State: x.GetState(), ExpiresAt: time.UnixMilli(x.GetExpiresAtMs()).UTC()})
+	}
+	return out, nil
+}
+
+// PutVouchers implements app.VoucherCache: no TTL, deleted when the rider has none.
+func (s Store) PutVouchers(ctx context.Context, riderID string, vs []domain.Voucher) error {
+	if len(vs) == 0 {
+		return s.Client.Do(ctx, s.Client.B().Del().Key(voucherKey(riderID)).Build()).Error()
+	}
+	l := &pricingv1.ListVouchersResponse{}
+	for _, v := range vs {
+		l.Vouchers = append(l.Vouchers, &pricingv1.Voucher{VoucherId: v.ID, RefundId: v.RefundID, AmountMinor: v.Amount,
+			State: v.State, ExpiresAtMs: v.ExpiresAt.UnixMilli()})
+	}
+	b, err := proto.Marshal(l)
+	if err != nil {
+		return err
+	}
+	return s.Client.Do(ctx, s.Client.B().Set().Key(voucherKey(riderID)).Value(valkey.BinaryString(b)).Build()).Error()
 }

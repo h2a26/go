@@ -245,7 +245,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	svc := app.New(app.Deps{
 		Maps:   mapsPort,
 		Supply: supply, Quotes: store, Surges: store, Events: events.Surge{Producer: producer, Source: service},
-		Promos: postgres.Promos{Pool: pool}, Signer: signer, Keys: keys, Tolls: &postgres.Tolls{Pool: pool},
+		Promos: postgres.Promos{Pool: pool}, Vouchers: postgres.Vouchers{Pool: pool}, VoucherCache: store, Signer: signer, Keys: keys, Tolls: &postgres.Tolls{Pool: pool},
 		Clock: clock.System{}, ParamSet: paramSet, ParamsVersion: versionOf(paramSet), CatalogSet: catalogSet, RegistrySet: registrySet,
 	})
 
@@ -269,6 +269,8 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 			Name: "pricing-demand"}, events.Demand(svc)},
 		{"promo", kafkax.ConsumerOptions{Group: "prc-promo", Topics: []string{events.TopicTripLifecycle}, Name: "pricing-promo"},
 			events.Promo(svc)},
+		{"voucher", kafkax.ConsumerOptions{Group: "prc-voucher", Topics: []string{events.TopicCharges, events.TopicTripLifecycle},
+			Name: "pricing-voucher"}, events.Voucher(svc)},
 	} {
 		cons, err := kafkax.NewConsumer(ctx, s.kafka, c.opts, c.handler)
 		if err != nil {
@@ -318,6 +320,13 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	job(func(ctx context.Context) error {
 		return pgdb.Periodic(ctx, pool, "pricing:promo-orphans", s.orphanEvery, func(ctx context.Context) error {
 			_, err := svc.ReleaseOrphans(ctx)
+			return err
+		})
+	})
+
+	job(func(ctx context.Context) error {
+		return pgdb.Periodic(ctx, pool, "pricing:voucher-expiry", s.orphanEvery, func(ctx context.Context) error {
+			_, err := svc.ExpireVouchers(ctx)
 			return err
 		})
 	})

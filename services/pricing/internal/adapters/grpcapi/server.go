@@ -91,10 +91,12 @@ func Breakdown(b domain.Breakdown, version string) *pricingv1.FareBreakdown {
 	return &pricingv1.FareBreakdown{
 		Rider: &pricingv1.FareLines{BaseMinor: l.Base, DistanceMinor: l.Distance, TimeMinor: l.Time, MinimumAdjustmentMinor: l.MinimumAdj,
 			SurgeMinor: l.Surge, BookingFeeMinor: l.BookingFee, TollsMinor: l.Tolls, SurchargesMinor: l.Surcharges,
-			WaitingMinor: l.Waiting, PromoMinor: l.Promo, RoundingMinor: l.Rounding, CarriedMinor: l.Carried},
+			WaitingMinor: l.Waiting, PromoMinor: l.Promo, RoundingMinor: l.Rounding, CarriedMinor: l.Carried,
+			VoucherMinor: l.Voucher},
 		Driver: &pricingv1.DriverLines{FareMinor: d.Fare, TollsMinor: d.Tolls, WaitingMinor: d.Waiting, TopupMinor: d.Topup,
 			CommissionMinor: d.Commission, UnreimbursedTollsMinor: d.UnreimbursedTolls},
 		RiderTotalMinor: l.Total(), DriverNetMinor: d.Net(), TopupMinor: d.Topup, Flags: b.Flags, ParamsVersion: version,
+		VoucherId: b.VoucherID, VoucherRefundId: b.VoucherRefundID,
 	}
 }
 
@@ -129,6 +131,20 @@ func (s *Server) CheckPromo(ctx context.Context, r *pricingv1.CheckPromoRequest)
 	}
 	return &pricingv1.CheckPromoResponse{Terms: &pricingv1.PromoTerms{CampaignId: c.ID, Kind: c.Kind, Value: c.Value,
 		CapMinor: c.CapMinor}, EndsAtMs: c.EndsAt.UnixMilli()}, nil
+}
+
+func (s *Server) ListVouchers(ctx context.Context, r *pricingv1.ListVouchersRequest) (*pricingv1.ListVouchersResponse, error) {
+	vs, err := s.App.ListVouchers(ctx, r.GetRiderId())
+	if err != nil {
+		return nil, err
+	}
+	out := &pricingv1.ListVouchersResponse{}
+	for _, v := range vs {
+		out.Vouchers = append(out.Vouchers, &pricingv1.Voucher{VoucherId: v.ID, RefundId: v.RefundID, AmountMinor: v.Amount,
+			State: v.State, ExpiresAtMs: v.ExpiresAt.UnixMilli(), TripId: v.TripID, UsedMinor: v.Used,
+			CreatedAtMs: v.CreatedAt.UnixMilli()})
+	}
+	return out, nil
 }
 
 func (s *Server) GetCatalog(ctx context.Context, r *pricingv1.GetCatalogRequest) (*pricingv1.GetCatalogResponse, error) {

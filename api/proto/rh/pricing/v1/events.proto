@@ -51,3 +51,34 @@ message PromoReleased {
   string reason = 6;
   int64 at_ms = 7;
 }
+
+// pricing.promo.lifecycle.v1, key rider_id (outbox). Refund vouchers (PAY-BR-18): the
+// ledger moves the refund into the voucher liability on an issue without a parent, and
+// releases what is left on expiry.
+message VoucherIssued {
+  string voucher_id = 1;
+  string refund_id = 2;
+  string rider_id = 3;
+  int64 amount_minor = 4;
+  int64 expires_at_ms = 5;
+  // Set on the remainder of a part-used voucher: no new money, so no ledger posting.
+  string parent_id = 6;
+  int64 at_ms = 7;
+}
+
+message VoucherConsumed {
+  string voucher_id = 1;
+  string refund_id = 2;
+  string rider_id = 3;
+  string trip_id = 4;
+  int64 used_minor = 5;
+  int64 at_ms = 6;
+}
+
+message VoucherExpired {
+  string voucher_id = 1;
+  string refund_id = 2;
+  string rider_id = 3;
+  int64 amount_minor = 4;
+  int64 at_ms = 5;
+}

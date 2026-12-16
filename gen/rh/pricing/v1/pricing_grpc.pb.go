@@ -30,6 +30,7 @@ const (
 	PricingService_GetFeeSchedule_FullMethodName         = "/rh.pricing.v1.PricingService/GetFeeSchedule"
 	PricingService_GetSurgeMap_FullMethodName            = "/rh.pricing.v1.PricingService/GetSurgeMap"
 	PricingService_CheckPromo_FullMethodName             = "/rh.pricing.v1.PricingService/CheckPromo"
+	PricingService_ListVouchers_FullMethodName           = "/rh.pricing.v1.PricingService/ListVouchers"
 	PricingService_GetCatalog_FullMethodName             = "/rh.pricing.v1.PricingService/GetCatalog"
 	PricingService_GetServiceTypeRegistry_FullMethodName = "/rh.pricing.v1.PricingService/GetServiceTypeRegistry"
 )
@@ -57,6 +58,8 @@ type PricingServiceClient interface {
 	GetSurgeMap(ctx context.Context, in *GetSurgeMapRequest, opts ...grpc.CallOption) (*GetSurgeMapResponse, error)
 	// Eligibility when a rider types a promo code. Caller: rider-bff.
 	CheckPromo(ctx context.Context, in *CheckPromoRequest, opts ...grpc.CallOption) (*CheckPromoResponse, error)
+	// The rider's refund vouchers (PAY-BR-18). Caller: rider-bff.
+	ListVouchers(ctx context.Context, in *ListVouchersRequest, opts ...grpc.CallOption) (*ListVouchersResponse, error)
 	// The service types a city offers, in order, with what the apps show (SVC-FR-01,
 	// ADR-0020). Callers: rider-bff, driver-bff.
 	GetCatalog(ctx context.Context, in *GetCatalogRequest, opts ...grpc.CallOption) (*GetCatalogResponse, error)
@@ -153,6 +156,16 @@ func (c *pricingServiceClient) CheckPromo(ctx context.Context, in *CheckPromoReq
 	return out, nil
 }
 
+func (c *pricingServiceClient) ListVouchers(ctx context.Context, in *ListVouchersRequest, opts ...grpc.CallOption) (*ListVouchersResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListVouchersResponse)
+	err := c.cc.Invoke(ctx, PricingService_ListVouchers_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *pricingServiceClient) GetCatalog(ctx context.Context, in *GetCatalogRequest, opts ...grpc.CallOption) (*GetCatalogResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetCatalogResponse)
@@ -196,6 +209,8 @@ type PricingServiceServer interface {
 	GetSurgeMap(context.Context, *GetSurgeMapRequest) (*GetSurgeMapResponse, error)
 	// Eligibility when a rider types a promo code. Caller: rider-bff.
 	CheckPromo(context.Context, *CheckPromoRequest) (*CheckPromoResponse, error)
+	// The rider's refund vouchers (PAY-BR-18). Caller: rider-bff.
+	ListVouchers(context.Context, *ListVouchersRequest) (*ListVouchersResponse, error)
 	// The service types a city offers, in order, with what the apps show (SVC-FR-01,
 	// ADR-0020). Callers: rider-bff, driver-bff.
 	GetCatalog(context.Context, *GetCatalogRequest) (*GetCatalogResponse, error)
@@ -235,6 +250,9 @@ func (UnimplementedPricingServiceServer) GetSurgeMap(context.Context, *GetSurgeM
 }
 func (UnimplementedPricingServiceServer) CheckPromo(context.Context, *CheckPromoRequest) (*CheckPromoResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CheckPromo not implemented")
+}
+func (UnimplementedPricingServiceServer) ListVouchers(context.Context, *ListVouchersRequest) (*ListVouchersResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListVouchers not implemented")
 }
 func (UnimplementedPricingServiceServer) GetCatalog(context.Context, *GetCatalogRequest) (*GetCatalogResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetCatalog not implemented")
@@ -407,6 +425,24 @@ func _PricingService_CheckPromo_Handler(srv interface{}, ctx context.Context, de
 	return interceptor(ctx, in, info, handler)
 }
 
+func _PricingService_ListVouchers_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListVouchersRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PricingServiceServer).ListVouchers(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PricingService_ListVouchers_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PricingServiceServer).ListVouchers(ctx, req.(*ListVouchersRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _PricingService_GetCatalog_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetCatalogRequest)
 	if err := dec(in); err != nil {
@@ -481,6 +517,10 @@ var PricingService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "CheckPromo",
 			Handler:    _PricingService_CheckPromo_Handler,
+		},
+		{
+			MethodName: "ListVouchers",
+			Handler:    _PricingService_ListVouchers_Handler,
 		},
 		{
 			MethodName: "GetCatalog",

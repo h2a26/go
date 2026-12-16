@@ -11,6 +11,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	dispatchv1 "github.com/h2a26/go/gen/rh/dispatch/v1"
+	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
 	pricingv1 "github.com/h2a26/go/gen/rh/pricing/v1"
 	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
 	"github.com/h2a26/go/internal/apperr"
@@ -24,6 +25,7 @@ const (
 	TopicTripLifecycle = "trip.trip.lifecycle.v1"
 	TopicOffers        = "dispatch.offer.lifecycle.v1"
 	TopicSurge         = "pricing.surge.updated.v1"
+	TopicCharges       = "payment.charge.lifecycle.v1"
 )
 
 func typeOf(m proto.Message) string { return string(m.ProtoReflect().Descriptor().FullName()) }
@@ -34,6 +36,7 @@ var (
 	fareFinalized = typeOf(&tripv1.FareFinalized{})
 	noDriverFound = typeOf(&dispatchv1.NoDriverFound{})
 	surgeUpdated  = typeOf(&pricingv1.SurgeUpdated{})
+	refunded      = typeOf(&paymentsv1.Refunded{})
 )
 
 func decode(r *kgo.Record, m proto.Message) error {
@@ -122,6 +125,52 @@ func Promo(svc *app.Service) kafkax.Handler {
 			return svc.FareFinalized(ctx, id, m.GetTripId(), m.GetPromoDiscountMinor())
 		}
 		return nil
+	}
+}
+
+// Voucher (group prc-voucher) issues refund vouchers and follows each through its trip
+// (PAY-BR-18): Refunded to a VOUCHER issues one; a booking reserves it; the final fare
+// consumes what it used; a cancellation gives it back.
+func Voucher(svc *app.Service) kafkax.Handler {
+	return func(ctx context.Context, r *kgo.Record) error {
+		typ := kafkax.Header(r, kafkax.HeaderType)
+		if typ != refunded && typ != tripRequested && typ != tripCancelled && typ != fareFinalized {
+			return nil
+		}
+		id, err := eventID(r)
+		if err != nil {
+			return err
+		}
+		switch typ {
+		case refunded:
+			var m paymentsv1.Refunded
+			if err := decode(r, &m); err != nil {
+				return err
+			}
+			if m.GetDestination() != "VOUCHER" {
+				return nil
+			}
+			return svc.IssueVoucher(ctx, app.VoucherRefund{EventID: id, RefundID: m.GetRefundId(), RiderID: m.GetRiderId(),
+				Amount: m.GetAmountMinor(), ExpiresAt: time.UnixMilli(m.GetVoucherExpiresAtMs()).UTC()})
+		case tripRequested:
+			e, err := requested(r)
+			if err != nil {
+				return err
+			}
+			return svc.VoucherBooked(ctx, e)
+		case tripCancelled:
+			var m tripv1.TripCancelled
+			if err := decode(r, &m); err != nil {
+				return err
+			}
+			return svc.VoucherTrip(ctx, id, m.GetTripId(), false, 0)
+		default:
+			var m tripv1.FareFinalized
+			if err := decode(r, &m); err != nil {
+				return err
+			}
+			return svc.VoucherTrip(ctx, id, m.GetTripId(), true, m.GetBreakdown().GetRider().GetVoucherMinor())
+		}
 	}
 }
 

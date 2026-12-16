@@ -96,7 +96,17 @@ func (s *Service) ReleaseOrphans(ctx context.Context) (int, error) {
 	if n > 0 {
 		slog.InfoContext(ctx, "orphaned promo reservations released", "count", n)
 	}
-	return n, err
+	if err != nil || s.Vouchers == nil {
+		return n, err
+	}
+	riders, err := s.Vouchers.ReleaseOrphans(ctx, now.Add(-OrphanAfter), now)
+	for _, r := range riders {
+		s.refreshVouchers(ctx, r)
+	}
+	if len(riders) > 0 {
+		slog.InfoContext(ctx, "orphaned voucher reservations released", "count", len(riders))
+	}
+	return n + len(riders), err
 }
 
 // CheckPromo says whether a rider may apply a code in a city now (rider-bff, as they type).

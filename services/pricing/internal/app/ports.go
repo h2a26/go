@@ -142,3 +142,39 @@ type Keys interface {
 type TollRates interface {
 	Rate(ctx context.Context, entry, exit string, at time.Time) (int64, bool, error)
 }
+
+// Vouchers are refund vouchers in Postgres (TSD §3, §5.3): money owed to a rider, so never
+// only in a cache. Every change that alters a rider's usable vouchers reports the rider, so
+// the app can rewrite the vch: cache.
+type Vouchers interface {
+	// Issue stores a voucher for a refund once (by refund) and writes VoucherIssued.
+	Issue(ctx context.Context, eventID string, v domain.Voucher) (bool, error)
+	// Reserve reserves an ISSUED voucher for a quote; RESERVED on the same quote is a
+	// retry. Anything else is VOUCHER_NO_LONGER_VALID.
+	Reserve(ctx context.Context, voucherID, quoteID, riderID string, at time.Time) error
+	// AttachTrip names the trip of a quote's reservation; false when the quote has none.
+	AttachTrip(ctx context.Context, eventID, quoteID, tripID string) (bool, error)
+	// ReserveForTrip reserves an ISSUED voucher straight for a booked trip (the booking was
+	// verified locally while ClaimQuote was down); false when it is no longer ISSUED.
+	// A voucher already reserved for that trip is a retry.
+	ReserveForTrip(ctx context.Context, voucherID, quoteID, tripID string, at time.Time) (bool, error)
+	// Settle consumes a trip's reservation (used at most its amount; a remainder becomes a
+	// new ISSUED voucher) or returns it to ISSUED. It returns the rider, or "" when the trip
+	// had no voucher.
+	Settle(ctx context.Context, eventID, tripID string, consume bool, used int64, at time.Time) (string, error)
+	// ReleaseOrphans returns reservations no trip named before cutoff to ISSUED.
+	ReleaseOrphans(ctx context.Context, cutoff, at time.Time) ([]string, error)
+	// Expire moves ISSUED vouchers past their expiry to EXPIRED with VoucherExpired.
+	Expire(ctx context.Context, at time.Time, limit int) ([]string, error)
+	// Open is a rider's ISSUED vouchers, first to expire first.
+	Open(ctx context.Context, riderID string, at time.Time) ([]domain.Voucher, error)
+	// List is all of a rider's vouchers: open ones (ISSUED, RESERVED) first by expiry, then the rest newest first.
+	List(ctx context.Context, riderID string) ([]domain.Voucher, error)
+}
+
+// VoucherCache is vch:{rider_id} in valkey-geo: the rider's usable vouchers, read on the
+// quote path. A missing key quotes without a voucher.
+type VoucherCache interface {
+	Vouchers(ctx context.Context, riderID string) ([]domain.Voucher, error)
+	PutVouchers(ctx context.Context, riderID string, vs []domain.Voucher) error
+}

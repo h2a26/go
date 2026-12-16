@@ -26,6 +26,8 @@ service PricingService {
   rpc GetSurgeMap(GetSurgeMapRequest) returns (GetSurgeMapResponse);
   // Eligibility when a rider types a promo code. Caller: rider-bff.
   rpc CheckPromo(CheckPromoRequest) returns (CheckPromoResponse);
+  // The rider's refund vouchers (PAY-BR-18). Caller: rider-bff.
+  rpc ListVouchers(ListVouchersRequest) returns (ListVouchersResponse);
   // The service types a city offers, in order, with what the apps show (SVC-FR-01,
   // ADR-0020). Callers: rider-bff, driver-bff.
   rpc GetCatalog(GetCatalogRequest) returns (GetCatalogResponse);
@@ -111,6 +113,12 @@ message Quote {
   // The driver's estimated net for this quote (fare + surge + planned tolls − commission;
   // the p50 bound of a range), shown on the offer (DSP-FR-04).
   int64 est_driver_net_minor = 31;
+  // The rider's refund voucher applied after the promo and carried fees (PAY-BR-18):
+  // total_minor is already net of voucher_minor. Claiming the quote reserves it.
+  string voucher_id = 32;
+  int64 voucher_minor = 33;
+  // The refund the voucher pays, for the ledger's voucher liability.
+  string voucher_refund_id = 34;
 }
 
 message RouteSummary {
@@ -152,6 +160,8 @@ message FareLines {
   // To the nearest RM 0.10 (PRC-BR-12); may be negative.
   int64 rounding_minor = 11;
   int64 carried_minor = 12;
+  // Positive: paid by a refund voucher (PAY-BR-18), after rounding.
+  int64 voucher_minor = 13;
 }
 
 message CarriedItem {
@@ -262,6 +272,9 @@ message FareBreakdown {
   // LOW_MATCH_CONFIDENCE, RANGE_CLAMPED, SHORT_TRIP, UNPLANNED_TOLL, DRIVER_TOPUP.
   repeated string flags = 6;
   string params_version = 7;
+  // The voucher behind rider.voucher_minor, and the refund it pays.
+  string voucher_id = 8;
+  string voucher_refund_id = 9;
 }
 
 // driver_net = fare + tolls + waiting + topup - commission. Unreimbursed tolls are paid
@@ -367,4 +380,28 @@ message GetServiceTypeRegistryResponse {
   repeated string families = 2;
   // pricing.service_types@/vN.
   string version = 3;
+}
+
+message ListVouchersRequest {
+  string rider_id = 1;
+}
+
+message ListVouchersResponse {
+  // Open ones (ISSUED, RESERVED) first by expiry, then the rest, newest first.
+  repeated Voucher vouchers = 1;
+}
+
+// A refund voucher (PAY-BR-18): a single-use grant on a future trip, never a balance. A
+// part use leaves a new voucher for the rest, with the same refund and expiry.
+message Voucher {
+  string voucher_id = 1;
+  string refund_id = 2;
+  int64 amount_minor = 3;
+  // ISSUED, RESERVED (on a booked trip), CONSUMED or EXPIRED.
+  string state = 4;
+  int64 expires_at_ms = 5;
+  // CONSUMED: the trip and what it used.
+  string trip_id = 6;
+  int64 used_minor = 7;
+  int64 created_at_ms = 8;
 }

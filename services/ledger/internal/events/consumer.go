@@ -1,5 +1,6 @@
 // Package events turns trip and payment events into journals (payments-ledger TSD §4):
-// group led-trip posts completions and cancellation fees, led-pay posts captures. Posting
+// group led-trip posts completions and cancellation fees, led-pay posts captures and
+// refunds, led-voucher posts refund vouchers issued and expired. Posting
 // is idempotent by external_ref, so redelivery is harmless; an event no template can post
 // (unbalanced, malformed) is an apperr.Invalid and goes straight to the DLQ.
 package events
@@ -16,6 +17,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
+	pricingv1 "github.com/h2a26/go/gen/rh/pricing/v1"
 	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
 	"github.com/h2a26/go/internal/apperr"
 	"github.com/h2a26/go/internal/kafkax"
@@ -28,6 +30,7 @@ import (
 const (
 	TopicTripLifecycle   = "trip.trip.lifecycle.v1"
 	TopicChargeLifecycle = "payment.charge.lifecycle.v1"
+	TopicPromoLifecycle  = "pricing.promo.lifecycle.v1"
 )
 
 var (
@@ -35,6 +38,8 @@ var (
 	tripCancelled  = name(&tripv1.TripCancelled{})
 	chargeCaptured = name(&paymentsv1.ChargeCaptured{})
 	refunded       = name(&paymentsv1.Refunded{})
+	voucherIssued  = name(&pricingv1.VoucherIssued{})
+	voucherExpired = name(&pricingv1.VoucherExpired{})
 )
 
 func name(m proto.Message) string { return string(m.ProtoReflect().Descriptor().FullName()) }
@@ -123,5 +128,35 @@ func Payments(p Poster) kafkax.Handler {
 			return err
 		}
 		return post(ctx, p, j, obs.TripID(e.GetTripId()), obs.PaymentID(e.GetChargeId()))
+	}
+}
+
+// Vouchers handles pricing.promo.lifecycle.v1 for group led-voucher; promo events and
+// VoucherConsumed (the completion posts the use) are skipped.
+func Vouchers(p Poster) kafkax.Handler {
+	return func(ctx context.Context, r *kgo.Record) error {
+		switch kafkax.Header(r, kafkax.HeaderType) {
+		case voucherIssued:
+			var e pricingv1.VoucherIssued
+			if err := decode(r, &e); err != nil {
+				return err
+			}
+			j, ok, err := postings.VoucherIssue(&e)
+			if err != nil || !ok {
+				return err
+			}
+			return post(ctx, p, j, "refund_id", e.GetRefundId(), "voucher_id", e.GetVoucherId())
+		case voucherExpired:
+			var e pricingv1.VoucherExpired
+			if err := decode(r, &e); err != nil {
+				return err
+			}
+			j, err := postings.VoucherExpiry(&e)
+			if err != nil {
+				return err
+			}
+			return post(ctx, p, j, "refund_id", e.GetRefundId(), "voucher_id", e.GetVoucherId())
+		}
+		return nil
 	}
 }

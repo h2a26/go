@@ -4,12 +4,14 @@ import (
 	"context"
 	"fmt"
 	"math/rand/v2"
+	"slices"
 	"strconv"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/valkey-io/valkey-go"
 	"google.golang.org/protobuf/proto"
@@ -130,7 +132,7 @@ func setup(t *testing.T) *env {
 		events: &fakeEvents{}, maps: m, city: city, centre: centre, signer: signer}
 	store := geostore.Store{Client: vk}
 	e.svc = app.New(app.Deps{Maps: mapsRef{m}, Supply: e.supply, Quotes: store, Surges: store, Events: e.events,
-		Promos: e.promos, Signer: signer, Keys: keys, Tolls: &postgres.Tolls{Pool: pool}, Clock: clk, Params: p, Catalog: cat,
+		Promos: e.promos, Vouchers: postgres.Vouchers{Pool: pool}, VoucherCache: store, Signer: signer, Keys: keys, Tolls: &postgres.Tolls{Pool: pool}, Clock: clk, Params: p, Catalog: cat,
 		ParamsVersion: func(_ context.Context, v string) (domain.Params, error) {
 			if v == p.Version {
 				return p, nil
@@ -662,5 +664,125 @@ func TestPromoCampaignCacheMiss(t *testing.T) {
 	e.clk.Advance(app.CampaignMissReload + time.Second)
 	if offers, r := e.quote(t, uuid.NewString(), second, "car"); r != "" || offers[0].Quote.GetPromoDiscountMinor() != 300 {
 		t.Fatalf("after the miss interval: %q", r)
+	}
+}
+
+func (e *env) voucherStates(t *testing.T, rider string) []string {
+	t.Helper()
+	vs, err := e.svc.ListVouchers(context.Background(), rider)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, v := range vs {
+		out = append(out, fmt.Sprintf("%s:%d:%d", v.State, v.Amount, v.Used))
+	}
+	return out
+}
+
+// A refund voucher (PAY-BR-18): issued once per refund, applied to the next quote,
+// reserved by the claim, part-used with a remainder, released by a cancellation, reserved
+// by a booking verified locally, and expired.
+func TestVoucherLifecycle(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	rider, refund := uuid.NewString(), uuid.NewString()
+	expires := e.clk.Now().Add(90 * 24 * time.Hour)
+	plain, _ := e.quote(t, uuid.NewString(), "", "car")
+	if plain[0].Quote.GetVoucherId() != "" {
+		t.Fatal("a rider without vouchers got one")
+	}
+	issue := app.VoucherRefund{EventID: uuid.NewString(), RefundID: refund, RiderID: rider, Amount: 500, ExpiresAt: expires}
+	for range 2 { // redelivery
+		if err := e.svc.IssueVoucher(ctx, issue); err != nil {
+			t.Fatal(err)
+		}
+	}
+	issue.EventID = uuid.NewString() // the same refund on another event: still one voucher
+	if err := e.svc.IssueVoucher(ctx, issue); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.voucherStates(t, rider); !slices.Equal(got, []string{"ISSUED:500:0"}) {
+		t.Fatalf("issued: %v", got)
+	}
+
+	a, _ := e.quote(t, rider, "", "car")
+	b, _ := e.quote(t, rider, "", "car")
+	qa, qb := a[0].Quote, b[0].Quote
+	if qa.GetVoucherMinor() != 500 || qa.GetFare().GetVoucherMinor() != 500 || qa.GetVoucherRefundId() != refund ||
+		qa.GetTotalMinor() != plain[0].Quote.GetTotalMinor()-500 {
+		t.Fatalf("voucher quote %d of %d (plain %d)", qa.GetVoucherMinor(), qa.GetTotalMinor(), plain[0].Quote.GetTotalMinor())
+	}
+	if _, _, err := e.svc.ClaimQuote(ctx, app.ClaimRequest{QuoteID: qa.GetQuoteId(), RequestID: "a", RiderID: rider}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := e.svc.ClaimQuote(ctx, app.ClaimRequest{QuoteID: qb.GetQuoteId(), RequestID: "b", RiderID: rider}); reason(err) != domain.ReasonVoucherNoLongerValid {
+		t.Fatalf("second use: %v", err)
+	}
+	if c, _ := e.quote(t, rider, "", "car"); c[0].Quote.GetVoucherId() != "" {
+		t.Fatal("a reserved voucher was quoted again")
+	}
+
+	// The trip uses 300 of it: consumed, with a new voucher for the 200 left.
+	trip := uuid.NewString()
+	if err := e.svc.VoucherBooked(ctx, app.TripRequested{EventID: uuid.NewString(), TripID: trip, RiderID: rider,
+		QuoteID: qa.GetQuoteId()}); err != nil {
+		t.Fatal(err)
+	}
+	fin := uuid.NewString()
+	for range 2 {
+		if err := e.svc.VoucherTrip(ctx, fin, trip, true, 300); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := e.voucherStates(t, rider); !slices.Equal(got, []string{"ISSUED:200:0", "CONSUMED:500:300"}) {
+		t.Fatalf("after use: %v", got)
+	}
+
+	// Booked while ClaimQuote was down: TripRequested reserves the remainder; a
+	// cancellation gives it back.
+	c, _ := e.quote(t, rider, "", "car")
+	if c[0].Quote.GetVoucherMinor() != 200 {
+		t.Fatalf("remainder quote %d", c[0].Quote.GetVoucherMinor())
+	}
+	trip2 := uuid.NewString()
+	booked := app.TripRequested{EventID: uuid.NewString(), TripID: trip2, RiderID: rider, QuoteID: c[0].Quote.GetQuoteId()}
+	for range 2 {
+		if err := e.svc.VoucherBooked(ctx, booked); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := e.voucherStates(t, rider); got[0] != "RESERVED:200:0" {
+		t.Fatalf("degraded booking: %v", got)
+	}
+	if err := e.svc.VoucherTrip(ctx, uuid.NewString(), trip2, false, 0); err != nil {
+		t.Fatal(err)
+	}
+
+	// Unused at expiry.
+	if n, err := e.svc.ExpireVouchers(ctx); err != nil || n != 0 {
+		t.Fatalf("early expiry: %d %v", n, err)
+	}
+	e.clk.Advance(91 * 24 * time.Hour)
+	if n, err := e.svc.ExpireVouchers(ctx); err != nil || n != 1 {
+		t.Fatalf("expiry: %d %v", n, err)
+	}
+	if got := e.voucherStates(t, rider); !slices.Equal(got, []string{"CONSUMED:500:300", "EXPIRED:200:0"}) &&
+		!slices.Equal(got, []string{"EXPIRED:200:0", "CONSUMED:500:300"}) {
+		t.Fatalf("after expiry: %v", got)
+	}
+	rows, err := e.pool.Query(ctx, "SELECT ce_type FROM outbox WHERE topic = $1 AND msg_key = $2 ORDER BY created_at",
+		postgres.TopicPromo, []byte(rider))
+	if err != nil {
+		t.Fatal(err)
+	}
+	types, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"rh.pricing.v1.VoucherIssued", "rh.pricing.v1.VoucherConsumed", "rh.pricing.v1.VoucherIssued",
+		"rh.pricing.v1.VoucherExpired"}
+	if !slices.Equal(types, want) {
+		t.Fatalf("voucher events %v", types)
 	}
 }

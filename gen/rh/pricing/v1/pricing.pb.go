@@ -326,8 +326,14 @@ type Quote struct {
 	// The driver's estimated net for this quote (fare + surge + planned tolls − commission;
 	// the p50 bound of a range), shown on the offer (DSP-FR-04).
 	EstDriverNetMinor int64 `protobuf:"varint,31,opt,name=est_driver_net_minor,json=estDriverNetMinor,proto3" json:"est_driver_net_minor,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// The rider's refund voucher applied after the promo and carried fees (PAY-BR-18):
+	// total_minor is already net of voucher_minor. Claiming the quote reserves it.
+	VoucherId    string `protobuf:"bytes,32,opt,name=voucher_id,json=voucherId,proto3" json:"voucher_id,omitempty"`
+	VoucherMinor int64  `protobuf:"varint,33,opt,name=voucher_minor,json=voucherMinor,proto3" json:"voucher_minor,omitempty"`
+	// The refund the voucher pays, for the ledger's voucher liability.
+	VoucherRefundId string `protobuf:"bytes,34,opt,name=voucher_refund_id,json=voucherRefundId,proto3" json:"voucher_refund_id,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Quote) Reset() {
@@ -577,6 +583,27 @@ func (x *Quote) GetEstDriverNetMinor() int64 {
 	return 0
 }
 
+func (x *Quote) GetVoucherId() string {
+	if x != nil {
+		return x.VoucherId
+	}
+	return ""
+}
+
+func (x *Quote) GetVoucherMinor() int64 {
+	if x != nil {
+		return x.VoucherMinor
+	}
+	return 0
+}
+
+func (x *Quote) GetVoucherRefundId() string {
+	if x != nil {
+		return x.VoucherRefundId
+	}
+	return ""
+}
+
 type RouteSummary struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	DistanceM int32                  `protobuf:"varint,1,opt,name=distance_m,json=distanceM,proto3" json:"distance_m,omitempty"`
@@ -753,6 +780,8 @@ type FareLines struct {
 	// To the nearest RM 0.10 (PRC-BR-12); may be negative.
 	RoundingMinor int64 `protobuf:"varint,11,opt,name=rounding_minor,json=roundingMinor,proto3" json:"rounding_minor,omitempty"`
 	CarriedMinor  int64 `protobuf:"varint,12,opt,name=carried_minor,json=carriedMinor,proto3" json:"carried_minor,omitempty"`
+	// Positive: paid by a refund voucher (PAY-BR-18), after rounding.
+	VoucherMinor  int64 `protobuf:"varint,13,opt,name=voucher_minor,json=voucherMinor,proto3" json:"voucher_minor,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -867,6 +896,13 @@ func (x *FareLines) GetRoundingMinor() int64 {
 func (x *FareLines) GetCarriedMinor() int64 {
 	if x != nil {
 		return x.CarriedMinor
+	}
+	return 0
+}
+
+func (x *FareLines) GetVoucherMinor() int64 {
+	if x != nil {
+		return x.VoucherMinor
 	}
 	return 0
 }
@@ -1700,8 +1736,11 @@ type FareBreakdown struct {
 	// LOW_MATCH_CONFIDENCE, RANGE_CLAMPED, SHORT_TRIP, UNPLANNED_TOLL, DRIVER_TOPUP.
 	Flags         []string `protobuf:"bytes,6,rep,name=flags,proto3" json:"flags,omitempty"`
 	ParamsVersion string   `protobuf:"bytes,7,opt,name=params_version,json=paramsVersion,proto3" json:"params_version,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// The voucher behind rider.voucher_minor, and the refund it pays.
+	VoucherId       string `protobuf:"bytes,8,opt,name=voucher_id,json=voucherId,proto3" json:"voucher_id,omitempty"`
+	VoucherRefundId string `protobuf:"bytes,9,opt,name=voucher_refund_id,json=voucherRefundId,proto3" json:"voucher_refund_id,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *FareBreakdown) Reset() {
@@ -1779,6 +1818,20 @@ func (x *FareBreakdown) GetFlags() []string {
 func (x *FareBreakdown) GetParamsVersion() string {
 	if x != nil {
 		return x.ParamsVersion
+	}
+	return ""
+}
+
+func (x *FareBreakdown) GetVoucherId() string {
+	if x != nil {
+		return x.VoucherId
+	}
+	return ""
+}
+
+func (x *FareBreakdown) GetVoucherRefundId() string {
+	if x != nil {
+		return x.VoucherRefundId
 	}
 	return ""
 }
@@ -2687,6 +2740,199 @@ func (x *GetServiceTypeRegistryResponse) GetVersion() string {
 	return ""
 }
 
+type ListVouchersRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RiderId       string                 `protobuf:"bytes,1,opt,name=rider_id,json=riderId,proto3" json:"rider_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListVouchersRequest) Reset() {
+	*x = ListVouchersRequest{}
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListVouchersRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListVouchersRequest) ProtoMessage() {}
+
+func (x *ListVouchersRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListVouchersRequest.ProtoReflect.Descriptor instead.
+func (*ListVouchersRequest) Descriptor() ([]byte, []int) {
+	return file_rh_pricing_v1_pricing_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *ListVouchersRequest) GetRiderId() string {
+	if x != nil {
+		return x.RiderId
+	}
+	return ""
+}
+
+type ListVouchersResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Open ones (ISSUED, RESERVED) first by expiry, then the rest, newest first.
+	Vouchers      []*Voucher `protobuf:"bytes,1,rep,name=vouchers,proto3" json:"vouchers,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListVouchersResponse) Reset() {
+	*x = ListVouchersResponse{}
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListVouchersResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListVouchersResponse) ProtoMessage() {}
+
+func (x *ListVouchersResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListVouchersResponse.ProtoReflect.Descriptor instead.
+func (*ListVouchersResponse) Descriptor() ([]byte, []int) {
+	return file_rh_pricing_v1_pricing_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *ListVouchersResponse) GetVouchers() []*Voucher {
+	if x != nil {
+		return x.Vouchers
+	}
+	return nil
+}
+
+// A refund voucher (PAY-BR-18): a single-use grant on a future trip, never a balance. A
+// part use leaves a new voucher for the rest, with the same refund and expiry.
+type Voucher struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	VoucherId   string                 `protobuf:"bytes,1,opt,name=voucher_id,json=voucherId,proto3" json:"voucher_id,omitempty"`
+	RefundId    string                 `protobuf:"bytes,2,opt,name=refund_id,json=refundId,proto3" json:"refund_id,omitempty"`
+	AmountMinor int64                  `protobuf:"varint,3,opt,name=amount_minor,json=amountMinor,proto3" json:"amount_minor,omitempty"`
+	// ISSUED, RESERVED (on a booked trip), CONSUMED or EXPIRED.
+	State       string `protobuf:"bytes,4,opt,name=state,proto3" json:"state,omitempty"`
+	ExpiresAtMs int64  `protobuf:"varint,5,opt,name=expires_at_ms,json=expiresAtMs,proto3" json:"expires_at_ms,omitempty"`
+	// CONSUMED: the trip and what it used.
+	TripId        string `protobuf:"bytes,6,opt,name=trip_id,json=tripId,proto3" json:"trip_id,omitempty"`
+	UsedMinor     int64  `protobuf:"varint,7,opt,name=used_minor,json=usedMinor,proto3" json:"used_minor,omitempty"`
+	CreatedAtMs   int64  `protobuf:"varint,8,opt,name=created_at_ms,json=createdAtMs,proto3" json:"created_at_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Voucher) Reset() {
+	*x = Voucher{}
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Voucher) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Voucher) ProtoMessage() {}
+
+func (x *Voucher) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Voucher.ProtoReflect.Descriptor instead.
+func (*Voucher) Descriptor() ([]byte, []int) {
+	return file_rh_pricing_v1_pricing_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *Voucher) GetVoucherId() string {
+	if x != nil {
+		return x.VoucherId
+	}
+	return ""
+}
+
+func (x *Voucher) GetRefundId() string {
+	if x != nil {
+		return x.RefundId
+	}
+	return ""
+}
+
+func (x *Voucher) GetAmountMinor() int64 {
+	if x != nil {
+		return x.AmountMinor
+	}
+	return 0
+}
+
+func (x *Voucher) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *Voucher) GetExpiresAtMs() int64 {
+	if x != nil {
+		return x.ExpiresAtMs
+	}
+	return 0
+}
+
+func (x *Voucher) GetTripId() string {
+	if x != nil {
+		return x.TripId
+	}
+	return ""
+}
+
+func (x *Voucher) GetUsedMinor() int64 {
+	if x != nil {
+		return x.UsedMinor
+	}
+	return 0
+}
+
+func (x *Voucher) GetCreatedAtMs() int64 {
+	if x != nil {
+		return x.CreatedAtMs
+	}
+	return 0
+}
+
 var File_rh_pricing_v1_pricing_proto protoreflect.FileDescriptor
 
 const file_rh_pricing_v1_pricing_proto_rawDesc = "" +
@@ -2711,7 +2957,8 @@ const file_rh_pricing_v1_pricing_proto_rawDesc = "" +
 	"\fsigned_quote\x18\x02 \x01(\fR\vsignedQuote\"A\n" +
 	"\vSignedQuote\x12\x14\n" +
 	"\x05quote\x18\x01 \x01(\fR\x05quote\x12\x1c\n" +
-	"\tsignature\x18\x02 \x01(\fR\tsignature\"\xa7\t\n" +
+	"\tsignature\x18\x02 \x01(\fR\tsignature\"\x97\n" +
+	"\n" +
 	"\x05Quote\x12\x19\n" +
 	"\bquote_id\x18\x01 \x01(\tR\aquoteId\x12\x10\n" +
 	"\x03kid\x18\x02 \x01(\tR\x03kid\x12\x19\n" +
@@ -2746,7 +2993,11 @@ const file_rh_pricing_v1_pricing_proto_rawDesc = "" +
 	"\x12dispatch_region_id\x18\x1c \x01(\x05R\x10dispatchRegionId\x12\x1b\n" +
 	"\tno_supply\x18\x1d \x01(\bR\bnoSupply\x12/\n" +
 	"\x05promo\x18\x1e \x01(\v2\x19.rh.pricing.v1.PromoTermsR\x05promo\x12/\n" +
-	"\x14est_driver_net_minor\x18\x1f \x01(\x03R\x11estDriverNetMinor\"\x82\x02\n" +
+	"\x14est_driver_net_minor\x18\x1f \x01(\x03R\x11estDriverNetMinor\x12\x1d\n" +
+	"\n" +
+	"voucher_id\x18  \x01(\tR\tvoucherId\x12#\n" +
+	"\rvoucher_minor\x18! \x01(\x03R\fvoucherMinor\x12*\n" +
+	"\x11voucher_refund_id\x18\" \x01(\tR\x0fvoucherRefundId\"\x82\x02\n" +
 	"\fRouteSummary\x12\x1d\n" +
 	"\n" +
 	"distance_m\x18\x01 \x01(\x05R\tdistanceM\x12\x1d\n" +
@@ -2761,7 +3012,7 @@ const file_rh_pricing_v1_pricing_proto_rawDesc = "" +
 	"TollCharge\x12$\n" +
 	"\x0eentry_plaza_id\x18\x01 \x01(\tR\fentryPlazaId\x12\"\n" +
 	"\rexit_plaza_id\x18\x02 \x01(\tR\vexitPlazaId\x12!\n" +
-	"\famount_minor\x18\x03 \x01(\x03R\vamountMinor\"\xd5\x03\n" +
+	"\famount_minor\x18\x03 \x01(\x03R\vamountMinor\"\xfa\x03\n" +
 	"\tFareLines\x12\x1d\n" +
 	"\n" +
 	"base_minor\x18\x01 \x01(\x03R\tbaseMinor\x12%\n" +
@@ -2780,7 +3031,8 @@ const file_rh_pricing_v1_pricing_proto_rawDesc = "" +
 	" \x01(\x03R\n" +
 	"promoMinor\x12%\n" +
 	"\x0erounding_minor\x18\v \x01(\x03R\rroundingMinor\x12#\n" +
-	"\rcarried_minor\x18\f \x01(\x03R\fcarriedMinor\"f\n" +
+	"\rcarried_minor\x18\f \x01(\x03R\fcarriedMinor\x12#\n" +
+	"\rvoucher_minor\x18\r \x01(\x03R\fvoucherMinor\"f\n" +
 	"\vCarriedItem\x12 \n" +
 	"\ffrom_trip_id\x18\x01 \x01(\tR\n" +
 	"fromTripId\x12\x12\n" +
@@ -2842,7 +3094,7 @@ const file_rh_pricing_v1_pricing_proto_rawDesc = "" +
 	"\x12ReviewFareResponse\x128\n" +
 	"\boriginal\x18\x01 \x01(\v2\x1c.rh.pricing.v1.FareBreakdownR\boriginal\x12:\n" +
 	"\tcorrected\x18\x02 \x01(\v2\x1c.rh.pricing.v1.FareBreakdownR\tcorrected\x12\x1a\n" +
-	"\bevidence\x18\x03 \x01(\bR\bevidence\"\xa7\x02\n" +
+	"\bevidence\x18\x03 \x01(\bR\bevidence\"\xf2\x02\n" +
 	"\rFareBreakdown\x12.\n" +
 	"\x05rider\x18\x01 \x01(\v2\x18.rh.pricing.v1.FareLinesR\x05rider\x122\n" +
 	"\x06driver\x18\x02 \x01(\v2\x1a.rh.pricing.v1.DriverLinesR\x06driver\x12*\n" +
@@ -2851,7 +3103,10 @@ const file_rh_pricing_v1_pricing_proto_rawDesc = "" +
 	"\vtopup_minor\x18\x05 \x01(\x03R\n" +
 	"topupMinor\x12\x14\n" +
 	"\x05flags\x18\x06 \x03(\tR\x05flags\x12%\n" +
-	"\x0eparams_version\x18\a \x01(\tR\rparamsVersion\"\xf8\x01\n" +
+	"\x0eparams_version\x18\a \x01(\tR\rparamsVersion\x12\x1d\n" +
+	"\n" +
+	"voucher_id\x18\b \x01(\tR\tvoucherId\x12*\n" +
+	"\x11voucher_refund_id\x18\t \x01(\tR\x0fvoucherRefundId\"\xf8\x01\n" +
 	"\vDriverLines\x12\x1d\n" +
 	"\n" +
 	"fare_minor\x18\x01 \x01(\x03R\tfareMinor\x12\x1f\n" +
@@ -2919,7 +3174,22 @@ const file_rh_pricing_v1_pricing_proto_rawDesc = "" +
 	"\x1eGetServiceTypeRegistryResponse\x12:\n" +
 	"\x05types\x18\x01 \x03(\v2$.rh.pricing.v1.RegisteredServiceTypeR\x05types\x12\x1a\n" +
 	"\bfamilies\x18\x02 \x03(\tR\bfamilies\x12\x18\n" +
-	"\aversion\x18\x03 \x01(\tR\aversion2\x93\a\n" +
+	"\aversion\x18\x03 \x01(\tR\aversion\"0\n" +
+	"\x13ListVouchersRequest\x12\x19\n" +
+	"\brider_id\x18\x01 \x01(\tR\ariderId\"J\n" +
+	"\x14ListVouchersResponse\x122\n" +
+	"\bvouchers\x18\x01 \x03(\v2\x16.rh.pricing.v1.VoucherR\bvouchers\"\xfe\x01\n" +
+	"\aVoucher\x12\x1d\n" +
+	"\n" +
+	"voucher_id\x18\x01 \x01(\tR\tvoucherId\x12\x1b\n" +
+	"\trefund_id\x18\x02 \x01(\tR\brefundId\x12!\n" +
+	"\famount_minor\x18\x03 \x01(\x03R\vamountMinor\x12\x14\n" +
+	"\x05state\x18\x04 \x01(\tR\x05state\x12\"\n" +
+	"\rexpires_at_ms\x18\x05 \x01(\x03R\vexpiresAtMs\x12\x17\n" +
+	"\atrip_id\x18\x06 \x01(\tR\x06tripId\x12\x1d\n" +
+	"\n" +
+	"used_minor\x18\a \x01(\x03R\tusedMinor\x12\"\n" +
+	"\rcreated_at_ms\x18\b \x01(\x03R\vcreatedAtMs2\xec\a\n" +
 	"\x0ePricingService\x12W\n" +
 	"\fCreateQuotes\x12\".rh.pricing.v1.CreateQuotesRequest\x1a#.rh.pricing.v1.CreateQuotesResponse\x12Q\n" +
 	"\n" +
@@ -2931,7 +3201,8 @@ const file_rh_pricing_v1_pricing_proto_rawDesc = "" +
 	"\x0eGetFeeSchedule\x12$.rh.pricing.v1.GetFeeScheduleRequest\x1a%.rh.pricing.v1.GetFeeScheduleResponse\x12T\n" +
 	"\vGetSurgeMap\x12!.rh.pricing.v1.GetSurgeMapRequest\x1a\".rh.pricing.v1.GetSurgeMapResponse\x12Q\n" +
 	"\n" +
-	"CheckPromo\x12 .rh.pricing.v1.CheckPromoRequest\x1a!.rh.pricing.v1.CheckPromoResponse\x12Q\n" +
+	"CheckPromo\x12 .rh.pricing.v1.CheckPromoRequest\x1a!.rh.pricing.v1.CheckPromoResponse\x12W\n" +
+	"\fListVouchers\x12\".rh.pricing.v1.ListVouchersRequest\x1a#.rh.pricing.v1.ListVouchersResponse\x12Q\n" +
 	"\n" +
 	"GetCatalog\x12 .rh.pricing.v1.GetCatalogRequest\x1a!.rh.pricing.v1.GetCatalogResponse\x12u\n" +
 	"\x16GetServiceTypeRegistry\x12,.rh.pricing.v1.GetServiceTypeRegistryRequest\x1a-.rh.pricing.v1.GetServiceTypeRegistryResponseB\xa8\x01\n" +
@@ -2949,7 +3220,7 @@ func file_rh_pricing_v1_pricing_proto_rawDescGZIP() []byte {
 	return file_rh_pricing_v1_pricing_proto_rawDescData
 }
 
-var file_rh_pricing_v1_pricing_proto_msgTypes = make([]protoimpl.MessageInfo, 36)
+var file_rh_pricing_v1_pricing_proto_msgTypes = make([]protoimpl.MessageInfo, 39)
 var file_rh_pricing_v1_pricing_proto_goTypes = []any{
 	(*CreateQuotesRequest)(nil),            // 0: rh.pricing.v1.CreateQuotesRequest
 	(*CreateQuotesResponse)(nil),           // 1: rh.pricing.v1.CreateQuotesResponse
@@ -2987,15 +3258,18 @@ var file_rh_pricing_v1_pricing_proto_goTypes = []any{
 	(*GetServiceTypeRegistryRequest)(nil),  // 33: rh.pricing.v1.GetServiceTypeRegistryRequest
 	(*RegisteredServiceType)(nil),          // 34: rh.pricing.v1.RegisteredServiceType
 	(*GetServiceTypeRegistryResponse)(nil), // 35: rh.pricing.v1.GetServiceTypeRegistryResponse
-	(*v1.LatLng)(nil),                      // 36: rh.common.v1.LatLng
+	(*ListVouchersRequest)(nil),            // 36: rh.pricing.v1.ListVouchersRequest
+	(*ListVouchersResponse)(nil),           // 37: rh.pricing.v1.ListVouchersResponse
+	(*Voucher)(nil),                        // 38: rh.pricing.v1.Voucher
+	(*v1.LatLng)(nil),                      // 39: rh.common.v1.LatLng
 }
 var file_rh_pricing_v1_pricing_proto_depIdxs = []int32{
-	36, // 0: rh.pricing.v1.CreateQuotesRequest.pickup:type_name -> rh.common.v1.LatLng
-	36, // 1: rh.pricing.v1.CreateQuotesRequest.dropoff:type_name -> rh.common.v1.LatLng
+	39, // 0: rh.pricing.v1.CreateQuotesRequest.pickup:type_name -> rh.common.v1.LatLng
+	39, // 1: rh.pricing.v1.CreateQuotesRequest.dropoff:type_name -> rh.common.v1.LatLng
 	2,  // 2: rh.pricing.v1.CreateQuotesResponse.offers:type_name -> rh.pricing.v1.QuoteOffer
 	4,  // 3: rh.pricing.v1.QuoteOffer.quote:type_name -> rh.pricing.v1.Quote
-	36, // 4: rh.pricing.v1.Quote.pickup:type_name -> rh.common.v1.LatLng
-	36, // 5: rh.pricing.v1.Quote.dropoff:type_name -> rh.common.v1.LatLng
+	39, // 4: rh.pricing.v1.Quote.pickup:type_name -> rh.common.v1.LatLng
+	39, // 5: rh.pricing.v1.Quote.dropoff:type_name -> rh.common.v1.LatLng
 	5,  // 6: rh.pricing.v1.Quote.route:type_name -> rh.pricing.v1.RouteSummary
 	7,  // 7: rh.pricing.v1.Quote.fare:type_name -> rh.pricing.v1.FareLines
 	8,  // 8: rh.pricing.v1.Quote.carried:type_name -> rh.pricing.v1.CarriedItem
@@ -3013,34 +3287,37 @@ var file_rh_pricing_v1_pricing_proto_depIdxs = []int32{
 	22, // 20: rh.pricing.v1.FareBreakdown.driver:type_name -> rh.pricing.v1.DriverLines
 	26, // 21: rh.pricing.v1.GetSurgeMapResponse.cells:type_name -> rh.pricing.v1.SurgeCell
 	9,  // 22: rh.pricing.v1.CheckPromoResponse.terms:type_name -> rh.pricing.v1.PromoTerms
-	36, // 23: rh.pricing.v1.GetCatalogRequest.point:type_name -> rh.common.v1.LatLng
+	39, // 23: rh.pricing.v1.GetCatalogRequest.point:type_name -> rh.common.v1.LatLng
 	31, // 24: rh.pricing.v1.GetCatalogResponse.types:type_name -> rh.pricing.v1.ServiceTypeDisplay
 	34, // 25: rh.pricing.v1.GetServiceTypeRegistryResponse.types:type_name -> rh.pricing.v1.RegisteredServiceType
-	0,  // 26: rh.pricing.v1.PricingService.CreateQuotes:input_type -> rh.pricing.v1.CreateQuotesRequest
-	10, // 27: rh.pricing.v1.PricingService.ClaimQuote:input_type -> rh.pricing.v1.ClaimQuoteRequest
-	12, // 28: rh.pricing.v1.PricingService.GetQuoteKeys:input_type -> rh.pricing.v1.GetQuoteKeysRequest
-	15, // 29: rh.pricing.v1.PricingService.FinalizeFare:input_type -> rh.pricing.v1.FinalizeFareRequest
-	19, // 30: rh.pricing.v1.PricingService.ReviewFare:input_type -> rh.pricing.v1.ReviewFareRequest
-	23, // 31: rh.pricing.v1.PricingService.GetFeeSchedule:input_type -> rh.pricing.v1.GetFeeScheduleRequest
-	25, // 32: rh.pricing.v1.PricingService.GetSurgeMap:input_type -> rh.pricing.v1.GetSurgeMapRequest
-	28, // 33: rh.pricing.v1.PricingService.CheckPromo:input_type -> rh.pricing.v1.CheckPromoRequest
-	30, // 34: rh.pricing.v1.PricingService.GetCatalog:input_type -> rh.pricing.v1.GetCatalogRequest
-	33, // 35: rh.pricing.v1.PricingService.GetServiceTypeRegistry:input_type -> rh.pricing.v1.GetServiceTypeRegistryRequest
-	1,  // 36: rh.pricing.v1.PricingService.CreateQuotes:output_type -> rh.pricing.v1.CreateQuotesResponse
-	11, // 37: rh.pricing.v1.PricingService.ClaimQuote:output_type -> rh.pricing.v1.ClaimQuoteResponse
-	14, // 38: rh.pricing.v1.PricingService.GetQuoteKeys:output_type -> rh.pricing.v1.GetQuoteKeysResponse
-	18, // 39: rh.pricing.v1.PricingService.FinalizeFare:output_type -> rh.pricing.v1.FinalizeFareResponse
-	20, // 40: rh.pricing.v1.PricingService.ReviewFare:output_type -> rh.pricing.v1.ReviewFareResponse
-	24, // 41: rh.pricing.v1.PricingService.GetFeeSchedule:output_type -> rh.pricing.v1.GetFeeScheduleResponse
-	27, // 42: rh.pricing.v1.PricingService.GetSurgeMap:output_type -> rh.pricing.v1.GetSurgeMapResponse
-	29, // 43: rh.pricing.v1.PricingService.CheckPromo:output_type -> rh.pricing.v1.CheckPromoResponse
-	32, // 44: rh.pricing.v1.PricingService.GetCatalog:output_type -> rh.pricing.v1.GetCatalogResponse
-	35, // 45: rh.pricing.v1.PricingService.GetServiceTypeRegistry:output_type -> rh.pricing.v1.GetServiceTypeRegistryResponse
-	36, // [36:46] is the sub-list for method output_type
-	26, // [26:36] is the sub-list for method input_type
-	26, // [26:26] is the sub-list for extension type_name
-	26, // [26:26] is the sub-list for extension extendee
-	0,  // [0:26] is the sub-list for field type_name
+	38, // 26: rh.pricing.v1.ListVouchersResponse.vouchers:type_name -> rh.pricing.v1.Voucher
+	0,  // 27: rh.pricing.v1.PricingService.CreateQuotes:input_type -> rh.pricing.v1.CreateQuotesRequest
+	10, // 28: rh.pricing.v1.PricingService.ClaimQuote:input_type -> rh.pricing.v1.ClaimQuoteRequest
+	12, // 29: rh.pricing.v1.PricingService.GetQuoteKeys:input_type -> rh.pricing.v1.GetQuoteKeysRequest
+	15, // 30: rh.pricing.v1.PricingService.FinalizeFare:input_type -> rh.pricing.v1.FinalizeFareRequest
+	19, // 31: rh.pricing.v1.PricingService.ReviewFare:input_type -> rh.pricing.v1.ReviewFareRequest
+	23, // 32: rh.pricing.v1.PricingService.GetFeeSchedule:input_type -> rh.pricing.v1.GetFeeScheduleRequest
+	25, // 33: rh.pricing.v1.PricingService.GetSurgeMap:input_type -> rh.pricing.v1.GetSurgeMapRequest
+	28, // 34: rh.pricing.v1.PricingService.CheckPromo:input_type -> rh.pricing.v1.CheckPromoRequest
+	36, // 35: rh.pricing.v1.PricingService.ListVouchers:input_type -> rh.pricing.v1.ListVouchersRequest
+	30, // 36: rh.pricing.v1.PricingService.GetCatalog:input_type -> rh.pricing.v1.GetCatalogRequest
+	33, // 37: rh.pricing.v1.PricingService.GetServiceTypeRegistry:input_type -> rh.pricing.v1.GetServiceTypeRegistryRequest
+	1,  // 38: rh.pricing.v1.PricingService.CreateQuotes:output_type -> rh.pricing.v1.CreateQuotesResponse
+	11, // 39: rh.pricing.v1.PricingService.ClaimQuote:output_type -> rh.pricing.v1.ClaimQuoteResponse
+	14, // 40: rh.pricing.v1.PricingService.GetQuoteKeys:output_type -> rh.pricing.v1.GetQuoteKeysResponse
+	18, // 41: rh.pricing.v1.PricingService.FinalizeFare:output_type -> rh.pricing.v1.FinalizeFareResponse
+	20, // 42: rh.pricing.v1.PricingService.ReviewFare:output_type -> rh.pricing.v1.ReviewFareResponse
+	24, // 43: rh.pricing.v1.PricingService.GetFeeSchedule:output_type -> rh.pricing.v1.GetFeeScheduleResponse
+	27, // 44: rh.pricing.v1.PricingService.GetSurgeMap:output_type -> rh.pricing.v1.GetSurgeMapResponse
+	29, // 45: rh.pricing.v1.PricingService.CheckPromo:output_type -> rh.pricing.v1.CheckPromoResponse
+	37, // 46: rh.pricing.v1.PricingService.ListVouchers:output_type -> rh.pricing.v1.ListVouchersResponse
+	32, // 47: rh.pricing.v1.PricingService.GetCatalog:output_type -> rh.pricing.v1.GetCatalogResponse
+	35, // 48: rh.pricing.v1.PricingService.GetServiceTypeRegistry:output_type -> rh.pricing.v1.GetServiceTypeRegistryResponse
+	38, // [38:49] is the sub-list for method output_type
+	27, // [27:38] is the sub-list for method input_type
+	27, // [27:27] is the sub-list for extension type_name
+	27, // [27:27] is the sub-list for extension extendee
+	0,  // [0:27] is the sub-list for field type_name
 }
 
 func init() { file_rh_pricing_v1_pricing_proto_init() }
@@ -3054,7 +3331,7 @@ func file_rh_pricing_v1_pricing_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_rh_pricing_v1_pricing_proto_rawDesc), len(file_rh_pricing_v1_pricing_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   36,
+			NumMessages:   39,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

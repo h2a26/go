@@ -9,6 +9,7 @@ type Lines struct {
 	Promo                            int64 // positive: taken off
 	Rounding                         int64
 	Carried                          int64
+	Voucher                          int64 // positive: paid by a refund voucher (PAY-BR-18)
 }
 
 // TripFare is max(minimum, base + per_km × km + per_min × min).
@@ -27,7 +28,17 @@ func (l Lines) beforeRounding() int64 {
 }
 
 // Total is what the rider pays.
-func (l Lines) Total() int64 { return l.beforeRounding() + l.Rounding + l.Carried }
+func (l Lines) Total() int64 { return l.beforeRounding() + l.Rounding + l.Carried - l.Voucher }
+
+// withVoucher applies up to amount of a refund voucher to a settled fare, last: at most
+// the total, rounded down to RM 0.10 so the total stays a whole RM 0.10 (TSD §5.5 step 11).
+func withVoucher(l Lines, amount int64) Lines {
+	l.Voucher = 0
+	if amount > 0 {
+		l.Voucher = max(0, min(amount, l.Total())/10*10)
+	}
+	return l
+}
 
 // Round10 rounds sen to the nearest RM 0.10, halves up (PRC-BR-12).
 func Round10(v int64) int64 {
@@ -74,6 +85,7 @@ type QuoteInput struct {
 	Tolls, Surcharges       int64
 	Promo                   *Promo
 	Carried                 int64
+	Voucher                 int64 // the rider's refund voucher, applied last
 }
 
 // Upfront is a tier's quoted fare: for a range, Lines are the high bound (what the rider
@@ -99,7 +111,7 @@ func Quote(in QuoteInput) Upfront {
 	at := func(durS int) Lines {
 		l := fareLines(in.Rule, in.DistanceM, durS, in.SurgeX10)
 		l.Tolls, l.Surcharges, l.Carried = in.Tolls, in.Surcharges, in.Carried
-		return settle(l, in.Promo, 1<<62)
+		return withVoucher(settle(l, in.Promo, 1<<62), in.Voucher)
 	}
 	u := Upfront{Lines: at(in.DurationS)}
 	u.Low = u.Lines

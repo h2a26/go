@@ -5,6 +5,7 @@ import (
 
 	"github.com/h2a26/go/gen/openapi/riderapi"
 	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
+	pricingv1 "github.com/h2a26/go/gen/rh/pricing/v1"
 	"github.com/h2a26/go/internal/bffkit"
 )
 
@@ -57,4 +58,21 @@ func (a *API) GetRefund(ctx context.Context, r riderapi.GetRefundRequestObject) 
 		return nil, err
 	}
 	return riderapi.GetRefund200JSONResponse(refundView(res.GetRefund())), nil
+}
+
+func (a *API) ListVouchers(ctx context.Context, _ riderapi.ListVouchersRequestObject) (riderapi.ListVouchersResponseObject, error) {
+	res, err := a.Pricing.ListVouchers(ctx, &pricingv1.ListVouchersRequest{RiderId: who(ctx).UserID})
+	if err != nil {
+		return nil, err
+	}
+	out := riderapi.ListVouchers200JSONResponse{Vouchers: []riderapi.Voucher{}}
+	for _, v := range res.GetVouchers() {
+		x := riderapi.Voucher{VoucherId: v.GetVoucherId(), AmountMinor: v.GetAmountMinor(), State: v.GetState(),
+			ExpiresAtMs: v.GetExpiresAtMs(), TripId: opt(v.GetTripId())}
+		if u := v.GetUsedMinor(); u > 0 {
+			x.UsedMinor = &u
+		}
+		out.Vouchers = append(out.Vouchers, x)
+	}
+	return out, nil
 }

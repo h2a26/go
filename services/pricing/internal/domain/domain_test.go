@@ -140,9 +140,12 @@ func TestFinalizeProperties(t *testing.T) {
 			}
 			in.Promo = &pr
 		}
+		if rapid.Bool().Draw(t, "voucher") {
+			in.Voucher = rapid.Int64Range(1, 6000).Draw(t, "voucher_minor")
+		}
 		u := Quote(in)
 		s := Snapshot{City: "KUL", Tier: tier, DistanceM: dist, DurationS: dur, DurationP90S: in.DurationP90S, SurgeX10: in.SurgeX10, IsRange: u.IsRange,
-			Lines: u.Lines, Low: u.Low, PlannedTolls: planned, Promo: in.Promo, ReservedDiscount: u.Lines.Promo}
+			Lines: u.Lines, Low: u.Low, PlannedTolls: planned, Promo: in.Promo, ReservedDiscount: u.Lines.Promo, Voucher: u.Lines.Voucher}
 		a := Actuals{Present: rapid.Bool().Draw(t, "present"), DistanceM: rapid.IntRange(0, 120000).Draw(t, "adist"),
 			DurationS: rapid.IntRange(0, 14400).Draw(t, "adur"), Confidence: rapid.Float64Range(0, 1).Draw(t, "conf")}
 		for _, tl := range planned { // crossed at the quoted rate, or skipped
@@ -165,8 +168,11 @@ func TestFinalizeProperties(t *testing.T) {
 		if b.Rider.Promo > s.ReservedDiscount {
 			t.Fatalf("discount %d above reserved %d", b.Rider.Promo, s.ReservedDiscount)
 		}
+		if v := b.Rider.Voucher; v > s.Voucher || v > in.Voucher || v%10 != 0 || b.Rider.Total() < 0 {
+			t.Fatalf("voucher %d (quoted %d, held %d), total %d", v, s.Voucher, in.Voucher, b.Rider.Total())
+		}
 		l := b.Rider
-		lhs := (l.Total() - l.Carried) + l.Promo + b.Driver.Topup
+		lhs := (l.Total() - l.Carried) + l.Promo + l.Voucher + b.Driver.Topup
 		rhs := b.Driver.Net() + b.Driver.Commission + l.BookingFee + l.Surcharges + l.Rounding
 		if lhs != rhs {
 			t.Fatalf("ledger identity: %d != %d (%+v %+v)", lhs, rhs, l, b.Driver)
@@ -333,5 +339,28 @@ func TestReview(t *testing.T) {
 	}
 	if _, _, _, valid := Review(p, c, r, ReviewInput{Snapshot: ps, Correction: "SURGE"}); valid {
 		t.Error("an unknown correction was replayed")
+	}
+}
+
+// A refund voucher comes off last, in whole RM 0.10, never below zero, and the driver's
+// lines do not move (PAY-BR-18; TSD §5.5 step 11).
+func TestVoucher(t *testing.T) {
+	p, c, r := kul(t)
+	in := QuoteInput{Rule: r, DistanceM: 10000, DurationS: 1200, SurgeX10: 12, Tolls: 200}
+	plain := Quote(in)
+	for _, tc := range []struct{ held, want, total int64 }{{500, 500, 1300}, {505, 500, 1300}, {2500, 1800, 0}, {0, 0, 1800}} {
+		in.Voucher = tc.held
+		u := Quote(in)
+		if u.Lines.Voucher != tc.want || u.Total() != tc.total {
+			t.Fatalf("held %d: voucher %d total %d, want %d %d", tc.held, u.Lines.Voucher, u.Total(), tc.want, tc.total)
+		}
+		s := Snapshot{City: "KUL", Tier: "car", DistanceM: 10000, DurationS: 1200, SurgeX10: 12, Lines: u.Lines, Low: u.Low,
+			PlannedTolls: []Toll{{"P1", "P2", 200}}, Voucher: u.Lines.Voucher}
+		b := Finalize(p, c, r, s, Actuals{Present: true, DistanceM: 10000, DurationS: 1200, Confidence: 0.95,
+			Crossings: []Toll{{"P1", "P2", 200}}}, 0)
+		if b.Rider.Voucher != tc.want || b.Rider.Total() != tc.total || b.Driver.Net() != u.DriverEstimate(r) ||
+			u.DriverEstimate(r) != plain.DriverEstimate(r) {
+			t.Fatalf("held %d: final voucher %d total %d net %d", tc.held, b.Rider.Voucher, b.Rider.Total(), b.Driver.Net())
+		}
 	}
 }
