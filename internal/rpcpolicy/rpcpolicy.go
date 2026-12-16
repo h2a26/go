@@ -60,11 +60,14 @@ func callers(c ...string) grpcx.Rule { return grpcx.Rule{Callers: c} }
 // tripReaders may open a trip in the ops console.
 var tripReaders = []string{CSL1, CSL2, Safety, Finance, CityOps}
 
+// refunders may request, review and read refunds (OPS-FR-04).
+var refunders = []string{CSL1, CSL2, Finance}
+
 var tables = map[string]grpcx.Policy{
 	Trip: {
 		tripv1.TripService_CreateTrip_FullMethodName:          callers(RiderBFF),
 		tripv1.TripService_CancelPreview_FullMethodName:       callers(RiderBFF),
-		tripv1.TripService_GetTrip_FullMethodName:             {Callers: []string{RiderBFF, DriverBFF, DeviceGateway, Dispatch, Location}, Staff: tripReaders},
+		tripv1.TripService_GetTrip_FullMethodName:             {Callers: []string{RiderBFF, DriverBFF, DeviceGateway, Dispatch, Location, Payments}, Staff: tripReaders},
 		tripv1.TripService_GetActiveTrip_FullMethodName:       callers(RiderBFF, DriverBFF, DeviceGateway),
 		tripv1.TripService_GetActiveAssignment_FullMethodName: callers(Location),
 		tripv1.TripService_CancelTrip_FullMethodName:          {Callers: []string{RiderBFF, DriverBFF}, Staff: []string{CSL2, Safety}},
@@ -153,6 +156,12 @@ var tables = map[string]grpcx.Policy{
 		paymentsv1.PaymentsService_GetTripPayment_FullMethodName:     callers(RiderBFF),
 		paymentsv1.PaymentsService_GetOutstanding_FullMethodName:     callers(RiderBFF),
 		paymentsv1.PaymentsService_PayOutstanding_FullMethodName:     callers(RiderBFF),
+		// Refunds (OPS-FR-04): limits by role are payments' check, not the mesh's.
+		paymentsv1.PaymentsService_RequestRefund_FullMethodName:     {Callers: []string{RiderBFF}, Staff: refunders},
+		paymentsv1.PaymentsService_ReviewRefund_FullMethodName:      {Staff: refunders},
+		paymentsv1.PaymentsService_GetRefund_FullMethodName:         {Callers: []string{RiderBFF}, Staff: refunders},
+		paymentsv1.PaymentsService_ListRefunds_FullMethodName:       {Staff: refunders},
+		paymentsv1.PaymentsService_ListRefundReasons_FullMethodName: {Callers: []string{RiderBFF}, Staff: refunders},
 	},
 }
 
@@ -236,6 +245,9 @@ var subjects = map[string]authn.Subjects{
 		paymentsv1.PaymentsService_GetTripPayment_FullMethodName:     rider("", "CHARGE_NOT_FOUND"),
 		paymentsv1.PaymentsService_GetOutstanding_FullMethodName:     rider("rider_id", "CHARGE_NOT_FOUND"),
 		paymentsv1.PaymentsService_PayOutstanding_FullMethodName:     rider("rider_id", "CHARGE_NOT_FOUND"),
+		paymentsv1.PaymentsService_RequestRefund_FullMethodName:      rider("rider_id", "TRIP_NOT_REFUNDABLE"),
+		paymentsv1.PaymentsService_GetRefund_FullMethodName:          rider("", "REFUND_NOT_FOUND"),
+		paymentsv1.PaymentsService_ListRefundReasons_FullMethodName:  {Role: Rider},
 	},
 	Ledger: {
 		ledgerv1.LedgerService_GetEarnings_FullMethodName:       driver("driver_id", "DRIVER_NOT_FOUND"),

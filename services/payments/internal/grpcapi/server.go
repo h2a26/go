@@ -84,3 +84,49 @@ func (s *Server) GetOutstanding(ctx context.Context, r *paymentsv1.GetOutstandin
 func (s *Server) PayOutstanding(ctx context.Context, r *paymentsv1.PayOutstandingRequest) (*paymentsv1.PayOutstandingResponse, error) {
 	return s.App.PayOutstanding(ctx, r)
 }
+
+func (s *Server) RequestRefund(ctx context.Context, r *paymentsv1.RequestRefundRequest) (*paymentsv1.RequestRefundResponse, error) {
+	f, err := s.App.RequestRefund(ctx, r)
+	if err != nil {
+		return nil, err
+	}
+	return &paymentsv1.RequestRefundResponse{Refund: app.RefundProto(f)}, nil
+}
+
+func (s *Server) ReviewRefund(ctx context.Context, r *paymentsv1.ReviewRefundRequest) (*paymentsv1.ReviewRefundResponse, error) {
+	f, err := s.App.ReviewRefund(ctx, r)
+	if err != nil {
+		return nil, err
+	}
+	return &paymentsv1.ReviewRefundResponse{Refund: app.RefundProto(f)}, nil
+}
+
+func (s *Server) GetRefund(ctx context.Context, r *paymentsv1.GetRefundRequest) (*paymentsv1.GetRefundResponse, error) {
+	f, err := s.App.GetRefund(ctx, r.GetRefundId())
+	if err != nil {
+		return nil, err
+	}
+	return &paymentsv1.GetRefundResponse{Refund: app.RefundProto(f)}, nil
+}
+
+func (s *Server) ListRefunds(ctx context.Context, r *paymentsv1.ListRefundsRequest) (*paymentsv1.ListRefundsResponse, error) {
+	fs, err := s.App.ListRefunds(ctx, r.GetTripId(), int(r.GetLimit()))
+	if err != nil {
+		return nil, err
+	}
+	out := &paymentsv1.ListRefundsResponse{}
+	for _, f := range fs {
+		out.Refunds = append(out.Refunds, app.RefundProto(f))
+	}
+	return out, nil
+}
+
+func (s *Server) ListRefundReasons(_ context.Context, r *paymentsv1.ListRefundReasonsRequest) (*paymentsv1.ListRefundReasonsResponse, error) {
+	reasons, ref := s.App.RefundReasons(r.GetAudience())
+	out := &paymentsv1.ListRefundReasonsResponse{ParamsVersion: ref}
+	for _, x := range reasons {
+		out.Reasons = append(out.Reasons, &paymentsv1.RefundReason{Code: x.Code, LiableParty: x.Liable, FareReview: x.FareReview,
+			Evidence: x.Evidence})
+	}
+	return out, nil
+}

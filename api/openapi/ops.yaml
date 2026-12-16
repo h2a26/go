@@ -98,6 +98,46 @@ paths:
       responses:
         '200': { description: Reactivated, content: { application/json: { schema: { $ref: '#/components/schemas/ActionResult' } } } }
         default: { $ref: '#/components/responses/Problem' }
+  /trips/{tripId}/refunds:
+    get:
+      operationId: listTripRefunds
+      parameters: [{ $ref: '#/components/parameters/TripId' }]
+      responses:
+        '200': { description: The trip's refunds, content: { application/json: { schema: { $ref: '#/components/schemas/RefundList' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: createRefund
+      summary: An agent's refund on a trip (goodwill or a complaint taken by phone); it waits for review like a rider's
+      parameters: [{ $ref: '#/components/parameters/TripId' }, { $ref: '#/components/parameters/CSRF' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AgentRefundRequest' } } } }
+      responses:
+        '200': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Refund' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /refunds/queue:
+    get:
+      operationId: getRefundQueue
+      summary: Refunds waiting for an agent, oldest first
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        '200': { description: The queue, content: { application/json: { schema: { $ref: '#/components/schemas/RefundList' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /refunds/{refundId}:
+    get:
+      operationId: getRefund
+      parameters: [{ $ref: '#/components/parameters/RefundId' }]
+      responses:
+        '200': { description: The refund, content: { application/json: { schema: { $ref: '#/components/schemas/Refund' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /refunds/{refundId}/review:
+    post:
+      operationId: reviewRefund
+      summary: Approve or reject, within the role's refund limit (OPS-P-01/02); the requester cannot review their own
+      parameters: [{ $ref: '#/components/parameters/RefundId' }, { $ref: '#/components/parameters/CSRF' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RefundReview' } } } }
+      responses:
+        '200': { description: Reviewed, content: { application/json: { schema: { $ref: '#/components/schemas/Refund' } } } }
+        default: { $ref: '#/components/responses/Problem' }
   /review-queue:
     get:
       operationId: getReviewQueue
@@ -206,6 +246,7 @@ components:
       description: The session's token from GET /me
       schema: { type: string }
     TripId: { name: tripId, in: path, required: true, schema: { type: string, format: uuid } }
+    RefundId: { name: refundId, in: path, required: true, schema: { type: string, format: uuid } }
     DriverId: { name: driverId, in: path, required: true, schema: { type: string, format: uuid } }
     ParamService:
       name: service
@@ -455,3 +496,43 @@ components:
       properties:
         audit_id: { type: string }
         set: { $ref: '#/components/schemas/ParamSet' }
+    Refund:
+      type: object
+      required: [refund_id, trip_id, reason, amount_minor, state, created_at_ms]
+      properties:
+        refund_id: { type: string }
+        trip_id: { type: string }
+        reason: { type: string }
+        liable_party: { type: string, description: 'DRIVER, PLATFORM or GOODWILL' }
+        destination: { type: string, description: 'ORIGINAL_METHOD, VOUCHER or BANK_TRANSFER; empty until approved' }
+        amount_minor: { type: integer, format: int64 }
+        state: { type: string, description: 'REQUESTED, IN_REVIEW, APPROVED, PAID or REJECTED' }
+        payment_method: { type: string, description: CASH or the payment method id }
+        note: { type: string }
+        rider_id: { type: string }
+        driver_id: { type: string }
+        requested_by: { type: string, description: RIDER or STAFF }
+        params_version: { type: string }
+        created_at_ms: { type: integer, format: int64 }
+        updated_at_ms: { type: integer, format: int64 }
+    RefundList:
+      type: object
+      required: [refunds]
+      properties:
+        refunds: { type: array, items: { $ref: '#/components/schemas/Refund' } }
+    AgentRefundRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, description: A code from the reason catalog (PAY-P-14) }
+        amount_minor: { type: integer, format: int64, minimum: 0, description: 0 for the whole refundable amount }
+        note: { type: string, maxLength: 500 }
+    RefundReview:
+      type: object
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [APPROVE, REJECT] }
+        liable_party: { type: string, enum: [DRIVER, PLATFORM, GOODWILL] }
+        amount_minor: { type: integer, format: int64, minimum: 0 }
+        destination: { type: string, enum: [ORIGINAL_METHOD, VOUCHER, BANK_TRANSFER] }
+        note: { type: string, maxLength: 500 }

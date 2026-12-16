@@ -30,6 +30,11 @@ const (
 	PaymentsService_GetTripPayment_FullMethodName     = "/rh.payments.v1.PaymentsService/GetTripPayment"
 	PaymentsService_GetOutstanding_FullMethodName     = "/rh.payments.v1.PaymentsService/GetOutstanding"
 	PaymentsService_PayOutstanding_FullMethodName     = "/rh.payments.v1.PaymentsService/PayOutstanding"
+	PaymentsService_RequestRefund_FullMethodName      = "/rh.payments.v1.PaymentsService/RequestRefund"
+	PaymentsService_ReviewRefund_FullMethodName       = "/rh.payments.v1.PaymentsService/ReviewRefund"
+	PaymentsService_GetRefund_FullMethodName          = "/rh.payments.v1.PaymentsService/GetRefund"
+	PaymentsService_ListRefunds_FullMethodName        = "/rh.payments.v1.PaymentsService/ListRefunds"
+	PaymentsService_ListRefundReasons_FullMethodName  = "/rh.payments.v1.PaymentsService/ListRefundReasons"
 )
 
 // PaymentsServiceClient is the client API for PaymentsService service.
@@ -49,6 +54,16 @@ type PaymentsServiceClient interface {
 	GetOutstanding(ctx context.Context, in *GetOutstandingRequest, opts ...grpc.CallOption) (*GetOutstandingResponse, error)
 	// Settles every open item with a saved card (PAY-BR-05). Idempotent by request_id.
 	PayOutstanding(ctx context.Context, in *PayOutstandingRequest, opts ...grpc.CallOption) (*PayOutstandingResponse, error)
+	// Refunds (PAY-FR-05, PAY-BR-14..19; payments-ledger TSD §5.9).
+	// A rider's request on their own trip, or an agent's (staff). Idempotent by request_id.
+	RequestRefund(ctx context.Context, in *RequestRefundRequest, opts ...grpc.CallOption) (*RequestRefundResponse, error)
+	// An agent's decision, within the staff role's limit (OPS-P-01/02).
+	ReviewRefund(ctx context.Context, in *ReviewRefundRequest, opts ...grpc.CallOption) (*ReviewRefundResponse, error)
+	GetRefund(ctx context.Context, in *GetRefundRequest, opts ...grpc.CallOption) (*GetRefundResponse, error)
+	// The agent queue, or one trip's refunds.
+	ListRefunds(ctx context.Context, in *ListRefundsRequest, opts ...grpc.CallOption) (*ListRefundsResponse, error)
+	// The active reason catalog (PAY-P-14) for an audience.
+	ListRefundReasons(ctx context.Context, in *ListRefundReasonsRequest, opts ...grpc.CallOption) (*ListRefundReasonsResponse, error)
 }
 
 type paymentsServiceClient struct {
@@ -129,6 +144,56 @@ func (c *paymentsServiceClient) PayOutstanding(ctx context.Context, in *PayOutst
 	return out, nil
 }
 
+func (c *paymentsServiceClient) RequestRefund(ctx context.Context, in *RequestRefundRequest, opts ...grpc.CallOption) (*RequestRefundResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RequestRefundResponse)
+	err := c.cc.Invoke(ctx, PaymentsService_RequestRefund_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *paymentsServiceClient) ReviewRefund(ctx context.Context, in *ReviewRefundRequest, opts ...grpc.CallOption) (*ReviewRefundResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReviewRefundResponse)
+	err := c.cc.Invoke(ctx, PaymentsService_ReviewRefund_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *paymentsServiceClient) GetRefund(ctx context.Context, in *GetRefundRequest, opts ...grpc.CallOption) (*GetRefundResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetRefundResponse)
+	err := c.cc.Invoke(ctx, PaymentsService_GetRefund_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *paymentsServiceClient) ListRefunds(ctx context.Context, in *ListRefundsRequest, opts ...grpc.CallOption) (*ListRefundsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListRefundsResponse)
+	err := c.cc.Invoke(ctx, PaymentsService_ListRefunds_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *paymentsServiceClient) ListRefundReasons(ctx context.Context, in *ListRefundReasonsRequest, opts ...grpc.CallOption) (*ListRefundReasonsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListRefundReasonsResponse)
+	err := c.cc.Invoke(ctx, PaymentsService_ListRefundReasons_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // PaymentsServiceServer is the server API for PaymentsService service.
 // All implementations must embed UnimplementedPaymentsServiceServer
 // for forward compatibility.
@@ -146,6 +211,16 @@ type PaymentsServiceServer interface {
 	GetOutstanding(context.Context, *GetOutstandingRequest) (*GetOutstandingResponse, error)
 	// Settles every open item with a saved card (PAY-BR-05). Idempotent by request_id.
 	PayOutstanding(context.Context, *PayOutstandingRequest) (*PayOutstandingResponse, error)
+	// Refunds (PAY-FR-05, PAY-BR-14..19; payments-ledger TSD §5.9).
+	// A rider's request on their own trip, or an agent's (staff). Idempotent by request_id.
+	RequestRefund(context.Context, *RequestRefundRequest) (*RequestRefundResponse, error)
+	// An agent's decision, within the staff role's limit (OPS-P-01/02).
+	ReviewRefund(context.Context, *ReviewRefundRequest) (*ReviewRefundResponse, error)
+	GetRefund(context.Context, *GetRefundRequest) (*GetRefundResponse, error)
+	// The agent queue, or one trip's refunds.
+	ListRefunds(context.Context, *ListRefundsRequest) (*ListRefundsResponse, error)
+	// The active reason catalog (PAY-P-14) for an audience.
+	ListRefundReasons(context.Context, *ListRefundReasonsRequest) (*ListRefundReasonsResponse, error)
 	mustEmbedUnimplementedPaymentsServiceServer()
 }
 
@@ -176,6 +251,21 @@ func (UnimplementedPaymentsServiceServer) GetOutstanding(context.Context, *GetOu
 }
 func (UnimplementedPaymentsServiceServer) PayOutstanding(context.Context, *PayOutstandingRequest) (*PayOutstandingResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method PayOutstanding not implemented")
+}
+func (UnimplementedPaymentsServiceServer) RequestRefund(context.Context, *RequestRefundRequest) (*RequestRefundResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RequestRefund not implemented")
+}
+func (UnimplementedPaymentsServiceServer) ReviewRefund(context.Context, *ReviewRefundRequest) (*ReviewRefundResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReviewRefund not implemented")
+}
+func (UnimplementedPaymentsServiceServer) GetRefund(context.Context, *GetRefundRequest) (*GetRefundResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetRefund not implemented")
+}
+func (UnimplementedPaymentsServiceServer) ListRefunds(context.Context, *ListRefundsRequest) (*ListRefundsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListRefunds not implemented")
+}
+func (UnimplementedPaymentsServiceServer) ListRefundReasons(context.Context, *ListRefundReasonsRequest) (*ListRefundReasonsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListRefundReasons not implemented")
 }
 func (UnimplementedPaymentsServiceServer) mustEmbedUnimplementedPaymentsServiceServer() {}
 func (UnimplementedPaymentsServiceServer) testEmbeddedByValue()                         {}
@@ -324,6 +414,96 @@ func _PaymentsService_PayOutstanding_Handler(srv interface{}, ctx context.Contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _PaymentsService_RequestRefund_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RequestRefundRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PaymentsServiceServer).RequestRefund(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PaymentsService_RequestRefund_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PaymentsServiceServer).RequestRefund(ctx, req.(*RequestRefundRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PaymentsService_ReviewRefund_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReviewRefundRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PaymentsServiceServer).ReviewRefund(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PaymentsService_ReviewRefund_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PaymentsServiceServer).ReviewRefund(ctx, req.(*ReviewRefundRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PaymentsService_GetRefund_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetRefundRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PaymentsServiceServer).GetRefund(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PaymentsService_GetRefund_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PaymentsServiceServer).GetRefund(ctx, req.(*GetRefundRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PaymentsService_ListRefunds_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListRefundsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PaymentsServiceServer).ListRefunds(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PaymentsService_ListRefunds_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PaymentsServiceServer).ListRefunds(ctx, req.(*ListRefundsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PaymentsService_ListRefundReasons_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListRefundReasonsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PaymentsServiceServer).ListRefundReasons(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PaymentsService_ListRefundReasons_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PaymentsServiceServer).ListRefundReasons(ctx, req.(*ListRefundReasonsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // PaymentsService_ServiceDesc is the grpc.ServiceDesc for PaymentsService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -358,6 +538,26 @@ var PaymentsService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "PayOutstanding",
 			Handler:    _PaymentsService_PayOutstanding_Handler,
+		},
+		{
+			MethodName: "RequestRefund",
+			Handler:    _PaymentsService_RequestRefund_Handler,
+		},
+		{
+			MethodName: "ReviewRefund",
+			Handler:    _PaymentsService_ReviewRefund_Handler,
+		},
+		{
+			MethodName: "GetRefund",
+			Handler:    _PaymentsService_GetRefund_Handler,
+		},
+		{
+			MethodName: "ListRefunds",
+			Handler:    _PaymentsService_ListRefunds_Handler,
+		},
+		{
+			MethodName: "ListRefundReasons",
+			Handler:    _PaymentsService_ListRefundReasons_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

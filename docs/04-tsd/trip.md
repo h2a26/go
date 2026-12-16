@@ -17,7 +17,7 @@ cancellation and fee decisions; fare finalisation orchestration; ratings.
 | RPC | Caller | Notes |
 |---|---|---|
 | `CreateTrip(request_id, rider_id, quote_id, payment_method_id, note, signed_quote?)` | rider-bff | Idempotent by `request_id`; verifies the quote and reserves its promo via `pricing.ClaimQuote(quote_id, request_id)`, or verifies `signed_quote` (the app's copy from `CreateQuotes`) locally if pricing is down; single use via `trip_quotes` (`QUOTE_ALREADY_CLAIMED`) |
-| `GetTrip(trip_id)` / `GetActiveTrip(user_id)` | BFFs, device-gateway `Sync()`, trust-safety (ride-check polyline) | Reads from writer for active trips, reader for history |
+| `GetTrip(trip_id)` / `GetActiveTrip(user_id)` | BFFs, device-gateway `Sync()`, trust-safety (ride-check polyline), payments (refunds: rider, driver, method, `completed_at_ms`, `final_breakdown`) | Reads from writer for active trips, reader for history |
 | `AssignDriver(trip_id, search_round, offer_id, driver_id, vehicle_id)` | dispatch | Authoritative assignment (§5.1); a retry for the same driver and round succeeds again |
 | `MarkArrived(trip_id, driver_id)` | driver-bff | Geofence check via `location.GetPosition` |
 | `StartTrip(trip_id, driver_id, pin?)` | driver-bff | PIN check when required (SAF-FR-02) |
@@ -235,6 +235,9 @@ driver, and every rider or driver RPC refuses a request for another user); and t
 set in `internal/params` with four-eyes. `trips.params_version` records the version behind the trip's last
 parameter-dependent decision: the cancellation fee window (TRP-P-02, 03), the no-show wait (TRP-P-05) or the
 billable waiting in the final fare (TRP-P-04).
+
+Since payments slice A1 (2026-12-15), `Trip` carries `completed_at_ms` (22) and `final_breakdown` (23, the stored
+`FareBreakdown`), and payments may call `GetTrip` (rpcpolicy), for the refund window and commission share.
 
 ## 13. Open questions
 1. Keep ratings in `trip` or move to a separate reputation context when incentives arrive?

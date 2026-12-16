@@ -42,10 +42,12 @@ type Charge struct {
 	ID, TripID, RiderID, MethodID, Purpose string
 	State                                  domain.State
 	Requested, Authorised, Captured, Final int64
-	Key, PSP, PSPRef, FailureCode          string
-	AuthExpires                            time.Time
-	Attempts, Version                      int
-	CreatedAt, UpdatedAt                   time.Time
+	// Refunded is what refunds have given back of Captured.
+	Refunded                      int64
+	Key, PSP, PSPRef, FailureCode string
+	AuthExpires                   time.Time
+	Attempts, Version             int
+	CreatedAt, UpdatedAt          time.Time
 	// ParamsVersion is the parameter set version (payments@/v3) behind the charge's own
 	// decision: the hold of a TRIP charge, the retry schedule of a TRIP_DIFF or CANCEL_FEE.
 	ParamsVersion string
@@ -53,7 +55,8 @@ type Charge struct {
 
 const chargeCols = `id::text, coalesce(trip_id::text, ''), rider_id::text, coalesce(method_id::text, ''), purpose, state,
 	requested_minor, authorised_minor, captured_minor, coalesce(final_minor, 0), idempotency_key, coalesce(psp, ''),
-	coalesce(psp_ref, ''), coalesce(failure_code, ''), auth_expires_at, attempts, version, created_at, updated_at, coalesce(params_version, '')`
+	coalesce(psp_ref, ''), coalesce(failure_code, ''), auth_expires_at, attempts, version, created_at, updated_at, coalesce(params_version, ''),
+	refunded_minor`
 
 func scanCharge(r pgx.Row) (*Charge, error) {
 	var c Charge
@@ -61,7 +64,7 @@ func scanCharge(r pgx.Row) (*Charge, error) {
 	var exp *time.Time
 	err := r.Scan(&c.ID, &c.TripID, &c.RiderID, &c.MethodID, &c.Purpose, &state, &c.Requested, &c.Authorised, &c.Captured,
 		&c.Final, &c.Key, &c.PSP, &c.PSPRef, &c.FailureCode, &exp, &c.Attempts, &c.Version, &c.CreatedAt, &c.UpdatedAt,
-		&c.ParamsVersion)
+		&c.ParamsVersion, &c.Refunded)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, apperr.New(apperr.NotFound, domain.ReasonChargeNotFound, "charge not found")
 	}
@@ -108,6 +111,11 @@ func Ensure(ctx context.Context, q Q, c Charge, now time.Time) (*Charge, error) 
 // TripCharge returns the trip's charge for a purpose (CHARGE_NOT_FOUND when none).
 func TripCharge(ctx context.Context, q Q, tripID, purpose string) (*Charge, error) {
 	return scanCharge(q.QueryRow(ctx, "SELECT "+chargeCols+" FROM charges WHERE trip_id = $1 AND purpose = $2", tripID, purpose))
+}
+
+// ChargeByID returns one charge.
+func ChargeByID(ctx context.Context, q Q, id string) (*Charge, error) {
+	return scanCharge(q.QueryRow(ctx, "SELECT "+chargeCols+" FROM charges WHERE id = $1", id))
 }
 
 // TripCharges returns every charge of a trip, oldest first.

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| As of | 2026-12-15, after service types (ADR-0020 r2) and the documents refresh (00 → 06) |
+| As of | 2026-12-15, after service types (ADR-0020 r2), the documents refresh (00 → 06) and payments slice A1 (refunds) |
 | Sources | Each TSD's implementation-status section (the detail lives there), [ADR index](../adr/README.md), [threat model §9](../05-cross-cutting/threat-model.md) |
 | Next | The owner picks the next backend feature from the queue (§3.2), starting at its FSD. Apps: the [Figma prototype](app-prototype.md) stages 1–2 before more app code (§6) |
 
@@ -33,8 +33,8 @@ production half of controls that need AWS (§4), measurements on AWS (§5), and 
 | dispatch | Region actors, sequential offers, scoring, timeouts, auto-offline, explain, `dispatch` parameter set | Trust-safety blocks, zone rules and airport queue, batching |
 | device-gateway, push-router | HTTP/3 and HTTP/2 streams, delivery with acks, drain, sync | Break-glass mode, QUIC per-IP limits |
 | ledger | Double-entry journals, insert-only by trigger and grants, earnings and positions | Hash chain, payouts, reconciliation |
-| payments | Stand-in card provider, holds, captures with retries (Temporal), unpaid balances, debt evaluation, `payments` parameter set recorded on charges and debt status | Refunds, payouts, chargebacks, real PSP, e-invoices |
-| rider-bff, driver-bff, ops-bff | The apps' and console's HTTP APIs (OpenAPI), idempotency, rate classes, version gate, staff OIDC and audit, parameter endpoints | Endpoints for unbuilt domains (places, receipts, refunds, cases) |
+| payments | Stand-in card provider, holds, captures with retries (Temporal), unpaid balances, debt evaluation, `payments` parameter set recorded on charges and debt status; refunds with agent review, reason catalog, destination policy and PSP refund (phase 2 slice A1) | Fare review (A1b), vouchers (A2), carried fees (A3), write-offs, receipts, invariant checks (A4), payouts, chargebacks, real PSP, e-invoices |
+| rider-bff, driver-bff, ops-bff | The apps' and console's HTTP APIs (OpenAPI), idempotency, rate classes, version gate, staff OIDC and audit, parameter endpoints, refund routes | Endpoints for unbuilt domains (places, receipts, vouchers, cases) |
 
 Not started: **notification** and **trust-safety** (TSDs drafted; no service).
 
@@ -80,8 +80,9 @@ Left:
 
 ### 3.2 Product features (FSD scope not yet built)
 Each starts at its FSD and follows the order in [docs/README.md](../README.md#how-to-contribute). In the agreed order: **trust and safety** (service, SOS, cases, blocks into dispatch and
-pricing), then **payments phase 2** (refunds, payouts, reconciliation, chargebacks; needs a scoping discussion
-first). Alongside: **notification** (push, SMS and WhatsApp through one service), maps places and pickup points,
+pricing), then **payments phase 2**: scoped 2026-12-15 (PAY FSD §7) into slices A (money corrections), B (real PSP),
+C (payouts) and D (tax). Slice A is being built in parts: **A1 refunds built** (agent review; 2026-12-15), then A1b fare
+review, A2 vouchers, A3 carried fees, A4 write-offs, receipts and invariant checks. Alongside: **notification** (push, SMS and WhatsApp through one service), maps places and pickup points,
 receipts. The apps need some of these to be complete products (§6.4).
 
 Owner questions that shape them are listed once in the [FSD index](../03-fsd/README.md#open-questions-for-the-owner-all-fsds):

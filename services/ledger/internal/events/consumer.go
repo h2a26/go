@@ -34,6 +34,7 @@ var (
 	fareFinalized  = name(&tripv1.FareFinalized{})
 	tripCancelled  = name(&tripv1.TripCancelled{})
 	chargeCaptured = name(&paymentsv1.ChargeCaptured{})
+	refunded       = name(&paymentsv1.Refunded{})
 )
 
 func name(m proto.Message) string { return string(m.ProtoReflect().Descriptor().FullName()) }
@@ -99,6 +100,17 @@ func Trip(p Poster) kafkax.Handler {
 // Payments handles payment.charge.lifecycle.v1 for group led-pay.
 func Payments(p Poster) kafkax.Handler {
 	return func(ctx context.Context, r *kgo.Record) error {
+		if kafkax.Header(r, kafkax.HeaderType) == refunded {
+			var e paymentsv1.Refunded
+			if err := decode(r, &e); err != nil {
+				return err
+			}
+			j, err := postings.Refund(&e)
+			if err != nil {
+				return err
+			}
+			return post(ctx, p, j, obs.TripID(e.GetTripId()), "refund_id", e.GetRefundId())
+		}
 		if kafkax.Header(r, kafkax.HeaderType) != chargeCaptured {
 			return nil
 		}

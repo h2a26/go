@@ -1,6 +1,6 @@
 // Package psp is the payment provider port (payments-ledger TSD §2.3), cut to what the
-// core money path uses: hosted card setup, authorise, capture, void and merchant-initiated
-// charges. Every mutating call carries an idempotency key; a declined payment is a Result
+// built features use: hosted card setup, authorise, capture, void, merchant-initiated
+// charges and refunds. Every mutating call carries an idempotency key; a declined payment is a Result
 // with OK false, and an error means the outcome is unknown and the call may be retried
 // with the same key.
 package psp
@@ -54,4 +54,17 @@ type PSP interface {
 	Capture(ctx context.Context, holdRef string, amount int64, key string) (Result, error)
 	Void(ctx context.Context, holdRef, key string) error
 	ChargeMIT(ctx context.Context, token string, amount int64, key string) (Result, error)
+	// Refund gives back amount (at most what was taken, less earlier refunds) of the
+	// payment ref: a captured hold or a charge.
+	Refund(ctx context.Context, ref string, amount int64, key string) (Result, error)
+}
+
+// Registry holds the adapters by name (PAY-P-15 routes method kinds to them). A charge
+// records its adapter, and every later call on it goes back to that one.
+type Registry map[string]PSP
+
+// Get returns the named adapter.
+func (r Registry) Get(name string) (PSP, bool) {
+	p, ok := r[name]
+	return p, ok
 }

@@ -37,6 +37,14 @@ func Routes() bffkit.Routes {
 
 		"GET /v1/ops-map": read(CityOps, Safety),
 
+		// Refunds (OPS-FR-04): payments enforces each role's limit (OPS-P-01/02) and that
+		// the requester does not review their own.
+		"GET /v1/trips/{tripId}/refunds":     read(CSL1, CSL2, Finance),
+		"POST /v1/trips/{tripId}/refunds":    write(CSL1, CSL2, Finance),
+		"GET /v1/refunds/queue":              read(CSL1, CSL2, Finance),
+		"GET /v1/refunds/{refundId}":         read(CSL1, CSL2, Finance),
+		"POST /v1/refunds/{refundId}/review": write(CSL1, CSL2, Finance),
+
 		// Parameter sets (ADR-0018): four-eyes is enforced by the owning service.
 		"GET /v1/params/{service}":                                    read(Admin, CityOps, Finance),
 		"GET /v1/params/{service}/{name}/versions/{version}":          read(Admin, CityOps, Finance),

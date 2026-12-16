@@ -78,6 +78,8 @@ type Params struct {
 	DebtLimit     int64           // PAY-P-05, sen
 	DebtBlock     time.Duration   // PAY-P-06
 	CarriedLimit  int64           // PAY-P-08, sen
+	// Refunds are PAY-P-09 and PAY-P-11..15 (refund.go).
+	Refunds RefundParams
 	// Ref is the active version's reference (payments@/v3), filled in by the parameter
 	// store and never stored in the set's body.
 	Ref string `json:"-"`
@@ -86,7 +88,7 @@ type Params struct {
 // DefaultParams are the FSD's values.
 func DefaultParams() Params {
 	return Params{HoldBufferPct: 120, Schedule: []time.Duration{0, time.Hour, 24 * time.Hour, 72 * time.Hour},
-		DebtLimit: 10_000, DebtBlock: 72 * time.Hour, CarriedLimit: 2_000}
+		DebtLimit: 10_000, DebtBlock: 72 * time.Hour, CarriedLimit: 2_000, Refunds: DefaultRefundParams()}
 }
 
 // Hold is the amount to pre-authorise for an upfront total, rounded up to the sen.
@@ -167,5 +169,5 @@ func (p Params) Validate() error {
 	case p.DebtLimit <= 0 || p.DebtBlock <= 0:
 		return errors.New("DebtLimit and DebtBlock must be positive")
 	}
-	return nil
+	return p.Refunds.Validate()
 }

@@ -1,6 +1,6 @@
 // Package workflows runs payments' Temporal workflows (ADR-0008): AuthoriseWorkflow
-// (auth-{trip_id}, TSD §5.2) and CollectWorkflow (capture-{trip_id} for a fare,
-// cancel-{trip_id} for a cancellation, TSD §5.3–5.4). Workflow IDs reject duplicates, so a
+// (auth-{trip_id}, TSD §5.2), CollectWorkflow (capture-{trip_id} for a fare,
+// cancel-{trip_id} for a cancellation, TSD §5.3–5.4) and RefundWorkflow (refund-{id}, §5.9). Workflow IDs reject duplicates, so a
 // redelivered event never starts a second collection; PSP idempotency keys make a retried
 // activity harmless. Workflows hold no I/O: activities call app.Service.
 package workflows
@@ -32,6 +32,7 @@ const TaskQueue = "payments"
 const (
 	AuthoriseName = "AuthoriseTrip"
 	CollectName   = "CollectTrip"
+	RefundName    = "RefundToMethod"
 )
 
 // While the authorisation is still running, a collection asks again on this schedule.
@@ -101,6 +102,19 @@ func CollectWorkflow(ctx workflow.Context, in app.CollectInput) error {
 	return workflow.ExecuteActivity(ctx, "MarkUnpaid", in).Get(ctx, nil)
 }
 
+// RefundInput starts RefundWorkflow.
+type RefundInput struct {
+	RefundID    string
+	Traceparent string
+}
+
+// RefundWorkflow pays an approved refund back to the original method. The activity is
+// retried until the PSP answers (F22); its key refund:{id} keeps it to one refund.
+func RefundWorkflow(ctx workflow.Context, in RefundInput) error {
+	ctx = workflow.WithActivityOptions(ctx, activityOptions)
+	return workflow.ExecuteActivity(ctx, "PayRefund", in).Get(ctx, nil)
+}
+
 // Activities are the workflows' side effects.
 type Activities struct{ App *app.Service }
 
@@ -143,17 +157,28 @@ func (a *Activities) MarkUnpaid(ctx context.Context, in app.CollectInput) error 
 	return nonRetryable(a.App.MarkUnpaid(ctx, in))
 }
 
+// PayRefund is RefundWorkflow's activity.
+func (a *Activities) PayRefund(ctx context.Context, in RefundInput) error {
+	ctx, end := traced(ctx, in.Traceparent, "pay-refund")
+	defer end()
+	return nonRetryable(a.App.PayRefund(ctx, in.RefundID))
+}
+
 // Register puts the workflows and activities on a worker.
 func Register(w worker.Registry, acts *Activities) {
 	w.RegisterWorkflowWithOptions(AuthoriseWorkflow, workflow.RegisterOptions{Name: AuthoriseName})
 	w.RegisterWorkflowWithOptions(CollectWorkflow, workflow.RegisterOptions{Name: CollectName})
+	w.RegisterWorkflowWithOptions(RefundWorkflow, workflow.RegisterOptions{Name: RefundName})
 	w.RegisterActivity(acts)
 }
 
 // Starter implements app.Workflows on a Temporal client.
 type Starter struct{ C client.Client }
 
-var _ app.Workflows = Starter{}
+var (
+	_ app.Workflows  = Starter{}
+	_ app.RefundRuns = Starter{}
+)
 
 func (s Starter) start(ctx context.Context, tripID, id, name string, arg any) error {
 	_, err := s.C.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: id, TaskQueue: TaskQueue,
@@ -180,6 +205,11 @@ func (s Starter) Collect(ctx context.Context, in app.CollectInput) error {
 		prefix = "cancel-"
 	}
 	return s.start(ctx, in.TripID, prefix+in.TripID, CollectName, in)
+}
+
+// Refund implements app.RefundRuns.
+func (s Starter) Refund(ctx context.Context, refundID string) error {
+	return s.start(ctx, "", "refund-"+refundID, RefundName, RefundInput{RefundID: refundID, Traceparent: obs.Traceparent(ctx)})
 }
 
 // QuietLogger is the SDK's logger: only warnings and errors, so the worker's routine

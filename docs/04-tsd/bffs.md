@@ -293,11 +293,17 @@ Deviations from the sections above:
   nor one of the rider's cards with `422 payments.rh/PAYMENT_METHOD_NOT_FOUND` before trip is called, and
   `GET /trips/{id}/payment` answers only for the rider's own trip. Card entry is the provider's hosted page
   (`redirect_url`, locally the stand-in's form); the app confirms the session afterwards.
+- **Refunds (payments slice A1, 2026-12-15):** rider `GET /refund-reasons` (codes and fare-review kind; names in
+  `lang` are not built, the app maps codes), `POST /trips/{id}/refund-requests` and `GET /refunds/{id}`; ops
+  `GET /refunds/queue`, `GET /refunds/{id}`, `POST /refunds/{id}/review`, and `GET|POST /trips/{id}/refunds` for a
+  trip's refunds and an agent's request, for CS L1, CS L2 and Finance, audited before and after. The reviewer's
+  limit and the self-review check are payments' (payments-ledger TSD §12), not the console's; fare-review evidence
+  is not built (A1b). The rider's 5-a-day rate class is not built.
 - **Not built:** every endpoint that needs maps, trust-safety or notification, or the payments and ledger features
-  that are not built (payments-ledger TSD §12): places, pickup points, receipts, refunds, debt detail, bank accounts,
+  that are not built (payments-ledger TSD §12): places, pickup points, receipts, vouchers, debt detail, bank accounts,
   payouts, SOS and the other safety routes, chat
   and calls, push tokens, share page); rider `/me`, trip history and rating; driver documents upload URL, `cash-collected`,
-  `no-show`, quality and appeals; ops search, PII reveal, refunds, safety cases, finance, broadcasts and the
+  `no-show`, quality and appeals; ops search, PII reveal, safety cases, finance, broadcasts and the
   audit viewer; just-in-time elevation and OPS-BR-05 self-action checks; bulk actions (`bulk:{id}`); the audit sink to
   Iceberg; AppConfig (minimum versions, deadlines and limits are environment variables); CloudFront, the edge
   function and WAF in front of nearby vehicles (rider-bff sends `Cache-Control: public, max-age=3` and keeps the 1 s

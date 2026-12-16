@@ -540,11 +540,31 @@ Built as two services, local only (`ENV=local`), on Temporal SDK v1.51.0 (ADR-00
   cards only. `4111 1111 1111 1111` and `5555 5555 5555 4444` succeed, `4000 0000 0000 0002` declines everything,
   `4000 0000 0000 9995` authorises and then declines every capture (`INSUFFICIENT_FUNDS`). Tokens are opaque
   strings; the card number is never stored or logged.
+- **Refunds, slice A1 (2026-12-15, §5.9):** `RequestRefund` (a rider's on their own completed trip within PAY-P-09,
+  or an agent's at any time; one open refund per trip; idempotent on `request_id`), `ReviewRefund`, `GetRefund`,
+  `ListRefunds` (a trip's, or the agent queue) and `ListRefundReasons` (PAY-P-14 by audience), with migration 0004
+  (`refunds`). The refundable amount is what the rider paid (card: captured `TRIP`/`TRIP_DIFF` charges; cash:
+  the final fare) less approved and paid refunds. An approval within the reviewer's role limit picks the destination
+  from PAY-P-12 (`BANK_TRANSFER` is never chosen until payouts exist): `ORIGINAL_METHOD` starts `RefundToMethod`
+  (`refund-{id}`), whose activity refunds through the charge's own adapter keyed `refund:{id}` and then writes
+  `Refunded`; a PSP decline sends the refund back to the queue with the provider's code. `VOUCHER` writes
+  `Refunded` at approval with the PAY-P-13 expiry. The commission share is the refunded part's pro-rata commission,
+  rounded down. Payments reads the trip (`GetTrip`, which now carries `completed_at_ms` and `final_breakdown`) over
+  `PAYMENTS_TRIP_ADDR`. The ledger posts `Refunded` (`refund:{id}`): DRIVER → `driver_payable` (A − c, earnings line
+  `REFUND_RECOVERY`) and `revenue:commission` (c); PLATFORM → `expense:refunds`; GOODWILL → `expense:goodwill`;
+  credited to `psp_clearing:{psp}` (card) or `refund_payable:{rider}` (voucher, until A2 issues it). The stand-in
+  PSP refunds at most what a ref took. Routes: rider `GET /refund-reasons`, `POST /trips/{id}/refund-requests`,
+  `GET /refunds/{id}`; ops `GET|POST /trips/{id}/refunds`, `GET /refunds/queue`, `GET /refunds/{id}`,
+  `POST /refunds/{id}/review` (CS L1, CS L2, Finance; audited).
 - **Tests:** posting property test (random breakdowns balance; an unmirrored line is `UNBALANCED_TRANSACTION`),
   ledger store tests (10 concurrent posts of one journal post once; capture before completion; cash debt; the
   journal is insert-only), workflow tests in the Temporal test suite (PAY-P-02 timing, waiting for the
   authorisation does not use an attempt), payments scenarios against Postgres, and the e2e ride (card held,
-  captured, driver earnings; a failed capture blocks the rider until paid).
+  captured, driver earnings; a refund approved by CS L1 goes back to the card and lowers the driver's payable by
+  the refund less its commission; a failed capture blocks the rider until paid). Refund scenarios against Postgres:
+  agent-only reasons refused to riders, a retried request, a second open refund, another rider's refund and trip
+  are not found, role limits, the requester cannot review their own, at most what was paid, a retried PSP activity
+  refunds once, a cash refund is a voucher, the window.
 
 Deviations from the sections above:
 - **One consumer group, `pay-trip`,** handles `TripRequested`, `FareFinalized` and `TripCancelled` in partition order,
@@ -561,11 +581,20 @@ Deviations from the sections above:
   for every template.
 - **`JournalPosted` is keyed by the first driver** on the journal, else its subject, so one driver's positions are
   in order for `pay-debt`.
-- **Parameters** (hardening round 1, ADR-0018): PAY-P-01, 02, 05, 06 and 08 are the `payments` set in
+- **Parameters** (hardening round 1, ADR-0018): PAY-P-01, 02, 05, 06, 08 and (slice A1) 09, 11–15 are the `payments` set in
   `internal/params` (four-eyes, changed through ops-bff); the others are not used yet. Each decision records the
   version behind it in `params_version`: a `TRIP` charge's hold, a `TRIP_DIFF` or `CANCEL_FEE` charge's retry
   schedule (carried in the workflow input from the event that started it), and `driver_debt_status`'s limits.
-- **Not built:** refunds and goodwill, payouts and bank accounts, reconciliation, chargebacks, e-invoices,
+- **Refunds in A1 always wait for an agent.** The automatic fare review (§5.9 through `pricing.ReviewFare`) and so
+  automatic approval up to PAY-P-11 come in slice A1b: trip keeps no actuals, so the replay needs a new trip read
+  first (the trip TSD changes before the code). PAY-P-11 is stored and validated, not used.
+- **Staff refund limits are in the `payments` set** (`Refunds.RoleLimits`: `cs_l1` RM20, `cs_l2` RM200, `finance`
+  unlimited), not read from the ops console's OPS-P-01/02, so the service that moves the money checks them; ops-bff
+  only routes and audits. A role that is not listed cannot approve.
+- **PSP routing (PAY-P-15)** is validated (known kinds; on proposal, only registered adapters) and refunds go back to
+  the adapter that took the money, but new charges still use the only adapter, the stand-in, until a second exists.
+- **Not built:** vouchers (A2: a `VOUCHER` refund is owed on `refund_payable` until pricing issues it), carried fees
+  (A3), write-offs, receipts and invariant checks (A4), payouts and bank accounts, reconciliation, chargebacks, e-invoices,
   write-offs, `CARRIED_FEE` collection on the next trip (a cash rider's cancellation fee is posted, not carried),
   `pay-outstanding`, `pay-risk`, the `SYNTHETIC` method, `Notice`s to the apps, the nightly invariant monitors and
   a real PSP adapter.

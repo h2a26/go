@@ -5,6 +5,7 @@ syntax = "proto3";
 package rh.trip.v1;
 
 import "rh/common/v1/geo.proto";
+import "rh/pricing/v1/pricing.proto";
 
 service TripService {
   // Idempotent by request_id.
@@ -141,6 +142,10 @@ message Trip {
   string cancel_reason = 19;
   int64 created_at_ms = 20;
   int64 updated_at_ms = 21;
+  // Set once the trip completed.
+  int64 completed_at_ms = 22;
+  // The final fare's lines (pricing.FinalizeFare, or the fallback); set once priced.
+  rh.pricing.v1.FareBreakdown final_breakdown = 23;
 }
 
 message AssignDriverRequest {

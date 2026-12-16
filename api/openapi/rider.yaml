@@ -292,6 +292,47 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/OutstandingPayment' }
         default: { $ref: '#/components/responses/Problem' }
+  /refund-reasons:
+    get:
+      operationId: getRefundReasons
+      summary: The reasons a rider can give for a refund (PAY-P-14)
+      responses:
+        '200':
+          description: The active reasons
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RefundReasons' }
+        default: { $ref: '#/components/responses/Problem' }
+  /trips/{tripId}/refund-requests:
+    post:
+      operationId: requestRefund
+      summary: Ask for a refund on a completed trip (PAY-BR-14); one open request per trip
+      parameters: [{ $ref: '#/components/parameters/TripId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefundRequest' }
+      responses:
+        '200':
+          description: The request and its state
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Refund' }
+        default: { $ref: '#/components/responses/Problem' }
+  /refunds/{refundId}:
+    get:
+      operationId: getRefund
+      summary: One of the rider's refunds
+      parameters:
+        - { name: refundId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The refund
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Refund' }
+        default: { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
     bearer: { type: http, scheme: bearer, bearerFormat: JWT }
@@ -614,3 +655,36 @@ components:
         state: { type: string, description: CAPTURED or DECLINED }
         paid_minor: { type: integer, format: int64 }
         failure_code: { type: string }
+    RefundRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, description: A code from GET /refund-reasons }
+        note: { type: string, maxLength: 500 }
+    Refund:
+      type: object
+      required: [refund_id, trip_id, reason, amount_minor, state, created_at_ms]
+      properties:
+        refund_id: { type: string }
+        trip_id: { type: string }
+        reason: { type: string }
+        liable_party: { type: string, description: 'DRIVER, PLATFORM or GOODWILL' }
+        destination: { type: string, description: 'ORIGINAL_METHOD, VOUCHER or BANK_TRANSFER; empty until approved' }
+        amount_minor: { type: integer, format: int64 }
+        state: { type: string, description: 'REQUESTED, IN_REVIEW, APPROVED, PAID or REJECTED' }
+        payment_method: { type: string, description: CASH or the payment method id }
+        note: { type: string }
+        created_at_ms: { type: integer, format: int64 }
+        updated_at_ms: { type: integer, format: int64 }
+    RefundReasons:
+      type: object
+      required: [reasons]
+      properties:
+        reasons:
+          type: array
+          items:
+            type: object
+            required: [code]
+            properties:
+              code: { type: string }
+              fare_review: { type: string, description: 'The fare-review correction the reason uses, or NONE' }

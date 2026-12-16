@@ -1,0 +1,384 @@
+package app
+
+import (
+	"context"
+	"log/slog"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
+	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
+	"github.com/h2a26/go/internal/apperr"
+	"github.com/h2a26/go/internal/authn"
+	"github.com/h2a26/go/internal/grpcx"
+	"github.com/h2a26/go/internal/obs"
+	"github.com/h2a26/go/internal/outbox"
+	"github.com/h2a26/go/services/payments/internal/domain"
+	"github.com/h2a26/go/services/payments/internal/psp"
+	"github.com/h2a26/go/services/payments/internal/store"
+)
+
+// Trips reads trips (trip.GetTrip) for refunds.
+type Trips interface {
+	Trip(ctx context.Context, id string) (*tripv1.Trip, error)
+}
+
+// RefundRuns starts the refund workflow (refund-{id}); one that already exists is not an
+// error.
+type RefundRuns interface {
+	Refund(ctx context.Context, refundID string) error
+}
+
+const tripCompleted = "COMPLETED"
+
+// Requesters.
+const (
+	ByRider = "RIDER"
+	ByStaff = "STAFF"
+)
+
+func notFound() error {
+	return apperr.New(apperr.NotFound, domain.ReasonRefundNotFound, "refund not found")
+}
+
+// adapter is the PSP a charge was made with (PAY-P-15: later calls go back to it).
+func (s *Service) adapter(name string) (psp.PSP, error) {
+	if p, ok := s.PSPs.Get(name); ok {
+		return p, nil
+	}
+	if s.PSP != nil && (name == "" || s.PSP.Name() == name) {
+		return s.PSP, nil
+	}
+	return nil, apperr.New(apperr.FailedPrecondition, "PSP_NOT_REGISTERED", "the charge's payment provider is not registered: "+name)
+}
+
+// paidFor is what the rider paid for a trip, and the charge a card refund goes back to
+// (the one with the most left to refund). Cash trips were paid in full to the driver.
+func (s *Service) paidFor(ctx context.Context, t *tripv1.Trip) (paid int64, charge *store.Charge, err error) {
+	if t.GetPaymentMethod() == Cash || t.GetPaymentMethod() == "" {
+		return t.GetFinalFareSen(), nil, nil
+	}
+	cs, err := store.TripCharges(ctx, s.Store.Pool, t.GetTripId())
+	if err != nil {
+		return 0, nil, err
+	}
+	for _, c := range cs {
+		if c.Purpose != domain.PurposeTrip && c.Purpose != domain.PurposeTripDiff {
+			continue
+		}
+		if c.State != domain.Captured && c.State != domain.Settled {
+			continue
+		}
+		paid += c.Captured
+		if charge == nil || c.Captured-c.Refunded > charge.Captured-charge.Refunded {
+			charge = c
+		}
+	}
+	return paid, charge, nil
+}
+
+// methodKind is the PAY-P-12 key of how a trip was paid.
+func (s *Service) methodKind(ctx context.Context, method string) string {
+	if method == Cash || method == "" {
+		return domain.KindCash
+	}
+	if m, err := store.GetMethod(ctx, s.Store.Pool, method); err == nil && m.Kind != "" {
+		return strings.ToUpper(m.Kind)
+	}
+	return domain.KindCard
+}
+
+func commissionOf(t *tripv1.Trip, amount int64) int64 {
+	bd := t.GetFinalBreakdown()
+	total := bd.GetRiderTotalMinor() - bd.GetRider().GetCarriedMinor()
+	return domain.CommissionShare(amount, bd.GetDriver().GetCommissionMinor(), total)
+}
+
+// RequestRefund opens a refund on a completed trip (PAY-BR-14): a rider's on their own
+// trip within PAY-P-09, or an agent's at any time. It waits for an agent (IN_REVIEW);
+// the automatic fare review comes with pricing.ReviewFare (slice A1b).
+func (s *Service) RequestRefund(ctx context.Context, r *paymentsv1.RequestRefundRequest) (*store.Refund, error) {
+	if r.GetRequestId() == "" {
+		return nil, apperr.New(apperr.Invalid, "REQUEST_ID_REQUIRED", "request_id is required")
+	}
+	if prior, err := store.RefundByRequest(ctx, s.Store.Pool, r.GetRequestId()); err == nil {
+		if !authn.Owns(ctx, prior.RiderID) {
+			return nil, notFound()
+		}
+		return prior, nil
+	} else if apperr.KindOf(err) != apperr.NotFound {
+		return nil, err
+	}
+	staff := grpcx.StaffID(ctx)
+	by, requester, audience := ByRider, r.GetRiderId(), domain.AudienceRider
+	if staff != "" {
+		by, requester, audience = ByStaff, staff, domain.AudienceAgent
+	}
+	if uuid.Validate(r.GetTripId()) != nil {
+		return nil, apperr.New(apperr.NotFound, domain.ReasonRefundNotRefundable, "trip not found")
+	}
+	t, err := s.Trips.Trip(ctx, r.GetTripId())
+	if apperr.KindOf(err) == apperr.NotFound || (err == nil && by == ByRider && t.GetRiderId() != r.GetRiderId()) {
+		// Another rider's trip is not found (conventions §5.1).
+		return nil, apperr.New(apperr.NotFound, domain.ReasonRefundNotRefundable, "trip not found")
+	}
+	if err != nil {
+		return nil, err
+	}
+	if t.GetState() != tripCompleted {
+		return nil, apperr.New(apperr.FailedPrecondition, domain.ReasonRefundNotRefundable, "only a completed trip can be refunded")
+	}
+	p := s.params()
+	reason, ok := p.Refunds.Reason(r.GetReason())
+	if !ok || !reason.Offered(audience) {
+		return nil, apperr.New(apperr.Invalid, domain.ReasonRefundReason, "unknown refund reason")
+	}
+	now := s.now()
+	done := time.UnixMilli(t.GetCompletedAtMs())
+	if t.GetCompletedAtMs() == 0 {
+		done = time.UnixMilli(t.GetUpdatedAtMs())
+	}
+	if by == ByRider && now.Sub(done) > p.Refunds.Window {
+		return nil, apperr.New(apperr.FailedPrecondition, domain.ReasonRefundWindowClosed, "the time to ask for a refund on this trip has passed")
+	}
+	paid, _, err := s.paidFor(ctx, t)
+	if err != nil {
+		return nil, err
+	}
+	refunded, err := store.RefundedOnTrip(ctx, s.Store.Pool, t.GetTripId())
+	if err != nil {
+		return nil, err
+	}
+	left := domain.Refundable(paid, refunded)
+	amount := r.GetAmountMinor()
+	switch {
+	case left <= 0:
+		return nil, apperr.New(apperr.FailedPrecondition, domain.ReasonRefundNotRefundable, "nothing on this trip is left to refund")
+	case amount < 0 || amount > left:
+		return nil, apperr.New(apperr.Invalid, domain.ReasonRefundTooLarge, "the refund is more than the rider paid")
+	case amount == 0:
+		amount = left
+	}
+	id, err := uuid.NewV7()
+	if err != nil {
+		return nil, err
+	}
+	f, err := store.InsertRefund(ctx, s.Store.Pool, &store.Refund{ID: id.String(), TripID: t.GetTripId(), RiderID: t.GetRiderId(),
+		DriverID: t.GetDriverId(), City: t.GetCity(), PaymentMethod: t.GetPaymentMethod(),
+		MethodKind: s.methodKind(ctx, t.GetPaymentMethod()), Amount: amount, Commission: commissionOf(t, amount),
+		Reason: reason.Code, Liable: reason.Liable, State: domain.RefundInReview, Review: []byte(`{}`), RequestedBy: by,
+		RequesterID: requester, Note: r.GetNote(), RequestID: r.GetRequestId(), ParamsVersion: p.Ref}, now)
+	if err == nil {
+		slog.InfoContext(ctx, "refund requested", obs.TripID(f.TripID), "refund_id", f.ID, "reason", f.Reason,
+			"requested_by", f.RequestedBy, "amount_minor", f.Amount)
+	}
+	return f, err
+}
+
+// ReviewRefund is an agent's decision (OPS-FR-04): within the role's limit (OPS-P-01/02),
+// never on a refund the same person requested. An approval picks the destination from
+// PAY-P-12; a card refund then runs in its workflow, a voucher is owed at once.
+func (s *Service) ReviewRefund(ctx context.Context, r *paymentsv1.ReviewRefundRequest) (*store.Refund, error) {
+	staff := grpcx.StaffID(ctx)
+	if staff == "" {
+		return nil, apperr.New(apperr.FailedPrecondition, "STAFF_REQUIRED", "only an agent reviews refunds")
+	}
+	f, err := store.GetRefund(ctx, s.Store.Pool, r.GetRefundId())
+	if err != nil {
+		if apperr.KindOf(err) == apperr.Invalid {
+			return nil, notFound()
+		}
+		return nil, err
+	}
+	if f.State != domain.RefundInReview && f.State != domain.RefundRequested {
+		return nil, apperr.New(apperr.FailedPrecondition, domain.ReasonRefundState, "the refund is not waiting for review")
+	}
+	if f.RequestedBy == ByStaff && f.RequesterID == staff {
+		return nil, apperr.New(apperr.FailedPrecondition, domain.ReasonRefundOwnRequest, "a refund is reviewed by someone other than its requester")
+	}
+	now := s.now()
+	f.ReviewerID, f.ReviewNote = staff, r.GetNote()
+	if r.GetDecision() == "REJECT" {
+		f.State = domain.RefundRejected
+		if err := store.SaveRefund(ctx, s.Store.Pool, f, now); err != nil {
+			return nil, err
+		}
+		slog.InfoContext(ctx, "refund rejected", obs.TripID(f.TripID), "refund_id", f.ID)
+		return f, nil
+	}
+	if r.GetDecision() != "APPROVE" {
+		return nil, apperr.New(apperr.Invalid, "DECISION_INVALID", "decision is APPROVE or REJECT")
+	}
+	t, err := s.Trips.Trip(ctx, f.TripID)
+	if err != nil {
+		return nil, err
+	}
+	p := s.params()
+	paid, charge, err := s.paidFor(ctx, t)
+	if err != nil {
+		return nil, err
+	}
+	refunded, err := store.RefundedOnTrip(ctx, s.Store.Pool, f.TripID)
+	if err != nil {
+		return nil, err
+	}
+	if r.GetAmountMinor() > 0 {
+		f.Amount = r.GetAmountMinor()
+	}
+	if f.Amount > domain.Refundable(paid, refunded) {
+		return nil, apperr.New(apperr.Invalid, domain.ReasonRefundTooLarge, "the refund is more than the rider paid")
+	}
+	if !p.Refunds.MayApprove(grpcx.StaffRoles(ctx), f.Amount) {
+		return nil, apperr.New(apperr.FailedPrecondition, domain.ReasonRefundOverLimit, "the refund is above your role's limit")
+	}
+	if l := r.GetLiableParty(); l != "" {
+		if l != domain.LiableDriver && l != domain.LiablePlatform && l != domain.LiableGoodwill {
+			return nil, apperr.New(apperr.Invalid, "LIABLE_PARTY_INVALID", "liable party is DRIVER, PLATFORM or GOODWILL")
+		}
+		f.Liable = l
+	}
+	if f.Destination, err = p.Refunds.Destination(f.City, f.MethodKind, r.GetDestination()); err != nil {
+		return nil, apperr.New(apperr.FailedPrecondition, domain.ReasonRefundDestination, err.Error())
+	}
+	if f.Destination == domain.DestOriginal {
+		if charge == nil || charge.Captured-charge.Refunded < f.Amount {
+			return nil, apperr.New(apperr.FailedPrecondition, domain.ReasonRefundTooLarge,
+				"no single charge of this trip has that much left to refund")
+		}
+		f.ChargeID, f.PSP = charge.ID, charge.PSP
+	}
+	f.Commission = commissionOf(t, f.Amount)
+	f.ParamsVersion = p.Ref
+	f.State = domain.RefundApproved
+	var ev []outbox.Message
+	if f.Destination == domain.DestVoucher {
+		f.State = domain.RefundPaid
+		ev = append(ev, s.refunded(f, now.Add(p.Refunds.VoucherValidity), now))
+	}
+	err = s.Store.InTx(ctx, func(tx pgx.Tx) error {
+		if err := store.SaveRefund(ctx, tx, f, now); err != nil {
+			return err
+		}
+		return outbox.Write(ctx, tx, ev...)
+	})
+	if err != nil {
+		return nil, err
+	}
+	slog.InfoContext(ctx, "refund approved", obs.TripID(f.TripID), "refund_id", f.ID, "destination", f.Destination,
+		"liable_party", f.Liable, "amount_minor", f.Amount)
+	if f.State == domain.RefundApproved {
+		if err := s.RefundRuns.Refund(ctx, f.ID); err != nil {
+			return nil, err
+		}
+	}
+	return f, nil
+}
+
+func (s *Service) refunded(f *store.Refund, voucherExpires, now time.Time) outbox.Message {
+	e := &paymentsv1.Refunded{RefundId: f.ID, TripId: f.TripID, RiderId: f.RiderID, DriverId: f.DriverID, ChargeId: f.ChargeID,
+		Psp: f.PSP, PspRef: f.PSPRef, AmountMinor: f.Amount, CommissionMinor: f.Commission, Reason: f.Reason,
+		LiableParty: f.Liable, Destination: f.Destination, ParamsVersion: f.ParamsVersion, AtMs: now.UnixMilli()}
+	if f.Destination == domain.DestVoucher {
+		e.VoucherExpiresAtMs = voucherExpires.UnixMilli()
+	}
+	return chargeEvent(f.TripID, e)
+}
+
+// PayRefund is the refund workflow's activity: the PSP refund to the original method,
+// keyed refund:{id} so a retry never refunds twice. A decline sends the refund back to
+// the agents with the provider's code; an error is retried by the workflow.
+func (s *Service) PayRefund(ctx context.Context, refundID string) error {
+	f, err := store.GetRefund(ctx, s.Store.Pool, refundID)
+	if err != nil || f.State != domain.RefundApproved || f.Destination != domain.DestOriginal {
+		return err
+	}
+	c, err := store.ChargeByID(ctx, s.Store.Pool, f.ChargeID)
+	if err != nil {
+		return err
+	}
+	a, err := s.adapter(c.PSP)
+	if err != nil {
+		return err
+	}
+	res, err := a.Refund(ctx, c.PSPRef, f.Amount, "refund:"+f.ID)
+	if err != nil {
+		return err
+	}
+	now := s.now()
+	if !res.OK {
+		f.State, f.ReviewNote = domain.RefundInReview, "PSP declined the refund: "+res.Code
+		f.Destination, f.ChargeID, f.PSP = "", "", ""
+		if err := store.SaveRefund(ctx, s.Store.Pool, f, now); err != nil {
+			return err
+		}
+		slog.WarnContext(ctx, "refund declined by the PSP: back to the agents", obs.TripID(f.TripID), "refund_id", f.ID,
+			"code", res.Code)
+		return nil
+	}
+	f.State, f.PSPRef = domain.RefundPaid, res.Ref
+	err = s.Store.InTx(ctx, func(tx pgx.Tx) error {
+		if err := store.SaveRefund(ctx, tx, f, now); err != nil {
+			return err
+		}
+		if err := store.AddRefunded(ctx, tx, c.ID, f.Amount, now); err != nil {
+			return err
+		}
+		return outbox.Write(ctx, tx, s.refunded(f, time.Time{}, now))
+	})
+	if err == nil {
+		slog.InfoContext(ctx, "refund paid", obs.TripID(f.TripID), "refund_id", f.ID, obs.PaymentID(c.ID), "amount_minor", f.Amount)
+	}
+	return err
+}
+
+// GetRefund returns a refund its rider, or staff, may see.
+func (s *Service) GetRefund(ctx context.Context, id string) (*store.Refund, error) {
+	if uuid.Validate(id) != nil {
+		return nil, notFound()
+	}
+	f, err := store.GetRefund(ctx, s.Store.Pool, id)
+	if err != nil {
+		return nil, err
+	}
+	if !authn.Owns(ctx, f.RiderID) {
+		return nil, notFound()
+	}
+	return f, nil
+}
+
+// ListRefunds is one trip's refunds, or the agent queue.
+func (s *Service) ListRefunds(ctx context.Context, tripID string, limit int) ([]*store.Refund, error) {
+	if limit <= 0 || limit > 200 {
+		limit = 50
+	}
+	if tripID == "" {
+		return store.RefundQueue(ctx, s.Store.Pool, limit)
+	}
+	if uuid.Validate(tripID) != nil {
+		return nil, nil //nolint:nilerr // a trip id that is not a UUID has no refunds
+	}
+	return store.TripRefunds(ctx, s.Store.Pool, tripID)
+}
+
+// RefundReasons is the active catalog for an audience (PAY-P-14).
+func (s *Service) RefundReasons(audience string) ([]domain.Reason, string) {
+	p := s.params()
+	var out []domain.Reason
+	for _, r := range p.Refunds.Reasons {
+		if r.Offered(audience) {
+			out = append(out, r)
+		}
+	}
+	return out, p.Ref
+}
+
+// RefundProto is the API view of a refund.
+func RefundProto(f *store.Refund) *paymentsv1.Refund {
+	return &paymentsv1.Refund{RefundId: f.ID, TripId: f.TripID, RiderId: f.RiderID, DriverId: f.DriverID, Reason: f.Reason,
+		LiableParty: f.Liable, Destination: f.Destination, AmountMinor: f.Amount, State: f.State,
+		PaymentMethod: f.PaymentMethod, RequestedBy: f.RequestedBy, Note: f.Note, CreatedAtMs: f.CreatedAt.UnixMilli(),
+		UpdatedAtMs: f.UpdatedAt.UnixMilli(), ParamsVersion: f.ParamsVersion}
+}

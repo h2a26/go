@@ -1,5 +1,5 @@
 // Events of payments. CloudEvents type = full message name.
-//   payment.charge.lifecycle.v1  key trip_id (rider_id for settlements): Charge*
+//   payment.charge.lifecycle.v1  key trip_id (rider_id for settlements): Charge*, Refunded
 //   payment.account.status.v1    key user_id: RiderOutstandingChanged, DriverDebtStatusChanged
 // Source of truth: docs/04-tsd/payments-ledger.md §4.
 
@@ -666,6 +666,170 @@ func (x *DriverDebtStatusChanged) GetAtMs() int64 {
 	return 0
 }
 
+// Money is owed back to a rider (PAY-BR-06, 14..18): written once the PSP refund succeeds
+// for ORIGINAL_METHOD, at approval for VOUCHER. The ledger posts it against the liable
+// party; pricing issues the voucher when destination is VOUCHER.
+type Refunded struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	RefundId string                 `protobuf:"bytes,1,opt,name=refund_id,json=refundId,proto3" json:"refund_id,omitempty"`
+	TripId   string                 `protobuf:"bytes,2,opt,name=trip_id,json=tripId,proto3" json:"trip_id,omitempty"`
+	RiderId  string                 `protobuf:"bytes,3,opt,name=rider_id,json=riderId,proto3" json:"rider_id,omitempty"`
+	DriverId string                 `protobuf:"bytes,4,opt,name=driver_id,json=driverId,proto3" json:"driver_id,omitempty"`
+	// Set for ORIGINAL_METHOD: the charge refunded and its PSP.
+	ChargeId    string `protobuf:"bytes,5,opt,name=charge_id,json=chargeId,proto3" json:"charge_id,omitempty"`
+	Psp         string `protobuf:"bytes,6,opt,name=psp,proto3" json:"psp,omitempty"`
+	PspRef      string `protobuf:"bytes,7,opt,name=psp_ref,json=pspRef,proto3" json:"psp_ref,omitempty"`
+	AmountMinor int64  `protobuf:"varint,8,opt,name=amount_minor,json=amountMinor,proto3" json:"amount_minor,omitempty"`
+	// The commission on the refunded part, given back by the platform when the driver bears it.
+	CommissionMinor int64  `protobuf:"varint,9,opt,name=commission_minor,json=commissionMinor,proto3" json:"commission_minor,omitempty"`
+	Reason          string `protobuf:"bytes,10,opt,name=reason,proto3" json:"reason,omitempty"`
+	// DRIVER, PLATFORM or GOODWILL.
+	LiableParty string `protobuf:"bytes,11,opt,name=liable_party,json=liableParty,proto3" json:"liable_party,omitempty"`
+	// ORIGINAL_METHOD, VOUCHER or BANK_TRANSFER.
+	Destination string `protobuf:"bytes,12,opt,name=destination,proto3" json:"destination,omitempty"`
+	// VOUCHER only: when the voucher expires (PAY-P-13).
+	VoucherExpiresAtMs int64  `protobuf:"varint,13,opt,name=voucher_expires_at_ms,json=voucherExpiresAtMs,proto3" json:"voucher_expires_at_ms,omitempty"`
+	ParamsVersion      string `protobuf:"bytes,14,opt,name=params_version,json=paramsVersion,proto3" json:"params_version,omitempty"`
+	AtMs               int64  `protobuf:"varint,15,opt,name=at_ms,json=atMs,proto3" json:"at_ms,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *Refunded) Reset() {
+	*x = Refunded{}
+	mi := &file_rh_payments_v1_events_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Refunded) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Refunded) ProtoMessage() {}
+
+func (x *Refunded) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_payments_v1_events_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Refunded.ProtoReflect.Descriptor instead.
+func (*Refunded) Descriptor() ([]byte, []int) {
+	return file_rh_payments_v1_events_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *Refunded) GetRefundId() string {
+	if x != nil {
+		return x.RefundId
+	}
+	return ""
+}
+
+func (x *Refunded) GetTripId() string {
+	if x != nil {
+		return x.TripId
+	}
+	return ""
+}
+
+func (x *Refunded) GetRiderId() string {
+	if x != nil {
+		return x.RiderId
+	}
+	return ""
+}
+
+func (x *Refunded) GetDriverId() string {
+	if x != nil {
+		return x.DriverId
+	}
+	return ""
+}
+
+func (x *Refunded) GetChargeId() string {
+	if x != nil {
+		return x.ChargeId
+	}
+	return ""
+}
+
+func (x *Refunded) GetPsp() string {
+	if x != nil {
+		return x.Psp
+	}
+	return ""
+}
+
+func (x *Refunded) GetPspRef() string {
+	if x != nil {
+		return x.PspRef
+	}
+	return ""
+}
+
+func (x *Refunded) GetAmountMinor() int64 {
+	if x != nil {
+		return x.AmountMinor
+	}
+	return 0
+}
+
+func (x *Refunded) GetCommissionMinor() int64 {
+	if x != nil {
+		return x.CommissionMinor
+	}
+	return 0
+}
+
+func (x *Refunded) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *Refunded) GetLiableParty() string {
+	if x != nil {
+		return x.LiableParty
+	}
+	return ""
+}
+
+func (x *Refunded) GetDestination() string {
+	if x != nil {
+		return x.Destination
+	}
+	return ""
+}
+
+func (x *Refunded) GetVoucherExpiresAtMs() int64 {
+	if x != nil {
+		return x.VoucherExpiresAtMs
+	}
+	return 0
+}
+
+func (x *Refunded) GetParamsVersion() string {
+	if x != nil {
+		return x.ParamsVersion
+	}
+	return ""
+}
+
+func (x *Refunded) GetAtMs() int64 {
+	if x != nil {
+		return x.AtMs
+	}
+	return 0
+}
+
 var File_rh_payments_v1_events_proto protoreflect.FileDescriptor
 
 const file_rh_payments_v1_events_proto_rawDesc = "" +
@@ -722,7 +886,24 @@ const file_rh_payments_v1_events_proto_rawDesc = "" +
 	"\x0eonline_blocked\x18\x03 \x01(\bR\ronlineBlocked\x12$\n" +
 	"\x0enet_debt_minor\x18\x04 \x01(\x03R\fnetDebtMinor\x12-\n" +
 	"\x13over_limit_since_ms\x18\x05 \x01(\x03R\x10overLimitSinceMs\x12\x13\n" +
-	"\x05at_ms\x18\x06 \x01(\x03R\x04atMsB\xae\x01\n" +
+	"\x05at_ms\x18\x06 \x01(\x03R\x04atMs\"\xda\x03\n" +
+	"\bRefunded\x12\x1b\n" +
+	"\trefund_id\x18\x01 \x01(\tR\brefundId\x12\x17\n" +
+	"\atrip_id\x18\x02 \x01(\tR\x06tripId\x12\x19\n" +
+	"\brider_id\x18\x03 \x01(\tR\ariderId\x12\x1b\n" +
+	"\tdriver_id\x18\x04 \x01(\tR\bdriverId\x12\x1b\n" +
+	"\tcharge_id\x18\x05 \x01(\tR\bchargeId\x12\x10\n" +
+	"\x03psp\x18\x06 \x01(\tR\x03psp\x12\x17\n" +
+	"\apsp_ref\x18\a \x01(\tR\x06pspRef\x12!\n" +
+	"\famount_minor\x18\b \x01(\x03R\vamountMinor\x12)\n" +
+	"\x10commission_minor\x18\t \x01(\x03R\x0fcommissionMinor\x12\x16\n" +
+	"\x06reason\x18\n" +
+	" \x01(\tR\x06reason\x12!\n" +
+	"\fliable_party\x18\v \x01(\tR\vliableParty\x12 \n" +
+	"\vdestination\x18\f \x01(\tR\vdestination\x121\n" +
+	"\x15voucher_expires_at_ms\x18\r \x01(\x03R\x12voucherExpiresAtMs\x12%\n" +
+	"\x0eparams_version\x18\x0e \x01(\tR\rparamsVersion\x12\x13\n" +
+	"\x05at_ms\x18\x0f \x01(\x03R\x04atMsB\xae\x01\n" +
 	"\x12com.rh.payments.v1B\vEventsProtoP\x01Z1github.com/h2a26/go/gen/rh/payments/v1;paymentsv1\xa2\x02\x03RPX\xaa\x02\x0eRh.Payments.V1\xca\x02\x0eRh\\Payments\\V1\xe2\x02\x1aRh\\Payments\\V1\\GPBMetadata\xea\x02\x10Rh::Payments::V1b\x06proto3"
 
 var (
@@ -737,7 +918,7 @@ func file_rh_payments_v1_events_proto_rawDescGZIP() []byte {
 	return file_rh_payments_v1_events_proto_rawDescData
 }
 
-var file_rh_payments_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_rh_payments_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
 var file_rh_payments_v1_events_proto_goTypes = []any{
 	(*ChargeAuthorized)(nil),        // 0: rh.payments.v1.ChargeAuthorized
 	(*ChargeCaptured)(nil),          // 1: rh.payments.v1.ChargeCaptured
@@ -747,6 +928,7 @@ var file_rh_payments_v1_events_proto_goTypes = []any{
 	(*RiderOutstandingChanged)(nil), // 5: rh.payments.v1.RiderOutstandingChanged
 	(*OutstandingEntry)(nil),        // 6: rh.payments.v1.OutstandingEntry
 	(*DriverDebtStatusChanged)(nil), // 7: rh.payments.v1.DriverDebtStatusChanged
+	(*Refunded)(nil),                // 8: rh.payments.v1.Refunded
 }
 var file_rh_payments_v1_events_proto_depIdxs = []int32{
 	2, // 0: rh.payments.v1.ChargeCaptured.allocations:type_name -> rh.payments.v1.Allocation
@@ -769,7 +951,7 @@ func file_rh_payments_v1_events_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_rh_payments_v1_events_proto_rawDesc), len(file_rh_payments_v1_events_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   8,
+			NumMessages:   9,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -148,3 +148,39 @@ func mustTime(s string) time.Time {
 	}
 	return t
 }
+
+// PAY-BR-15/16: the liable party bears the refund; a driver gets the commission on the
+// refunded part back; a card refund leaves through the PSP, a voucher is owed. Balances
+// are on each account's normal side.
+func TestRefund(t *testing.T) {
+	drv, rider := uuid.NewString(), uuid.NewString()
+	e := &paymentsv1.Refunded{RefundId: uuid.NewString(), TripId: uuid.NewString(), RiderId: rider, DriverId: drv,
+		Psp: "devpsp", AmountMinor: 1500, CommissionMinor: 300, LiableParty: "DRIVER", Destination: "ORIGINAL_METHOD",
+		AtMs: mustTime("2026-12-04T17:30:00Z").UnixMilli()}
+	j, err := Refund(e)
+	if err != nil || balanceOf(j, DriverPayable(drv)) != -1200 || balanceOf(j, RevenueCommission) != -300 ||
+		balanceOf(j, PSPClearing("devpsp")) != -1500 || j.Ref != "refund:"+e.RefundId {
+		t.Fatalf("%v %+v", err, j)
+	}
+	if len(j.Earnings) != 1 || j.Earnings[0].Kind != KindRefundRecovery || j.Earnings[0].Amount != -1200 ||
+		j.Earnings[0].Date != "2026-12-05" {
+		t.Fatalf("earnings %+v", j.Earnings)
+	}
+	e.LiableParty, e.Destination = "PLATFORM", "VOUCHER"
+	if j, err = Refund(e); err != nil || balanceOf(j, ExpenseRefunds) != 1500 || balanceOf(j, RefundPayable(rider)) != 1500 ||
+		len(j.Earnings) != 0 {
+		t.Fatalf("%v %+v", err, j)
+	}
+	e.LiableParty = "GOODWILL"
+	if j, err = Refund(e); err != nil || balanceOf(j, ExpenseGoodwill) != 1500 {
+		t.Fatalf("%v %+v", err, j)
+	}
+	e.CommissionMinor = 1600
+	if _, err := Refund(e); err == nil {
+		t.Fatal("commission above the refund was posted")
+	}
+	e.CommissionMinor, e.LiableParty = 0, "RIDER"
+	if _, err := Refund(e); err == nil {
+		t.Fatal("unknown liable party was posted")
+	}
+}

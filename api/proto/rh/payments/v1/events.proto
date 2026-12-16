@@ -1,5 +1,5 @@
 // Events of payments. CloudEvents type = full message name.
-//   payment.charge.lifecycle.v1  key trip_id (rider_id for settlements): Charge*
+//   payment.charge.lifecycle.v1  key trip_id (rider_id for settlements): Charge*, Refunded
 //   payment.account.status.v1    key user_id: RiderOutstandingChanged, DriverDebtStatusChanged
 // Source of truth: docs/04-tsd/payments-ledger.md §4.
 syntax = "proto3";
@@ -79,4 +79,30 @@ message DriverDebtStatusChanged {
   int64 net_debt_minor = 4;
   int64 over_limit_since_ms = 5;
   int64 at_ms = 6;
+}
+
+// Money is owed back to a rider (PAY-BR-06, 14..18): written once the PSP refund succeeds
+// for ORIGINAL_METHOD, at approval for VOUCHER. The ledger posts it against the liable
+// party; pricing issues the voucher when destination is VOUCHER.
+message Refunded {
+  string refund_id = 1;
+  string trip_id = 2;
+  string rider_id = 3;
+  string driver_id = 4;
+  // Set for ORIGINAL_METHOD: the charge refunded and its PSP.
+  string charge_id = 5;
+  string psp = 6;
+  string psp_ref = 7;
+  int64 amount_minor = 8;
+  // The commission on the refunded part, given back by the platform when the driver bears it.
+  int64 commission_minor = 9;
+  string reason = 10;
+  // DRIVER, PLATFORM or GOODWILL.
+  string liable_party = 11;
+  // ORIGINAL_METHOD, VOUCHER or BANK_TRANSFER.
+  string destination = 12;
+  // VOUCHER only: when the voucher expires (PAY-P-13).
+  int64 voucher_expires_at_ms = 13;
+  string params_version = 14;
+  int64 at_ms = 15;
 }

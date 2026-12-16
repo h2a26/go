@@ -58,6 +58,21 @@ const (
 	// PaymentsServicePayOutstandingProcedure is the fully-qualified name of the PaymentsService's
 	// PayOutstanding RPC.
 	PaymentsServicePayOutstandingProcedure = "/rh.payments.v1.PaymentsService/PayOutstanding"
+	// PaymentsServiceRequestRefundProcedure is the fully-qualified name of the PaymentsService's
+	// RequestRefund RPC.
+	PaymentsServiceRequestRefundProcedure = "/rh.payments.v1.PaymentsService/RequestRefund"
+	// PaymentsServiceReviewRefundProcedure is the fully-qualified name of the PaymentsService's
+	// ReviewRefund RPC.
+	PaymentsServiceReviewRefundProcedure = "/rh.payments.v1.PaymentsService/ReviewRefund"
+	// PaymentsServiceGetRefundProcedure is the fully-qualified name of the PaymentsService's GetRefund
+	// RPC.
+	PaymentsServiceGetRefundProcedure = "/rh.payments.v1.PaymentsService/GetRefund"
+	// PaymentsServiceListRefundsProcedure is the fully-qualified name of the PaymentsService's
+	// ListRefunds RPC.
+	PaymentsServiceListRefundsProcedure = "/rh.payments.v1.PaymentsService/ListRefunds"
+	// PaymentsServiceListRefundReasonsProcedure is the fully-qualified name of the PaymentsService's
+	// ListRefundReasons RPC.
+	PaymentsServiceListRefundReasonsProcedure = "/rh.payments.v1.PaymentsService/ListRefundReasons"
 )
 
 // PaymentsServiceClient is a client for the rh.payments.v1.PaymentsService service.
@@ -75,6 +90,16 @@ type PaymentsServiceClient interface {
 	GetOutstanding(context.Context, *connect.Request[v1.GetOutstandingRequest]) (*connect.Response[v1.GetOutstandingResponse], error)
 	// Settles every open item with a saved card (PAY-BR-05). Idempotent by request_id.
 	PayOutstanding(context.Context, *connect.Request[v1.PayOutstandingRequest]) (*connect.Response[v1.PayOutstandingResponse], error)
+	// Refunds (PAY-FR-05, PAY-BR-14..19; payments-ledger TSD §5.9).
+	// A rider's request on their own trip, or an agent's (staff). Idempotent by request_id.
+	RequestRefund(context.Context, *connect.Request[v1.RequestRefundRequest]) (*connect.Response[v1.RequestRefundResponse], error)
+	// An agent's decision, within the staff role's limit (OPS-P-01/02).
+	ReviewRefund(context.Context, *connect.Request[v1.ReviewRefundRequest]) (*connect.Response[v1.ReviewRefundResponse], error)
+	GetRefund(context.Context, *connect.Request[v1.GetRefundRequest]) (*connect.Response[v1.GetRefundResponse], error)
+	// The agent queue, or one trip's refunds.
+	ListRefunds(context.Context, *connect.Request[v1.ListRefundsRequest]) (*connect.Response[v1.ListRefundsResponse], error)
+	// The active reason catalog (PAY-P-14) for an audience.
+	ListRefundReasons(context.Context, *connect.Request[v1.ListRefundReasonsRequest]) (*connect.Response[v1.ListRefundReasonsResponse], error)
 }
 
 // NewPaymentsServiceClient constructs a client for the rh.payments.v1.PaymentsService service. By
@@ -130,6 +155,36 @@ func NewPaymentsServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(paymentsServiceMethods.ByName("PayOutstanding")),
 			connect.WithClientOptions(opts...),
 		),
+		requestRefund: connect.NewClient[v1.RequestRefundRequest, v1.RequestRefundResponse](
+			httpClient,
+			baseURL+PaymentsServiceRequestRefundProcedure,
+			connect.WithSchema(paymentsServiceMethods.ByName("RequestRefund")),
+			connect.WithClientOptions(opts...),
+		),
+		reviewRefund: connect.NewClient[v1.ReviewRefundRequest, v1.ReviewRefundResponse](
+			httpClient,
+			baseURL+PaymentsServiceReviewRefundProcedure,
+			connect.WithSchema(paymentsServiceMethods.ByName("ReviewRefund")),
+			connect.WithClientOptions(opts...),
+		),
+		getRefund: connect.NewClient[v1.GetRefundRequest, v1.GetRefundResponse](
+			httpClient,
+			baseURL+PaymentsServiceGetRefundProcedure,
+			connect.WithSchema(paymentsServiceMethods.ByName("GetRefund")),
+			connect.WithClientOptions(opts...),
+		),
+		listRefunds: connect.NewClient[v1.ListRefundsRequest, v1.ListRefundsResponse](
+			httpClient,
+			baseURL+PaymentsServiceListRefundsProcedure,
+			connect.WithSchema(paymentsServiceMethods.ByName("ListRefunds")),
+			connect.WithClientOptions(opts...),
+		),
+		listRefundReasons: connect.NewClient[v1.ListRefundReasonsRequest, v1.ListRefundReasonsResponse](
+			httpClient,
+			baseURL+PaymentsServiceListRefundReasonsProcedure,
+			connect.WithSchema(paymentsServiceMethods.ByName("ListRefundReasons")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -142,6 +197,11 @@ type paymentsServiceClient struct {
 	getTripPayment     *connect.Client[v1.GetTripPaymentRequest, v1.GetTripPaymentResponse]
 	getOutstanding     *connect.Client[v1.GetOutstandingRequest, v1.GetOutstandingResponse]
 	payOutstanding     *connect.Client[v1.PayOutstandingRequest, v1.PayOutstandingResponse]
+	requestRefund      *connect.Client[v1.RequestRefundRequest, v1.RequestRefundResponse]
+	reviewRefund       *connect.Client[v1.ReviewRefundRequest, v1.ReviewRefundResponse]
+	getRefund          *connect.Client[v1.GetRefundRequest, v1.GetRefundResponse]
+	listRefunds        *connect.Client[v1.ListRefundsRequest, v1.ListRefundsResponse]
+	listRefundReasons  *connect.Client[v1.ListRefundReasonsRequest, v1.ListRefundReasonsResponse]
 }
 
 // CreateSetupSession calls rh.payments.v1.PaymentsService.CreateSetupSession.
@@ -179,6 +239,31 @@ func (c *paymentsServiceClient) PayOutstanding(ctx context.Context, req *connect
 	return c.payOutstanding.CallUnary(ctx, req)
 }
 
+// RequestRefund calls rh.payments.v1.PaymentsService.RequestRefund.
+func (c *paymentsServiceClient) RequestRefund(ctx context.Context, req *connect.Request[v1.RequestRefundRequest]) (*connect.Response[v1.RequestRefundResponse], error) {
+	return c.requestRefund.CallUnary(ctx, req)
+}
+
+// ReviewRefund calls rh.payments.v1.PaymentsService.ReviewRefund.
+func (c *paymentsServiceClient) ReviewRefund(ctx context.Context, req *connect.Request[v1.ReviewRefundRequest]) (*connect.Response[v1.ReviewRefundResponse], error) {
+	return c.reviewRefund.CallUnary(ctx, req)
+}
+
+// GetRefund calls rh.payments.v1.PaymentsService.GetRefund.
+func (c *paymentsServiceClient) GetRefund(ctx context.Context, req *connect.Request[v1.GetRefundRequest]) (*connect.Response[v1.GetRefundResponse], error) {
+	return c.getRefund.CallUnary(ctx, req)
+}
+
+// ListRefunds calls rh.payments.v1.PaymentsService.ListRefunds.
+func (c *paymentsServiceClient) ListRefunds(ctx context.Context, req *connect.Request[v1.ListRefundsRequest]) (*connect.Response[v1.ListRefundsResponse], error) {
+	return c.listRefunds.CallUnary(ctx, req)
+}
+
+// ListRefundReasons calls rh.payments.v1.PaymentsService.ListRefundReasons.
+func (c *paymentsServiceClient) ListRefundReasons(ctx context.Context, req *connect.Request[v1.ListRefundReasonsRequest]) (*connect.Response[v1.ListRefundReasonsResponse], error) {
+	return c.listRefundReasons.CallUnary(ctx, req)
+}
+
 // PaymentsServiceHandler is an implementation of the rh.payments.v1.PaymentsService service.
 type PaymentsServiceHandler interface {
 	// Starts PSP-hosted card entry (PAY-FR-01): the app opens redirect_url, the PSP takes the
@@ -194,6 +279,16 @@ type PaymentsServiceHandler interface {
 	GetOutstanding(context.Context, *connect.Request[v1.GetOutstandingRequest]) (*connect.Response[v1.GetOutstandingResponse], error)
 	// Settles every open item with a saved card (PAY-BR-05). Idempotent by request_id.
 	PayOutstanding(context.Context, *connect.Request[v1.PayOutstandingRequest]) (*connect.Response[v1.PayOutstandingResponse], error)
+	// Refunds (PAY-FR-05, PAY-BR-14..19; payments-ledger TSD §5.9).
+	// A rider's request on their own trip, or an agent's (staff). Idempotent by request_id.
+	RequestRefund(context.Context, *connect.Request[v1.RequestRefundRequest]) (*connect.Response[v1.RequestRefundResponse], error)
+	// An agent's decision, within the staff role's limit (OPS-P-01/02).
+	ReviewRefund(context.Context, *connect.Request[v1.ReviewRefundRequest]) (*connect.Response[v1.ReviewRefundResponse], error)
+	GetRefund(context.Context, *connect.Request[v1.GetRefundRequest]) (*connect.Response[v1.GetRefundResponse], error)
+	// The agent queue, or one trip's refunds.
+	ListRefunds(context.Context, *connect.Request[v1.ListRefundsRequest]) (*connect.Response[v1.ListRefundsResponse], error)
+	// The active reason catalog (PAY-P-14) for an audience.
+	ListRefundReasons(context.Context, *connect.Request[v1.ListRefundReasonsRequest]) (*connect.Response[v1.ListRefundReasonsResponse], error)
 }
 
 // NewPaymentsServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -245,6 +340,36 @@ func NewPaymentsServiceHandler(svc PaymentsServiceHandler, opts ...connect.Handl
 		connect.WithSchema(paymentsServiceMethods.ByName("PayOutstanding")),
 		connect.WithHandlerOptions(opts...),
 	)
+	paymentsServiceRequestRefundHandler := connect.NewUnaryHandler(
+		PaymentsServiceRequestRefundProcedure,
+		svc.RequestRefund,
+		connect.WithSchema(paymentsServiceMethods.ByName("RequestRefund")),
+		connect.WithHandlerOptions(opts...),
+	)
+	paymentsServiceReviewRefundHandler := connect.NewUnaryHandler(
+		PaymentsServiceReviewRefundProcedure,
+		svc.ReviewRefund,
+		connect.WithSchema(paymentsServiceMethods.ByName("ReviewRefund")),
+		connect.WithHandlerOptions(opts...),
+	)
+	paymentsServiceGetRefundHandler := connect.NewUnaryHandler(
+		PaymentsServiceGetRefundProcedure,
+		svc.GetRefund,
+		connect.WithSchema(paymentsServiceMethods.ByName("GetRefund")),
+		connect.WithHandlerOptions(opts...),
+	)
+	paymentsServiceListRefundsHandler := connect.NewUnaryHandler(
+		PaymentsServiceListRefundsProcedure,
+		svc.ListRefunds,
+		connect.WithSchema(paymentsServiceMethods.ByName("ListRefunds")),
+		connect.WithHandlerOptions(opts...),
+	)
+	paymentsServiceListRefundReasonsHandler := connect.NewUnaryHandler(
+		PaymentsServiceListRefundReasonsProcedure,
+		svc.ListRefundReasons,
+		connect.WithSchema(paymentsServiceMethods.ByName("ListRefundReasons")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/rh.payments.v1.PaymentsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case PaymentsServiceCreateSetupSessionProcedure:
@@ -261,6 +386,16 @@ func NewPaymentsServiceHandler(svc PaymentsServiceHandler, opts ...connect.Handl
 			paymentsServiceGetOutstandingHandler.ServeHTTP(w, r)
 		case PaymentsServicePayOutstandingProcedure:
 			paymentsServicePayOutstandingHandler.ServeHTTP(w, r)
+		case PaymentsServiceRequestRefundProcedure:
+			paymentsServiceRequestRefundHandler.ServeHTTP(w, r)
+		case PaymentsServiceReviewRefundProcedure:
+			paymentsServiceReviewRefundHandler.ServeHTTP(w, r)
+		case PaymentsServiceGetRefundProcedure:
+			paymentsServiceGetRefundHandler.ServeHTTP(w, r)
+		case PaymentsServiceListRefundsProcedure:
+			paymentsServiceListRefundsHandler.ServeHTTP(w, r)
+		case PaymentsServiceListRefundReasonsProcedure:
+			paymentsServiceListRefundReasonsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -296,4 +431,24 @@ func (UnimplementedPaymentsServiceHandler) GetOutstanding(context.Context, *conn
 
 func (UnimplementedPaymentsServiceHandler) PayOutstanding(context.Context, *connect.Request[v1.PayOutstandingRequest]) (*connect.Response[v1.PayOutstandingResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.payments.v1.PaymentsService.PayOutstanding is not implemented"))
+}
+
+func (UnimplementedPaymentsServiceHandler) RequestRefund(context.Context, *connect.Request[v1.RequestRefundRequest]) (*connect.Response[v1.RequestRefundResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.payments.v1.PaymentsService.RequestRefund is not implemented"))
+}
+
+func (UnimplementedPaymentsServiceHandler) ReviewRefund(context.Context, *connect.Request[v1.ReviewRefundRequest]) (*connect.Response[v1.ReviewRefundResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.payments.v1.PaymentsService.ReviewRefund is not implemented"))
+}
+
+func (UnimplementedPaymentsServiceHandler) GetRefund(context.Context, *connect.Request[v1.GetRefundRequest]) (*connect.Response[v1.GetRefundResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.payments.v1.PaymentsService.GetRefund is not implemented"))
+}
+
+func (UnimplementedPaymentsServiceHandler) ListRefunds(context.Context, *connect.Request[v1.ListRefundsRequest]) (*connect.Response[v1.ListRefundsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.payments.v1.PaymentsService.ListRefunds is not implemented"))
+}
+
+func (UnimplementedPaymentsServiceHandler) ListRefundReasons(context.Context, *connect.Request[v1.ListRefundReasonsRequest]) (*connect.Response[v1.ListRefundReasonsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.payments.v1.PaymentsService.ListRefundReasons is not implemented"))
 }

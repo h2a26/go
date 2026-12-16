@@ -40,8 +40,10 @@ import (
 	"github.com/h2a26/go/services/payments/internal/events"
 	"github.com/h2a26/go/services/payments/internal/grpcapi"
 	"github.com/h2a26/go/services/payments/internal/ledgerclient"
+	pspport "github.com/h2a26/go/services/payments/internal/psp"
 	"github.com/h2a26/go/services/payments/internal/psp/devpsp"
 	"github.com/h2a26/go/services/payments/internal/store"
+	"github.com/h2a26/go/services/payments/internal/tripclient"
 	"github.com/h2a26/go/services/payments/internal/workflows"
 	"github.com/h2a26/go/services/payments/migrations"
 )
@@ -84,6 +86,7 @@ type settings struct {
 	temporalHost   string
 	temporalNS     string
 	ledgerAddr     string
+	tripAddr       string
 	devPSPAddr     string
 	devPSPURL      string
 	params         domain.Params
@@ -102,6 +105,7 @@ func load() (settings, error) {
 		temporalHost: e.String("TEMPORAL_HOSTPORT", "localhost:7233"),
 		temporalNS:   e.String("TEMPORAL_NAMESPACE", "rh"),
 		ledgerAddr:   e.Required("PAYMENTS_LEDGER_ADDR"),
+		tripAddr:     e.String("PAYMENTS_TRIP_ADDR", "localhost:9100"),
 		devPSPAddr:   e.String("PAYMENTS_DEVPSP_ADDR", "localhost:9912"),
 		devPSPURL:    e.String("PAYMENTS_DEVPSP_URL", "http://localhost:9912"),
 		debtSweep:    e.Duration("PAYMENTS_DEBT_SWEEP", 15*time.Minute),
@@ -171,10 +175,19 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		return err
 	}
 	defer ledgerConn.Close()
+	tripConn, err := grpcx.Dial(s.tripAddr, grpcx.ClientOptions{})
+	if err != nil {
+		return err
+	}
+	defer tripConn.Close()
 	producer, err := kafkax.NewProducer(ctx, s.kafka)
 	if err != nil {
 		return err
 	}
+
+	// PSP adapters by name (PAY-P-15). Locally only the stand-in exists.
+	psp := devpsp.New(s.devPSPURL)
+	adapters := pspport.Registry{psp.Name(): psp}
 
 	// Parameter sets (ADR-0018): seeded from the code defaults, then changed only through
 	// ops-bff with four-eyes approval.
@@ -183,14 +196,22 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		Default: domain.DefaultParams, Validate: params.Validator(domain.Params.Validate),
 		Override: s.override,
 		Stamp:    func(p *domain.Params, v params.Version) { p.Ref = v.Ref },
+		// Checks against the active version and the running service, on proposals only
+		// (conventions §7): reason codes are never removed, routes name registered adapters.
+		Change: func(active, next domain.Params) error {
+			if err := next.Refunds.CheckChange(active.Refunds); err != nil {
+				return err
+			}
+			return next.Refunds.CheckRoutes(func(name string) bool { _, ok := adapters.Get(name); return ok })
+		},
 	})
 	if err := paramStore.Start(ctx); err != nil {
 		producer.Close()
 		return err
 	}
-	psp := devpsp.New(s.devPSPURL)
-	svc := &app.Service{Store: store.Store{Pool: pool}, PSP: psp, Workflows: workflows.Starter{C: tc},
-		Ledger: ledgerclient.New(ledgerConn), Clock: clock.System{}, ParamSet: paramSet}
+	starter := workflows.Starter{C: tc}
+	svc := &app.Service{Store: store.Store{Pool: pool}, PSP: psp, PSPs: adapters, Workflows: starter, RefundRuns: starter,
+		Trips: tripclient.New(tripConn), Ledger: ledgerclient.New(ledgerConn), Clock: clock.System{}, ParamSet: paramSet}
 
 	w := worker.New(tc, workflows.TaskQueue, worker.Options{})
 	workflows.Register(w, &workflows.Activities{App: svc})

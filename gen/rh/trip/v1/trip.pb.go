@@ -11,6 +11,7 @@ package tripv1
 
 import (
 	v1 "github.com/h2a26/go/gen/rh/common/v1"
+	v11 "github.com/h2a26/go/gen/rh/pricing/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -882,6 +883,10 @@ type Trip struct {
 	CancelReason   string     `protobuf:"bytes,19,opt,name=cancel_reason,json=cancelReason,proto3" json:"cancel_reason,omitempty"`
 	CreatedAtMs    int64      `protobuf:"varint,20,opt,name=created_at_ms,json=createdAtMs,proto3" json:"created_at_ms,omitempty"`
 	UpdatedAtMs    int64      `protobuf:"varint,21,opt,name=updated_at_ms,json=updatedAtMs,proto3" json:"updated_at_ms,omitempty"`
+	// Set once the trip completed.
+	CompletedAtMs int64 `protobuf:"varint,22,opt,name=completed_at_ms,json=completedAtMs,proto3" json:"completed_at_ms,omitempty"`
+	// The final fare's lines (pricing.FinalizeFare, or the fallback); set once priced.
+	FinalBreakdown *v11.FareBreakdown `protobuf:"bytes,23,opt,name=final_breakdown,json=finalBreakdown,proto3" json:"final_breakdown,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -1061,6 +1066,20 @@ func (x *Trip) GetUpdatedAtMs() int64 {
 		return x.UpdatedAtMs
 	}
 	return 0
+}
+
+func (x *Trip) GetCompletedAtMs() int64 {
+	if x != nil {
+		return x.CompletedAtMs
+	}
+	return 0
+}
+
+func (x *Trip) GetFinalBreakdown() *v11.FareBreakdown {
+	if x != nil {
+		return x.FinalBreakdown
+	}
+	return nil
 }
 
 type AssignDriverRequest struct {
@@ -1366,7 +1385,7 @@ var File_rh_trip_v1_trip_proto protoreflect.FileDescriptor
 const file_rh_trip_v1_trip_proto_rawDesc = "" +
 	"\n" +
 	"\x15rh/trip/v1/trip.proto\x12\n" +
-	"rh.trip.v1\x1a\x16rh/common/v1/geo.proto\"\xcb\x01\n" +
+	"rh.trip.v1\x1a\x16rh/common/v1/geo.proto\x1a\x1brh/pricing/v1/pricing.proto\"\xcb\x01\n" +
 	"\x11CreateTripRequest\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12\x19\n" +
@@ -1418,7 +1437,7 @@ const file_rh_trip_v1_trip_proto_rawDesc = "" +
 	"\x0eGetTripRequest\x12\x17\n" +
 	"\atrip_id\x18\x01 \x01(\tR\x06tripId\"7\n" +
 	"\x0fGetTripResponse\x12$\n" +
-	"\x04trip\x18\x01 \x01(\v2\x10.rh.trip.v1.TripR\x04trip\"\xb3\x05\n" +
+	"\x04trip\x18\x01 \x01(\v2\x10.rh.trip.v1.TripR\x04trip\"\xa2\x06\n" +
 	"\x04Trip\x12\x17\n" +
 	"\atrip_id\x18\x01 \x01(\tR\x06tripId\x12\x12\n" +
 	"\x04code\x18\x02 \x01(\tR\x04code\x12\x19\n" +
@@ -1442,7 +1461,9 @@ const file_rh_trip_v1_trip_proto_rawDesc = "" +
 	"\fcancel_actor\x18\x12 \x01(\tR\vcancelActor\x12#\n" +
 	"\rcancel_reason\x18\x13 \x01(\tR\fcancelReason\x12\"\n" +
 	"\rcreated_at_ms\x18\x14 \x01(\x03R\vcreatedAtMs\x12\"\n" +
-	"\rupdated_at_ms\x18\x15 \x01(\x03R\vupdatedAtMs\"\xa8\x01\n" +
+	"\rupdated_at_ms\x18\x15 \x01(\x03R\vupdatedAtMs\x12&\n" +
+	"\x0fcompleted_at_ms\x18\x16 \x01(\x03R\rcompletedAtMs\x12E\n" +
+	"\x0ffinal_breakdown\x18\x17 \x01(\v2\x1c.rh.pricing.v1.FareBreakdownR\x0efinalBreakdown\"\xa8\x01\n" +
 	"\x13AssignDriverRequest\x12\x17\n" +
 	"\atrip_id\x18\x01 \x01(\tR\x06tripId\x12!\n" +
 	"\fsearch_round\x18\x02 \x01(\x05R\vsearchRound\x12\x19\n" +
@@ -1514,38 +1535,40 @@ var file_rh_trip_v1_trip_proto_goTypes = []any{
 	(*GetActiveTripResponse)(nil),       // 20: rh.trip.v1.GetActiveTripResponse
 	(*GetActiveAssignmentResponse)(nil), // 21: rh.trip.v1.GetActiveAssignmentResponse
 	(*v1.LatLng)(nil),                   // 22: rh.common.v1.LatLng
+	(*v11.FareBreakdown)(nil),           // 23: rh.pricing.v1.FareBreakdown
 }
 var file_rh_trip_v1_trip_proto_depIdxs = []int32{
 	22, // 0: rh.trip.v1.CompleteTripRequest.final_point:type_name -> rh.common.v1.LatLng
 	15, // 1: rh.trip.v1.GetTripResponse.trip:type_name -> rh.trip.v1.Trip
 	22, // 2: rh.trip.v1.Trip.pickup:type_name -> rh.common.v1.LatLng
 	22, // 3: rh.trip.v1.Trip.dropoff:type_name -> rh.common.v1.LatLng
-	15, // 4: rh.trip.v1.GetActiveTripResponse.trip:type_name -> rh.trip.v1.Trip
-	0,  // 5: rh.trip.v1.TripService.CreateTrip:input_type -> rh.trip.v1.CreateTripRequest
-	2,  // 6: rh.trip.v1.TripService.MarkArrived:input_type -> rh.trip.v1.MarkArrivedRequest
-	4,  // 7: rh.trip.v1.TripService.StartTrip:input_type -> rh.trip.v1.StartTripRequest
-	6,  // 8: rh.trip.v1.TripService.CompleteTrip:input_type -> rh.trip.v1.CompleteTripRequest
-	8,  // 9: rh.trip.v1.TripService.CancelTrip:input_type -> rh.trip.v1.CancelTripRequest
-	10, // 10: rh.trip.v1.TripService.CancelPreview:input_type -> rh.trip.v1.CancelPreviewRequest
-	13, // 11: rh.trip.v1.TripService.GetTrip:input_type -> rh.trip.v1.GetTripRequest
-	16, // 12: rh.trip.v1.TripService.AssignDriver:input_type -> rh.trip.v1.AssignDriverRequest
-	18, // 13: rh.trip.v1.TripService.GetActiveAssignment:input_type -> rh.trip.v1.GetActiveAssignmentRequest
-	19, // 14: rh.trip.v1.TripService.GetActiveTrip:input_type -> rh.trip.v1.GetActiveTripRequest
-	1,  // 15: rh.trip.v1.TripService.CreateTrip:output_type -> rh.trip.v1.CreateTripResponse
-	3,  // 16: rh.trip.v1.TripService.MarkArrived:output_type -> rh.trip.v1.MarkArrivedResponse
-	5,  // 17: rh.trip.v1.TripService.StartTrip:output_type -> rh.trip.v1.StartTripResponse
-	7,  // 18: rh.trip.v1.TripService.CompleteTrip:output_type -> rh.trip.v1.CompleteTripResponse
-	9,  // 19: rh.trip.v1.TripService.CancelTrip:output_type -> rh.trip.v1.CancelTripResponse
-	11, // 20: rh.trip.v1.TripService.CancelPreview:output_type -> rh.trip.v1.CancelPreviewResponse
-	14, // 21: rh.trip.v1.TripService.GetTrip:output_type -> rh.trip.v1.GetTripResponse
-	17, // 22: rh.trip.v1.TripService.AssignDriver:output_type -> rh.trip.v1.AssignDriverResponse
-	21, // 23: rh.trip.v1.TripService.GetActiveAssignment:output_type -> rh.trip.v1.GetActiveAssignmentResponse
-	20, // 24: rh.trip.v1.TripService.GetActiveTrip:output_type -> rh.trip.v1.GetActiveTripResponse
-	15, // [15:25] is the sub-list for method output_type
-	5,  // [5:15] is the sub-list for method input_type
-	5,  // [5:5] is the sub-list for extension type_name
-	5,  // [5:5] is the sub-list for extension extendee
-	0,  // [0:5] is the sub-list for field type_name
+	23, // 4: rh.trip.v1.Trip.final_breakdown:type_name -> rh.pricing.v1.FareBreakdown
+	15, // 5: rh.trip.v1.GetActiveTripResponse.trip:type_name -> rh.trip.v1.Trip
+	0,  // 6: rh.trip.v1.TripService.CreateTrip:input_type -> rh.trip.v1.CreateTripRequest
+	2,  // 7: rh.trip.v1.TripService.MarkArrived:input_type -> rh.trip.v1.MarkArrivedRequest
+	4,  // 8: rh.trip.v1.TripService.StartTrip:input_type -> rh.trip.v1.StartTripRequest
+	6,  // 9: rh.trip.v1.TripService.CompleteTrip:input_type -> rh.trip.v1.CompleteTripRequest
+	8,  // 10: rh.trip.v1.TripService.CancelTrip:input_type -> rh.trip.v1.CancelTripRequest
+	10, // 11: rh.trip.v1.TripService.CancelPreview:input_type -> rh.trip.v1.CancelPreviewRequest
+	13, // 12: rh.trip.v1.TripService.GetTrip:input_type -> rh.trip.v1.GetTripRequest
+	16, // 13: rh.trip.v1.TripService.AssignDriver:input_type -> rh.trip.v1.AssignDriverRequest
+	18, // 14: rh.trip.v1.TripService.GetActiveAssignment:input_type -> rh.trip.v1.GetActiveAssignmentRequest
+	19, // 15: rh.trip.v1.TripService.GetActiveTrip:input_type -> rh.trip.v1.GetActiveTripRequest
+	1,  // 16: rh.trip.v1.TripService.CreateTrip:output_type -> rh.trip.v1.CreateTripResponse
+	3,  // 17: rh.trip.v1.TripService.MarkArrived:output_type -> rh.trip.v1.MarkArrivedResponse
+	5,  // 18: rh.trip.v1.TripService.StartTrip:output_type -> rh.trip.v1.StartTripResponse
+	7,  // 19: rh.trip.v1.TripService.CompleteTrip:output_type -> rh.trip.v1.CompleteTripResponse
+	9,  // 20: rh.trip.v1.TripService.CancelTrip:output_type -> rh.trip.v1.CancelTripResponse
+	11, // 21: rh.trip.v1.TripService.CancelPreview:output_type -> rh.trip.v1.CancelPreviewResponse
+	14, // 22: rh.trip.v1.TripService.GetTrip:output_type -> rh.trip.v1.GetTripResponse
+	17, // 23: rh.trip.v1.TripService.AssignDriver:output_type -> rh.trip.v1.AssignDriverResponse
+	21, // 24: rh.trip.v1.TripService.GetActiveAssignment:output_type -> rh.trip.v1.GetActiveAssignmentResponse
+	20, // 25: rh.trip.v1.TripService.GetActiveTrip:output_type -> rh.trip.v1.GetActiveTripResponse
+	16, // [16:26] is the sub-list for method output_type
+	6,  // [6:16] is the sub-list for method input_type
+	6,  // [6:6] is the sub-list for extension type_name
+	6,  // [6:6] is the sub-list for extension extendee
+	0,  // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_rh_trip_v1_trip_proto_init() }

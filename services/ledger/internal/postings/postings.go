@@ -31,6 +31,7 @@ const (
 	TypeCancelFee    = "TRIP_CANCEL_FEE"
 	TypeCompensation = "TRIP_COMPENSATION"
 	TypeCapture      = "CHARGE_CAPTURED"
+	TypeRefund       = "REFUND"
 )
 
 // Line kinds. KindCashCollected is a memo on the earnings read model only: what the driver
@@ -51,6 +52,9 @@ const (
 	KindCompensation  = "COMPENSATION"
 	KindCapture       = "CAPTURE"
 	KindCashCollected = "CASH_COLLECTED"
+	KindRefund        = "REFUND"
+	// KindRefundRecovery is a driver-liable refund taken back from earnings (PAY-BR-15).
+	KindRefundRecovery = "REFUND_RECOVERY"
 )
 
 // Memo reports whether an earnings kind is information only, outside the driver's net.
@@ -102,6 +106,10 @@ func DriverCommissionReceivable(driverID string) string {
 }
 func PSPClearing(psp string) string { return "psp_clearing:" + psp }
 
+// RefundPayable is a refund owed to a rider that has not reached them yet (a voucher not
+// yet issued, a bank transfer not yet made). Never a balance the rider can spend (REG-04).
+func RefundPayable(riderID string) string { return "refund_payable:" + riderID }
+
 // Platform accounts.
 const (
 	RevenueCommission   = "revenue:commission"
@@ -112,6 +120,8 @@ const (
 	ExpensePromo        = "expense:promo"
 	ExpenseTopup        = "expense:driver_topup"
 	ExpenseCompensation = "expense:driver_compensation"
+	ExpenseRefunds      = "expense:refunds"
+	ExpenseGoodwill     = "expense:goodwill"
 )
 
 // Account describes an account code: how it is kept and who owns it.
@@ -142,6 +152,8 @@ func Describe(code string) (Account, error) {
 		return owned("LIABILITY", "DRIVER", Credit)
 	case "driver_commission_receivable":
 		return owned("ASSET", "DRIVER", Debit)
+	case "refund_payable":
+		return owned("LIABILITY", "RIDER", Credit)
 	case "psp_clearing":
 		if rest != "" {
 			return Account{Code: code, Kind: "ASSET", NormalSide: Debit}, nil
@@ -347,4 +359,49 @@ func Capture(e *paymentsv1.ChargeCaptured) (Journal, error) {
 		b.add(RiderReceivable(e.GetRiderId()), Credit, a.GetAmountMinor(), KindCapture, a.GetTripId())
 	}
 	return b.journal("charge:"+e.GetChargeId()+":capture", TypeCapture, at)
+}
+
+// Refund posts a Refunded (ref refund:{id}, PAY-BR-15/16): the liable party bears it and
+// the money goes back through the PSP, or is owed to the rider until their voucher is
+// issued. A driver-liable refund is taken from the driver's earnings net of the
+// commission on the refunded part, which the platform gives back.
+func Refund(e *paymentsv1.Refunded) (Journal, error) {
+	if err := need("Refunded", e.GetRefundId(), e.GetTripId(), e.GetRiderId()); err != nil {
+		return Journal{}, err
+	}
+	amount, comm := e.GetAmountMinor(), e.GetCommissionMinor()
+	if amount <= 0 || comm < 0 || comm > amount {
+		return Journal{}, apperr.New(apperr.Invalid, "", fmt.Sprintf("refund %d with commission %d", amount, comm))
+	}
+	trip := e.GetTripId()
+	at := time.UnixMilli(e.GetAtMs()).UTC()
+	b := &builder{}
+	switch e.GetLiableParty() {
+	case "DRIVER":
+		if err := need("Refunded driver", e.GetDriverId()); err != nil {
+			return Journal{}, err
+		}
+		b.drv, b.date = e.GetDriverId(), BusinessDate(at)
+		b.add(DriverPayable(e.GetDriverId()), Debit, amount-comm, KindRefundRecovery, trip)
+		b.add(RevenueCommission, Debit, comm, KindCommission, trip)
+		b.earning(KindRefundRecovery, -(amount - comm), 0)
+	case "PLATFORM":
+		b.add(ExpenseRefunds, Debit, amount, KindRefund, trip)
+	case "GOODWILL":
+		b.add(ExpenseGoodwill, Debit, amount, KindRefund, trip)
+	default:
+		return Journal{}, apperr.New(apperr.Invalid, "", "Refunded with unknown liable party "+e.GetLiableParty())
+	}
+	switch e.GetDestination() {
+	case "ORIGINAL_METHOD":
+		if e.GetPsp() == "" {
+			return Journal{}, apperr.New(apperr.Invalid, "", "a card refund without its PSP")
+		}
+		b.add(PSPClearing(e.GetPsp()), Credit, amount, KindRefund, trip)
+	case "VOUCHER", "BANK_TRANSFER":
+		b.add(RefundPayable(e.GetRiderId()), Credit, amount, KindRefund, trip)
+	default:
+		return Journal{}, apperr.New(apperr.Invalid, "", "Refunded with unknown destination "+e.GetDestination())
+	}
+	return b.journal("refund:"+e.GetRefundId(), TypeRefund, at)
 }

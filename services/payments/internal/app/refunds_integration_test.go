@@ -1,0 +1,179 @@
+package app_test
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
+	"google.golang.org/grpc/metadata"
+
+	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
+	pricingv1 "github.com/h2a26/go/gen/rh/pricing/v1"
+	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
+	"github.com/h2a26/go/internal/apperr"
+	"github.com/h2a26/go/internal/authn"
+	"github.com/h2a26/go/services/payments/internal/app"
+	"github.com/h2a26/go/services/payments/internal/domain"
+)
+
+type trips map[string]*tripv1.Trip
+
+func (t trips) Trip(_ context.Context, id string) (*tripv1.Trip, error) {
+	if v, ok := t[id]; ok {
+		return v, nil
+	}
+	return nil, apperr.New(apperr.NotFound, "TRIP_NOT_FOUND", "trip not found")
+}
+
+type refundRuns struct{ started []string }
+
+func (r *refundRuns) Refund(_ context.Context, id string) error {
+	r.started = append(r.started, id)
+	return nil
+}
+
+func riderCtx(id string) context.Context {
+	return authn.WithClaims(context.Background(), &authn.Claims{RegisteredClaims: jwt.RegisteredClaims{Subject: id}, Role: "RIDER"})
+}
+
+func staffCtx(id string, roles string) context.Context {
+	return metadata.NewIncomingContext(context.Background(), metadata.Pairs("x-staff-id", id, "x-staff-roles", roles))
+}
+
+// completed is a finished trip with a fare of total, of which commission is the platform's.
+func completed(e *env, rider, method string, total, commission int64) *tripv1.Trip {
+	t := &tripv1.Trip{TripId: uuid.NewString(), RiderId: rider, DriverId: uuid.NewString(), City: "kl", State: "COMPLETED",
+		PaymentMethod: method, FinalFareSen: total, CompletedAtMs: e.clk.Now().UnixMilli(),
+		FinalBreakdown: &pricingv1.FareBreakdown{RiderTotalMinor: total,
+			Driver: &pricingv1.DriverLines{CommissionMinor: commission}}}
+	return t
+}
+
+func refundEnv(t *testing.T) (*env, trips, *refundRuns) {
+	e := setup(t)
+	ts, runs := trips{}, &refundRuns{}
+	e.svc.Trips, e.svc.RefundRuns = ts, runs
+	return e, ts, runs
+}
+
+// PAY-BR-14/15/18: a card trip's refund waits for an agent, goes back to the card through
+// the PSP, and the driver bears a driver-liable one net of the commission share.
+func TestCardRefundGoesBackToTheCard(t *testing.T) {
+	e, ts, runs := refundEnv(t)
+	ctx := context.Background()
+	rider := uuid.NewString()
+	card := e.addCard(t, rider, "4111 1111 1111 1111")
+	tr := completed(e, rider, card, 2000, 400)
+	ts[tr.TripId] = tr
+	if err := e.svc.TripRequested(ctx, tr.TripId, rider, card, 2000); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.Authorise(ctx, tr.TripId); err != nil {
+		t.Fatal(err)
+	}
+	e.collect(t, app.CollectInput{TripID: tr.TripId, Kind: app.CollectTrip, Amount: 2000, Schedule: make([]time.Duration, 1)})
+
+	if _, err := e.svc.RequestRefund(riderCtx(rider), &paymentsv1.RequestRefundRequest{RequestId: "r1", TripId: tr.TripId,
+		RiderId: rider, Reason: "PRICING_ERROR"}); apperr.ReasonOf(err) != domain.ReasonRefundReason {
+		t.Fatalf("a rider chose an agent-only reason: %v", err)
+	}
+	f, err := e.svc.RequestRefund(riderCtx(rider), &paymentsv1.RequestRefundRequest{RequestId: "r2", TripId: tr.TripId,
+		RiderId: rider, Reason: "ROUTE_DETOUR"})
+	if err != nil || f.State != domain.RefundInReview || f.Amount != 2000 || f.Liable != domain.LiableDriver {
+		t.Fatalf("%+v %v", f, err)
+	}
+	again, err := e.svc.RequestRefund(riderCtx(rider), &paymentsv1.RequestRefundRequest{RequestId: "r2", TripId: tr.TripId,
+		RiderId: rider, Reason: "ROUTE_DETOUR"})
+	if err != nil || again.ID != f.ID {
+		t.Fatalf("a retried request made a second refund: %v", err)
+	}
+	if _, err := e.svc.RequestRefund(riderCtx(rider), &paymentsv1.RequestRefundRequest{RequestId: "r3", TripId: tr.TripId,
+		RiderId: rider, Reason: "APP_ERROR"}); apperr.ReasonOf(err) != domain.ReasonRefundAlreadyOpen {
+		t.Fatalf("a second open refund on the trip: %v", err)
+	}
+	if _, err := e.svc.GetRefund(riderCtx(uuid.NewString()), f.ID); apperr.KindOf(err) != apperr.NotFound {
+		t.Fatalf("another rider read the refund: %v", err)
+	}
+
+	// cs_l1's limit is RM20 (OPS-P-01): 2000 sen is within it, 1500 is too.
+	review := &paymentsv1.ReviewRefundRequest{RefundId: f.ID, Decision: "APPROVE", AmountMinor: 1500}
+	if _, err := e.svc.ReviewRefund(staffCtx("agent-1", "city_ops"), review); apperr.ReasonOf(err) != domain.ReasonRefundOverLimit {
+		t.Fatalf("a role without a refund limit approved: %v", err)
+	}
+	f, err = e.svc.ReviewRefund(staffCtx("agent-1", "cs_l1"), review)
+	if err != nil || f.State != domain.RefundApproved || f.Destination != domain.DestOriginal || f.Commission != 300 ||
+		len(runs.started) != 1 {
+		t.Fatalf("%+v %v %v", f, err, runs.started)
+	}
+	if err := e.svc.PayRefund(ctx, f.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.PayRefund(ctx, f.ID); err != nil { // a retried activity does nothing more
+		t.Fatal(err)
+	}
+	f, _ = e.svc.GetRefund(ctx, f.ID)
+	if f.State != domain.RefundPaid || f.PSPRef == "" || count(t, e.pool, "rh.payments.v1.Refunded") != 1 {
+		t.Fatalf("not paid once: %+v", f)
+	}
+	// 500 sen are left; a second refund may take at most that.
+	g, err := e.svc.RequestRefund(staffCtx("agent-2", "cs_l2"), &paymentsv1.RequestRefundRequest{RequestId: "s1",
+		TripId: tr.TripId, Reason: "GOODWILL", AmountMinor: 600})
+	if apperr.ReasonOf(err) != domain.ReasonRefundTooLarge {
+		t.Fatalf("refunded more than was paid: %+v %v", g, err)
+	}
+	g, err = e.svc.RequestRefund(staffCtx("agent-2", "cs_l2"), &paymentsv1.RequestRefundRequest{RequestId: "s2",
+		TripId: tr.TripId, Reason: "GOODWILL"})
+	if err != nil || g.Amount != 500 || g.RequestedBy != app.ByStaff {
+		t.Fatalf("%+v %v", g, err)
+	}
+	if _, err := e.svc.ReviewRefund(staffCtx("agent-2", "cs_l2"), &paymentsv1.ReviewRefundRequest{RefundId: g.ID,
+		Decision: "APPROVE"}); apperr.ReasonOf(err) != domain.ReasonRefundOwnRequest {
+		t.Fatalf("an agent approved their own request: %v", err)
+	}
+}
+
+// PAY-BR-18: a cash trip has no original method, so its refund is owed as a voucher and
+// is written at approval, with the voucher's expiry from PAY-P-13.
+func TestCashRefundIsAVoucher(t *testing.T) {
+	e, ts, runs := refundEnv(t)
+	rider := uuid.NewString()
+	tr := completed(e, rider, app.Cash, 1200, 240)
+	ts[tr.TripId] = tr
+	f, err := e.svc.RequestRefund(riderCtx(rider), &paymentsv1.RequestRefundRequest{RequestId: "c1", TripId: tr.TripId,
+		RiderId: rider, Reason: "WRONG_CASH_COLLECTED"})
+	if err != nil || f.MethodKind != domain.KindCash {
+		t.Fatalf("%+v %v", f, err)
+	}
+	if _, err := e.svc.ReviewRefund(staffCtx("agent-1", "cs_l1"), &paymentsv1.ReviewRefundRequest{RefundId: f.ID,
+		Decision: "APPROVE", Destination: domain.DestOriginal}); apperr.ReasonOf(err) != domain.ReasonRefundDestination {
+		t.Fatalf("a cash trip was refunded to a card: %v", err)
+	}
+	f, err = e.svc.ReviewRefund(staffCtx("agent-1", "cs_l1"), &paymentsv1.ReviewRefundRequest{RefundId: f.ID, Decision: "APPROVE"})
+	if err != nil || f.State != domain.RefundPaid || f.Destination != domain.DestVoucher || len(runs.started) != 0 ||
+		count(t, e.pool, "rh.payments.v1.Refunded") != 1 {
+		t.Fatalf("%+v %v", f, err)
+	}
+}
+
+// PAY-P-09: riders ask within the window; agents may act later.
+func TestRefundWindow(t *testing.T) {
+	e, ts, _ := refundEnv(t)
+	rider := uuid.NewString()
+	tr := completed(e, rider, app.Cash, 1200, 240)
+	ts[tr.TripId] = tr
+	e.clk.Advance(31 * 24 * time.Hour)
+	if _, err := e.svc.RequestRefund(riderCtx(rider), &paymentsv1.RequestRefundRequest{RequestId: "w1", TripId: tr.TripId,
+		RiderId: rider, Reason: "APP_ERROR"}); apperr.ReasonOf(err) != domain.ReasonRefundWindowClosed {
+		t.Fatalf("%v", err)
+	}
+	if _, err := e.svc.RequestRefund(riderCtx(uuid.NewString()), &paymentsv1.RequestRefundRequest{RequestId: "w2",
+		TripId: tr.TripId, RiderId: uuid.NewString(), Reason: "APP_ERROR"}); apperr.KindOf(err) != apperr.NotFound {
+		t.Fatalf("another rider's trip was found: %v", err)
+	}
+	if _, err := e.svc.RequestRefund(staffCtx("agent-1", "cs_l1"), &paymentsv1.RequestRefundRequest{RequestId: "w3",
+		TripId: tr.TripId, Reason: "GOODWILL"}); err != nil {
+		t.Fatal(err)
+	}
+}

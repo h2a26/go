@@ -314,6 +314,10 @@ func WithCaller(ctx context.Context, caller string) context.Context {
 // the domain services that limit by it; trust it only from a BFF (hardening H7).
 const ClientIPHeader = "x-client-ip"
 
+// StaffRoles are the staff roles ops-bff forwarded (x-staff-roles), or nil; services use
+// them for limits within an RPC the policy already allowed (a refund's amount).
+func StaffRoles(ctx context.Context) []string { return staffRoles(ctx) }
+
 // StaffID is the staff member ops-bff forwarded (x-staff-id), or "". Only ops-bff can
 // send it (staffOnlyFromOpsBFF), and the policy has already checked the roles.
 func StaffID(ctx context.Context) string {

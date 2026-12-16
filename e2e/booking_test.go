@@ -4,6 +4,7 @@ package e2e
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"math/rand/v2"
@@ -113,6 +114,7 @@ func TestBookingPath(t *testing.T) {
 	step(t, "another rider cannot see the trip", r.otherRiderRefused)
 	step(t, "driver arrives, starts and completes", r.driverCompletes)
 	step(t, "the card is charged and the driver earns", r.paidAndEarned)
+	step(t, "a refund goes back to the card and the driver bears it", r.refunded)
 	step(t, "a failed capture blocks the rider until paid", r.unpaidBlocks)
 	step(t, "ops suspends and reactivates the driver", r.opsEnforces)
 	step(t, "a parameter change needs a second admin", r.paramsFourEyes)
@@ -570,6 +572,72 @@ func (r *run) paidAndEarned(t *testing.T) {
 	}
 	if e.NetMinor <= 0 || e.NetMinor >= r.fare || b.PayableMinor != e.NetMinor || b.OwedMinor != 0 {
 		t.Fatalf("fare %d; earnings %+v; balance %+v", r.fare, e, b)
+	}
+}
+
+// refunded: the rider asks for a refund on a driver-liable reason, it waits for an agent
+// (PAY-BR-14), the requester cannot review their own, a CS L1 agent approves part of it
+// within their limit, the refund workflow pays it back to the card, and the driver's
+// payable drops by the refund less the commission on it (PAY-BR-15).
+func (r *run) refunded(t *testing.T) {
+	var before driverapi.Balance
+	r.driver.do(t, http.MethodGet, "/balance", nil).expect(t, http.StatusOK, &before)
+
+	var reasons riderapi.RefundReasons
+	r.rider.do(t, http.MethodGet, "/refund-reasons", nil).expect(t, http.StatusOK, &reasons)
+	if !slices.ContainsFunc(reasons.Reasons, func(x struct {
+		Code       string  `json:"code"`
+		FareReview *string `json:"fare_review,omitempty"`
+	}) bool {
+		return x.Code == "ROUTE_DETOUR"
+	}) {
+		t.Fatalf("reasons: %+v", reasons)
+	}
+	var f riderapi.Refund
+	r.rider.do(t, http.MethodPost, "/trips/"+r.tripID+"/refund-requests",
+		riderapi.RefundRequest{Reason: "ROUTE_DETOUR"}).expect(t, http.StatusOK, &f)
+	if f.State != "IN_REVIEW" || f.AmountMinor != r.fare {
+		t.Fatalf("request: %+v", f)
+	}
+	r.rider.do(t, http.MethodPost, "/trips/"+r.tripID+"/refund-requests", riderapi.RefundRequest{Reason: "APP_ERROR"}).
+		refused(t, http.StatusConflict, "https://errors.payments.rh/REFUND_ALREADY_OPEN")
+
+	var queue opsapi.RefundList
+	cs1 := signInStaff(t, "cs1")
+	cs1.do(t, http.MethodGet, "/refunds/queue", nil).expect(t, http.StatusOK, &queue)
+	if !slices.ContainsFunc(queue.Refunds, func(x opsapi.Refund) bool { return x.RefundId == f.RefundId }) {
+		t.Fatalf("not queued: %+v", queue)
+	}
+	signInStaff(t, "safety").do(t, http.MethodGet, "/refunds/queue", nil).
+		refused(t, http.StatusForbidden, "https://errors.ops-bff.rh/ROLE_REQUIRED")
+	amount := int64(500)
+	var out opsapi.Refund
+	cs1.do(t, http.MethodPost, "/refunds/"+f.RefundId+"/review",
+		opsapi.RefundReview{Decision: opsapi.APPROVE, AmountMinor: &amount}).expect(t, http.StatusOK, &out)
+	if out.State != "APPROVED" || out.Destination == nil || *out.Destination != "ORIGINAL_METHOD" {
+		t.Fatalf("review: %+v", out)
+	}
+	if err := eventually(context.Background(), 20*time.Second, func() error {
+		r.rider.do(t, http.MethodGet, "/refunds/"+f.RefundId, nil).expect(t, http.StatusOK, &f)
+		if f.State != "PAID" {
+			return fmt.Errorf("refund %s", f.State)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var after driverapi.Balance
+	if err := eventually(context.Background(), 15*time.Second, func() error {
+		r.driver.do(t, http.MethodGet, "/balance", nil).expect(t, http.StatusOK, &after)
+		if after.PayableMinor == before.PayableMinor {
+			return errors.New("refund not posted")
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if drop := before.PayableMinor - after.PayableMinor; drop <= 0 || drop > amount {
+		t.Fatalf("driver payable %d → %d for a %d refund", before.PayableMinor, after.PayableMinor, amount)
 	}
 }
 

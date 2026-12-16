@@ -17,6 +17,7 @@ import (
 	supplyv1 "github.com/h2a26/go/gen/rh/driversupply/v1"
 	opsv1 "github.com/h2a26/go/gen/rh/ops/v1"
 	paramsv1 "github.com/h2a26/go/gen/rh/params/v1"
+	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
 	pricingv1 "github.com/h2a26/go/gen/rh/pricing/v1"
 	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
 	"github.com/h2a26/go/internal/bffkit"
@@ -34,6 +35,7 @@ type Clients struct {
 	Supply   supplyv1.DriverSupplyServiceClient
 	Dispatch dispatchv1.DispatchServiceClient
 	Pricing  pricingv1.PricingServiceClient
+	Payments paymentsv1.PaymentsServiceClient
 	// Params are the parameter stores, by owning service (ADR-0018).
 	Params map[string]paramsv1.ParamsServiceClient
 }

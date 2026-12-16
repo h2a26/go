@@ -52,6 +52,8 @@ type PSP struct {
 	setups   map[string]*setup
 	results  map[string]psp.Result // by idempotency key
 	captured map[string]bool       // holds already captured or voided
+	paid     map[string]int64      // money taken, by hold or payment ref
+	refunded map[string]int64      // money given back, by the same refs
 }
 
 type setup struct {
@@ -65,7 +67,7 @@ var _ psp.PSP = (*PSP)(nil)
 // New returns a stand-in PSP whose page lives at baseURL.
 func New(baseURL string) *PSP {
 	return &PSP{BaseURL: strings.TrimRight(baseURL, "/"), setups: map[string]*setup{}, results: map[string]psp.Result{},
-		captured: map[string]bool{}}
+		captured: map[string]bool{}, paid: map[string]int64{}, refunded: map[string]int64{}}
 }
 
 func (*PSP) Name() string { return Name }
@@ -154,7 +156,9 @@ func (p *PSP) Capture(_ context.Context, hold string, amount int64, key string) 
 			return psp.Result{Code: "INSUFFICIENT_FUNDS"}
 		}
 		p.captured[hold] = true
-		return psp.Result{OK: true, Ref: "devpay_" + random(8)}
+		ref := "devpay_" + random(8)
+		p.paid[hold], p.paid[ref] = amount, amount
+		return psp.Result{OK: true, Ref: ref}
 	}), nil
 }
 
@@ -182,7 +186,27 @@ func (p *PSP) ChargeMIT(_ context.Context, token string, amount int64, key strin
 		case b == noFunds:
 			return psp.Result{Code: "INSUFFICIENT_FUNDS"}
 		}
-		return psp.Result{OK: true, Ref: "devpay_" + random(8)}
+		ref := "devpay_" + random(8)
+		p.paid[ref] = amount
+		return psp.Result{OK: true, Ref: ref}
+	}), nil
+}
+
+// Refund implements psp.PSP: at most what the ref took, less earlier refunds. A ref the
+// stand-in has not seen (it keeps nothing across restarts) is REFUND_UNKNOWN_PAYMENT.
+func (p *PSP) Refund(_ context.Context, ref string, amount int64, key string) (psp.Result, error) {
+	return p.once(key, func() psp.Result {
+		paid, seen := p.paid[ref]
+		switch {
+		case amount <= 0:
+			return psp.Result{Code: "AMOUNT_INVALID"}
+		case !seen:
+			return psp.Result{Code: "REFUND_UNKNOWN_PAYMENT"}
+		case p.refunded[ref]+amount > paid:
+			return psp.Result{Code: "REFUND_EXCEEDS_PAYMENT"}
+		}
+		p.refunded[ref] += amount
+		return psp.Result{OK: true, Ref: "devref_" + random(8)}
 	}), nil
 }
 

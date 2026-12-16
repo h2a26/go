@@ -19,6 +19,110 @@ service PaymentsService {
   rpc GetOutstanding(GetOutstandingRequest) returns (GetOutstandingResponse);
   // Settles every open item with a saved card (PAY-BR-05). Idempotent by request_id.
   rpc PayOutstanding(PayOutstandingRequest) returns (PayOutstandingResponse);
+
+  // Refunds (PAY-FR-05, PAY-BR-14..19; payments-ledger TSD §5.9).
+  // A rider's request on their own trip, or an agent's (staff). Idempotent by request_id.
+  rpc RequestRefund(RequestRefundRequest) returns (RequestRefundResponse);
+  // An agent's decision, within the staff role's limit (OPS-P-01/02).
+  rpc ReviewRefund(ReviewRefundRequest) returns (ReviewRefundResponse);
+  rpc GetRefund(GetRefundRequest) returns (GetRefundResponse);
+  // The agent queue, or one trip's refunds.
+  rpc ListRefunds(ListRefundsRequest) returns (ListRefundsResponse);
+  // The active reason catalog (PAY-P-14) for an audience.
+  rpc ListRefundReasons(ListRefundReasonsRequest) returns (ListRefundReasonsResponse);
+}
+
+message RequestRefundRequest {
+  string request_id = 1;
+  string trip_id = 2;
+  // The signed-in rider; empty for an agent's request.
+  string rider_id = 3;
+  // A code from the reason catalog.
+  string reason = 4;
+  // 0: the whole refundable amount (agents may set less).
+  int64 amount_minor = 5;
+  string note = 6;
+}
+
+message RequestRefundResponse {
+  Refund refund = 1;
+}
+
+message ReviewRefundRequest {
+  string refund_id = 1;
+  // APPROVE or REJECT.
+  string decision = 2;
+  // DRIVER, PLATFORM or GOODWILL; empty keeps the reason's.
+  string liable_party = 3;
+  // 0 keeps the requested amount.
+  int64 amount_minor = 4;
+  // Empty: the first destination PAY-P-12 allows for the trip's method.
+  string destination = 5;
+  string note = 6;
+}
+
+message ReviewRefundResponse {
+  Refund refund = 1;
+}
+
+message GetRefundRequest {
+  string refund_id = 1;
+}
+
+message GetRefundResponse {
+  Refund refund = 1;
+}
+
+message ListRefundsRequest {
+  // Set: that trip's refunds. Empty: the queue of refunds waiting for an agent.
+  string trip_id = 1;
+  int32 limit = 2;
+}
+
+message ListRefundsResponse {
+  repeated Refund refunds = 1;
+}
+
+message Refund {
+  string refund_id = 1;
+  string trip_id = 2;
+  string rider_id = 3;
+  string driver_id = 4;
+  string reason = 5;
+  string liable_party = 6;
+  // ORIGINAL_METHOD, VOUCHER or BANK_TRANSFER; empty until approved.
+  string destination = 7;
+  int64 amount_minor = 8;
+  // REQUESTED, IN_REVIEW, APPROVED, PAID, REJECTED.
+  string state = 9;
+  // CASH or the method id the trip was paid with.
+  string payment_method = 10;
+  // RIDER or STAFF.
+  string requested_by = 11;
+  string note = 12;
+  int64 created_at_ms = 13;
+  int64 updated_at_ms = 14;
+  string params_version = 15;
+}
+
+message ListRefundReasonsRequest {
+  // RIDER or AGENT.
+  string audience = 1;
+}
+
+message ListRefundReasonsResponse {
+  repeated RefundReason reasons = 1;
+  string params_version = 2;
+}
+
+message RefundReason {
+  string code = 1;
+  // DRIVER, PLATFORM or GOODWILL.
+  string liable_party = 2;
+  // The fare-review correction the reason uses, or NONE.
+  string fare_review = 3;
+  // What an agent must look at.
+  string evidence = 4;
 }
 
 message Caps {

@@ -19,6 +19,7 @@ import (
 	dispatchv1 "github.com/h2a26/go/gen/rh/dispatch/v1"
 	supplyv1 "github.com/h2a26/go/gen/rh/driversupply/v1"
 	paramsv1 "github.com/h2a26/go/gen/rh/params/v1"
+	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
 	pricingv1 "github.com/h2a26/go/gen/rh/pricing/v1"
 	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
 	"github.com/h2a26/go/internal/bffkit"
@@ -101,6 +102,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 			Supply:   supplyv1.NewDriverSupplyServiceClient(s.Conns["SUPPLY"]),
 			Dispatch: dispatchv1.NewDispatchServiceClient(s.Conns["DISPATCH"]),
 			Pricing:  pricingv1.NewPricingServiceClient(s.Conns["PRICING"]),
+			Payments: paymentsv1.NewPaymentsServiceClient(s.Conns["PAYMENTS"]),
 			Params: map[string]paramsv1.ParamsServiceClient{
 				"trip":          paramsv1.NewParamsServiceClient(s.Conns["TRIP"]),
 				"driver-supply": paramsv1.NewParamsServiceClient(s.Conns["SUPPLY"]),

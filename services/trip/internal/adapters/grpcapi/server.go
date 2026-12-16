@@ -7,8 +7,10 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+	"google.golang.org/protobuf/proto"
 
 	commonv1 "github.com/h2a26/go/gen/rh/common/v1"
+	pricingv1 "github.com/h2a26/go/gen/rh/pricing/v1"
 	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
 	"github.com/h2a26/go/internal/apperr"
 	"github.com/h2a26/go/services/trip/internal/app"
@@ -152,10 +154,22 @@ func (s *Server) GetActiveTrip(ctx context.Context, r *tripv1.GetActiveTripReque
 // View maps a trip to its API shape.
 func View(t *domain.Trip) *tripv1.Trip {
 	ll := func(p domain.LatLng) *commonv1.LatLng { return &commonv1.LatLng{LatE7: p.LatE7, LngE7: p.LngE7} }
-	return &tripv1.Trip{TripId: t.ID, Code: t.Code, RiderId: t.RiderID, DriverId: t.DriverID, VehicleId: t.VehicleID,
+	v := &tripv1.Trip{TripId: t.ID, Code: t.Code, RiderId: t.RiderID, DriverId: t.DriverID, VehicleId: t.VehicleID,
 		State: string(t.State), Version: uint64(t.Version), SearchRound: int32(t.SearchRound), City: t.Quote.City,
 		Tier: t.Quote.Tier, Pickup: ll(t.Quote.Pickup), Dropoff: ll(t.Quote.Dropoff), UpfrontFareSen: t.Quote.FareSen,
 		FinalFareSen: t.FinalFareSen, PaymentMethod: t.PaymentMethod, ReviewFlags: t.ReviewFlags,
 		CancelFeeSen: t.CancelFeeSen, CancelActor: t.CancelActor, CancelReason: t.CancelReason,
 		CreatedAtMs: t.CreatedAt.UnixMilli(), UpdatedAtMs: t.UpdatedAt.UnixMilli()}
+	if !t.CompletedAt.IsZero() {
+		v.CompletedAtMs = t.CompletedAt.UnixMilli()
+	}
+	if len(t.FinalFare) > 0 {
+		// The stored breakdown is what FinalizeFare wrote; one that does not decode is left
+		// out rather than failing the read (payments then sees no commission to share).
+		var bd pricingv1.FareBreakdown
+		if proto.Unmarshal(t.FinalFare, &bd) == nil {
+			v.FinalBreakdown = &bd
+		}
+	}
+	return v
 }
