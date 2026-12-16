@@ -603,8 +603,8 @@ func (s *Service) PayOutstanding(ctx context.Context, r *paymentsv1.PayOutstandi
 		if _, err := store.ClaimItems(ctx, tx, r.GetRiderId(), c.ID); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT trip_id::text, kind, amount_minor, state, opened_at FROM rider_outstanding
-			WHERE collecting_charge_id = $1 ORDER BY opened_at, trip_id`, c.ID)
+		rows, err := tx.Query(ctx, `SELECT trip_id::text, kind, amount_minor, state, opened_at, written_off_at IS NOT NULL
+			FROM rider_outstanding WHERE collecting_charge_id = $1 ORDER BY opened_at, trip_id`, c.ID)
 		if err != nil {
 			return err
 		}
@@ -656,7 +656,8 @@ func (s *Service) PayOutstanding(ctx context.Context, r *paymentsv1.PayOutstandi
 				Psp: c.PSP, AtMs: now.UnixMilli()}
 			for _, it := range items {
 				trips = append(trips, it.TripID)
-				e.Allocations = append(e.Allocations, &paymentsv1.Allocation{TripId: it.TripID, AmountMinor: it.Amount})
+				e.Allocations = append(e.Allocations, &paymentsv1.Allocation{TripId: it.TripID, AmountMinor: it.Amount,
+					Recovery: it.WrittenOff})
 			}
 			if err := store.SettleUnpaid(ctx, tx, trips, now); err != nil {
 				return err
@@ -692,4 +693,46 @@ func (s *Service) params() domain.Params {
 		return s.ParamSet.Value()
 	}
 	return s.Params
+}
+
+// WriteOff writes off unpaid items older than PAY-P-10 in the accounts only (PAY-BR-17,
+// TSD §5.10), a nightly job on one pod. The rider still owes them and stays blocked; a
+// later payment is a recovery. It catches up on its own: it takes whatever is due.
+func (s *Service) WriteOff(ctx context.Context) (int, error) {
+	p := s.params()
+	n := 0
+	for {
+		now := s.now()
+		var done []store.WrittenOff
+		err := s.Store.InTx(ctx, func(tx pgx.Tx) error {
+			var err error
+			if done, err = store.WriteOffDue(ctx, tx, now.Add(-p.WriteOffAge), now, 200); err != nil {
+				return err
+			}
+			riders := map[string]bool{}
+			for _, w := range done {
+				if err := outbox.Write(ctx, tx, chargeEvent(w.TripID, &paymentsv1.ItemWrittenOff{RiderId: w.RiderID, TripId: w.TripID,
+					Kind: w.Kind, AmountMinor: w.Amount, ParamsVersion: p.Ref, AtMs: now.UnixMilli()})); err != nil {
+					return err
+				}
+				riders[w.RiderID] = true
+			}
+			for r := range riders {
+				if err := s.outstandingChanged(ctx, tx, r, now); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			return n, err
+		}
+		for _, w := range done {
+			slog.InfoContext(ctx, "unpaid balance written off in the accounts", obs.TripID(w.TripID), "amount_minor", w.Amount)
+		}
+		n += len(done)
+		if len(done) < 200 {
+			return n, nil
+		}
+	}
 }

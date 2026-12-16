@@ -93,6 +93,7 @@ type settings struct {
 	devPSPURL      string
 	params         domain.Params
 	debtSweep      time.Duration
+	writeOffEvery  time.Duration
 }
 
 func load() (settings, error) {
@@ -112,6 +113,8 @@ func load() (settings, error) {
 		devPSPAddr:   e.String("PAYMENTS_DEVPSP_ADDR", "localhost:9912"),
 		devPSPURL:    e.String("PAYMENTS_DEVPSP_URL", "http://localhost:9912"),
 		debtSweep:    e.Duration("PAYMENTS_DEBT_SWEEP", 15*time.Minute),
+		// PAY-BR-17: nightly; the job takes whatever is due, so a missed run catches up.
+		writeOffEvery: e.Duration("PAYMENTS_WRITEOFF_EVERY", 24*time.Hour),
 	}
 	var schedule []time.Duration
 	for _, v := range e.List("PAYMENTS_CAPTURE_SCHEDULE", []string{"0s", "1h", "24h", "72h"}) {
@@ -286,6 +289,12 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	lc.Go("debt-sweeper", func(ctx context.Context) error {
 		return pgdb.Periodic(ctx, pool, "debt-sweeper", s.debtSweep, func(ctx context.Context) error {
 			_, err := svc.SweepDebt(ctx)
+			return err
+		})
+	})
+	lc.Go("write-off", func(ctx context.Context) error {
+		return pgdb.Periodic(ctx, pool, "payments:write-off", s.writeOffEvery, func(ctx context.Context) error {
+			_, err := svc.WriteOff(ctx)
 			return err
 		})
 	})

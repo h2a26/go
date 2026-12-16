@@ -74,7 +74,8 @@ message GetRefundResponse {
 }
 
 message ListRefundsRequest {
-  // Set: that trip's refunds. Empty: the queue of refunds waiting for an agent.
+  // Set: that trip's refunds (a rider sees only their own). Empty: the queue of refunds
+  // waiting for an agent (staff only).
   string trip_id = 1;
   int32 limit = 2;
 }
@@ -226,7 +227,8 @@ message OutstandingItem {
   // FAILED_CHARGE or CARRIED_FEE (a cash cancellation or no-show fee, PAY-BR-13).
   string kind = 2;
   int64 amount_minor = 3;
-  // OPEN, or COLLECTING (on a booked trip, or by a settlement charge).
+  // OPEN, COLLECTING (on a booked trip, or by a settlement charge), or WRITTEN_OFF (in the
+  // accounts only: still owed, still blocking, PAY-BR-17).
   string state = 4;
   int64 opened_at_ms = 5;
 }

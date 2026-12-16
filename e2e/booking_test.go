@@ -119,6 +119,7 @@ func TestBookingPath(t *testing.T) {
 	step(t, "ops suspends and reactivates the driver", r.opsEnforces)
 	step(t, "a parameter change needs a second admin", r.paramsFourEyes)
 	step(t, "a refund as a voucher comes off the next quote", r.voucherRefund)
+	step(t, "the receipt adds up and shows the refunds", r.receipt)
 	step(t, "ops writes are audited before and after", r.auditRecorded)
 	step(t, "services refuse callers not on their allowlist", r.callersChecked)
 	step(t, "the booking is one trace", r.oneTrace)
@@ -818,6 +819,26 @@ func (r *run) voucherRefund(t *testing.T) {
 	if len(q.Offers) == 0 || q.Offers[0].VoucherMinor == nil || *q.Offers[0].VoucherMinor > amount ||
 		*q.Offers[0].VoucherMinor < amount/10*10 && q.Offers[0].TotalMinor > 0 {
 		t.Fatalf("quote without the voucher: %+v", q.Offers)
+	}
+}
+
+// receipt is PAY-FR-09: rider-bff composes the completed trip's receipt from trip and
+// payments; its lines add up to what the rider paid and it lists the refunds paid so far.
+func (r *run) receipt(t *testing.T) {
+	var rc riderapi.Receipt
+	r.rider.do(t, http.MethodGet, "/trips/"+r.tripID+"/receipt", nil).expect(t, http.StatusOK, &rc)
+	var sum, paid int64
+	for _, l := range rc.Lines {
+		sum += l.AmountMinor
+	}
+	for _, f := range rc.Refunds {
+		if f.State == "PAID" {
+			paid += f.AmountMinor
+		}
+	}
+	if rc.PaymentMethod != "CARD" || rc.TotalMinor <= 0 || sum != rc.TotalMinor || len(rc.Refunds) < 2 ||
+		rc.RefundedMinor != paid || paid > rc.TotalMinor {
+		t.Fatalf("receipt: %+v", rc)
 	}
 }
 

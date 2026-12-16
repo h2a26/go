@@ -213,6 +213,18 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/TripPayment' }
         default: { $ref: '#/components/responses/Problem' }
+  /trips/{tripId}/receipt:
+    get:
+      operationId: getTripReceipt
+      summary: The in-app receipt (PAY-FR-09) of a completed trip
+      parameters: [{ $ref: '#/components/parameters/TripId' }]
+      responses:
+        '200':
+          description: Fare lines, how it was paid, and refunds
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Receipt' }
+        default: { $ref: '#/components/responses/Problem' }
   /payment-methods:
     get:
       operationId: listPaymentMethods
@@ -718,3 +730,34 @@ components:
         expires_at_ms: { type: integer, format: int64 }
         trip_id: { type: string, description: The trip that used it }
         used_minor: { type: integer, format: int64 }
+    Receipt:
+      type: object
+      required: [trip_id, completed_at_ms, payment_method, lines, total_minor, payment_status, refunds, refunded_minor]
+      properties:
+        trip_id: { type: string }
+        completed_at_ms: { type: integer, format: int64 }
+        payment_method: { type: string, description: CASH or CARD }
+        lines:
+          type: array
+          description: 'In order: the fare, then booking fee, tolls, surcharges, waiting, promo, rounding, carried fees and voucher; a discount is negative'
+          items: { $ref: '#/components/schemas/ReceiptLine' }
+        total_minor: { type: integer, format: int64, description: 'What the rider paid for the trip, carried fees included' }
+        payment_status: { type: string, description: 'As GET /trips/{tripId}/payment' }
+        refunds:
+          type: array
+          items: { $ref: '#/components/schemas/ReceiptRefund' }
+        refunded_minor: { type: integer, format: int64, description: Refunds paid so far }
+    ReceiptLine:
+      type: object
+      required: [code, amount_minor]
+      properties:
+        code: { type: string, description: 'FARE, SURGE, BOOKING_FEE, TOLLS, SURCHARGES, WAITING, PROMO, ROUNDING, CARRIED_FEES or VOUCHER; the app names them' }
+        amount_minor: { type: integer, format: int64 }
+    ReceiptRefund:
+      type: object
+      required: [refund_id, state, amount_minor]
+      properties:
+        refund_id: { type: string }
+        state: { type: string }
+        amount_minor: { type: integer, format: int64 }
+        destination: { type: string, description: 'ORIGINAL_METHOD, VOUCHER or BANK_TRANSFER, once approved' }

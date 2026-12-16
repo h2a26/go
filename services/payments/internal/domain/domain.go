@@ -78,6 +78,7 @@ type Params struct {
 	DebtLimit     int64           // PAY-P-05, sen
 	DebtBlock     time.Duration   // PAY-P-06
 	CarriedLimit  int64           // PAY-P-08, sen
+	WriteOffAge   time.Duration   // PAY-P-10
 	// Refunds are PAY-P-09 and PAY-P-11..15 (refund.go).
 	Refunds RefundParams
 	// Ref is the active version's reference (payments@/v3), filled in by the parameter
@@ -88,7 +89,8 @@ type Params struct {
 // DefaultParams are the FSD's values.
 func DefaultParams() Params {
 	return Params{HoldBufferPct: 120, Schedule: []time.Duration{0, time.Hour, 24 * time.Hour, 72 * time.Hour},
-		DebtLimit: 10_000, DebtBlock: 72 * time.Hour, CarriedLimit: 2_000, Refunds: DefaultRefundParams()}
+		DebtLimit: 10_000, DebtBlock: 72 * time.Hour, CarriedLimit: 2_000, WriteOffAge: 90 * 24 * time.Hour,
+		Refunds: DefaultRefundParams()}
 }
 
 // Hold is the amount to pre-authorise for an upfront total, rounded up to the sen.
@@ -130,6 +132,9 @@ type Item struct {
 	Amount int64
 	State  string
 	Opened time.Time
+	// WrittenOff: written off in the accounts (PAY-BR-17); still owed, and paying it is a
+	// recovery.
+	WrittenOff bool
 }
 
 // Outstanding kinds.
@@ -168,6 +173,8 @@ func (p Params) Validate() error {
 		return errors.New("the capture schedule needs at least one attempt, the first at 0s (PAY-P-02)")
 	case p.DebtLimit <= 0 || p.DebtBlock <= 0:
 		return errors.New("DebtLimit and DebtBlock must be positive")
+	case p.WriteOffAge < 30*24*time.Hour:
+		return errors.New("WriteOffAge (PAY-P-10) below 30 days would write off balances still being collected")
 	}
 	return p.Refunds.Validate()
 }

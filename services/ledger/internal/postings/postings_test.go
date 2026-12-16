@@ -249,3 +249,22 @@ func TestCarriedCollected(t *testing.T) {
 		t.Fatalf("a card trip posted: %v %v", ok, err)
 	}
 }
+
+// PAY-BR-17: a written-off balance is bad-debt expense; paying it later is recovery income,
+// not a credit to a receivable that left the books.
+func TestWriteOffAndRecovery(t *testing.T) {
+	rider, trip, other := uuid.NewString(), uuid.NewString(), uuid.NewString()
+	at := mustTime("2026-12-04T17:30:00Z").UnixMilli()
+	j, err := WriteOff(&paymentsv1.ItemWrittenOff{RiderId: rider, TripId: trip, Kind: "FAILED_CHARGE", AmountMinor: 1860, AtMs: at})
+	if err != nil || balanceOf(j, ExpenseFailedCapture) != 1860 || balanceOf(j, RiderReceivable(rider)) != -1860 ||
+		j.Ref != "trip:"+trip+":writeoff" {
+		t.Fatalf("%v %+v", err, j)
+	}
+	j, err = Capture(&paymentsv1.ChargeCaptured{ChargeId: uuid.NewString(), RiderId: rider, Psp: "devpsp", AmountMinor: 2360,
+		AtMs: at, Allocations: []*paymentsv1.Allocation{{TripId: trip, AmountMinor: 1860, Recovery: true},
+			{TripId: other, AmountMinor: 500}}})
+	if err != nil || balanceOf(j, RevenueRecovery) != 1860 || balanceOf(j, RiderReceivable(rider)) != -500 ||
+		balanceOf(j, PSPClearing("devpsp")) != 2360 {
+		t.Fatalf("%v %+v", err, j)
+	}
+}

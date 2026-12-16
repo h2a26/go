@@ -33,6 +33,20 @@ message ChargeCaptured {
 message Allocation {
   string trip_id = 1;
   int64 amount_minor = 2;
+  // Pays an item already written off (PAY-BR-17): the ledger books recovery income.
+  bool recovery = 3;
+}
+
+// payment.charge.lifecycle.v1, key trip_id (outbox). An unpaid item older than PAY-P-10 is
+// written off in the accounts only (PAY-BR-17): the rider still owes it and stays blocked.
+message ItemWrittenOff {
+  string rider_id = 1;
+  string trip_id = 2;
+  // FAILED_CHARGE.
+  string kind = 3;
+  int64 amount_minor = 4;
+  string params_version = 5;
+  int64 at_ms = 6;
 }
 
 message ChargeFailed {

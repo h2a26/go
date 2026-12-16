@@ -35,6 +35,7 @@ const (
 	TypeRefund       = "REFUND"
 	TypeVoucherIssue = "VOUCHER_ISSUED"
 	TypeCarried      = "CARRIED_COLLECTED"
+	TypeWriteOff     = "WRITE_OFF"
 	TypeVoucherExp   = "VOUCHER_EXPIRED"
 )
 
@@ -59,6 +60,10 @@ const (
 	KindRefund        = "REFUND"
 	// KindRefundRecovery is a driver-liable refund taken back from earnings (PAY-BR-15).
 	KindRefundRecovery = "REFUND_RECOVERY"
+	// KindWriteOff is an unpaid balance written off in the accounts (PAY-BR-17); KindRecovery
+	// is a payment received for one later.
+	KindWriteOff = "WRITE_OFF"
+	KindRecovery = "RECOVERY"
 	// KindCarried is an earlier trip's cash fee collected on a later one (PAY-BR-13).
 	KindCarried = "CARRIED_FEE"
 	// KindVoucher is the part of a fare a refund voucher paid (PAY-BR-18).
@@ -139,6 +144,10 @@ const (
 	// RevenueVoucherBreakage is provisional: Finance decides the treatment of expired
 	// vouchers (PAY FSD open question).
 	RevenueVoucherBreakage = "revenue:voucher_breakage"
+	// ExpenseFailedCapture is bad debt: a rider's unpaid balance written off (PAY-BR-17);
+	// RevenueRecovery is what such a rider pays later.
+	ExpenseFailedCapture = "expense:failed_capture"
+	RevenueRecovery      = "revenue:bad_debt_recovery"
 )
 
 // Account describes an account code: how it is kept and who owns it.
@@ -385,6 +394,11 @@ func Capture(e *paymentsv1.ChargeCaptured) (Journal, error) {
 		if err := need("allocation", a.GetTripId()); err != nil {
 			return Journal{}, err
 		}
+		if a.GetRecovery() {
+			// Written off already: the receivable left the books, so this is income.
+			b.add(RevenueRecovery, Credit, a.GetAmountMinor(), KindRecovery, a.GetTripId())
+			continue
+		}
 		b.add(RiderReceivable(e.GetRiderId()), Credit, a.GetAmountMinor(), KindCapture, a.GetTripId())
 	}
 	return b.journal("charge:"+e.GetChargeId()+":capture", TypeCapture, at)
@@ -504,4 +518,20 @@ func CarriedCollected(e *tripv1.FareFinalized) (j Journal, ok bool, err error) {
 	b.earning(KindCashCollected, total, 0)
 	j, err = b.journal("trip:"+e.GetTripId()+":carried", TypeCarried, at)
 	return j, err == nil, err
+}
+
+// WriteOff posts an ItemWrittenOff (ref trip:{id}:writeoff, PAY-BR-17): the trip's unpaid
+// receivable becomes bad-debt expense. The rider still owes it in payments.
+func WriteOff(e *paymentsv1.ItemWrittenOff) (Journal, error) {
+	if err := need("ItemWrittenOff", e.GetTripId(), e.GetRiderId()); err != nil {
+		return Journal{}, err
+	}
+	if e.GetAmountMinor() <= 0 {
+		return Journal{}, apperr.New(apperr.Invalid, "", "ItemWrittenOff without an amount")
+	}
+	at := time.UnixMilli(e.GetAtMs()).UTC()
+	b := &builder{}
+	b.add(ExpenseFailedCapture, Debit, e.GetAmountMinor(), KindWriteOff, e.GetTripId())
+	b.add(RiderReceivable(e.GetRiderId()), Credit, e.GetAmountMinor(), KindWriteOff, e.GetTripId())
+	return b.journal("trip:"+e.GetTripId()+":writeoff", TypeWriteOff, at)
 }

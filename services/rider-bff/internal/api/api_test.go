@@ -257,3 +257,43 @@ func TestTripPaymentIsTheRidersOwn(t *testing.T) {
 		t.Fatalf("%d %v", res.Code, m)
 	}
 }
+
+func (f *fakePayments) ListRefunds(_ context.Context, r *paymentsv1.ListRefundsRequest, _ ...grpc.CallOption) (*paymentsv1.ListRefundsResponse, error) {
+	return &paymentsv1.ListRefundsResponse{Refunds: []*paymentsv1.Refund{
+		{RefundId: "f1", TripId: r.GetTripId(), State: "PAID", AmountMinor: 300, Destination: "VOUCHER"},
+		{RefundId: "f2", TripId: r.GetTripId(), State: "REQUESTED", AmountMinor: 200}}}, nil
+}
+
+// PAY-FR-09: the receipt is the rider's own completed trip's fare lines, payment state and
+// refunds; discounts are negative lines and empty lines are left out.
+func TestReceipt(t *testing.T) {
+	e := newEnv(t)
+	const path = "/v1/trips/11111111-1111-1111-1111-111111111111/receipt"
+	e.trip.trip = &tripv1.Trip{TripId: "11111111-1111-1111-1111-111111111111", RiderId: "r1", State: "IN_PROGRESS"}
+	if res, m := e.do(t, "GET", path, "r1", ""); res.Code == 200 {
+		t.Fatalf("a receipt before completion: %v", m)
+	}
+	e.trip.trip = &tripv1.Trip{TripId: "11111111-1111-1111-1111-111111111111", RiderId: "r2", State: "COMPLETED",
+		PaymentMethod: "pm-1", CompletedAtMs: 1_765_000_000_000,
+		FinalBreakdown: &pricingv1.FareBreakdown{RiderTotalMinor: 1660, Rider: &pricingv1.FareLines{BaseMinor: 300,
+			DistanceMinor: 1050, TimeMinor: 450, WaitingMinor: 60, PromoMinor: 200, CarriedMinor: 500, VoucherMinor: 500}}}
+	if res, _ := e.do(t, "GET", path, "r1", ""); res.Code != 404 {
+		t.Fatalf("another rider's receipt: %d", res.Code)
+	}
+	e.trip.trip.RiderId = "r1"
+	res, m := e.do(t, "GET", path, "r1", "")
+	if res.Code != 200 || m["payment_method"] != "CARD" || m["total_minor"] != 1660.0 || m["payment_status"] != "PAID" ||
+		m["refunded_minor"] != 300.0 || len(m["refunds"].([]any)) != 2 {
+		t.Fatalf("%d %v", res.Code, m)
+	}
+	var lines []string
+	sum := 0.0
+	for _, l := range m["lines"].([]any) {
+		x := l.(map[string]any)
+		lines = append(lines, x["code"].(string))
+		sum += x["amount_minor"].(float64)
+	}
+	if strings.Join(lines, ",") != "FARE,WAITING,PROMO,CARRIED_FEES,VOUCHER" || sum != 1660 {
+		t.Fatalf("lines %v sum %v", lines, sum)
+	}
+}

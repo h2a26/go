@@ -147,3 +147,56 @@ func TestEntriesAreInsertOnlyAndBalanced(t *testing.T) {
 		t.Fatal("unbalanced transaction committed")
 	}
 }
+
+// TSD §5.8: a ledger that follows the templates passes every check; a voucher used before
+// its refund is posted, or a trip paid twice, is found once it has lasted past Settle.
+func TestInvariants(t *testing.T) {
+	pool := pgtest.ServicePool(t, migrations.FS)
+	s := store.Store{Pool: pool}
+	ctx := context.Background()
+	rider, driver := uuid.NewString(), uuid.NewString()
+	done, trip := completion(t, rider, driver, "pm-1")
+	capture := func(amount int64) postings.Journal {
+		j, err := postings.Capture(&paymentsv1.ChargeCaptured{ChargeId: uuid.NewString(), TripId: trip, RiderId: rider,
+			Psp: "devpsp", AmountMinor: amount, AtMs: time.Now().UnixMilli()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return j
+	}
+	for _, j := range []postings.Journal{done, capture(1860)} {
+		if _, err := s.Post(ctx, j); err != nil {
+			t.Fatal(err)
+		}
+	}
+	later := time.Now().Add(2 * store.Settle)
+	if vs, _, err := s.Invariants(ctx, later); err != nil || len(vs) != 0 {
+		t.Fatalf("a clean ledger: %+v %v", vs, err)
+	}
+
+	// The same trip captured twice, and a voucher used with no voucher issued.
+	refund := uuid.NewString()
+	used, err := postings.Completion(&tripv1.FareFinalized{TripId: uuid.NewString(), RiderId: rider, DriverId: driver,
+		PaymentMethod: "CASH", AtMs: time.Now().UnixMilli(), Breakdown: &pricingv1.FareBreakdown{RiderTotalMinor: 0,
+			VoucherRefundId: refund, Rider: &pricingv1.FareLines{BaseMinor: 1000, VoucherMinor: 1000},
+			Driver: &pricingv1.DriverLines{FareMinor: 1000, CommissionMinor: 200}, DriverNetMinor: 800}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, j := range []postings.Journal{capture(1860), used} {
+		if _, err := s.Post(ctx, j); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if vs, _, _ := s.Invariants(ctx, time.Now()); len(vs) != 0 {
+		t.Fatalf("flagged before Settle: %+v", vs)
+	}
+	vs, _, err := s.Invariants(ctx, later)
+	got := map[string]string{}
+	for _, v := range vs {
+		got[v.Check] = v.Subject
+	}
+	if err != nil || len(vs) != 2 || got[store.CheckOverpaid] != trip || got[store.CheckNegativeAccount] != postings.VoucherLiability(refund) {
+		t.Fatalf("violations %+v %v", vs, err)
+	}
+}

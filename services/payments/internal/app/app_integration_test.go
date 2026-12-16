@@ -368,3 +368,60 @@ func TestCarriedFees(t *testing.T) {
 		t.Fatalf("unpaid: %v blocked %v owed %d", s, blocked, owed)
 	}
 }
+
+// PAY-BR-17 (TSD §5.10): an unpaid balance older than PAY-P-10 is written off in the
+// accounts only; the rider still owes it and stays blocked, and paying it later is a
+// recovery.
+func TestWriteOffKeepsTheDebt(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	rider, trip := uuid.NewString(), uuid.NewString()
+	broke := e.addCard(t, rider, "4000 0000 0000 9995")
+	if err := e.svc.TripRequested(ctx, trip, rider, broke, 1800, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.Authorise(ctx, trip); err != nil {
+		t.Fatal(err)
+	}
+	e.collect(t, app.CollectInput{TripID: trip, Kind: app.CollectTrip, Amount: 1860, Schedule: make([]time.Duration, 3)})
+	if n, err := e.svc.WriteOff(ctx); err != nil || n != 0 {
+		t.Fatalf("written off before PAY-P-10: %d %v", n, err)
+	}
+	good := e.addCard(t, rider, "5555 5555 5555 4444")
+	e.clk.Advance(91 * 24 * time.Hour)
+	if n, err := e.svc.WriteOff(ctx); err != nil || n != 1 {
+		t.Fatalf("write-off: %d %v", n, err)
+	}
+	if n, _ := e.svc.WriteOff(ctx); n != 0 || count(t, e.pool, "rh.payments.v1.ItemWrittenOff") != 1 {
+		t.Fatal("written off twice")
+	}
+	items, blocked, owed, err := e.svc.Outstanding(ctx, rider)
+	if err != nil || !blocked || owed != 1860 || len(items) != 1 || items[0].State != "WRITTEN_OFF" {
+		t.Fatalf("after write-off: %v %d %+v %v", blocked, owed, items, err)
+	}
+
+	// A declined attempt leaves it written off; a payment is a recovery and lifts the block.
+	if r, err := e.svc.PayOutstanding(ctx, &paymentsv1.PayOutstandingRequest{RequestId: uuid.NewString(), RiderId: rider,
+		MethodId: broke}); err != nil || r.State != "DECLINED" {
+		t.Fatalf("%v %v", r, err)
+	}
+	if items, _, _, _ := e.svc.Outstanding(ctx, rider); len(items) != 1 || items[0].State != "WRITTEN_OFF" {
+		t.Fatalf("after a decline: %+v", items)
+	}
+	if r, err := e.svc.PayOutstanding(ctx, &paymentsv1.PayOutstandingRequest{RequestId: uuid.NewString(), RiderId: rider,
+		MethodId: good}); err != nil || r.State != "CAPTURED" {
+		t.Fatalf("%v %v", r, err)
+	}
+	var payload []byte
+	if err := e.pool.QueryRow(ctx, "SELECT payload FROM outbox WHERE ce_type = 'rh.payments.v1.ChargeCaptured' AND msg_key = $1",
+		[]byte(rider)).Scan(&payload); err != nil {
+		t.Fatal(err)
+	}
+	var cap paymentsv1.ChargeCaptured
+	if err := proto.Unmarshal(payload, &cap); err != nil || len(cap.GetAllocations()) != 1 || !cap.GetAllocations()[0].GetRecovery() {
+		t.Fatalf("not marked a recovery: %+v %v", cap.GetAllocations(), err)
+	}
+	if _, blocked, _, _ := e.svc.Outstanding(ctx, rider); blocked {
+		t.Fatal("still blocked after paying")
+	}
+}

@@ -33,8 +33,8 @@ production half of controls that need AWS (§4), measurements on AWS (§5), and 
 | dispatch | Region actors, sequential offers, scoring, timeouts, auto-offline, explain, `dispatch` parameter set | Trust-safety blocks, zone rules and airport queue, batching |
 | device-gateway, push-router | HTTP/3 and HTTP/2 streams, delivery with acks, drain, sync | Break-glass mode, QUIC per-IP limits |
 | ledger | Double-entry journals, insert-only by trigger and grants, earnings and positions, refund and voucher postings | Hash chain, payouts, reconciliation |
-| payments | Stand-in card provider, holds, captures with retries (Temporal), unpaid balances, debt evaluation, `payments` parameter set recorded on charges and debt status; refunds with agent review, reason catalog, destination policy and PSP refund (phase 2 slice A1), fare review with automatic approval (A1b), refunds as vouchers (A2), cash fees carried to the next trip (A3) | Write-offs, receipts, invariant checks (A4), payouts, chargebacks, real PSP, e-invoices |
-| rider-bff, driver-bff, ops-bff | The apps' and console's HTTP APIs (OpenAPI), idempotency, rate classes, version gate, staff OIDC and audit, parameter endpoints, refund routes, the rider's vouchers | Endpoints for unbuilt domains (places, receipts, cases) |
+| payments | Stand-in card provider, holds, captures with retries (Temporal), unpaid balances, debt evaluation, `payments` parameter set recorded on charges and debt status; refunds with agent review, reason catalog, destination policy and PSP refund (phase 2 slice A1), fare review with automatic approval (A1b), refunds as vouchers (A2), cash fees carried to the next trip (A3), write-offs with recovery and nightly ledger invariant checks (A4) | Payouts, chargebacks, real PSP, e-invoices |
+| rider-bff, driver-bff, ops-bff | The apps' and console's HTTP APIs (OpenAPI), idempotency, rate classes, version gate, staff OIDC and audit, parameter endpoints, refund routes, the rider's vouchers and receipts | Endpoints for unbuilt domains (places, cases) |
 
 Not started: **notification** and **trust-safety** (TSDs drafted; no service).
 
@@ -82,8 +82,8 @@ Left:
 Each starts at its FSD and follows the order in [docs/README.md](../README.md#how-to-contribute). In the agreed order: **trust and safety** (service, SOS, cases, blocks into dispatch and
 pricing), then **payments phase 2**: scoped 2026-12-15 (PAY FSD §7) into slices A (money corrections), B (real PSP),
 C (payouts) and D (tax). Slice A is being built in parts: **A1 refunds built** (agent review; 2026-12-15), **A1b fare
-review built** (2026-12-16), **A2 vouchers built** (2026-12-16), **A3 carried fees built** (2026-12-16), then A4 write-offs, receipts and invariant checks. Alongside: **notification** (push, SMS and WhatsApp through one service), maps places and pickup points,
-receipts. The apps need some of these to be complete products (§6.4).
+review built** (2026-12-16), **A2 vouchers built** (2026-12-16), **A3 carried fees built** (2026-12-16), **A4 write-offs, receipts and invariant checks built** (2026-12-16); slice A
+is complete. Alongside: **notification** (push, SMS and WhatsApp through one service), maps places and pickup points. The apps need some of these to be complete products (§6.4).
 
 Owner questions that shape them are listed once in the [FSD index](../03-fsd/README.md#open-questions-for-the-owner-all-fsds):
 SAF-1 and SAF-2 before trust and safety, PAY-1 and PAY-2 before payments phase 2. The trust-safety and notification

@@ -561,6 +561,7 @@ spec:
               - "/rh.payments.v1.PaymentsService/GetTripPayment"
               - "/rh.payments.v1.PaymentsService/ListMethods"
               - "/rh.payments.v1.PaymentsService/ListRefundReasons"
+              - "/rh.payments.v1.PaymentsService/ListRefunds"
               - "/rh.payments.v1.PaymentsService/PayOutstanding"
               - "/rh.payments.v1.PaymentsService/RemoveMethod"
               - "/rh.payments.v1.PaymentsService/RequestRefund"

@@ -163,7 +163,7 @@ var tables = map[string]grpcx.Policy{
 		paymentsv1.PaymentsService_RequestRefund_FullMethodName:     {Callers: []string{RiderBFF}, Staff: refunders},
 		paymentsv1.PaymentsService_ReviewRefund_FullMethodName:      {Staff: refunders},
 		paymentsv1.PaymentsService_GetRefund_FullMethodName:         {Callers: []string{RiderBFF}, Staff: refunders},
-		paymentsv1.PaymentsService_ListRefunds_FullMethodName:       {Staff: refunders},
+		paymentsv1.PaymentsService_ListRefunds_FullMethodName:       {Callers: []string{RiderBFF}, Staff: refunders},
 		paymentsv1.PaymentsService_ListRefundReasons_FullMethodName: {Callers: []string{RiderBFF}, Staff: refunders},
 	},
 }
@@ -246,6 +246,7 @@ var subjects = map[string]authn.Subjects{
 		paymentsv1.PaymentsService_ListMethods_FullMethodName:        rider("owner_id", "PAYMENT_METHOD_NOT_FOUND"),
 		paymentsv1.PaymentsService_RemoveMethod_FullMethodName:       rider("owner_id", "PAYMENT_METHOD_NOT_FOUND"),
 		paymentsv1.PaymentsService_GetTripPayment_FullMethodName:     rider("", "CHARGE_NOT_FOUND"),
+		paymentsv1.PaymentsService_ListRefunds_FullMethodName:        rider("", "REFUND_NOT_FOUND"),
 		paymentsv1.PaymentsService_GetOutstanding_FullMethodName:     rider("rider_id", "CHARGE_NOT_FOUND"),
 		paymentsv1.PaymentsService_PayOutstanding_FullMethodName:     rider("rider_id", "CHARGE_NOT_FOUND"),
 		paymentsv1.PaymentsService_RequestRefund_FullMethodName:      rider("rider_id", "TRIP_NOT_REFUNDABLE"),

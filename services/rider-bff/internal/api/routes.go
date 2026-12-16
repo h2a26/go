@@ -25,6 +25,7 @@ func Routes() bffkit.Routes {
 		"GET /v1/trips/{tripId}/cancel-preview":   {},
 		"POST /v1/trips/{tripId}/cancel":          {Mutating: true},
 		"GET /v1/trips/{tripId}/payment":          {},
+		"GET /v1/trips/{tripId}/receipt":          {},
 		"GET /v1/payment-methods":                 {},
 		"POST /v1/payment-methods/setup":          {Mutating: true},
 		"POST /v1/payment-methods/confirm":        {Mutating: true},

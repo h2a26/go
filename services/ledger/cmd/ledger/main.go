@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
@@ -70,6 +71,7 @@ type settings struct {
 	adminAddr      string
 	migrateOnStart bool
 	kafka          kafkax.Config
+	invariantEvery time.Duration
 }
 
 func load() (settings, error) {
@@ -79,7 +81,9 @@ func load() (settings, error) {
 		databaseURL: e.Required("LEDGER_DATABASE_URL"),
 		grpcAddr:    e.String("LEDGER_GRPC_ADDR", ":9900"),
 		adminAddr:   e.String("LEDGER_ADMIN_ADDR", ":9901"),
-		kafka:       kafkax.ConfigFromEnv(e, service),
+		// Nightly invariant checks (payments-ledger TSD §5.8).
+		invariantEvery: e.Duration("LEDGER_INVARIANTS_EVERY", 24*time.Hour),
+		kafka:          kafkax.ConfigFromEnv(e, service),
 	}
 	s.migrateOnStart = e.Bool("LEDGER_MIGRATE_ON_START", s.env == "local")
 	return s, e.Err()
@@ -187,6 +191,31 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 			if tb != 0 {
 				slog.ErrorContext(ctx, "trial balance is not zero", "trial_balance_minor", tb)
 			}
+			return nil
+		})
+	})
+
+	violations, _ := otel.Meter("github.com/h2a26/go/services/ledger").Int64Gauge("rh_ledger_invariant_violations",
+		metric.WithDescription("Broken ledger invariants found by the last nightly check, by check; must be 0"))
+	stale, _ := otel.Meter("github.com/h2a26/go/services/ledger").Int64Gauge("rh_ledger_stale_receivables",
+		metric.WithDescription("Rider receivables open for more than 7 days"))
+	lc.Go("invariants", func(ctx context.Context) error {
+		return pgdb.Periodic(ctx, pool, "ledger:invariants", s.invariantEvery, func(ctx context.Context) error {
+			vs, n, err := st.Invariants(ctx, time.Now())
+			if err != nil {
+				return err
+			}
+			counts := map[string]int64{store.CheckDayBalance: 0, store.CheckAccountBalance: 0, store.CheckNegativeAccount: 0,
+				store.CheckOverpaid: 0}
+			for _, v := range vs {
+				counts[v.Check]++
+				slog.ErrorContext(ctx, "ledger invariant broken", "check", v.Check, "subject", v.Subject, "amount_minor", v.Amount)
+			}
+			for check, c := range counts {
+				violations.Record(ctx, c, metric.WithAttributes(attribute.String("check", check)))
+			}
+			stale.Record(ctx, int64(n))
+			slog.InfoContext(ctx, "ledger invariants checked", "violations", len(vs), "stale_receivables", n)
 			return nil
 		})
 	})

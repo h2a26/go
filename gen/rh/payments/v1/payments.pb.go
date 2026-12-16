@@ -378,7 +378,8 @@ func (x *GetRefundResponse) GetRefund() *Refund {
 
 type ListRefundsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Set: that trip's refunds. Empty: the queue of refunds waiting for an agent.
+	// Set: that trip's refunds (a rider sees only their own). Empty: the queue of refunds
+	// waiting for an agent (staff only).
 	TripId        string `protobuf:"bytes,1,opt,name=trip_id,json=tripId,proto3" json:"trip_id,omitempty"`
 	Limit         int32  `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -1707,7 +1708,8 @@ type OutstandingItem struct {
 	// FAILED_CHARGE or CARRIED_FEE (a cash cancellation or no-show fee, PAY-BR-13).
 	Kind        string `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
 	AmountMinor int64  `protobuf:"varint,3,opt,name=amount_minor,json=amountMinor,proto3" json:"amount_minor,omitempty"`
-	// OPEN, or COLLECTING (on a booked trip, or by a settlement charge).
+	// OPEN, COLLECTING (on a booked trip, or by a settlement charge), or WRITTEN_OFF (in the
+	// accounts only: still owed, still blocking, PAY-BR-17).
 	State         string `protobuf:"bytes,4,opt,name=state,proto3" json:"state,omitempty"`
 	OpenedAtMs    int64  `protobuf:"varint,5,opt,name=opened_at_ms,json=openedAtMs,proto3" json:"opened_at_ms,omitempty"`
 	unknownFields protoimpl.UnknownFields

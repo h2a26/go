@@ -390,18 +390,33 @@ func (s *Service) GetRefund(ctx context.Context, id string) (*store.Refund, erro
 	return f, nil
 }
 
-// ListRefunds is one trip's refunds, or the agent queue.
+// ListRefunds is one trip's refunds, or the agent queue. A rider (the receipt, PAY-FR-09)
+// sees only their own refunds and never the queue.
 func (s *Service) ListRefunds(ctx context.Context, tripID string, limit int) ([]*store.Refund, error) {
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
+	user := authn.FromContext(ctx) != nil
 	if tripID == "" {
+		if user {
+			return nil, notFound()
+		}
 		return store.RefundQueue(ctx, s.Store.Pool, limit)
 	}
 	if uuid.Validate(tripID) != nil {
 		return nil, nil //nolint:nilerr // a trip id that is not a UUID has no refunds
 	}
-	return store.TripRefunds(ctx, s.Store.Pool, tripID)
+	fs, err := store.TripRefunds(ctx, s.Store.Pool, tripID)
+	if err != nil || !user {
+		return fs, err
+	}
+	own := fs[:0]
+	for _, f := range fs {
+		if authn.Owns(ctx, f.RiderID) {
+			own = append(own, f)
+		}
+	}
+	return own, nil
 }
 
 // RefundReasons is the active catalog for an audience (PAY-P-14).

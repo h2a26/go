@@ -222,9 +222,11 @@ func (x *ChargeCaptured) GetAtMs() int64 {
 }
 
 type Allocation struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	TripId        string                 `protobuf:"bytes,1,opt,name=trip_id,json=tripId,proto3" json:"trip_id,omitempty"`
-	AmountMinor   int64                  `protobuf:"varint,2,opt,name=amount_minor,json=amountMinor,proto3" json:"amount_minor,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	TripId      string                 `protobuf:"bytes,1,opt,name=trip_id,json=tripId,proto3" json:"trip_id,omitempty"`
+	AmountMinor int64                  `protobuf:"varint,2,opt,name=amount_minor,json=amountMinor,proto3" json:"amount_minor,omitempty"`
+	// Pays an item already written off (PAY-BR-17): the ledger books recovery income.
+	Recovery      bool `protobuf:"varint,3,opt,name=recovery,proto3" json:"recovery,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -273,6 +275,100 @@ func (x *Allocation) GetAmountMinor() int64 {
 	return 0
 }
 
+func (x *Allocation) GetRecovery() bool {
+	if x != nil {
+		return x.Recovery
+	}
+	return false
+}
+
+// payment.charge.lifecycle.v1, key trip_id (outbox). An unpaid item older than PAY-P-10 is
+// written off in the accounts only (PAY-BR-17): the rider still owes it and stays blocked.
+type ItemWrittenOff struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	RiderId string                 `protobuf:"bytes,1,opt,name=rider_id,json=riderId,proto3" json:"rider_id,omitempty"`
+	TripId  string                 `protobuf:"bytes,2,opt,name=trip_id,json=tripId,proto3" json:"trip_id,omitempty"`
+	// FAILED_CHARGE.
+	Kind          string `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
+	AmountMinor   int64  `protobuf:"varint,4,opt,name=amount_minor,json=amountMinor,proto3" json:"amount_minor,omitempty"`
+	ParamsVersion string `protobuf:"bytes,5,opt,name=params_version,json=paramsVersion,proto3" json:"params_version,omitempty"`
+	AtMs          int64  `protobuf:"varint,6,opt,name=at_ms,json=atMs,proto3" json:"at_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ItemWrittenOff) Reset() {
+	*x = ItemWrittenOff{}
+	mi := &file_rh_payments_v1_events_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ItemWrittenOff) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ItemWrittenOff) ProtoMessage() {}
+
+func (x *ItemWrittenOff) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_payments_v1_events_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ItemWrittenOff.ProtoReflect.Descriptor instead.
+func (*ItemWrittenOff) Descriptor() ([]byte, []int) {
+	return file_rh_payments_v1_events_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *ItemWrittenOff) GetRiderId() string {
+	if x != nil {
+		return x.RiderId
+	}
+	return ""
+}
+
+func (x *ItemWrittenOff) GetTripId() string {
+	if x != nil {
+		return x.TripId
+	}
+	return ""
+}
+
+func (x *ItemWrittenOff) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *ItemWrittenOff) GetAmountMinor() int64 {
+	if x != nil {
+		return x.AmountMinor
+	}
+	return 0
+}
+
+func (x *ItemWrittenOff) GetParamsVersion() string {
+	if x != nil {
+		return x.ParamsVersion
+	}
+	return ""
+}
+
+func (x *ItemWrittenOff) GetAtMs() int64 {
+	if x != nil {
+		return x.AtMs
+	}
+	return 0
+}
+
 type ChargeFailed struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	ChargeId string                 `protobuf:"bytes,1,opt,name=charge_id,json=chargeId,proto3" json:"charge_id,omitempty"`
@@ -289,7 +385,7 @@ type ChargeFailed struct {
 
 func (x *ChargeFailed) Reset() {
 	*x = ChargeFailed{}
-	mi := &file_rh_payments_v1_events_proto_msgTypes[3]
+	mi := &file_rh_payments_v1_events_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -301,7 +397,7 @@ func (x *ChargeFailed) String() string {
 func (*ChargeFailed) ProtoMessage() {}
 
 func (x *ChargeFailed) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_events_proto_msgTypes[3]
+	mi := &file_rh_payments_v1_events_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -314,7 +410,7 @@ func (x *ChargeFailed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChargeFailed.ProtoReflect.Descriptor instead.
 func (*ChargeFailed) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_events_proto_rawDescGZIP(), []int{3}
+	return file_rh_payments_v1_events_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ChargeFailed) GetChargeId() string {
@@ -379,7 +475,7 @@ type ChargeVoided struct {
 
 func (x *ChargeVoided) Reset() {
 	*x = ChargeVoided{}
-	mi := &file_rh_payments_v1_events_proto_msgTypes[4]
+	mi := &file_rh_payments_v1_events_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -391,7 +487,7 @@ func (x *ChargeVoided) String() string {
 func (*ChargeVoided) ProtoMessage() {}
 
 func (x *ChargeVoided) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_events_proto_msgTypes[4]
+	mi := &file_rh_payments_v1_events_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -404,7 +500,7 @@ func (x *ChargeVoided) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChargeVoided.ProtoReflect.Descriptor instead.
 func (*ChargeVoided) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_events_proto_rawDescGZIP(), []int{4}
+	return file_rh_payments_v1_events_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ChargeVoided) GetChargeId() string {
@@ -457,7 +553,7 @@ type RiderOutstandingChanged struct {
 
 func (x *RiderOutstandingChanged) Reset() {
 	*x = RiderOutstandingChanged{}
-	mi := &file_rh_payments_v1_events_proto_msgTypes[5]
+	mi := &file_rh_payments_v1_events_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -469,7 +565,7 @@ func (x *RiderOutstandingChanged) String() string {
 func (*RiderOutstandingChanged) ProtoMessage() {}
 
 func (x *RiderOutstandingChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_events_proto_msgTypes[5]
+	mi := &file_rh_payments_v1_events_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -482,7 +578,7 @@ func (x *RiderOutstandingChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RiderOutstandingChanged.ProtoReflect.Descriptor instead.
 func (*RiderOutstandingChanged) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_events_proto_rawDescGZIP(), []int{5}
+	return file_rh_payments_v1_events_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *RiderOutstandingChanged) GetRiderId() string {
@@ -533,7 +629,7 @@ type OutstandingEntry struct {
 
 func (x *OutstandingEntry) Reset() {
 	*x = OutstandingEntry{}
-	mi := &file_rh_payments_v1_events_proto_msgTypes[6]
+	mi := &file_rh_payments_v1_events_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -545,7 +641,7 @@ func (x *OutstandingEntry) String() string {
 func (*OutstandingEntry) ProtoMessage() {}
 
 func (x *OutstandingEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_events_proto_msgTypes[6]
+	mi := &file_rh_payments_v1_events_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -558,7 +654,7 @@ func (x *OutstandingEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OutstandingEntry.ProtoReflect.Descriptor instead.
 func (*OutstandingEntry) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_events_proto_rawDescGZIP(), []int{6}
+	return file_rh_payments_v1_events_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *OutstandingEntry) GetTripId() string {
@@ -605,7 +701,7 @@ type DriverDebtStatusChanged struct {
 
 func (x *DriverDebtStatusChanged) Reset() {
 	*x = DriverDebtStatusChanged{}
-	mi := &file_rh_payments_v1_events_proto_msgTypes[7]
+	mi := &file_rh_payments_v1_events_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -617,7 +713,7 @@ func (x *DriverDebtStatusChanged) String() string {
 func (*DriverDebtStatusChanged) ProtoMessage() {}
 
 func (x *DriverDebtStatusChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_events_proto_msgTypes[7]
+	mi := &file_rh_payments_v1_events_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -630,7 +726,7 @@ func (x *DriverDebtStatusChanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DriverDebtStatusChanged.ProtoReflect.Descriptor instead.
 func (*DriverDebtStatusChanged) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_events_proto_rawDescGZIP(), []int{7}
+	return file_rh_payments_v1_events_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *DriverDebtStatusChanged) GetDriverId() string {
@@ -706,7 +802,7 @@ type Refunded struct {
 
 func (x *Refunded) Reset() {
 	*x = Refunded{}
-	mi := &file_rh_payments_v1_events_proto_msgTypes[8]
+	mi := &file_rh_payments_v1_events_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -718,7 +814,7 @@ func (x *Refunded) String() string {
 func (*Refunded) ProtoMessage() {}
 
 func (x *Refunded) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_events_proto_msgTypes[8]
+	mi := &file_rh_payments_v1_events_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -731,7 +827,7 @@ func (x *Refunded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Refunded.ProtoReflect.Descriptor instead.
 func (*Refunded) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_events_proto_rawDescGZIP(), []int{8}
+	return file_rh_payments_v1_events_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *Refunded) GetRefundId() string {
@@ -860,11 +956,19 @@ const file_rh_payments_v1_events_proto_rawDesc = "" +
 	"\famount_minor\x18\x05 \x01(\x03R\vamountMinor\x12\x10\n" +
 	"\x03psp\x18\x06 \x01(\tR\x03psp\x12<\n" +
 	"\vallocations\x18\a \x03(\v2\x1a.rh.payments.v1.AllocationR\vallocations\x12\x13\n" +
-	"\x05at_ms\x18\b \x01(\x03R\x04atMs\"H\n" +
+	"\x05at_ms\x18\b \x01(\x03R\x04atMs\"d\n" +
 	"\n" +
 	"Allocation\x12\x17\n" +
 	"\atrip_id\x18\x01 \x01(\tR\x06tripId\x12!\n" +
-	"\famount_minor\x18\x02 \x01(\x03R\vamountMinor\"\xb8\x01\n" +
+	"\famount_minor\x18\x02 \x01(\x03R\vamountMinor\x12\x1a\n" +
+	"\brecovery\x18\x03 \x01(\bR\brecovery\"\xb7\x01\n" +
+	"\x0eItemWrittenOff\x12\x19\n" +
+	"\brider_id\x18\x01 \x01(\tR\ariderId\x12\x17\n" +
+	"\atrip_id\x18\x02 \x01(\tR\x06tripId\x12\x12\n" +
+	"\x04kind\x18\x03 \x01(\tR\x04kind\x12!\n" +
+	"\famount_minor\x18\x04 \x01(\x03R\vamountMinor\x12%\n" +
+	"\x0eparams_version\x18\x05 \x01(\tR\rparamsVersion\x12\x13\n" +
+	"\x05at_ms\x18\x06 \x01(\x03R\x04atMs\"\xb8\x01\n" +
 	"\fChargeFailed\x12\x1b\n" +
 	"\tcharge_id\x18\x01 \x01(\tR\bchargeId\x12\x17\n" +
 	"\atrip_id\x18\x02 \x01(\tR\x06tripId\x12\x19\n" +
@@ -928,21 +1032,22 @@ func file_rh_payments_v1_events_proto_rawDescGZIP() []byte {
 	return file_rh_payments_v1_events_proto_rawDescData
 }
 
-var file_rh_payments_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_rh_payments_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_rh_payments_v1_events_proto_goTypes = []any{
 	(*ChargeAuthorized)(nil),        // 0: rh.payments.v1.ChargeAuthorized
 	(*ChargeCaptured)(nil),          // 1: rh.payments.v1.ChargeCaptured
 	(*Allocation)(nil),              // 2: rh.payments.v1.Allocation
-	(*ChargeFailed)(nil),            // 3: rh.payments.v1.ChargeFailed
-	(*ChargeVoided)(nil),            // 4: rh.payments.v1.ChargeVoided
-	(*RiderOutstandingChanged)(nil), // 5: rh.payments.v1.RiderOutstandingChanged
-	(*OutstandingEntry)(nil),        // 6: rh.payments.v1.OutstandingEntry
-	(*DriverDebtStatusChanged)(nil), // 7: rh.payments.v1.DriverDebtStatusChanged
-	(*Refunded)(nil),                // 8: rh.payments.v1.Refunded
+	(*ItemWrittenOff)(nil),          // 3: rh.payments.v1.ItemWrittenOff
+	(*ChargeFailed)(nil),            // 4: rh.payments.v1.ChargeFailed
+	(*ChargeVoided)(nil),            // 5: rh.payments.v1.ChargeVoided
+	(*RiderOutstandingChanged)(nil), // 6: rh.payments.v1.RiderOutstandingChanged
+	(*OutstandingEntry)(nil),        // 7: rh.payments.v1.OutstandingEntry
+	(*DriverDebtStatusChanged)(nil), // 8: rh.payments.v1.DriverDebtStatusChanged
+	(*Refunded)(nil),                // 9: rh.payments.v1.Refunded
 }
 var file_rh_payments_v1_events_proto_depIdxs = []int32{
 	2, // 0: rh.payments.v1.ChargeCaptured.allocations:type_name -> rh.payments.v1.Allocation
-	6, // 1: rh.payments.v1.RiderOutstandingChanged.items:type_name -> rh.payments.v1.OutstandingEntry
+	7, // 1: rh.payments.v1.RiderOutstandingChanged.items:type_name -> rh.payments.v1.OutstandingEntry
 	2, // [2:2] is the sub-list for method output_type
 	2, // [2:2] is the sub-list for method input_type
 	2, // [2:2] is the sub-list for extension type_name
@@ -961,7 +1066,7 @@ func file_rh_payments_v1_events_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_rh_payments_v1_events_proto_rawDesc), len(file_rh_payments_v1_events_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

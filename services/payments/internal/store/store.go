@@ -270,14 +270,14 @@ func ConfirmSession(ctx context.Context, q Q, id, methodID string) error {
 
 // OpenItems lists what a rider owes (OPEN and COLLECTING), oldest first.
 func OpenItems(ctx context.Context, q Q, riderID string) ([]domain.Item, error) {
-	rows, err := q.Query(ctx, `SELECT trip_id::text, kind, amount_minor, state, opened_at FROM rider_outstanding
-		WHERE rider_id = $1 AND state IN ('OPEN','COLLECTING') ORDER BY opened_at, trip_id`, riderID)
+	rows, err := q.Query(ctx, `SELECT trip_id::text, kind, amount_minor, state, opened_at, written_off_at IS NOT NULL FROM rider_outstanding
+		WHERE rider_id = $1 AND state IN ('OPEN','COLLECTING','WRITTEN_OFF') ORDER BY opened_at, trip_id`, riderID)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (domain.Item, error) {
 		var it domain.Item
-		err := r.Scan(&it.TripID, &it.Kind, &it.Amount, &it.State, &it.Opened)
+		err := r.Scan(&it.TripID, &it.Kind, &it.Amount, &it.State, &it.Opened, &it.WrittenOff)
 		return it, err
 	})
 }
@@ -291,23 +291,24 @@ func AddItem(ctx context.Context, q Q, riderID string, it domain.Item, now time.
 	return err
 }
 
-// ClaimItems marks the rider's OPEN items COLLECTING by a settlement charge and returns them.
+// ClaimItems marks the rider's OPEN and WRITTEN_OFF items COLLECTING by a settlement charge and returns them.
 func ClaimItems(ctx context.Context, q Q, riderID, chargeID string) ([]domain.Item, error) {
 	rows, err := q.Query(ctx, `UPDATE rider_outstanding SET state = 'COLLECTING', collecting_charge_id = $2
-		WHERE rider_id = $1 AND state = 'OPEN' RETURNING trip_id::text, kind, amount_minor, state, opened_at`, riderID, chargeID)
+		WHERE rider_id = $1 AND state IN ('OPEN','WRITTEN_OFF') RETURNING trip_id::text, kind, amount_minor, state, opened_at, written_off_at IS NOT NULL`, riderID, chargeID)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (domain.Item, error) {
 		var it domain.Item
-		err := r.Scan(&it.TripID, &it.Kind, &it.Amount, &it.State, &it.Opened)
+		err := r.Scan(&it.TripID, &it.Kind, &it.Amount, &it.State, &it.Opened, &it.WrittenOff)
 		return it, err
 	})
 }
 
 // FinishItems settles (paid) or reopens (declined) the items a settlement charge claimed.
 func FinishItems(ctx context.Context, q Q, chargeID string, paid bool, now time.Time) error {
-	sql := "UPDATE rider_outstanding SET state = 'OPEN', collecting_charge_id = NULL WHERE collecting_charge_id = $1 AND state = 'COLLECTING'"
+	sql := `UPDATE rider_outstanding SET state = CASE WHEN written_off_at IS NULL THEN 'OPEN' ELSE 'WRITTEN_OFF' END,
+		collecting_charge_id = NULL WHERE collecting_charge_id = $1 AND state = 'COLLECTING'`
 	args := []any{chargeID}
 	if paid {
 		sql = "UPDATE rider_outstanding SET state = 'SETTLED', closed_at = $2 WHERE collecting_charge_id = $1 AND state = 'COLLECTING'"
@@ -373,14 +374,14 @@ func CollectCarried(ctx context.Context, q Q, riderID, tripID string, from []str
 
 // CarriedOn is what tripID is still collecting, oldest first.
 func CarriedOn(ctx context.Context, q Q, tripID string) ([]domain.Item, error) {
-	rows, err := q.Query(ctx, `SELECT trip_id::text, kind, amount_minor, state, opened_at FROM rider_outstanding
+	rows, err := q.Query(ctx, `SELECT trip_id::text, kind, amount_minor, state, opened_at, written_off_at IS NOT NULL FROM rider_outstanding
 		WHERE collecting_trip_id = $1 AND state = 'COLLECTING' ORDER BY opened_at, trip_id`, tripID)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (domain.Item, error) {
 		var it domain.Item
-		err := r.Scan(&it.TripID, &it.Kind, &it.Amount, &it.State, &it.Opened)
+		err := r.Scan(&it.TripID, &it.Kind, &it.Amount, &it.State, &it.Opened, &it.WrittenOff)
 		return it, err
 	})
 }
@@ -412,4 +413,23 @@ func AddCarried(ctx context.Context, q Q, riderID string, it domain.Item, now ti
 	_, err := q.Exec(ctx, `INSERT INTO rider_outstanding (trip_id, rider_id, kind, amount_minor, state, opened_at)
 		VALUES ($1, $2, $3, $4, 'OPEN', $5) ON CONFLICT (trip_id) DO NOTHING`, it.TripID, riderID, it.Kind, it.Amount, now)
 	return err
+}
+
+// WriteOffDue writes off FAILED_CHARGE items opened before cutoff (PAY-BR-17), limit at a
+// time, and returns them with their riders. SKIP LOCKED leaves an item a settlement holds.
+func WriteOffDue(ctx context.Context, q Q, cutoff, now time.Time, limit int) ([]WrittenOff, error) {
+	rows, err := q.Query(ctx, `UPDATE rider_outstanding SET state = 'WRITTEN_OFF', written_off_at = $2
+		WHERE trip_id IN (SELECT trip_id FROM rider_outstanding WHERE state = 'OPEN' AND kind = 'FAILED_CHARGE'
+		  AND opened_at < $1 ORDER BY opened_at LIMIT $3 FOR UPDATE SKIP LOCKED)
+		RETURNING rider_id::text, trip_id::text, kind, amount_minor`, cutoff, now, limit)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[WrittenOff])
+}
+
+// WrittenOff is one item the write-off job wrote off.
+type WrittenOff struct {
+	RiderID, TripID, Kind string
+	Amount                int64
 }

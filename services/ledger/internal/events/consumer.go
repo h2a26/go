@@ -38,6 +38,7 @@ var (
 	tripCancelled  = name(&tripv1.TripCancelled{})
 	chargeCaptured = name(&paymentsv1.ChargeCaptured{})
 	refunded       = name(&paymentsv1.Refunded{})
+	writtenOff     = name(&paymentsv1.ItemWrittenOff{})
 	voucherIssued  = name(&pricingv1.VoucherIssued{})
 	voucherExpired = name(&pricingv1.VoucherExpired{})
 )
@@ -123,6 +124,17 @@ func Payments(p Poster) kafkax.Handler {
 				return err
 			}
 			return post(ctx, p, j, obs.TripID(e.GetTripId()), "refund_id", e.GetRefundId())
+		}
+		if kafkax.Header(r, kafkax.HeaderType) == writtenOff {
+			var e paymentsv1.ItemWrittenOff
+			if err := decode(r, &e); err != nil {
+				return err
+			}
+			j, err := postings.WriteOff(&e)
+			if err != nil {
+				return err
+			}
+			return post(ctx, p, j, obs.TripID(e.GetTripId()))
 		}
 		if kafkax.Header(r, kafkax.HeaderType) != chargeCaptured {
 			return nil

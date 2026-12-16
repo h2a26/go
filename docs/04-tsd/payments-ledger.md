@@ -219,6 +219,10 @@ aggregated from entries.
 |---|---|---|
 | `ChargeAuthorized`, `ChargeCaptured`, `ChargeFailed{stage: AUTH|CAPTURE|FINAL}`, `ChargeVoided`, `Refunded`, `ChargebackOpened/Closed`, `SettlementPaid`, `ItemWrittenOff` | `payment.charge.lifecycle.v1` | payments (outbox) |
 
+`ItemWrittenOff{rider_id, trip_id, kind, amount_minor, params_version}` (key `trip_id`) is written by the write-off job
+(§5.10); the ledger posts bad-debt expense. `ChargeCaptured.allocations[].recovery` marks money for an item already
+written off, which the ledger books as recovery income instead of against the receivable.
+
 `Refunded{refund_id, trip_id, rider_id, driver_id, charge_id?, amount_minor, commission_minor, reason_code,
 liable_party, destination, voucher_expires_at?, psp_ref?, params_version}` is written when the money is owed: after `PSP.Refund` succeeds
 for `ORIGINAL_METHOD`, at approval for `VOUCHER`. Consumers: ledger (journal), pricing `prc-voucher` (issues the
@@ -406,6 +410,11 @@ Import the settlement file → `settlement_lines` → match by `provider_ref` to
 payouts → post settlement journals for matches → unmatched after T+3 business days become ops tickets with the
 suggested correcting journal. Invariant monitors (nightly on the reader): trial balance = 0 per day partition;
 `account_balances` equals the sum of entries for a 1% sample (100% weekly); open receivables > 7 days without dunning.
+Slice A adds: no `voucher_liability:*` or `refund_payable:*` account below zero for more than an hour (a refund and
+its voucher are posted by different consumer groups, so a moment below zero is expected); no trip's receivable item
+paid more than it owed for more than an hour (a carried fee collected twice, a capture applied twice). Each check
+reports a count per check as a metric and logs each violation (account code or trip ID, never a person's details);
+the trial balance and balance checks run over every entry locally, where the volume is small.
 
 ### 5.9 Refunds (`refund-{refund_id}`, PAY-BR-06, 14–16)
 ```mermaid
@@ -455,8 +464,11 @@ flowchart LR
   agent; repeated goodwill requests go to an agent instead of auto-approval.
 
 ### 5.10 Write-off (PAY-BR-17)
-A nightly job writes off `FAILED_CHARGE` items older than `PAY-P-10`: item `WRITTEN_OFF`, posting above. The rider
-**stays blocked**; if they pay later (any settlement method), the payment is posted as a recovery and the block lifts.
+A nightly job writes off `FAILED_CHARGE` items older than `PAY-P-10`: item `WRITTEN_OFF` (`written_off_at` kept),
+`ItemWrittenOff`, posting above. The rider **stays blocked**: written-off items still count in `GetOutstanding` and
+`blocked`. If they pay later (`PayOutstanding` takes `OPEN` and `WRITTEN_OFF` items), the allocation for a
+written-off item is marked `recovery` and posted as recovery income; the block lifts. A declined settlement puts an
+item back as it was (`OPEN` or `WRITTEN_OFF`).
 Carried fees are never written off while the rider keeps booking (they are collected on the next trip); a rider who
 never books again has their carried items written off at `PAY-P-10` too, and they are collected if the rider returns.
 Driver commission debt is written off only after deactivation and `PAY-P-10`; a returning driver must settle first.
@@ -620,7 +632,7 @@ Deviations from the sections above:
   Cr `voucher_liability:{refund}`) and `VoucherExpired` (Dr `voucher_liability`, Cr `revenue:voucher_breakage`,
   provisional); a completion with a voucher line debits `voucher_liability` (§4). The accounts are per refund, owner
   type `REFUND`. Because `Refunded` and `VoucherIssued` are posted by different groups, `refund_payable` or a voucher
-  liability can be below zero for a moment; nothing checks that yet (A4). A voucher's journal names its refund as
+  liability can be below zero for a moment; the A4 invariant checks flag it once it lasts. A voucher's journal names its refund as
   subject.
 - **Carried fees (slice A3, 2026-12-16):** a cash rider's cancellation or no-show fee opens a `CARRIED_FEE` item
   (migration `0005_carried.sql` adds `collecting_trip_id`); `TripRequested.carried` marks the quote's items
@@ -631,11 +643,32 @@ Deviations from the sections above:
   Tests: the allocation rule; against Postgres, carried once, released, paid first by a card with its allocations,
   settled by a cash trip, reopened after a failed card, and the refundable amount. Not built: step 4 (an item closed
   meanwhile, refunded automatically) and step 5 (a driver reporting the rider did not pay); a quote built from a
-  stale `carry:` cache can collect an item that was already settled, which the A4 invariant checks are to catch.
+  stale `carry:` cache can collect an item that was already settled, which the A4 check `overpaid_receivable` flags.
   No e2e step yet (it needs a cash ride cancelled after the grace period).
-- **Not built:** write-offs, receipts and invariant checks (A4), payouts and bank accounts, reconciliation, chargebacks, e-invoices,
-  `pay-outstanding` (its work is in `pay-trip`), `pay-risk`, the `SYNTHETIC` method, `Notice`s to the apps, the nightly invariant monitors and
-  a real PSP adapter.
+- **Write-offs, receipts and invariant checks (slice A4, 2026-12-16):**
+  - Write-offs: PAY-P-10 (`WriteOffAge`, 90 days, at least 30) joins the `payments` set. The leader-elected job
+    `payments:write-off` (`PAYMENTS_WRITEOFF_EVERY`, 24h) writes off `FAILED_CHARGE` items opened before the cutoff,
+    200 at a time with `SKIP LOCKED` (migration `0006_write_offs.sql`: `written_off_at`, `WRITTEN_OFF` in the open
+    index), writes `ItemWrittenOff` and the rider's `RiderOutstandingChanged`. The item still counts and blocks.
+    `PayOutstanding` takes `OPEN` and `WRITTEN_OFF` items, marks a written-off one's allocation `recovery`, and a
+    decline puts it back as it was. The ledger posts `trip:{id}:writeoff` (Dr `expense:failed_capture`, Cr
+    `rider_receivable`) in `led-pay`, and a recovery allocation as Cr `revenue:bad_debt_recovery`.
+  - Receipts: rider-bff `GET /trips/{id}/receipt` (bffs TSD §12). `ListRefunds` now admits rider-bff for one trip,
+    a rider seeing only their own refunds and never the queue.
+  - Invariant checks: the leader-elected job `ledger:invariants` (`LEDGER_INVARIANTS_EVERY`, 24h) checks the trial
+    balance per Malaysian business day, `account_balances` against the entries (every account locally), voucher
+    liabilities and refund payables below zero and receivable items paid beyond what they owed (both only after
+    `store.Settle`, an hour). It records `rh_ledger_invariant_violations{check}` and `rh_ledger_stale_receivables`
+    and logs each violation by account code or trip ID.
+  - Tests: postings for a write-off and a recovery; against Postgres, write-off timing, once only, still blocking,
+    a decline keeping it written off and a payment marked as a recovery; the invariant checks on a clean ledger and
+    on a trip paid twice plus a voucher used without one issued; the receipt's lines, ownership and refunds; e2e
+    step "the receipt adds up and shows the refunds".
+  - Not built: carried items written off for a rider who never books again, driver debt write-off (needs
+    deactivation, `driver:{d}:writeoff:{date}`), the 1% sample (all accounts are checked locally), and alerting
+    rules on the new metrics.
+- **Not built:** payouts and bank accounts, reconciliation, chargebacks, e-invoices,
+  `pay-outstanding` (its work is in `pay-trip`), `pay-risk`, the `SYNTHETIC` method, `Notice`s to the apps and a real PSP adapter.
 
 ## 13. Open questions
 1. ~~Marketplace split vs merchant of record~~ — proposed: PAY-BR-20, collection agent (the templates above stand).
