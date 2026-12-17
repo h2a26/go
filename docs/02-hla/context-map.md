@@ -123,7 +123,7 @@ Naming per ADR-0003: `<domain>.<entity>.<event-or-stream>.v<major>`. Payloads ar
 | `maps.trace.matched.v1` | maps | `trip_id` | `TraceMatched` (segment speeds, no user IDs) | traffic-builder, lake |
 | `identity.account.lifecycle.v1` | identity | `user_id` | `AccountCreated`, `AccountDeletionRequested`, `AccountDeleted`, `AccountLocked`, `ConsentChanged` | driver-supply, trip, payments, maps, notification, trust-safety, lake |
 | `identity.session.revoked.v1` | identity | `user_id` | `SessionRevoked` | device-gateway, push-router |
-| `payment.payout.lifecycle.v1` | payments | `payout_id` | `PayoutRequested`, `PayoutSettled`, `PayoutFailed` | ledger, notification |
+| `payment.payout.lifecycle.v1` | payments | `payout_id` (`BankAccountChanged`: the owner) | `PayoutRequested`, `PayoutSettled`, `PayoutFailed`, `PayoutReturned`, `BankAccountChanged`, `RefundSent` (ADR-0021 D8, payments TSD §5.14) | ledger, notification |
 | `payment.settlement.v1` | payments | `rail` or bank account | `SettlementBatchReconciled`, `BankLineReconciled` (ADR-0021 D7) | ledger |
 | `ledger.journal.posted.v1` | ledger | `account_id` | `JournalPosted` | lake, finance read models |
 | `safety.case.lifecycle.v1` | trust-safety | `case_id` | `SosRaised`, `CaseOpened`, `CaseResolved`, `RideCheckEscalated`, `RiskFlagged{action}` | notification, driver-supply (suspend), payments (payout hold), pricing (promo block), lake |

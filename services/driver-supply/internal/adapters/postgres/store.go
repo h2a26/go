@@ -449,3 +449,13 @@ func (x txn) Publish(ctx context.Context, events ...app.Event) error {
 	}
 	return outbox.Write(ctx, x.tx, msgs...)
 }
+
+// LegalName implements app.Tx.
+func (x txn) LegalName(ctx context.Context, driverID string) ([]byte, error) {
+	var enc []byte
+	err := x.tx.QueryRow(ctx, `SELECT legal_name_enc FROM drivers WHERE id = $1`, driverID).Scan(&enc)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, apperr.New(apperr.NotFound, domain.ReasonDriverNotFound, "driver not found")
+	}
+	return enc, err
+}

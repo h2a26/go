@@ -44,6 +44,11 @@ service PaymentsService {
   rpc ResolveBreak(ResolveBreakRequest) returns (ResolveBreakResponse);
   // Runs reconciliation now (it also runs on a schedule).
   rpc RunReconciliation(RunReconciliationRequest) returns (RunReconciliationResponse);
+
+  // Bank accounts (slice E3a, TSD §5.14; PAY-BR-08, 27). The owner is the forwarded user
+  // token; SetBankAccount needs a step-up token (acr=step_up, purpose BANK_ACCOUNT).
+  rpc GetBankAccount(GetBankAccountRequest) returns (GetBankAccountResponse);
+  rpc SetBankAccount(SetBankAccountRequest) returns (SetBankAccountResponse);
 }
 
 message ListInstructionsRequest {
@@ -394,4 +399,36 @@ message PayOutstandingResponse {
   // CAPTURED, or FAILED with the PSP's code.
   string state = 3;
   string failure_code = 4;
+}
+
+message GetBankAccountRequest {}
+
+message GetBankAccountResponse {
+  // Absent when the owner has no active account.
+  BankAccount account = 1;
+}
+
+message SetBankAccountRequest {
+  string bank_code = 1;
+  string account_number = 2;
+}
+
+message SetBankAccountResponse {
+  BankAccount account = 1;
+  // False when the same account was already active (no new cool-off).
+  bool changed = 2;
+}
+
+// A payout account, masked.
+message BankAccount {
+  string bank_code = 1;
+  string bank_name = 2;
+  string last4 = 3;
+  // The holder name the rail returned; riders only (drivers' is their legal name).
+  string holder_name = 4;
+  // ACTIVE, or INVALID after a failed or returned payout.
+  string state = 5;
+  // Payouts and transfers wait until then (PAY-P-04).
+  int64 cool_off_until_ms = 6;
+  int64 added_at_ms = 7;
 }

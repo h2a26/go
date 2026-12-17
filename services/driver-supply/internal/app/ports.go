@@ -70,6 +70,8 @@ type Tx interface {
 	// SetIdentity stores the sealed legal name and IC; IC_ALREADY_REGISTERED when another
 	// driver that is not deactivated holds the IC.
 	SetIdentity(ctx context.Context, driverID string, nameEnc, icEnc, icBidx []byte) error
+	// LegalName is the sealed legal name; nil before the profile has one.
+	LegalName(ctx context.Context, driverID string) ([]byte, error)
 
 	Vehicles(ctx context.Context, driverID string) ([]domain.Vehicle, error)
 	InsertVehicle(ctx context.Context, v domain.Vehicle) error
@@ -173,5 +175,6 @@ type Identity interface {
 // Crypto is field encryption and blind indexes (internal/fieldcrypt).
 type Crypto interface {
 	Seal(plain []byte, aad string) ([]byte, error)
+	Open(sealed []byte, aad string) ([]byte, error)
 	Index(purpose string, parts ...string) []byte
 }

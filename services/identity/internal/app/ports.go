@@ -36,6 +36,8 @@ type Store interface {
 type Tx interface {
 	UserByPhone(ctx context.Context, bidx []byte, role string) (User, bool, error)
 	User(ctx context.Context, id string) (User, error)
+	// UserPhone is the user's sealed phone number and its blind index.
+	UserPhone(ctx context.Context, id string) (enc, bidx []byte, _ error)
 	// CreateUser inserts u, or returns the user a concurrent sign-in created (created false).
 	CreateUser(ctx context.Context, u User, phoneEnc, bidx []byte, now time.Time) (_ User, created bool, _ error)
 	LockUser(ctx context.Context, id string) error

@@ -205,6 +205,13 @@ spec:
               - "/rh.params.v1.ParamsService/Reject"
     - from:
         - source:
+            principals: ["cluster.local/ns/rh/sa/payments"]
+      to:
+        - operation:
+            paths:
+              - "/rh.driversupply.v1.DriverSupplyService/CheckLegalName"
+    - from:
+        - source:
             principals: ["cluster.local/ns/rh/sa/rider-bff"]
       to:
         - operation:
@@ -257,9 +264,11 @@ spec:
       to:
         - operation:
             paths:
+              - "/rh.identity.v1.IdentityService/CompleteStepUp"
               - "/rh.identity.v1.IdentityService/Logout"
               - "/rh.identity.v1.IdentityService/Refresh"
               - "/rh.identity.v1.IdentityService/StartOtp"
+              - "/rh.identity.v1.IdentityService/StartStepUp"
               - "/rh.identity.v1.IdentityService/VerifyOtp"
     - from:
         - source:
@@ -285,9 +294,11 @@ spec:
       to:
         - operation:
             paths:
+              - "/rh.identity.v1.IdentityService/CompleteStepUp"
               - "/rh.identity.v1.IdentityService/Logout"
               - "/rh.identity.v1.IdentityService/Refresh"
               - "/rh.identity.v1.IdentityService/StartOtp"
+              - "/rh.identity.v1.IdentityService/StartStepUp"
               - "/rh.identity.v1.IdentityService/VerifyOtp"
 ---
 apiVersion: security.istio.io/v1
@@ -567,6 +578,14 @@ spec:
             paths: ["/grpc.health.v1.Health/*"]
     - from:
         - source:
+            principals: ["cluster.local/ns/rh/sa/driver-bff"]
+      to:
+        - operation:
+            paths:
+              - "/rh.payments.v1.PaymentsService/GetBankAccount"
+              - "/rh.payments.v1.PaymentsService/SetBankAccount"
+    - from:
+        - source:
             principals: ["cluster.local/ns/rh/sa/ops-bff"]
       to:
         - operation:
@@ -594,6 +613,7 @@ spec:
             paths:
               - "/rh.payments.v1.PaymentsService/ConfirmMethod"
               - "/rh.payments.v1.PaymentsService/CreateSetupSession"
+              - "/rh.payments.v1.PaymentsService/GetBankAccount"
               - "/rh.payments.v1.PaymentsService/GetOutstanding"
               - "/rh.payments.v1.PaymentsService/GetRefund"
               - "/rh.payments.v1.PaymentsService/GetTripPayment"
@@ -603,6 +623,7 @@ spec:
               - "/rh.payments.v1.PaymentsService/PayOutstanding"
               - "/rh.payments.v1.PaymentsService/RemoveMethod"
               - "/rh.payments.v1.PaymentsService/RequestRefund"
+              - "/rh.payments.v1.PaymentsService/SetBankAccount"
 ---
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy

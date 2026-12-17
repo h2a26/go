@@ -3381,6 +3381,102 @@ func (x *ListColoursResponse) GetColours() []string {
 	return nil
 }
 
+type CheckLegalNameRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DriverId      string                 `protobuf:"bytes,1,opt,name=driver_id,json=driverId,proto3" json:"driver_id,omitempty"`
+	HolderName    string                 `protobuf:"bytes,2,opt,name=holder_name,json=holderName,proto3" json:"holder_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckLegalNameRequest) Reset() {
+	*x = CheckLegalNameRequest{}
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[57]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckLegalNameRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckLegalNameRequest) ProtoMessage() {}
+
+func (x *CheckLegalNameRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[57]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckLegalNameRequest.ProtoReflect.Descriptor instead.
+func (*CheckLegalNameRequest) Descriptor() ([]byte, []int) {
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{57}
+}
+
+func (x *CheckLegalNameRequest) GetDriverId() string {
+	if x != nil {
+		return x.DriverId
+	}
+	return ""
+}
+
+func (x *CheckLegalNameRequest) GetHolderName() string {
+	if x != nil {
+		return x.HolderName
+	}
+	return ""
+}
+
+type CheckLegalNameResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Match         bool                   `protobuf:"varint,1,opt,name=match,proto3" json:"match,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckLegalNameResponse) Reset() {
+	*x = CheckLegalNameResponse{}
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[58]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckLegalNameResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckLegalNameResponse) ProtoMessage() {}
+
+func (x *CheckLegalNameResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[58]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckLegalNameResponse.ProtoReflect.Descriptor instead.
+func (*CheckLegalNameResponse) Descriptor() ([]byte, []int) {
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{58}
+}
+
+func (x *CheckLegalNameResponse) GetMatch() bool {
+	if x != nil {
+		return x.Match
+	}
+	return false
+}
+
 var File_rh_driversupply_v1_driver_supply_proto protoreflect.FileDescriptor
 
 const file_rh_driversupply_v1_driver_supply_proto_rawDesc = "" +
@@ -3630,7 +3726,13 @@ const file_rh_driversupply_v1_driver_supply_proto_rawDesc = "" +
 	"\x06models\x18\x01 \x03(\v2 .rh.driversupply.v1.VehicleModelR\x06models\"\x14\n" +
 	"\x12ListColoursRequest\"/\n" +
 	"\x13ListColoursResponse\x12\x18\n" +
-	"\acolours\x18\x01 \x03(\tR\acolours2\xa6\x14\n" +
+	"\acolours\x18\x01 \x03(\tR\acolours\"U\n" +
+	"\x15CheckLegalNameRequest\x12\x1b\n" +
+	"\tdriver_id\x18\x01 \x01(\tR\bdriverId\x12\x1f\n" +
+	"\vholder_name\x18\x02 \x01(\tR\n" +
+	"holderName\".\n" +
+	"\x16CheckLegalNameResponse\x12\x14\n" +
+	"\x05match\x18\x01 \x01(\bR\x05match2\x8f\x15\n" +
 	"\x13DriverSupplyService\x12U\n" +
 	"\bGoOnline\x12#.rh.driversupply.v1.GoOnlineRequest\x1a$.rh.driversupply.v1.GoOnlineResponse\x12X\n" +
 	"\tGoOffline\x12$.rh.driversupply.v1.GoOfflineRequest\x1a%.rh.driversupply.v1.GoOfflineResponse\x12[\n" +
@@ -3638,7 +3740,8 @@ const file_rh_driversupply_v1_driver_supply_proto_rawDesc = "" +
 	"SetOffline\x12%.rh.driversupply.v1.SetOfflineRequest\x1a&.rh.driversupply.v1.SetOfflineResponse\x12j\n" +
 	"\x0fGetOnlineStatus\x12*.rh.driversupply.v1.GetOnlineStatusRequest\x1a+.rh.driversupply.v1.GetOnlineStatusResponse\x12X\n" +
 	"\tGetDriver\x12$.rh.driversupply.v1.GetDriverRequest\x1a%.rh.driversupply.v1.GetDriverResponse\x12d\n" +
-	"\rGetDriverCard\x12(.rh.driversupply.v1.GetDriverCardRequest\x1a).rh.driversupply.v1.GetDriverCardResponse\x12d\n" +
+	"\rGetDriverCard\x12(.rh.driversupply.v1.GetDriverCardRequest\x1a).rh.driversupply.v1.GetDriverCardResponse\x12g\n" +
+	"\x0eCheckLegalName\x12).rh.driversupply.v1.CheckLegalNameRequest\x1a*.rh.driversupply.v1.CheckLegalNameResponse\x12d\n" +
 	"\rUpsertProfile\x12(.rh.driversupply.v1.UpsertProfileRequest\x1a).rh.driversupply.v1.UpsertProfileResponse\x12[\n" +
 	"\n" +
 	"AddVehicle\x12%.rh.driversupply.v1.AddVehicleRequest\x1a&.rh.driversupply.v1.AddVehicleResponse\x12a\n" +
@@ -3673,7 +3776,7 @@ func file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP() []byte {
 	return file_rh_driversupply_v1_driver_supply_proto_rawDescData
 }
 
-var file_rh_driversupply_v1_driver_supply_proto_msgTypes = make([]protoimpl.MessageInfo, 57)
+var file_rh_driversupply_v1_driver_supply_proto_msgTypes = make([]protoimpl.MessageInfo, 59)
 var file_rh_driversupply_v1_driver_supply_proto_goTypes = []any{
 	(*GoOnlineRequest)(nil),             // 0: rh.driversupply.v1.GoOnlineRequest
 	(*GoOnlineResponse)(nil),            // 1: rh.driversupply.v1.GoOnlineResponse
@@ -3732,6 +3835,8 @@ var file_rh_driversupply_v1_driver_supply_proto_goTypes = []any{
 	(*SearchVehicleModelsResponse)(nil), // 54: rh.driversupply.v1.SearchVehicleModelsResponse
 	(*ListColoursRequest)(nil),          // 55: rh.driversupply.v1.ListColoursRequest
 	(*ListColoursResponse)(nil),         // 56: rh.driversupply.v1.ListColoursResponse
+	(*CheckLegalNameRequest)(nil),       // 57: rh.driversupply.v1.CheckLegalNameRequest
+	(*CheckLegalNameResponse)(nil),      // 58: rh.driversupply.v1.CheckLegalNameResponse
 }
 var file_rh_driversupply_v1_driver_supply_proto_depIdxs = []int32{
 	34, // 0: rh.driversupply.v1.Driver.open_actions:type_name -> rh.driversupply.v1.DriverAction
@@ -3759,52 +3864,54 @@ var file_rh_driversupply_v1_driver_supply_proto_depIdxs = []int32{
 	5,  // 22: rh.driversupply.v1.DriverSupplyService.GetOnlineStatus:input_type -> rh.driversupply.v1.GetOnlineStatusRequest
 	7,  // 23: rh.driversupply.v1.DriverSupplyService.GetDriver:input_type -> rh.driversupply.v1.GetDriverRequest
 	10, // 24: rh.driversupply.v1.DriverSupplyService.GetDriverCard:input_type -> rh.driversupply.v1.GetDriverCardRequest
-	12, // 25: rh.driversupply.v1.DriverSupplyService.UpsertProfile:input_type -> rh.driversupply.v1.UpsertProfileRequest
-	14, // 26: rh.driversupply.v1.DriverSupplyService.AddVehicle:input_type -> rh.driversupply.v1.AddVehicleRequest
-	16, // 27: rh.driversupply.v1.DriverSupplyService.ListVehicles:input_type -> rh.driversupply.v1.ListVehiclesRequest
-	18, // 28: rh.driversupply.v1.DriverSupplyService.SetPreferences:input_type -> rh.driversupply.v1.SetPreferencesRequest
-	21, // 29: rh.driversupply.v1.DriverSupplyService.SubmitDocument:input_type -> rh.driversupply.v1.SubmitDocumentRequest
-	23, // 30: rh.driversupply.v1.DriverSupplyService.SubmitForReview:input_type -> rh.driversupply.v1.SubmitForReviewRequest
-	24, // 31: rh.driversupply.v1.DriverSupplyService.CompleteTraining:input_type -> rh.driversupply.v1.CompleteTrainingRequest
-	25, // 32: rh.driversupply.v1.DriverSupplyService.AcceptTerms:input_type -> rh.driversupply.v1.AcceptTermsRequest
-	26, // 33: rh.driversupply.v1.DriverSupplyService.StartLiveness:input_type -> rh.driversupply.v1.StartLivenessRequest
-	28, // 34: rh.driversupply.v1.DriverSupplyService.CompleteLiveness:input_type -> rh.driversupply.v1.CompleteLivenessRequest
-	30, // 35: rh.driversupply.v1.DriverSupplyService.ListReviewQueue:input_type -> rh.driversupply.v1.ListReviewQueueRequest
-	32, // 36: rh.driversupply.v1.DriverSupplyService.ReviewDocument:input_type -> rh.driversupply.v1.ReviewDocumentRequest
-	35, // 37: rh.driversupply.v1.DriverSupplyService.SuspendDriver:input_type -> rh.driversupply.v1.SuspendDriverRequest
-	36, // 38: rh.driversupply.v1.DriverSupplyService.ReactivateDriver:input_type -> rh.driversupply.v1.ReactivateDriverRequest
-	37, // 39: rh.driversupply.v1.DriverSupplyService.DeactivateDriver:input_type -> rh.driversupply.v1.DeactivateDriverRequest
-	46, // 40: rh.driversupply.v1.DriverSupplyService.GetServiceTypes:input_type -> rh.driversupply.v1.GetServiceTypesRequest
-	50, // 41: rh.driversupply.v1.DriverSupplyService.SetServiceTypeOff:input_type -> rh.driversupply.v1.SetServiceTypeOffRequest
-	52, // 42: rh.driversupply.v1.DriverSupplyService.SearchVehicleModels:input_type -> rh.driversupply.v1.SearchVehicleModelsRequest
-	55, // 43: rh.driversupply.v1.DriverSupplyService.ListColours:input_type -> rh.driversupply.v1.ListColoursRequest
-	1,  // 44: rh.driversupply.v1.DriverSupplyService.GoOnline:output_type -> rh.driversupply.v1.GoOnlineResponse
-	4,  // 45: rh.driversupply.v1.DriverSupplyService.GoOffline:output_type -> rh.driversupply.v1.GoOfflineResponse
-	38, // 46: rh.driversupply.v1.DriverSupplyService.SetOffline:output_type -> rh.driversupply.v1.SetOfflineResponse
-	6,  // 47: rh.driversupply.v1.DriverSupplyService.GetOnlineStatus:output_type -> rh.driversupply.v1.GetOnlineStatusResponse
-	9,  // 48: rh.driversupply.v1.DriverSupplyService.GetDriver:output_type -> rh.driversupply.v1.GetDriverResponse
-	11, // 49: rh.driversupply.v1.DriverSupplyService.GetDriverCard:output_type -> rh.driversupply.v1.GetDriverCardResponse
-	39, // 50: rh.driversupply.v1.DriverSupplyService.UpsertProfile:output_type -> rh.driversupply.v1.UpsertProfileResponse
-	15, // 51: rh.driversupply.v1.DriverSupplyService.AddVehicle:output_type -> rh.driversupply.v1.AddVehicleResponse
-	17, // 52: rh.driversupply.v1.DriverSupplyService.ListVehicles:output_type -> rh.driversupply.v1.ListVehiclesResponse
-	19, // 53: rh.driversupply.v1.DriverSupplyService.SetPreferences:output_type -> rh.driversupply.v1.SetPreferencesResponse
-	22, // 54: rh.driversupply.v1.DriverSupplyService.SubmitDocument:output_type -> rh.driversupply.v1.SubmitDocumentResponse
-	40, // 55: rh.driversupply.v1.DriverSupplyService.SubmitForReview:output_type -> rh.driversupply.v1.SubmitForReviewResponse
-	41, // 56: rh.driversupply.v1.DriverSupplyService.CompleteTraining:output_type -> rh.driversupply.v1.CompleteTrainingResponse
-	42, // 57: rh.driversupply.v1.DriverSupplyService.AcceptTerms:output_type -> rh.driversupply.v1.AcceptTermsResponse
-	27, // 58: rh.driversupply.v1.DriverSupplyService.StartLiveness:output_type -> rh.driversupply.v1.StartLivenessResponse
-	29, // 59: rh.driversupply.v1.DriverSupplyService.CompleteLiveness:output_type -> rh.driversupply.v1.CompleteLivenessResponse
-	31, // 60: rh.driversupply.v1.DriverSupplyService.ListReviewQueue:output_type -> rh.driversupply.v1.ListReviewQueueResponse
-	33, // 61: rh.driversupply.v1.DriverSupplyService.ReviewDocument:output_type -> rh.driversupply.v1.ReviewDocumentResponse
-	43, // 62: rh.driversupply.v1.DriverSupplyService.SuspendDriver:output_type -> rh.driversupply.v1.SuspendDriverResponse
-	44, // 63: rh.driversupply.v1.DriverSupplyService.ReactivateDriver:output_type -> rh.driversupply.v1.ReactivateDriverResponse
-	45, // 64: rh.driversupply.v1.DriverSupplyService.DeactivateDriver:output_type -> rh.driversupply.v1.DeactivateDriverResponse
-	49, // 65: rh.driversupply.v1.DriverSupplyService.GetServiceTypes:output_type -> rh.driversupply.v1.GetServiceTypesResponse
-	51, // 66: rh.driversupply.v1.DriverSupplyService.SetServiceTypeOff:output_type -> rh.driversupply.v1.SetServiceTypeOffResponse
-	54, // 67: rh.driversupply.v1.DriverSupplyService.SearchVehicleModels:output_type -> rh.driversupply.v1.SearchVehicleModelsResponse
-	56, // 68: rh.driversupply.v1.DriverSupplyService.ListColours:output_type -> rh.driversupply.v1.ListColoursResponse
-	44, // [44:69] is the sub-list for method output_type
-	19, // [19:44] is the sub-list for method input_type
+	57, // 25: rh.driversupply.v1.DriverSupplyService.CheckLegalName:input_type -> rh.driversupply.v1.CheckLegalNameRequest
+	12, // 26: rh.driversupply.v1.DriverSupplyService.UpsertProfile:input_type -> rh.driversupply.v1.UpsertProfileRequest
+	14, // 27: rh.driversupply.v1.DriverSupplyService.AddVehicle:input_type -> rh.driversupply.v1.AddVehicleRequest
+	16, // 28: rh.driversupply.v1.DriverSupplyService.ListVehicles:input_type -> rh.driversupply.v1.ListVehiclesRequest
+	18, // 29: rh.driversupply.v1.DriverSupplyService.SetPreferences:input_type -> rh.driversupply.v1.SetPreferencesRequest
+	21, // 30: rh.driversupply.v1.DriverSupplyService.SubmitDocument:input_type -> rh.driversupply.v1.SubmitDocumentRequest
+	23, // 31: rh.driversupply.v1.DriverSupplyService.SubmitForReview:input_type -> rh.driversupply.v1.SubmitForReviewRequest
+	24, // 32: rh.driversupply.v1.DriverSupplyService.CompleteTraining:input_type -> rh.driversupply.v1.CompleteTrainingRequest
+	25, // 33: rh.driversupply.v1.DriverSupplyService.AcceptTerms:input_type -> rh.driversupply.v1.AcceptTermsRequest
+	26, // 34: rh.driversupply.v1.DriverSupplyService.StartLiveness:input_type -> rh.driversupply.v1.StartLivenessRequest
+	28, // 35: rh.driversupply.v1.DriverSupplyService.CompleteLiveness:input_type -> rh.driversupply.v1.CompleteLivenessRequest
+	30, // 36: rh.driversupply.v1.DriverSupplyService.ListReviewQueue:input_type -> rh.driversupply.v1.ListReviewQueueRequest
+	32, // 37: rh.driversupply.v1.DriverSupplyService.ReviewDocument:input_type -> rh.driversupply.v1.ReviewDocumentRequest
+	35, // 38: rh.driversupply.v1.DriverSupplyService.SuspendDriver:input_type -> rh.driversupply.v1.SuspendDriverRequest
+	36, // 39: rh.driversupply.v1.DriverSupplyService.ReactivateDriver:input_type -> rh.driversupply.v1.ReactivateDriverRequest
+	37, // 40: rh.driversupply.v1.DriverSupplyService.DeactivateDriver:input_type -> rh.driversupply.v1.DeactivateDriverRequest
+	46, // 41: rh.driversupply.v1.DriverSupplyService.GetServiceTypes:input_type -> rh.driversupply.v1.GetServiceTypesRequest
+	50, // 42: rh.driversupply.v1.DriverSupplyService.SetServiceTypeOff:input_type -> rh.driversupply.v1.SetServiceTypeOffRequest
+	52, // 43: rh.driversupply.v1.DriverSupplyService.SearchVehicleModels:input_type -> rh.driversupply.v1.SearchVehicleModelsRequest
+	55, // 44: rh.driversupply.v1.DriverSupplyService.ListColours:input_type -> rh.driversupply.v1.ListColoursRequest
+	1,  // 45: rh.driversupply.v1.DriverSupplyService.GoOnline:output_type -> rh.driversupply.v1.GoOnlineResponse
+	4,  // 46: rh.driversupply.v1.DriverSupplyService.GoOffline:output_type -> rh.driversupply.v1.GoOfflineResponse
+	38, // 47: rh.driversupply.v1.DriverSupplyService.SetOffline:output_type -> rh.driversupply.v1.SetOfflineResponse
+	6,  // 48: rh.driversupply.v1.DriverSupplyService.GetOnlineStatus:output_type -> rh.driversupply.v1.GetOnlineStatusResponse
+	9,  // 49: rh.driversupply.v1.DriverSupplyService.GetDriver:output_type -> rh.driversupply.v1.GetDriverResponse
+	11, // 50: rh.driversupply.v1.DriverSupplyService.GetDriverCard:output_type -> rh.driversupply.v1.GetDriverCardResponse
+	58, // 51: rh.driversupply.v1.DriverSupplyService.CheckLegalName:output_type -> rh.driversupply.v1.CheckLegalNameResponse
+	39, // 52: rh.driversupply.v1.DriverSupplyService.UpsertProfile:output_type -> rh.driversupply.v1.UpsertProfileResponse
+	15, // 53: rh.driversupply.v1.DriverSupplyService.AddVehicle:output_type -> rh.driversupply.v1.AddVehicleResponse
+	17, // 54: rh.driversupply.v1.DriverSupplyService.ListVehicles:output_type -> rh.driversupply.v1.ListVehiclesResponse
+	19, // 55: rh.driversupply.v1.DriverSupplyService.SetPreferences:output_type -> rh.driversupply.v1.SetPreferencesResponse
+	22, // 56: rh.driversupply.v1.DriverSupplyService.SubmitDocument:output_type -> rh.driversupply.v1.SubmitDocumentResponse
+	40, // 57: rh.driversupply.v1.DriverSupplyService.SubmitForReview:output_type -> rh.driversupply.v1.SubmitForReviewResponse
+	41, // 58: rh.driversupply.v1.DriverSupplyService.CompleteTraining:output_type -> rh.driversupply.v1.CompleteTrainingResponse
+	42, // 59: rh.driversupply.v1.DriverSupplyService.AcceptTerms:output_type -> rh.driversupply.v1.AcceptTermsResponse
+	27, // 60: rh.driversupply.v1.DriverSupplyService.StartLiveness:output_type -> rh.driversupply.v1.StartLivenessResponse
+	29, // 61: rh.driversupply.v1.DriverSupplyService.CompleteLiveness:output_type -> rh.driversupply.v1.CompleteLivenessResponse
+	31, // 62: rh.driversupply.v1.DriverSupplyService.ListReviewQueue:output_type -> rh.driversupply.v1.ListReviewQueueResponse
+	33, // 63: rh.driversupply.v1.DriverSupplyService.ReviewDocument:output_type -> rh.driversupply.v1.ReviewDocumentResponse
+	43, // 64: rh.driversupply.v1.DriverSupplyService.SuspendDriver:output_type -> rh.driversupply.v1.SuspendDriverResponse
+	44, // 65: rh.driversupply.v1.DriverSupplyService.ReactivateDriver:output_type -> rh.driversupply.v1.ReactivateDriverResponse
+	45, // 66: rh.driversupply.v1.DriverSupplyService.DeactivateDriver:output_type -> rh.driversupply.v1.DeactivateDriverResponse
+	49, // 67: rh.driversupply.v1.DriverSupplyService.GetServiceTypes:output_type -> rh.driversupply.v1.GetServiceTypesResponse
+	51, // 68: rh.driversupply.v1.DriverSupplyService.SetServiceTypeOff:output_type -> rh.driversupply.v1.SetServiceTypeOffResponse
+	54, // 69: rh.driversupply.v1.DriverSupplyService.SearchVehicleModels:output_type -> rh.driversupply.v1.SearchVehicleModelsResponse
+	56, // 70: rh.driversupply.v1.DriverSupplyService.ListColours:output_type -> rh.driversupply.v1.ListColoursResponse
+	45, // [45:71] is the sub-list for method output_type
+	19, // [19:45] is the sub-list for method input_type
 	19, // [19:19] is the sub-list for extension type_name
 	19, // [19:19] is the sub-list for extension extendee
 	0,  // [0:19] is the sub-list for field type_name
@@ -3821,7 +3928,7 @@ func file_rh_driversupply_v1_driver_supply_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_rh_driversupply_v1_driver_supply_proto_rawDesc), len(file_rh_driversupply_v1_driver_supply_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   57,
+			NumMessages:   59,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -20,6 +20,9 @@ service DriverSupplyService {
   rpc GetDriver(GetDriverRequest) returns (GetDriverResponse);
   // What a rider may see (SAF-FR-01).
   rpc GetDriverCard(GetDriverCardRequest) returns (GetDriverCardResponse);
+  // Whether a bank's account-holder name is the driver's legal name (payments, PAY-BR-27).
+  // Only the answer leaves the service, never the name.
+  rpc CheckLegalName(CheckLegalNameRequest) returns (CheckLegalNameResponse);
 
   // Onboarding (§5.1).
   rpc UpsertProfile(UpsertProfileRequest) returns (UpsertProfileResponse);
@@ -413,4 +416,13 @@ message ListColoursRequest {}
 
 message ListColoursResponse {
   repeated string colours = 1;
+}
+
+message CheckLegalNameRequest {
+  string driver_id = 1;
+  string holder_name = 2;
+}
+
+message CheckLegalNameResponse {
+  bool match = 1;
 }

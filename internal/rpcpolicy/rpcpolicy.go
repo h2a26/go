@@ -87,11 +87,13 @@ var tables = map[string]grpcx.Policy{
 		tripv1.TripService_CompleteTrip_FullMethodName:        callers(DriverBFF),
 	},
 	Identity: {
-		identityv1.IdentityService_StartOtp_FullMethodName:      callers(RiderBFF, DriverBFF),
-		identityv1.IdentityService_VerifyOtp_FullMethodName:     callers(RiderBFF, DriverBFF),
-		identityv1.IdentityService_Refresh_FullMethodName:       callers(RiderBFF, DriverBFF),
-		identityv1.IdentityService_Logout_FullMethodName:        callers(RiderBFF, DriverBFF),
-		identityv1.IdentityService_ConfirmDevice_FullMethodName: callers(DriverSupply),
+		identityv1.IdentityService_StartOtp_FullMethodName:       callers(RiderBFF, DriverBFF),
+		identityv1.IdentityService_VerifyOtp_FullMethodName:      callers(RiderBFF, DriverBFF),
+		identityv1.IdentityService_Refresh_FullMethodName:        callers(RiderBFF, DriverBFF),
+		identityv1.IdentityService_Logout_FullMethodName:         callers(RiderBFF, DriverBFF),
+		identityv1.IdentityService_ConfirmDevice_FullMethodName:  callers(DriverSupply),
+		identityv1.IdentityService_StartStepUp_FullMethodName:    callers(RiderBFF, DriverBFF),
+		identityv1.IdentityService_CompleteStepUp_FullMethodName: callers(RiderBFF, DriverBFF),
 	},
 	DriverSupply: {
 		supplyv1.DriverSupplyService_UpsertProfile_FullMethodName:       callers(DriverBFF),
@@ -111,6 +113,7 @@ var tables = map[string]grpcx.Policy{
 		supplyv1.DriverSupplyService_GoOnline_FullMethodName:            callers(DriverBFF),
 		supplyv1.DriverSupplyService_GoOffline_FullMethodName:           callers(DriverBFF),
 		supplyv1.DriverSupplyService_GetDriver_FullMethodName:           {Callers: []string{DriverBFF}, Staff: []string{CSL1, CSL2, Onboarding, Safety}},
+		supplyv1.DriverSupplyService_CheckLegalName_FullMethodName:      callers(Payments),
 		supplyv1.DriverSupplyService_GetDriverCard_FullMethodName:       {Callers: []string{RiderBFF}, Staff: []string{CSL1, CSL2, Onboarding, Safety, Finance, CityOps}},
 		supplyv1.DriverSupplyService_GetOnlineStatus_FullMethodName:     callers(Dispatch, Location, DeviceGateway),
 		supplyv1.DriverSupplyService_SetOffline_FullMethodName:          callers(Dispatch),
@@ -196,6 +199,8 @@ var tables = map[string]grpcx.Policy{
 		paymentsv1.PaymentsService_ListBreaks_FullMethodName:            {Staff: finance},
 		paymentsv1.PaymentsService_ResolveBreak_FullMethodName:          {Staff: finance},
 		paymentsv1.PaymentsService_RunReconciliation_FullMethodName:     {Staff: finance},
+		paymentsv1.PaymentsService_GetBankAccount_FullMethodName:        callers(RiderBFF, DriverBFF),
+		paymentsv1.PaymentsService_SetBankAccount_FullMethodName:        callers(RiderBFF, DriverBFF),
 	},
 }
 
@@ -330,6 +335,9 @@ var subjects = map[string]authn.Subjects{
 		paymentsv1.PaymentsService_RequestRefund_FullMethodName:      rider("rider_id", "TRIP_NOT_REFUNDABLE"),
 		paymentsv1.PaymentsService_GetRefund_FullMethodName:          rider("", "REFUND_NOT_FOUND"),
 		paymentsv1.PaymentsService_ListRefundReasons_FullMethodName:  {Role: Rider},
+		// The owner is the token's subject, rider or driver (TSD §5.14).
+		paymentsv1.PaymentsService_GetBankAccount_FullMethodName: {NotFound: "BANK_ACCOUNT_NOT_FOUND"},
+		paymentsv1.PaymentsService_SetBankAccount_FullMethodName: {NotFound: "BANK_ACCOUNT_NOT_FOUND"},
 	},
 	Ledger: {
 		ledgerv1.LedgerService_GetEarnings_FullMethodName:       driver("driver_id", "DRIVER_NOT_FOUND"),

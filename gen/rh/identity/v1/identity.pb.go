@@ -841,6 +841,239 @@ func (x *RevokeSessionsResponse) GetRevoked() int32 {
 	return 0
 }
 
+type StartStepUpRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// BANK_ACCOUNT.
+	Purpose       string `protobuf:"bytes,1,opt,name=purpose,proto3" json:"purpose,omitempty"`
+	Lang          string `protobuf:"bytes,2,opt,name=lang,proto3" json:"lang,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StartStepUpRequest) Reset() {
+	*x = StartStepUpRequest{}
+	mi := &file_rh_identity_v1_identity_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartStepUpRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartStepUpRequest) ProtoMessage() {}
+
+func (x *StartStepUpRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_identity_v1_identity_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartStepUpRequest.ProtoReflect.Descriptor instead.
+func (*StartStepUpRequest) Descriptor() ([]byte, []int) {
+	return file_rh_identity_v1_identity_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *StartStepUpRequest) GetPurpose() string {
+	if x != nil {
+		return x.Purpose
+	}
+	return ""
+}
+
+func (x *StartStepUpRequest) GetLang() string {
+	if x != nil {
+		return x.Lang
+	}
+	return ""
+}
+
+type StartStepUpResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ChallengeId   string                 `protobuf:"bytes,1,opt,name=challenge_id,json=challengeId,proto3" json:"challenge_id,omitempty"`
+	Channel       string                 `protobuf:"bytes,2,opt,name=channel,proto3" json:"channel,omitempty"`
+	ExpiresAtMs   int64                  `protobuf:"varint,3,opt,name=expires_at_ms,json=expiresAtMs,proto3" json:"expires_at_ms,omitempty"`
+	ResendAfterMs int64                  `protobuf:"varint,4,opt,name=resend_after_ms,json=resendAfterMs,proto3" json:"resend_after_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StartStepUpResponse) Reset() {
+	*x = StartStepUpResponse{}
+	mi := &file_rh_identity_v1_identity_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartStepUpResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartStepUpResponse) ProtoMessage() {}
+
+func (x *StartStepUpResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_identity_v1_identity_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartStepUpResponse.ProtoReflect.Descriptor instead.
+func (*StartStepUpResponse) Descriptor() ([]byte, []int) {
+	return file_rh_identity_v1_identity_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *StartStepUpResponse) GetChallengeId() string {
+	if x != nil {
+		return x.ChallengeId
+	}
+	return ""
+}
+
+func (x *StartStepUpResponse) GetChannel() string {
+	if x != nil {
+		return x.Channel
+	}
+	return ""
+}
+
+func (x *StartStepUpResponse) GetExpiresAtMs() int64 {
+	if x != nil {
+		return x.ExpiresAtMs
+	}
+	return 0
+}
+
+func (x *StartStepUpResponse) GetResendAfterMs() int64 {
+	if x != nil {
+		return x.ResendAfterMs
+	}
+	return 0
+}
+
+type CompleteStepUpRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ChallengeId   string                 `protobuf:"bytes,1,opt,name=challenge_id,json=challengeId,proto3" json:"challenge_id,omitempty"`
+	Code          string                 `protobuf:"bytes,2,opt,name=code,proto3" json:"code,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CompleteStepUpRequest) Reset() {
+	*x = CompleteStepUpRequest{}
+	mi := &file_rh_identity_v1_identity_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CompleteStepUpRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CompleteStepUpRequest) ProtoMessage() {}
+
+func (x *CompleteStepUpRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_identity_v1_identity_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CompleteStepUpRequest.ProtoReflect.Descriptor instead.
+func (*CompleteStepUpRequest) Descriptor() ([]byte, []int) {
+	return file_rh_identity_v1_identity_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *CompleteStepUpRequest) GetChallengeId() string {
+	if x != nil {
+		return x.ChallengeId
+	}
+	return ""
+}
+
+func (x *CompleteStepUpRequest) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+type CompleteStepUpResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AccessToken   string                 `protobuf:"bytes,1,opt,name=access_token,json=accessToken,proto3" json:"access_token,omitempty"`
+	ExpiresAtMs   int64                  `protobuf:"varint,2,opt,name=expires_at_ms,json=expiresAtMs,proto3" json:"expires_at_ms,omitempty"`
+	Purpose       string                 `protobuf:"bytes,3,opt,name=purpose,proto3" json:"purpose,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CompleteStepUpResponse) Reset() {
+	*x = CompleteStepUpResponse{}
+	mi := &file_rh_identity_v1_identity_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CompleteStepUpResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CompleteStepUpResponse) ProtoMessage() {}
+
+func (x *CompleteStepUpResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_identity_v1_identity_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CompleteStepUpResponse.ProtoReflect.Descriptor instead.
+func (*CompleteStepUpResponse) Descriptor() ([]byte, []int) {
+	return file_rh_identity_v1_identity_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *CompleteStepUpResponse) GetAccessToken() string {
+	if x != nil {
+		return x.AccessToken
+	}
+	return ""
+}
+
+func (x *CompleteStepUpResponse) GetExpiresAtMs() int64 {
+	if x != nil {
+		return x.ExpiresAtMs
+	}
+	return 0
+}
+
+func (x *CompleteStepUpResponse) GetPurpose() string {
+	if x != nil {
+		return x.Purpose
+	}
+	return ""
+}
+
 var File_rh_identity_v1_identity_proto protoreflect.FileDescriptor
 
 const file_rh_identity_v1_identity_proto_rawDesc = "" +
@@ -902,14 +1135,31 @@ const file_rh_identity_v1_identity_proto_rawDesc = "" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\x12\x12\n" +
 	"\x04lock\x18\x03 \x01(\bR\x04lock\"2\n" +
 	"\x16RevokeSessionsResponse\x12\x18\n" +
-	"\arevoked\x18\x01 \x01(\x05R\arevoked2\x86\x04\n" +
+	"\arevoked\x18\x01 \x01(\x05R\arevoked\"B\n" +
+	"\x12StartStepUpRequest\x12\x18\n" +
+	"\apurpose\x18\x01 \x01(\tR\apurpose\x12\x12\n" +
+	"\x04lang\x18\x02 \x01(\tR\x04lang\"\x9e\x01\n" +
+	"\x13StartStepUpResponse\x12!\n" +
+	"\fchallenge_id\x18\x01 \x01(\tR\vchallengeId\x12\x18\n" +
+	"\achannel\x18\x02 \x01(\tR\achannel\x12\"\n" +
+	"\rexpires_at_ms\x18\x03 \x01(\x03R\vexpiresAtMs\x12&\n" +
+	"\x0fresend_after_ms\x18\x04 \x01(\x03R\rresendAfterMs\"N\n" +
+	"\x15CompleteStepUpRequest\x12!\n" +
+	"\fchallenge_id\x18\x01 \x01(\tR\vchallengeId\x12\x12\n" +
+	"\x04code\x18\x02 \x01(\tR\x04code\"y\n" +
+	"\x16CompleteStepUpResponse\x12!\n" +
+	"\faccess_token\x18\x01 \x01(\tR\vaccessToken\x12\"\n" +
+	"\rexpires_at_ms\x18\x02 \x01(\x03R\vexpiresAtMs\x12\x18\n" +
+	"\apurpose\x18\x03 \x01(\tR\apurpose2\xbf\x05\n" +
 	"\x0fIdentityService\x12M\n" +
 	"\bStartOtp\x12\x1f.rh.identity.v1.StartOtpRequest\x1a .rh.identity.v1.StartOtpResponse\x12P\n" +
 	"\tVerifyOtp\x12 .rh.identity.v1.VerifyOtpRequest\x1a!.rh.identity.v1.VerifyOtpResponse\x12J\n" +
 	"\aRefresh\x12\x1e.rh.identity.v1.RefreshRequest\x1a\x1f.rh.identity.v1.RefreshResponse\x12G\n" +
 	"\x06Logout\x12\x1d.rh.identity.v1.LogoutRequest\x1a\x1e.rh.identity.v1.LogoutResponse\x12\\\n" +
 	"\rConfirmDevice\x12$.rh.identity.v1.ConfirmDeviceRequest\x1a%.rh.identity.v1.ConfirmDeviceResponse\x12_\n" +
-	"\x0eRevokeSessions\x12%.rh.identity.v1.RevokeSessionsRequest\x1a&.rh.identity.v1.RevokeSessionsResponseB\xb0\x01\n" +
+	"\x0eRevokeSessions\x12%.rh.identity.v1.RevokeSessionsRequest\x1a&.rh.identity.v1.RevokeSessionsResponse\x12V\n" +
+	"\vStartStepUp\x12\".rh.identity.v1.StartStepUpRequest\x1a#.rh.identity.v1.StartStepUpResponse\x12_\n" +
+	"\x0eCompleteStepUp\x12%.rh.identity.v1.CompleteStepUpRequest\x1a&.rh.identity.v1.CompleteStepUpResponseB\xb0\x01\n" +
 	"\x12com.rh.identity.v1B\rIdentityProtoP\x01Z1github.com/h2a26/go/gen/rh/identity/v1;identityv1\xa2\x02\x03RIX\xaa\x02\x0eRh.Identity.V1\xca\x02\x0eRh\\Identity\\V1\xe2\x02\x1aRh\\Identity\\V1\\GPBMetadata\xea\x02\x10Rh::Identity::V1b\x06proto3"
 
 var (
@@ -924,7 +1174,7 @@ func file_rh_identity_v1_identity_proto_rawDescGZIP() []byte {
 	return file_rh_identity_v1_identity_proto_rawDescData
 }
 
-var file_rh_identity_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_rh_identity_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
 var file_rh_identity_v1_identity_proto_goTypes = []any{
 	(*StartOtpRequest)(nil),        // 0: rh.identity.v1.StartOtpRequest
 	(*StartOtpResponse)(nil),       // 1: rh.identity.v1.StartOtpResponse
@@ -940,6 +1190,10 @@ var file_rh_identity_v1_identity_proto_goTypes = []any{
 	(*ConfirmDeviceResponse)(nil),  // 11: rh.identity.v1.ConfirmDeviceResponse
 	(*RevokeSessionsRequest)(nil),  // 12: rh.identity.v1.RevokeSessionsRequest
 	(*RevokeSessionsResponse)(nil), // 13: rh.identity.v1.RevokeSessionsResponse
+	(*StartStepUpRequest)(nil),     // 14: rh.identity.v1.StartStepUpRequest
+	(*StartStepUpResponse)(nil),    // 15: rh.identity.v1.StartStepUpResponse
+	(*CompleteStepUpRequest)(nil),  // 16: rh.identity.v1.CompleteStepUpRequest
+	(*CompleteStepUpResponse)(nil), // 17: rh.identity.v1.CompleteStepUpResponse
 }
 var file_rh_identity_v1_identity_proto_depIdxs = []int32{
 	2,  // 0: rh.identity.v1.VerifyOtpRequest.device:type_name -> rh.identity.v1.DeviceInfo
@@ -951,14 +1205,18 @@ var file_rh_identity_v1_identity_proto_depIdxs = []int32{
 	8,  // 6: rh.identity.v1.IdentityService.Logout:input_type -> rh.identity.v1.LogoutRequest
 	10, // 7: rh.identity.v1.IdentityService.ConfirmDevice:input_type -> rh.identity.v1.ConfirmDeviceRequest
 	12, // 8: rh.identity.v1.IdentityService.RevokeSessions:input_type -> rh.identity.v1.RevokeSessionsRequest
-	1,  // 9: rh.identity.v1.IdentityService.StartOtp:output_type -> rh.identity.v1.StartOtpResponse
-	4,  // 10: rh.identity.v1.IdentityService.VerifyOtp:output_type -> rh.identity.v1.VerifyOtpResponse
-	6,  // 11: rh.identity.v1.IdentityService.Refresh:output_type -> rh.identity.v1.RefreshResponse
-	9,  // 12: rh.identity.v1.IdentityService.Logout:output_type -> rh.identity.v1.LogoutResponse
-	11, // 13: rh.identity.v1.IdentityService.ConfirmDevice:output_type -> rh.identity.v1.ConfirmDeviceResponse
-	13, // 14: rh.identity.v1.IdentityService.RevokeSessions:output_type -> rh.identity.v1.RevokeSessionsResponse
-	9,  // [9:15] is the sub-list for method output_type
-	3,  // [3:9] is the sub-list for method input_type
+	14, // 9: rh.identity.v1.IdentityService.StartStepUp:input_type -> rh.identity.v1.StartStepUpRequest
+	16, // 10: rh.identity.v1.IdentityService.CompleteStepUp:input_type -> rh.identity.v1.CompleteStepUpRequest
+	1,  // 11: rh.identity.v1.IdentityService.StartOtp:output_type -> rh.identity.v1.StartOtpResponse
+	4,  // 12: rh.identity.v1.IdentityService.VerifyOtp:output_type -> rh.identity.v1.VerifyOtpResponse
+	6,  // 13: rh.identity.v1.IdentityService.Refresh:output_type -> rh.identity.v1.RefreshResponse
+	9,  // 14: rh.identity.v1.IdentityService.Logout:output_type -> rh.identity.v1.LogoutResponse
+	11, // 15: rh.identity.v1.IdentityService.ConfirmDevice:output_type -> rh.identity.v1.ConfirmDeviceResponse
+	13, // 16: rh.identity.v1.IdentityService.RevokeSessions:output_type -> rh.identity.v1.RevokeSessionsResponse
+	15, // 17: rh.identity.v1.IdentityService.StartStepUp:output_type -> rh.identity.v1.StartStepUpResponse
+	17, // 18: rh.identity.v1.IdentityService.CompleteStepUp:output_type -> rh.identity.v1.CompleteStepUpResponse
+	11, // [11:19] is the sub-list for method output_type
+	3,  // [3:11] is the sub-list for method input_type
 	3,  // [3:3] is the sub-list for extension type_name
 	3,  // [3:3] is the sub-list for extension extendee
 	0,  // [0:3] is the sub-list for field type_name
@@ -975,7 +1233,7 @@ func file_rh_identity_v1_identity_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_rh_identity_v1_identity_proto_rawDesc), len(file_rh_identity_v1_identity_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   14,
+			NumMessages:   18,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

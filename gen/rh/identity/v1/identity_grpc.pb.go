@@ -28,6 +28,8 @@ const (
 	IdentityService_Logout_FullMethodName         = "/rh.identity.v1.IdentityService/Logout"
 	IdentityService_ConfirmDevice_FullMethodName  = "/rh.identity.v1.IdentityService/ConfirmDevice"
 	IdentityService_RevokeSessions_FullMethodName = "/rh.identity.v1.IdentityService/RevokeSessions"
+	IdentityService_StartStepUp_FullMethodName    = "/rh.identity.v1.IdentityService/StartStepUp"
+	IdentityService_CompleteStepUp_FullMethodName = "/rh.identity.v1.IdentityService/CompleteStepUp"
 )
 
 // IdentityServiceClient is the client API for IdentityService service.
@@ -47,6 +49,10 @@ type IdentityServiceClient interface {
 	ConfirmDevice(ctx context.Context, in *ConfirmDeviceRequest, opts ...grpc.CallOption) (*ConfirmDeviceResponse, error)
 	// Revokes every session of a user; lock also blocks new sign-in (ops-bff, trust-safety).
 	RevokeSessions(ctx context.Context, in *RevokeSessionsRequest, opts ...grpc.CallOption) (*RevokeSessionsResponse, error)
+	// Step-up (identity TSD §5.5): a fresh code to the account's own phone; the caller is the
+	// forwarded user token. The answer is a short-lived token with acr=step_up and the purpose.
+	StartStepUp(ctx context.Context, in *StartStepUpRequest, opts ...grpc.CallOption) (*StartStepUpResponse, error)
+	CompleteStepUp(ctx context.Context, in *CompleteStepUpRequest, opts ...grpc.CallOption) (*CompleteStepUpResponse, error)
 }
 
 type identityServiceClient struct {
@@ -117,6 +123,26 @@ func (c *identityServiceClient) RevokeSessions(ctx context.Context, in *RevokeSe
 	return out, nil
 }
 
+func (c *identityServiceClient) StartStepUp(ctx context.Context, in *StartStepUpRequest, opts ...grpc.CallOption) (*StartStepUpResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(StartStepUpResponse)
+	err := c.cc.Invoke(ctx, IdentityService_StartStepUp_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) CompleteStepUp(ctx context.Context, in *CompleteStepUpRequest, opts ...grpc.CallOption) (*CompleteStepUpResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CompleteStepUpResponse)
+	err := c.cc.Invoke(ctx, IdentityService_CompleteStepUp_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // IdentityServiceServer is the server API for IdentityService service.
 // All implementations must embed UnimplementedIdentityServiceServer
 // for forward compatibility.
@@ -134,6 +160,10 @@ type IdentityServiceServer interface {
 	ConfirmDevice(context.Context, *ConfirmDeviceRequest) (*ConfirmDeviceResponse, error)
 	// Revokes every session of a user; lock also blocks new sign-in (ops-bff, trust-safety).
 	RevokeSessions(context.Context, *RevokeSessionsRequest) (*RevokeSessionsResponse, error)
+	// Step-up (identity TSD §5.5): a fresh code to the account's own phone; the caller is the
+	// forwarded user token. The answer is a short-lived token with acr=step_up and the purpose.
+	StartStepUp(context.Context, *StartStepUpRequest) (*StartStepUpResponse, error)
+	CompleteStepUp(context.Context, *CompleteStepUpRequest) (*CompleteStepUpResponse, error)
 	mustEmbedUnimplementedIdentityServiceServer()
 }
 
@@ -161,6 +191,12 @@ func (UnimplementedIdentityServiceServer) ConfirmDevice(context.Context, *Confir
 }
 func (UnimplementedIdentityServiceServer) RevokeSessions(context.Context, *RevokeSessionsRequest) (*RevokeSessionsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RevokeSessions not implemented")
+}
+func (UnimplementedIdentityServiceServer) StartStepUp(context.Context, *StartStepUpRequest) (*StartStepUpResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method StartStepUp not implemented")
+}
+func (UnimplementedIdentityServiceServer) CompleteStepUp(context.Context, *CompleteStepUpRequest) (*CompleteStepUpResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CompleteStepUp not implemented")
 }
 func (UnimplementedIdentityServiceServer) mustEmbedUnimplementedIdentityServiceServer() {}
 func (UnimplementedIdentityServiceServer) testEmbeddedByValue()                         {}
@@ -291,6 +327,42 @@ func _IdentityService_RevokeSessions_Handler(srv interface{}, ctx context.Contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _IdentityService_StartStepUp_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(StartStepUpRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).StartStepUp(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_StartStepUp_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).StartStepUp(ctx, req.(*StartStepUpRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_CompleteStepUp_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CompleteStepUpRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).CompleteStepUp(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_CompleteStepUp_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).CompleteStepUp(ctx, req.(*CompleteStepUpRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // IdentityService_ServiceDesc is the grpc.ServiceDesc for IdentityService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -321,6 +393,14 @@ var IdentityService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RevokeSessions",
 			Handler:    _IdentityService_RevokeSessions_Handler,
+		},
+		{
+			MethodName: "StartStepUp",
+			Handler:    _IdentityService_StartStepUp_Handler,
+		},
+		{
+			MethodName: "CompleteStepUp",
+			Handler:    _IdentityService_CompleteStepUp_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

@@ -281,6 +281,45 @@ func (e StartOtpRequestLang) Valid() bool {
 	}
 }
 
+// Defines values for StepUpRequestLang.
+const (
+	StepUpRequestLangEn StepUpRequestLang = "en"
+	StepUpRequestLangMs StepUpRequestLang = "ms"
+	StepUpRequestLangTa StepUpRequestLang = "ta"
+	StepUpRequestLangZh StepUpRequestLang = "zh"
+)
+
+// Valid indicates whether the value is a known member of the StepUpRequestLang enum.
+func (e StepUpRequestLang) Valid() bool {
+	switch e {
+	case StepUpRequestLangEn:
+		return true
+	case StepUpRequestLangMs:
+		return true
+	case StepUpRequestLangTa:
+		return true
+	case StepUpRequestLangZh:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StepUpRequestPurpose.
+const (
+	BANKACCOUNT StepUpRequestPurpose = "BANK_ACCOUNT"
+)
+
+// Valid indicates whether the value is a known member of the StepUpRequestPurpose enum.
+func (e StepUpRequestPurpose) Valid() bool {
+	switch e {
+	case BANKACCOUNT:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for VehicleModelBody.
 const (
 	HATCH  VehicleModelBody = "HATCH"
@@ -437,6 +476,34 @@ type Balance struct {
 
 	// PayableMinor Earnings not yet paid out
 	PayableMinor int64 `json:"payable_minor"`
+}
+
+// BankAccountRequest defines model for BankAccountRequest.
+type BankAccountRequest struct {
+	AccountNumber string `json:"account_number"`
+
+	// BankCode A Malaysian bank: MBB, CIMB, PBB, RHB, HLB, AMB, BIMB, BSN, UOB, OCBC, HSBC, SCB, AFFIN, ALLIANCE, MUAMALAT, AGRO, RAKYAT
+	BankCode string `json:"bank_code"`
+}
+
+// BankAccountView defines model for BankAccountView.
+type BankAccountView struct {
+	BankCode *string `json:"bank_code,omitempty"`
+	BankName *string `json:"bank_name,omitempty"`
+
+	// Changed On PUT: false when the same account was already active
+	Changed *bool `json:"changed,omitempty"`
+
+	// CoolOffUntilMs Payouts wait until then (PAY-P-04)
+	CoolOffUntilMs *int64 `json:"cool_off_until_ms,omitempty"`
+	HasAccount     bool   `json:"has_account"`
+
+	// HolderName The name the bank holds the account in (riders only)
+	HolderName *string `json:"holder_name,omitempty"`
+	Last4      *string `json:"last4,omitempty"`
+
+	// State ACTIVE, or INVALID after a failed or returned payout
+	State *string `json:"state,omitempty"`
 }
 
 // CancelFee defines model for CancelFee.
@@ -803,6 +870,31 @@ type StartRequest struct {
 	Pin *string `json:"pin,omitempty"`
 }
 
+// StepUpRequest defines model for StepUpRequest.
+type StepUpRequest struct {
+	Lang    *StepUpRequestLang   `json:"lang,omitempty"`
+	Purpose StepUpRequestPurpose `json:"purpose"`
+}
+
+// StepUpRequestLang defines model for StepUpRequest.Lang.
+type StepUpRequestLang string
+
+// StepUpRequestPurpose defines model for StepUpRequest.Purpose.
+type StepUpRequestPurpose string
+
+// StepUpToken defines model for StepUpToken.
+type StepUpToken struct {
+	AccessToken string `json:"access_token"`
+	ExpiresAtMs int64  `json:"expires_at_ms"`
+	Purpose     string `json:"purpose"`
+}
+
+// StepUpVerifyRequest defines model for StepUpVerifyRequest.
+type StepUpVerifyRequest struct {
+	ChallengeId string `json:"challenge_id"`
+	Code        string `json:"code"`
+}
+
 // SurgeMap defines model for SurgeMap.
 type SurgeMap struct {
 	Cells []struct {
@@ -949,6 +1041,12 @@ type VerifyOtpParams struct {
 	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
 }
 
+// PutBankAccountParams defines parameters for PutBankAccount.
+type PutBankAccountParams struct {
+	// IdempotencyKey One per user action; the same key on a retry returns the first answer.
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
 // SubmitDocumentParams defines parameters for SubmitDocument.
 type SubmitDocumentParams struct {
 	// IdempotencyKey One per user action; the same key on a retry returns the first answer.
@@ -1034,6 +1132,18 @@ type SwitchServiceTypeParams struct {
 // SwitchServiceTypeParamsLang defines parameters for SwitchServiceType.
 type SwitchServiceTypeParamsLang string
 
+// StartStepUpParams defines parameters for StartStepUp.
+type StartStepUpParams struct {
+	// IdempotencyKey One per user action; the same key on a retry returns the first answer.
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// VerifyStepUpParams defines parameters for VerifyStepUp.
+type VerifyStepUpParams struct {
+	// IdempotencyKey One per user action; the same key on a retry returns the first answer.
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
 // GetSurgeMapParams defines parameters for GetSurgeMap.
 type GetSurgeMapParams struct {
 	Tier Tier `form:"tier" json:"tier"`
@@ -1102,6 +1212,9 @@ type RefreshSessionJSONRequestBody = RefreshRequest
 // VerifyOtpJSONRequestBody defines body for VerifyOtp for application/json ContentType.
 type VerifyOtpJSONRequestBody = VerifyOtpRequest
 
+// PutBankAccountJSONRequestBody defines body for PutBankAccount for application/json ContentType.
+type PutBankAccountJSONRequestBody = BankAccountRequest
+
 // SubmitDocumentJSONRequestBody defines body for SubmitDocument for application/json ContentType.
 type SubmitDocumentJSONRequestBody = DocumentRequest
 
@@ -1125,6 +1238,12 @@ type AnswerRideCheckJSONRequestBody = RideCheckAnswer
 
 // SwitchServiceTypeJSONRequestBody defines body for SwitchServiceType for application/json ContentType.
 type SwitchServiceTypeJSONRequestBody = ServiceTypeSwitch
+
+// StartStepUpJSONRequestBody defines body for StartStepUp for application/json ContentType.
+type StartStepUpJSONRequestBody = StepUpRequest
+
+// VerifyStepUpJSONRequestBody defines body for VerifyStepUp for application/json ContentType.
+type VerifyStepUpJSONRequestBody = StepUpVerifyRequest
 
 // AcceptTermsJSONRequestBody defines body for AcceptTerms for application/json ContentType.
 type AcceptTermsJSONRequestBody = TermsRequest
@@ -1167,6 +1286,12 @@ type ServerInterface interface {
 	// GetBalance What the platform owes the driver and what they owe it (cash-trip commission)
 	// (GET /balance)
 	GetBalance(w http.ResponseWriter, r *http.Request)
+	// GetBankAccount The payout account, masked (PAY-BR-27)
+	// (GET /bank-account)
+	GetBankAccount(w http.ResponseWriter, r *http.Request)
+	// PutBankAccount Add or replace the payout account; needs a step-up token as the bearer token (PAY-BR-08, 27)
+	// (PUT /bank-account)
+	PutBankAccount(w http.ResponseWriter, r *http.Request, params PutBankAccountParams)
 	// ListColours The colour picker (SVC-FR-04)
 	// (GET /colours)
 	ListColours(w http.ResponseWriter, r *http.Request)
@@ -1218,6 +1343,12 @@ type ServerInterface interface {
 	// SwitchServiceType Switch a held type off or on (SVC-FR-06); refused with CANNOT_SWITCH_OFF where ops lock the type on in the driver's city (SVC-P-10)
 	// (PUT /service-types/{tier})
 	SwitchServiceType(w http.ResponseWriter, r *http.Request, tier Tier, params SwitchServiceTypeParams)
+	// StartStepUp Send a fresh code to the account's phone before a sensitive change (identity TSD §5.5)
+	// (POST /step-up)
+	StartStepUp(w http.ResponseWriter, r *http.Request, params StartStepUpParams)
+	// VerifyStepUp Answer the code; returns a 5-minute token to send as the bearer token on the change
+	// (POST /step-up/verify)
+	VerifyStepUp(w http.ResponseWriter, r *http.Request, params VerifyStepUpParams)
 	// GetSurgeMap Surge multipliers by H3 cell in the driver's city
 	// (GET /surge-map)
 	GetSurgeMap(w http.ResponseWriter, r *http.Request, params GetSurgeMapParams)
@@ -1286,6 +1417,18 @@ func (_ Unimplemented) VerifyOtp(w http.ResponseWriter, r *http.Request, params 
 // GetBalance What the platform owes the driver and what they owe it (cash-trip commission)
 // (GET /balance)
 func (_ Unimplemented) GetBalance(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetBankAccount The payout account, masked (PAY-BR-27)
+// (GET /bank-account)
+func (_ Unimplemented) GetBankAccount(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutBankAccount Add or replace the payout account; needs a step-up token as the bearer token (PAY-BR-08, 27)
+// (PUT /bank-account)
+func (_ Unimplemented) PutBankAccount(w http.ResponseWriter, r *http.Request, params PutBankAccountParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1380,6 +1523,18 @@ func (_ Unimplemented) GetMyServiceTypes(w http.ResponseWriter, r *http.Request,
 // SwitchServiceType Switch a held type off or on (SVC-FR-06); refused with CANNOT_SWITCH_OFF where ops lock the type on in the driver's city (SVC-P-10)
 // (PUT /service-types/{tier})
 func (_ Unimplemented) SwitchServiceType(w http.ResponseWriter, r *http.Request, tier Tier, params SwitchServiceTypeParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// StartStepUp Send a fresh code to the account's phone before a sensitive change (identity TSD §5.5)
+// (POST /step-up)
+func (_ Unimplemented) StartStepUp(w http.ResponseWriter, r *http.Request, params StartStepUpParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// VerifyStepUp Answer the code; returns a 5-minute token to send as the bearer token on the change
+// (POST /step-up/verify)
+func (_ Unimplemented) VerifyStepUp(w http.ResponseWriter, r *http.Request, params VerifyStepUpParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1646,6 +1801,65 @@ func (siw *ServerInterfaceWrapper) GetBalance(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetBalance(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetBankAccount operation middleware
+func (siw *ServerInterfaceWrapper) GetBankAccount(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetBankAccount(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutBankAccount operation middleware
+func (siw *ServerInterfaceWrapper) PutBankAccount(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PutBankAccountParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutBankAccount(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2346,6 +2560,96 @@ func (siw *ServerInterfaceWrapper) SwitchServiceType(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// StartStepUp operation middleware
+func (siw *ServerInterfaceWrapper) StartStepUp(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params StartStepUpParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartStepUp(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// VerifyStepUp operation middleware
+func (siw *ServerInterfaceWrapper) VerifyStepUp(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params VerifyStepUpParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VerifyStepUp(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetSurgeMap operation middleware
 func (siw *ServerInterfaceWrapper) GetSurgeMap(w http.ResponseWriter, r *http.Request) {
 
@@ -3010,6 +3314,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/auth/logout", wrapper.Logout)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/step-up", wrapper.StartStepUp)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/step-up/verify", wrapper.VerifyStepUp)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/bank-account", wrapper.GetBankAccount)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/bank-account", wrapper.PutBankAccount)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/me", wrapper.GetMe)
 	})
 	r.Group(func(r chi.Router) {
@@ -3288,6 +3604,84 @@ type GetBalancedefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetBalancedefaultApplicationProblemPlusJSONResponse) VisitGetBalanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBankAccountRequestObject struct {
+}
+
+type GetBankAccountResponseObject interface {
+	VisitGetBankAccountResponse(w http.ResponseWriter) error
+}
+
+type GetBankAccount200JSONResponse BankAccountView
+
+func (response GetBankAccount200JSONResponse) VisitGetBankAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBankAccountdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetBankAccountdefaultApplicationProblemPlusJSONResponse) VisitGetBankAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutBankAccountRequestObject struct {
+	Params PutBankAccountParams
+	Body   *PutBankAccountJSONRequestBody
+}
+
+type PutBankAccountResponseObject interface {
+	VisitPutBankAccountResponse(w http.ResponseWriter) error
+}
+
+type PutBankAccount200JSONResponse BankAccountView
+
+func (response PutBankAccount200JSONResponse) VisitPutBankAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutBankAccountdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PutBankAccountdefaultApplicationProblemPlusJSONResponse) VisitPutBankAccountResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -3959,6 +4353,86 @@ func (response SwitchServiceTypedefaultApplicationProblemPlusJSONResponse) Visit
 	return err
 }
 
+type StartStepUpRequestObject struct {
+	Params StartStepUpParams
+	Body   *StartStepUpJSONRequestBody
+}
+
+type StartStepUpResponseObject interface {
+	VisitStartStepUpResponse(w http.ResponseWriter) error
+}
+
+type StartStepUp200JSONResponse OtpChallenge
+
+func (response StartStepUp200JSONResponse) VisitStartStepUpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartStepUpdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response StartStepUpdefaultApplicationProblemPlusJSONResponse) VisitStartStepUpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyStepUpRequestObject struct {
+	Params VerifyStepUpParams
+	Body   *VerifyStepUpJSONRequestBody
+}
+
+type VerifyStepUpResponseObject interface {
+	VisitVerifyStepUpResponse(w http.ResponseWriter) error
+}
+
+type VerifyStepUp200JSONResponse StepUpToken
+
+func (response VerifyStepUp200JSONResponse) VisitVerifyStepUpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyStepUpdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response VerifyStepUpdefaultApplicationProblemPlusJSONResponse) VisitVerifyStepUpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetSurgeMapRequestObject struct {
 	Params GetSurgeMapParams
 }
@@ -4496,6 +4970,12 @@ type StrictServerInterface interface {
 	// GetBalance What the platform owes the driver and what they owe it (cash-trip commission)
 	// (GET /balance)
 	GetBalance(ctx context.Context, request GetBalanceRequestObject) (GetBalanceResponseObject, error)
+	// GetBankAccount The payout account, masked (PAY-BR-27)
+	// (GET /bank-account)
+	GetBankAccount(ctx context.Context, request GetBankAccountRequestObject) (GetBankAccountResponseObject, error)
+	// PutBankAccount Add or replace the payout account; needs a step-up token as the bearer token (PAY-BR-08, 27)
+	// (PUT /bank-account)
+	PutBankAccount(ctx context.Context, request PutBankAccountRequestObject) (PutBankAccountResponseObject, error)
 	// ListColours The colour picker (SVC-FR-04)
 	// (GET /colours)
 	ListColours(ctx context.Context, request ListColoursRequestObject) (ListColoursResponseObject, error)
@@ -4547,6 +5027,12 @@ type StrictServerInterface interface {
 	// SwitchServiceType Switch a held type off or on (SVC-FR-06); refused with CANNOT_SWITCH_OFF where ops lock the type on in the driver's city (SVC-P-10)
 	// (PUT /service-types/{tier})
 	SwitchServiceType(ctx context.Context, request SwitchServiceTypeRequestObject) (SwitchServiceTypeResponseObject, error)
+	// StartStepUp Send a fresh code to the account's phone before a sensitive change (identity TSD §5.5)
+	// (POST /step-up)
+	StartStepUp(ctx context.Context, request StartStepUpRequestObject) (StartStepUpResponseObject, error)
+	// VerifyStepUp Answer the code; returns a 5-minute token to send as the bearer token on the change
+	// (POST /step-up/verify)
+	VerifyStepUp(ctx context.Context, request VerifyStepUpRequestObject) (VerifyStepUpResponseObject, error)
 	// GetSurgeMap Surge multipliers by H3 cell in the driver's city
 	// (GET /surge-map)
 	GetSurgeMap(ctx context.Context, request GetSurgeMapRequestObject) (GetSurgeMapResponseObject, error)
@@ -4769,6 +5255,63 @@ func (sh *strictHandler) GetBalance(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetBalanceResponseObject); ok {
 		if err := validResponse.VisitGetBalanceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetBankAccount operation middleware
+func (sh *strictHandler) GetBankAccount(w http.ResponseWriter, r *http.Request) {
+	var request GetBankAccountRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetBankAccount(ctx, request.(GetBankAccountRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetBankAccount")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetBankAccountResponseObject); ok {
+		if err := validResponse.VisitGetBankAccountResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutBankAccount operation middleware
+func (sh *strictHandler) PutBankAccount(w http.ResponseWriter, r *http.Request, params PutBankAccountParams) {
+	var request PutBankAccountRequestObject
+
+	request.Params = params
+
+	var body PutBankAccountJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PutBankAccount(ctx, request.(PutBankAccountRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutBankAccount")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutBankAccountResponseObject); ok {
+		if err := validResponse.VisitPutBankAccountResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -5275,6 +5818,72 @@ func (sh *strictHandler) SwitchServiceType(w http.ResponseWriter, r *http.Reques
 	}
 }
 
+// StartStepUp operation middleware
+func (sh *strictHandler) StartStepUp(w http.ResponseWriter, r *http.Request, params StartStepUpParams) {
+	var request StartStepUpRequestObject
+
+	request.Params = params
+
+	var body StartStepUpJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.StartStepUp(ctx, request.(StartStepUpRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartStepUp")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartStepUpResponseObject); ok {
+		if err := validResponse.VisitStartStepUpResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// VerifyStepUp operation middleware
+func (sh *strictHandler) VerifyStepUp(w http.ResponseWriter, r *http.Request, params VerifyStepUpParams) {
+	var request VerifyStepUpRequestObject
+
+	request.Params = params
+
+	var body VerifyStepUpJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.VerifyStepUp(ctx, request.(VerifyStepUpRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "VerifyStepUp")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(VerifyStepUpResponseObject); ok {
+		if err := validResponse.VisitVerifyStepUpResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetSurgeMap operation middleware
 func (sh *strictHandler) GetSurgeMap(w http.ResponseWriter, r *http.Request, params GetSurgeMapParams) {
 	var request GetSurgeMapRequestObject
@@ -5678,110 +6287,120 @@ func (sh *strictHandler) AddVehicle(w http.ResponseWriter, r *http.Request, para
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"V4VIAfwuI0PKY+/Q273b9x6+PvxvAAAA//8=",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

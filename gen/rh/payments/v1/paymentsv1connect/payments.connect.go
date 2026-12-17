@@ -88,6 +88,12 @@ const (
 	// PaymentsServiceRunReconciliationProcedure is the fully-qualified name of the PaymentsService's
 	// RunReconciliation RPC.
 	PaymentsServiceRunReconciliationProcedure = "/rh.payments.v1.PaymentsService/RunReconciliation"
+	// PaymentsServiceGetBankAccountProcedure is the fully-qualified name of the PaymentsService's
+	// GetBankAccount RPC.
+	PaymentsServiceGetBankAccountProcedure = "/rh.payments.v1.PaymentsService/GetBankAccount"
+	// PaymentsServiceSetBankAccountProcedure is the fully-qualified name of the PaymentsService's
+	// SetBankAccount RPC.
+	PaymentsServiceSetBankAccountProcedure = "/rh.payments.v1.PaymentsService/SetBankAccount"
 )
 
 // PaymentsServiceClient is a client for the rh.payments.v1.PaymentsService service.
@@ -125,6 +131,10 @@ type PaymentsServiceClient interface {
 	ResolveBreak(context.Context, *connect.Request[v1.ResolveBreakRequest]) (*connect.Response[v1.ResolveBreakResponse], error)
 	// Runs reconciliation now (it also runs on a schedule).
 	RunReconciliation(context.Context, *connect.Request[v1.RunReconciliationRequest]) (*connect.Response[v1.RunReconciliationResponse], error)
+	// Bank accounts (slice E3a, TSD §5.14; PAY-BR-08, 27). The owner is the forwarded user
+	// token; SetBankAccount needs a step-up token (acr=step_up, purpose BANK_ACCOUNT).
+	GetBankAccount(context.Context, *connect.Request[v1.GetBankAccountRequest]) (*connect.Response[v1.GetBankAccountResponse], error)
+	SetBankAccount(context.Context, *connect.Request[v1.SetBankAccountRequest]) (*connect.Response[v1.SetBankAccountResponse], error)
 }
 
 // NewPaymentsServiceClient constructs a client for the rh.payments.v1.PaymentsService service. By
@@ -240,6 +250,18 @@ func NewPaymentsServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(paymentsServiceMethods.ByName("RunReconciliation")),
 			connect.WithClientOptions(opts...),
 		),
+		getBankAccount: connect.NewClient[v1.GetBankAccountRequest, v1.GetBankAccountResponse](
+			httpClient,
+			baseURL+PaymentsServiceGetBankAccountProcedure,
+			connect.WithSchema(paymentsServiceMethods.ByName("GetBankAccount")),
+			connect.WithClientOptions(opts...),
+		),
+		setBankAccount: connect.NewClient[v1.SetBankAccountRequest, v1.SetBankAccountResponse](
+			httpClient,
+			baseURL+PaymentsServiceSetBankAccountProcedure,
+			connect.WithSchema(paymentsServiceMethods.ByName("SetBankAccount")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -262,6 +284,8 @@ type paymentsServiceClient struct {
 	listBreaks            *connect.Client[v1.ListBreaksRequest, v1.ListBreaksResponse]
 	resolveBreak          *connect.Client[v1.ResolveBreakRequest, v1.ResolveBreakResponse]
 	runReconciliation     *connect.Client[v1.RunReconciliationRequest, v1.RunReconciliationResponse]
+	getBankAccount        *connect.Client[v1.GetBankAccountRequest, v1.GetBankAccountResponse]
+	setBankAccount        *connect.Client[v1.SetBankAccountRequest, v1.SetBankAccountResponse]
 }
 
 // CreateSetupSession calls rh.payments.v1.PaymentsService.CreateSetupSession.
@@ -349,6 +373,16 @@ func (c *paymentsServiceClient) RunReconciliation(ctx context.Context, req *conn
 	return c.runReconciliation.CallUnary(ctx, req)
 }
 
+// GetBankAccount calls rh.payments.v1.PaymentsService.GetBankAccount.
+func (c *paymentsServiceClient) GetBankAccount(ctx context.Context, req *connect.Request[v1.GetBankAccountRequest]) (*connect.Response[v1.GetBankAccountResponse], error) {
+	return c.getBankAccount.CallUnary(ctx, req)
+}
+
+// SetBankAccount calls rh.payments.v1.PaymentsService.SetBankAccount.
+func (c *paymentsServiceClient) SetBankAccount(ctx context.Context, req *connect.Request[v1.SetBankAccountRequest]) (*connect.Response[v1.SetBankAccountResponse], error) {
+	return c.setBankAccount.CallUnary(ctx, req)
+}
+
 // PaymentsServiceHandler is an implementation of the rh.payments.v1.PaymentsService service.
 type PaymentsServiceHandler interface {
 	// Starts PSP-hosted card entry (PAY-FR-01): the app opens redirect_url, the PSP takes the
@@ -384,6 +418,10 @@ type PaymentsServiceHandler interface {
 	ResolveBreak(context.Context, *connect.Request[v1.ResolveBreakRequest]) (*connect.Response[v1.ResolveBreakResponse], error)
 	// Runs reconciliation now (it also runs on a schedule).
 	RunReconciliation(context.Context, *connect.Request[v1.RunReconciliationRequest]) (*connect.Response[v1.RunReconciliationResponse], error)
+	// Bank accounts (slice E3a, TSD §5.14; PAY-BR-08, 27). The owner is the forwarded user
+	// token; SetBankAccount needs a step-up token (acr=step_up, purpose BANK_ACCOUNT).
+	GetBankAccount(context.Context, *connect.Request[v1.GetBankAccountRequest]) (*connect.Response[v1.GetBankAccountResponse], error)
+	SetBankAccount(context.Context, *connect.Request[v1.SetBankAccountRequest]) (*connect.Response[v1.SetBankAccountResponse], error)
 }
 
 // NewPaymentsServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -495,6 +533,18 @@ func NewPaymentsServiceHandler(svc PaymentsServiceHandler, opts ...connect.Handl
 		connect.WithSchema(paymentsServiceMethods.ByName("RunReconciliation")),
 		connect.WithHandlerOptions(opts...),
 	)
+	paymentsServiceGetBankAccountHandler := connect.NewUnaryHandler(
+		PaymentsServiceGetBankAccountProcedure,
+		svc.GetBankAccount,
+		connect.WithSchema(paymentsServiceMethods.ByName("GetBankAccount")),
+		connect.WithHandlerOptions(opts...),
+	)
+	paymentsServiceSetBankAccountHandler := connect.NewUnaryHandler(
+		PaymentsServiceSetBankAccountProcedure,
+		svc.SetBankAccount,
+		connect.WithSchema(paymentsServiceMethods.ByName("SetBankAccount")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/rh.payments.v1.PaymentsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case PaymentsServiceCreateSetupSessionProcedure:
@@ -531,6 +581,10 @@ func NewPaymentsServiceHandler(svc PaymentsServiceHandler, opts ...connect.Handl
 			paymentsServiceResolveBreakHandler.ServeHTTP(w, r)
 		case PaymentsServiceRunReconciliationProcedure:
 			paymentsServiceRunReconciliationHandler.ServeHTTP(w, r)
+		case PaymentsServiceGetBankAccountProcedure:
+			paymentsServiceGetBankAccountHandler.ServeHTTP(w, r)
+		case PaymentsServiceSetBankAccountProcedure:
+			paymentsServiceSetBankAccountHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -606,4 +660,12 @@ func (UnimplementedPaymentsServiceHandler) ResolveBreak(context.Context, *connec
 
 func (UnimplementedPaymentsServiceHandler) RunReconciliation(context.Context, *connect.Request[v1.RunReconciliationRequest]) (*connect.Response[v1.RunReconciliationResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.payments.v1.PaymentsService.RunReconciliation is not implemented"))
+}
+
+func (UnimplementedPaymentsServiceHandler) GetBankAccount(context.Context, *connect.Request[v1.GetBankAccountRequest]) (*connect.Response[v1.GetBankAccountResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.payments.v1.PaymentsService.GetBankAccount is not implemented"))
+}
+
+func (UnimplementedPaymentsServiceHandler) SetBankAccount(context.Context, *connect.Request[v1.SetBankAccountRequest]) (*connect.Response[v1.SetBankAccountResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.payments.v1.PaymentsService.SetBankAccount is not implemented"))
 }

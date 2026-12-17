@@ -16,6 +16,7 @@ import (
 	supplyv1 "github.com/h2a26/go/gen/rh/driversupply/v1"
 	identityv1 "github.com/h2a26/go/gen/rh/identity/v1"
 	ledgerv1 "github.com/h2a26/go/gen/rh/ledger/v1"
+	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
 	pricingv1 "github.com/h2a26/go/gen/rh/pricing/v1"
 	safetyv1 "github.com/h2a26/go/gen/rh/safety/v1"
 	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
@@ -62,7 +63,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	}
 	s, err := appserver.Load(ctx, appserver.Options{Service: service, Prefix: "DRIVER_BFF", Addr: ":8200", AdminAddr: ":8201",
 		Role: bffkit.RoleDriver, Spec: spec, Routes: api.Routes(),
-		Deps: []string{"IDENTITY", "TRIP", "PRICING", "DISPATCH", "SUPPLY", "LEDGER", "SAFETY"}})
+		Deps: []string{"IDENTITY", "TRIP", "PRICING", "DISPATCH", "SUPPLY", "LEDGER", "SAFETY", "PAYMENTS"}})
 	if err != nil {
 		return err
 	}
@@ -87,6 +88,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		Dispatch: dispatchv1.NewDispatchServiceClient(s.Conns["DISPATCH"]),
 		Supply:   supplyv1.NewDriverSupplyServiceClient(s.Conns["SUPPLY"]),
 		Ledger:   ledgerv1.NewLedgerServiceClient(s.Conns["LEDGER"]),
+		Payments: paymentsv1.NewPaymentsServiceClient(s.Conns["PAYMENTS"]),
 		Safety:   safetyv1.NewSafetyServiceClient(s.Conns["SAFETY"]),
 		SOS: sos.Raiser{Safety: safetyv1.NewSafetyServiceClient(s.Conns["SAFETY"]), Producer: producer,
 			Source: "/" + service},

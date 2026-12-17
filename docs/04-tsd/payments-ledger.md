@@ -32,8 +32,10 @@ money, never a trip.
 | `GetRefund(refund_id)` / `ListRefunds(filter)` | rider-bff (own trips), ops-bff (queue) | State, amount, destination, voucher id when issued, evidence refs (agents only) |
 | `ListRefundReasons(audience)` | rider-bff, ops-bff | The active catalog `PAY-P-14` for the app's help page or the agent console |
 | `GetOutstanding(rider_id)` | rider-bff | Carried fees and blocking balance (RID-FR-27) |
-| `AddBankAccount` / `VerifyBankAccount` | driver-bff | Step-up + name match + cool-off (PAY-BR-08) |
-| `ListPayouts(driver_id)` | driver-bff | |
+| `GetBankAccount` / `SetBankAccount(bank_code, account_number)` | driver-bff, rider-bff | Slice E3a (§5.14): step-up token, rail name check, driver name match, cool-off (PAY-BR-08, 27) |
+| `ListPayouts(driver_id or day)` | driver-bff (own), ops-bff (Finance) | Slice E3b (§5.14): payouts and skips |
+| `PlaceHold`, `RequestHoldRelease`, `ApproveHoldRelease`, `ListHolds` | ops-bff (Finance; `PlaceHold` also the safety lead) | Slice E3b (§5.14): payout holds, release four-eyes (PAY-BR-29) |
+| `ConvertVoucher(refund_id)` | rider-bff | Slice E3c (§5.14): an unexpired refund voucher paid out by bank transfer (PAY-BR-31) |
 | `RequestEInvoice(trip_id, tax_id, details)` | rider-bff | Within `PAY-P-07` (PAY-BR-12) |
 | `GetAccountStatus(user_id)` | ops-bff | Unpaid balance, debt, blocks |
 | `ListInstructions`, `ListSettlementBatches`, `ListBreaks`, `ResolveBreak`, `RunReconciliation` | ops-bff (Finance) | Slice E2 (§5.13) |
@@ -57,12 +59,15 @@ signature verification). The handler stores the event, deduplicates by provider 
 | `GetTrialBalance(date)`, `GetStatements(from, to)`, `GetAccountHistory(code, from, to)`, `ListAccounts(prefix)` | ops-bff (Finance) | §5.12; `final` when every day asked for is closed |
 | `ListDays(from, to)`, `ProposeMonthClose` / `ApproveMonthClose`, `ListMonths` | ops-bff (Finance) | §5.12; month close also needs a clean reconciliation (§5.13) |
 | `LookupJournals(account, refs[])`, `ReportReconStatus(days[])` | payments | Slice E2 (§5.13): the ledger leg of reconciliation, and the open breaks month close checks |
+| `GetPayables(day)` | payments | Slice E3b (§5.14): each driver's closing and current payable and receivable for a closed day (`DAY_NOT_CLOSED`) |
+| `GetDriverStatement(driver, from, to)` | driver-bff | Slice E3c (§5.14): statement as data (PAY-BR-11) |
 
 `ErrorInfo.reason`: `UNBALANCED_TRANSACTION`, `UNKNOWN_ACCOUNT`, `INSUFFICIENT_BALANCE` (payout reservation),
 `PSP_DECLINED`, `METHOD_NOT_CAPABLE`, `REFUND_EXCEEDS_CAPTURE`, `BANK_COOL_OFF`, `NAME_MISMATCH`, and for E1 `ADJUSTMENT_NOT_FOUND`,
 `ADJUSTMENT_DECIDED`, `SAME_STAFF`, `ALREADY_REVERSED`, `NOT_REVERSIBLE`, `MONTH_NOT_READY`, `MONTH_NOT_PROPOSED`,
 `JOURNAL_NOT_FOUND`, `DAY_UNBALANCED` (the close only), and for E2 `BREAK_NOT_FOUND`, `BREAK_RESOLVED`,
-`ADJUSTMENT_REQUIRED`, `RECON_NOT_CURRENT`, `RECON_BREAKS_OPEN` (§5.13).
+`ADJUSTMENT_REQUIRED`, `RECON_NOT_CURRENT`, `RECON_BREAKS_OPEN` (§5.13), and for E3 `STEP_UP_REQUIRED`,
+`ACCOUNT_NOT_FOUND`, `LEGAL_NAME_MISSING`, `HOLD_NOT_FOUND`, `HOLD_RELEASED`, `NO_BANK_ACCOUNT`, `DAY_NOT_CLOSED` (§5.14).
 
 ### 2.3 Provider adapters (payments `internal/adapters`)
 ```go
@@ -426,6 +431,7 @@ negative for more than 1 h. Nothing is dropped or sent to the DLQ because of ord
 driver ID and PSP. The ledger never calls another service while posting.
 
 ### 5.7 Daily payout (`payout-batch-{business_date}`, Temporal schedule 02:00 MYT)
+*Superseded by §5.14 (slice E3): payouts read a closed day's balances, and every payout is a payment instruction. Kept for the history of the design.*
 1. Cut-off = 00:00 MYT. Wait until `ledger.GetWatermark() ≥ cutoff + 5 min` (covers outbox and consumer lag, HLA F12).
    Watermark = min over the ledger's consumed partitions of the last posted event time, counting a partition with zero
    lag as "now".
@@ -683,6 +689,142 @@ Reasons: `BREAK_NOT_FOUND`, `BREAK_RESOLVED`, `ADJUSTMENT_REQUIRED`, `JOURNAL_NO
 **Metrics.** `rh_recon_breaks{kind,age}` (age `0-1d`, `1-3d`, `3d+`), `rh_recon_runs_total{result}`,
 `rh_payment_instructions_submitted_stale` (`SUBMITTED` over an hour). Alerts: breaks older than 3 days, a failed run.
 
+### 5.14 Payouts, bank accounts and bank-transfer refunds (slice E3, ADR-0021 D3, D8, D9; PAY-FR-07, PAY-BR-07, 08, 10, 11, 27..31)
+
+E3 replaces §5.7's design (a watermark and live balances) with one built on E1 and E2. Payouts read the balances of
+a **closed day**, which are fixed (PAY-BR-22), so no watermark is needed. Every payout is a payment instruction
+(§5.13). Built in three parts: **E3a** (step-up, bank accounts, the payout rail), **E3b** (the daily batch, holds,
+failures and returns, payout reconciliation) and **E3c** (bank-transfer refunds, statements).
+
+**Step-up (E3a, identity §5.5).** `identity.StartStepUp(purpose)` and `CompleteStepUp(challenge_id, code)` are
+called by the BFFs with the user's token forwarded, so identity knows the user, session and device.
+- The code goes to the account's own phone (decrypted from the user row), never to a number the client sends. It
+  uses the sign-in limits per phone and the lock after `IDN-P-02` wrong codes.
+- The only purpose so far is `BANK_ACCOUNT`. A step-up challenge cannot sign in, and a sign-in challenge cannot step
+  up.
+- The session must still be open. The answer is an access token like the session's, with `acr=step_up`, the
+  `purpose`, and a lifetime of `IDN-P-07`, now **5 minutes** (ADR-0021 D8).
+- BFF routes: `POST /v1/step-up` and `POST /v1/step-up/verify`, rider and driver. The app then sends the step-up
+  token as its bearer token on the bank-account route. Its policy has `StepUp`, and payments checks `acr` and
+  `purpose` again from the forwarded token.
+
+**Bank accounts (E3a, PAY-BR-27).** Table `bank_accounts`.
+- Columns: owner (`DRIVER` or `RIDER`, ID); bank code from a fixed list of Malaysian banks; the account number,
+  field-encrypted and also stored as a blind index and last four digits; the holder name the rail returned,
+  encrypted; `state` (`ACTIVE`, `REPLACED`, `INVALID`); `cool_off_until`; the reason it became invalid.
+- At most one `ACTIVE` row per owner (a partial unique index).
+- `SetBankAccount(bank_code, account_number)`:
+  1. Needs `acr=step_up`, `purpose=BANK_ACCOUNT` (`STEP_UP_REQUIRED`).
+  2. If the same account is already active, it is returned unchanged, with no new cool-off.
+  3. `PayoutRail.CheckName`: `ACCOUNT_NOT_FOUND` if the rail does not know the account.
+  4. For a driver, `driver-supply.CheckLegalName(driver, holder)` compares the name with the verified legal name
+     (`NAME_MISMATCH`; `LEGAL_NAME_MISSING` before onboarding gave one). Payments never receives the legal name.
+  5. In one transaction: the old row becomes `REPLACED`, the new one is `ACTIVE` with `cool_off_until = now +
+     PAY-P-04`, and the outbox carries `BankAccountChanged{owner_type, owner_id, last4, cool_off_until}` (a security
+     notice once notification exists), on `payment.payout.lifecycle.v1`.
+- `GetBankAccount` returns the bank, the last four digits, the holder name (riders only; drivers already know theirs)
+  and the cool-off. BFF routes: `GET /v1/bank-account`, and `PUT /v1/bank-account` (step-up).
+- The name rule (driver-supply `domain.SameName`): upper-case, keep letters and digits, drop the connectors `BIN`,
+  `BINTI`, `BN`, `BT`, `A/L`, `A/P`, `AL`, `AP` and `@`, then compare the sets of words.
+
+**Payout rail (E3a, ADR-0021 D3).** Port `rails.PayoutRail`:
+- `Rail()`;
+- `CheckName(bank, account) → holder`;
+- `Submit(item{ref, bank, account, holder, amount}) → provider_ref`, idempotent on `ref`;
+- `Events(after) → [{seq, ref, state PAID|FAILED|RETURNED, fee, reason, value_date}]`, a feed read from a cursor.
+
+The local adapter `simrail` (`rails/sim`, tables `devrails_payees`, `devrails_payouts` and `devrails_payout_events`)
+behaves like DuitNow:
+- It pays within a minute of submission (job `devrail:process`, every minute), 24 hours a day.
+- It charges `DEVRAIL_FEE_MINOR` per payout (20 sen).
+- It debits simbank's `operating` account with the amount (reference = the payout's ref) and the fee (reference
+  `{ref}:fee`).
+- Payees exist only once registered through the sandbox: `POST /sandbox/payees {bank_code, account_number,
+  holder_name}` on devpsp's port.
+- An account number ending in `0002` fails (`ACCOUNT_CLOSED`). One ending in `0003` is paid and then returned one
+  business day later (`RETURNED`, a simbank credit with reference `return:{ref}`).
+- The contract suite `railtest.PayoutRail` covers the name check, idempotent submission, the one outcome per item,
+  returns only after a payment, and the event order.
+
+**Daily batch (E3b, PAY-BR-28).** Leader job `payments:payout-batch`, checked every minute.
+- It makes the batch for day D once `PAY-P-21` (02:00 MYT) has passed on D+1 and the ledger has closed D. The
+  `payout_batches` row (day primary key) makes the batch happen once.
+- `ledger.GetPayables(day)` returns each driver's closing `driver_payable` and `driver_commission_receivable` of the
+  closed day, and their current balances.
+  - `available = min(closing payable, current payable)`, so a reversal posted since the close is never paid out.
+  - `netting = min(available, closing receivable)`, `amount = available − netting`.
+- Every driver with `available > 0` gets a `payouts` row. It is `SKIPPED` with a reason (`BELOW_MINIMUM`,
+  `NO_ACCOUNT`, `COOL_OFF`, `HOLD`), or `CREATED` with a `PAYOUT` instruction (`CREATED`, key `payout:{id}`).
+  The outbox carries `PayoutRequested{payout_id, driver_id, day, amount, netting}`.
+- A skipped driver's money stays in `driver_payable` and is counted again the next day.
+- The ledger (consumer `led-payout` on `payment.payout.lifecycle.v1`) posts `payout:{id}:reserve`, type `PAYOUT_RESERVED`:
+  - Dr `driver_payable` `netting`, Cr `driver_commission_receivable` `netting`;
+  - Dr `driver_payable` `amount`, Cr `payout_clearing` `amount`.
+- Submission: job `payments:payout-submit` (every minute) sends `CREATED` and stale `SUBMITTED` instructions. Each
+  is marked `SUBMITTED` before the call and `ACCEPTED` with the rail's reference after it, the same as E2's
+  `call`.
+- Outcomes: job `payments:payout-events` reads `PayoutRail.Events` from `payout_cursor`. Each event changes one
+  instruction and one payout conditionally, and writes one event:
+  - **PAID**: instruction `SETTLED`, payout `PAID`; `PayoutSettled{…, fee, value_date}`. Ledger `payout:{id}:paid`
+    (type `PAYOUT_PAID`): Dr `payout_clearing` amount, Cr `bank:operating` amount; Dr `expense:payout_fees` fee, Cr
+    `bank:operating` fee (the platform bears the fee, owner 2026-12-18).
+  - **FAILED**: instruction `FAILED`, payout `FAILED`, account `INVALID`; `PayoutFailed`. Ledger
+    `payout:{id}:reversed`: Dr `payout_clearing`, Cr `driver_payable`. The netting stands: the debt was owed.
+  - **RETURNED** (after PAID): instruction `RETURNED`, payout `RETURNED`, account `INVALID`; `PayoutReturned`.
+    Ledger `payout:{id}:returned`: Dr `bank:operating`, Cr `driver_payable`.
+- Payout journals are posted from these events, not from the bank statement. Reconciliation (§5.13) therefore
+  matches payout bank lines without posting them:
+  - a debit whose reference is a paid payout's ref, and its `:fee` line, match that payout;
+  - a credit `return:{ref}` matches a returned payout;
+  - anything else is still `UNEXPLAINED_BANK_LINE`.
+  - Expectations `payout:{id}:paid` (`bank:operating` credit) and `payout:{id}:returned` join the ledger leg.
+  - `NOT_IN_BANK` opens for a paid payout the bank has not shown after `PAY-P-18`'s bank days.
+- `rh_payouts_total{result}`, `rh_payouts_amount_minor{result}`, `rh_payout_batch_age_seconds` (time since the
+  last batch).
+
+**Holds (E3b, PAY-BR-29).** Table `payout_holds`.
+- Columns: driver, source (`FINANCE`, `SAFETY`, `RISK`), reason, note, placed by and when, `state` (`OPEN`,
+  `RELEASE_REQUESTED`, `RELEASED`), release requested by and its note, released by and when, and an external
+  reference unique per source (the risk flag's ID).
+- `PlaceHold(driver, reason, note)`: Finance staff (`FINANCE`) or the safety lead (`SAFETY`). It takes effect at
+  once and is audited by ops-bff.
+- `RequestHoldRelease(hold, note)`, Finance. `ApproveHoldRelease(hold)`: a different Finance user (`SAME_STAFF`).
+- Consumer `pay-risk` on `safety.case.lifecycle.v1`:
+  - `RiskFlagged{action=HOLD_PAYOUT, subject_type=DRIVER}` opens a `RISK` hold (idempotent on the flag ID);
+  - the same flag `cleared` moves it to `RELEASE_REQUESTED` by `trust-safety`, so one Finance approval releases
+    it. The second pair of eyes is the safety team's clearing.
+- `ListHolds(driver?, state?)`. ops-bff: `GET/POST /v1/payouts/holds`, `POST /v1/payouts/holds/{id}/release` and
+  `/approve-release`, `GET /v1/payouts?day=` (the batch, with skips and reasons). driver-bff: `GET /v1/payouts`
+  (the driver's own payouts; a hold shows as "on hold" without its reason).
+
+**Bank-transfer refunds (E3c, PAY-BR-31).**
+- `PAY-P-12`'s default for cash becomes `[VOUCHER, BANK_TRANSFER]`. `BANK_TRANSFER` is chosen only by an agent, or
+  by the rider converting a voucher, and only if the rider has an `ACTIVE` account (`NO_BANK_ACCOUNT`).
+- `PayRefund` for `BANK_TRANSFER` posts the refund as today (`Refunded`, destination `BANK_TRANSFER`, crediting
+  `refund_payable:{rider}`). It records a `REFUND` instruction on the payout rail (`CREATED`, party the rider).
+  `payments:payout-submit` sends it once the account's cool-off has passed.
+- Ledger postings:
+  - `refund:{id}:sent` (`REFUND_SENT`): Dr `refund_payable`, Cr `payout_clearing`.
+  - On PAID, `refund:{id}:paid`: Dr `payout_clearing`, Cr `bank:operating`; fee as for payouts.
+  - On FAILED or RETURNED, the money goes back to `refund_payable` and pricing issues a voucher for it
+    (`RefundRedirected{refund, VOUCHER}`). A refund is never lost.
+- **Voucher to transfer:** `ConvertVoucher(voucher_id)`, rider-bff `POST /v1/refunds/{id}/to-bank`. Pricing cancels
+  the unexpired, unused voucher (`VoucherCancelled`; the ledger moves `voucher_liability` back to `refund_payable`),
+  then the refund is paid as above.
+
+**Statements (E3c, PAY-BR-10, 11, D9).** `ledger.GetDriverStatement(driver, from, to)`:
+- the opening and closing net amount owed (payable minus receivable);
+- earnings by kind (trip earnings, incentives, adjustments, recoveries), from the earnings lines;
+- deductions: configurable lines in the ledger set (`statement_deductions`), empty until REG-06;
+- payouts: paid, returned;
+- the closing amount reconciles: `opening + earnings − deductions − payouts = closing`.
+
+driver-bff `GET /v1/statements?period=WEEK|MONTH&start=` serves the week (Monday to Sunday) or month (MYT). A
+period that is not over is marked `provisional`. The PDF comes later.
+
+**Not in E3:** real payout rails; instant cash-out (PAY-FR-13); collections and disputes (E4); the notification of a
+bank-account change (logged until notification exists); the app screens (Figma first).
+
 ## 6. Failure modes
 
 | Failure | Behaviour |
@@ -858,6 +1000,26 @@ Built as two services, local only (`ENV=local`), on Temporal SDK v1.51.0 (ADR-00
     an instruction; a sandbox batch and an unannounced transfer; Finance runs reconciliation, the capture is
     `SETTLED` and the settlement and payout journals are posted; the transfer is an `UNEXPLAINED_BANK_LINE` that
     `NO_ACTION` cannot close, moved out of suspense by a four-eyes journal and resolved once; cs1 is refused.
+- **Step-up, bank accounts and the payout rail, slice E3a (2026-12-18, §5.14; ADR-0021 D3, D8):**
+  - *identity:* `StartStepUp` / `CompleteStepUp` for the purpose `BANK_ACCOUNT` (identity §5.5); `IDN-P-07` is 5 min.
+  - *driver-supply:* `CheckLegalName` with `domain.SameName`.
+  - *payments:* `internal/payouts` (`GetBankAccount`, `SetBankAccount`; migration 0009, the account number and
+    holder name field-encrypted with `PAYMENTS_LOCAL_SECRET`); the `payouts` parameters (PAY-P-03, 04, 21);
+    `rails.PayoutRail` with its contract suite `railtest.PayoutRail`; `simrail` in `rails/sim` (migration
+    `devrails_0002`, job `devrail:process`, sandbox `POST /sandbox/payees`, fee `DEVRAIL_FEE_MINOR`).
+  - *BFFs:* `POST /v1/step-up`, `/v1/step-up/verify`, `GET` and `PUT /v1/bank-account` (the `PUT` with
+    `StepUp` and `Sensitive`), rider and driver.
+  - *Tests:* the name rule; step-up (no user token, unknown purpose, a step-up code cannot sign in, another
+    session cannot answer, a wrong code, a used code, the claims and 5-minute lifetime, a sign-in code cannot step
+    up, an ended session cannot); the legal-name check (match, mismatch, no name yet, unknown driver); bank accounts
+    (no step-up, unknown bank, bad number, unknown account, another's name, a staff token, cool-off, the same
+    account again, replacement, nothing stored in clear, the events, a rider's account, a driver without a legal
+    name); the simulated rail passes the payout contract suite (name check, idempotent submission, one outcome per
+    transfer, a return only after payment, order) and books each payment, fee and return at the bank.
+  - *e2e step "the driver steps up and adds a payout account in their own name":* refused without step-up; a step-up
+    code; an account in another name refused; the driver's own saved, cooling off, read back masked.
+  - *Not yet (E3b, E3c):* the daily batch, holds, failures and returns, payout reconciliation, bank-transfer refunds,
+    statements.
 
 Deviations from the sections above:
 - **One consumer group, `pay-trip`,** handles `TripRequested`, `FareFinalized` and `TripCancelled` in partition order,

@@ -9,6 +9,7 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -27,6 +28,7 @@ import (
 	"github.com/h2a26/go/internal/authn"
 	"github.com/h2a26/go/internal/clock"
 	"github.com/h2a26/go/internal/config"
+	"github.com/h2a26/go/internal/fieldcrypt"
 	"github.com/h2a26/go/internal/grpcx"
 	"github.com/h2a26/go/internal/kafkax"
 	"github.com/h2a26/go/internal/obs"
@@ -40,6 +42,7 @@ import (
 	"github.com/h2a26/go/services/payments/internal/events"
 	"github.com/h2a26/go/services/payments/internal/grpcapi"
 	"github.com/h2a26/go/services/payments/internal/ledgerclient"
+	"github.com/h2a26/go/services/payments/internal/payouts"
 	"github.com/h2a26/go/services/payments/internal/pricingclient"
 	pspport "github.com/h2a26/go/services/payments/internal/psp"
 	"github.com/h2a26/go/services/payments/internal/psp/devpsp"
@@ -48,6 +51,7 @@ import (
 	"github.com/h2a26/go/services/payments/internal/recon"
 	"github.com/h2a26/go/services/payments/internal/riskclient"
 	"github.com/h2a26/go/services/payments/internal/store"
+	"github.com/h2a26/go/services/payments/internal/supplyclient"
 	"github.com/h2a26/go/services/payments/internal/tripclient"
 	"github.com/h2a26/go/services/payments/internal/workflows"
 	"github.com/h2a26/go/services/payments/migrations"
@@ -101,6 +105,9 @@ type settings struct {
 	writeOffEvery  time.Duration
 	reconEvery     time.Duration
 	devPSPFeeBps   int
+	devRailFee     int
+	supplyAddr     string
+	localSecret    string
 }
 
 func load() (settings, error) {
@@ -126,6 +133,9 @@ func load() (settings, error) {
 		// TSD §5.13: each run takes whatever is new; Finance can also run it at once.
 		reconEvery:   e.Duration("PAYMENTS_RECON_EVERY", 15*time.Minute),
 		devPSPFeeBps: e.Int("DEVPSP_FEE_BPS", sim.DefaultFeeBps),
+		devRailFee:   e.Int("DEVRAIL_FEE_MINOR", sim.DefaultPayoutFee),
+		supplyAddr:   e.String("PAYMENTS_SUPPLY_ADDR", "localhost:9300"),
+		localSecret:  e.String("PAYMENTS_LOCAL_SECRET", ""),
 	}
 	var schedule []time.Duration
 	for _, v := range e.List("PAYMENTS_CAPTURE_SCHEDULE", []string{"0s", "1h", "24h", "72h"}) {
@@ -218,7 +228,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	if err := sim.Migrate(ctx, pool); err != nil {
 		return err
 	}
-	rails := &sim.Store{Pool: pool, FeeBps: int64(s.devPSPFeeBps)}
+	rails := &sim.Store{Pool: pool, FeeBps: int64(s.devPSPFeeBps), PayoutFee: int64(s.devRailFee)}
 	psp := devpsp.New(s.devPSPURL)
 	psp.Book = rails
 	adapters := pspport.Registry{psp.Name(): psp}
@@ -272,7 +282,26 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		Settlements: []railsport.Settlements{sim.Settlements{Store: rails, Name: psp.Name()}},
 		Banks:       []railsport.BankStatements{sim.Bank{Store: rails}},
 		Params:      func() domain.ReconParams { p, _ := paramSet.Get(); return p.Recon }}
-	paymentsv1.RegisterPaymentsServiceServer(srv.Server, &grpcapi.Server{App: svc, Recon: reconciler})
+	secret, err := base64.StdEncoding.DecodeString(s.localSecret)
+	if err != nil || len(secret) == 0 {
+		producer.Close()
+		return errors.New("payments: PAYMENTS_LOCAL_SECRET must be a base64 key")
+	}
+	crypto, err := fieldcrypt.NewLocal(service, secret)
+	if err != nil {
+		producer.Close()
+		return err
+	}
+	supplyConn, err := grpcx.Dial(s.supplyAddr, grpcx.ClientOptions{})
+	if err != nil {
+		producer.Close()
+		return err
+	}
+	defer supplyConn.Close()
+	payoutRail := sim.PayoutRail{Store: rails, Name: "simrail"}
+	payoutSvc := &payouts.Service{Pool: pool, Crypto: crypto, Rail: payoutRail, Names: supplyclient.New(supplyConn),
+		Params: func() domain.Params { p, _ := paramSet.Get(); return p }}
+	paymentsv1.RegisterPaymentsServiceServer(srv.Server, &grpcapi.Server{App: svc, Recon: reconciler, Payouts: payoutSvc})
 	paramsv1.RegisterParamsServiceServer(srv.Server, &params.Server{Store: paramStore})
 	srv.Health.SetServingStatus(paymentsv1.PaymentsService_ServiceDesc.ServiceName, healthpb.HealthCheckResponse_SERVING)
 	ln, err := net.Listen("tcp", s.grpcAddr)
@@ -329,6 +358,10 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 			_, err := rails.CutDaily(ctx, psp.Name())
 			return err
 		})
+	})
+	lc.Go("devrail-process", func(ctx context.Context) error {
+		// The stand-in payout rail pays, fails and returns transfers (TSD §5.14).
+		return pgdb.Periodic(ctx, pool, "devrail:process", time.Minute, rails.ProcessPayouts)
 	})
 	lc.Go("recon", func(ctx context.Context) error {
 		return pgdb.Periodic(ctx, pool, "payments:recon", s.reconEvery, func(ctx context.Context) error {

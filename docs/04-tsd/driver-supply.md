@@ -25,6 +25,7 @@ offers (dispatch), money and debt policy (payments), fraud scoring and safety ca
 | `GoOffline(driver_id)` / `SetOffline(driver_id, reason)` | driver-bff / dispatch (DSP-BR-05), system | Pending if on a trip (§5.3) |
 | `StartLiveness(driver_id, purpose)` / `CompleteLiveness(session_id)` | driver-bff | Purpose `PERIODIC`, `RANDOM`, `NEW_DEVICE`; vendor SDK session (§5.5) |
 | `UpsertProfile`, `CreateUploadUrl(kind, vehicle_id?)`, `SubmitForReview` | driver-bff | Presigned S3 PUT (5 min, content-type and size pinned) |
+| `CheckLegalName(driver_id, holder_name)` | payments | Payments slice E3a (PAY-BR-27): whether a bank's account-holder name is the driver's legal name (`domain.SameName`); answers `match` only, so the legal name never leaves driver-supply. `LEGAL_NAME_MISSING` before the profile has one |
 | `AddVehicle`, `ListVehicles`, `SetPreferences(accept_cash)` | driver-bff | DRV-FR-04/05 |
 | `CompleteTraining(quiz_result)`, `AcceptTerms(version)` | driver-bff | DRV-FR-03 |
 | `GetQuality(driver_id)` | driver-bff | Acceptance rate, cancellation rate, rating summary (DRV-FR-11) |

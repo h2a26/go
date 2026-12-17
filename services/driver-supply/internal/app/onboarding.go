@@ -464,3 +464,25 @@ func (s *Service) reactivateIfOnlyExpiry(ctx context.Context, tx Tx, d domain.Dr
 	}
 	return nil
 }
+
+// CheckLegalName says whether a bank's account-holder name is the driver's legal name
+// (payments, PAY-BR-27). Only the answer leaves the service.
+func (s *Service) CheckLegalName(ctx context.Context, driverID, holder string) (bool, error) {
+	var enc []byte
+	err := s.Store.Tx(ctx, func(tx Tx) error {
+		var err error
+		enc, err = tx.LegalName(ctx, driverID)
+		return err
+	})
+	if err != nil {
+		return false, err
+	}
+	if enc == nil {
+		return false, apperr.New(apperr.FailedPrecondition, domain.ReasonLegalNameMissing, "the driver has not given a legal name")
+	}
+	name, err := s.Crypto.Open(enc, "legal_name/"+driverID)
+	if err != nil {
+		return false, err
+	}
+	return domain.SameName(string(name), holder), nil
+}

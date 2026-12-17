@@ -29,6 +29,7 @@ const (
 	DriverSupplyService_GetOnlineStatus_FullMethodName     = "/rh.driversupply.v1.DriverSupplyService/GetOnlineStatus"
 	DriverSupplyService_GetDriver_FullMethodName           = "/rh.driversupply.v1.DriverSupplyService/GetDriver"
 	DriverSupplyService_GetDriverCard_FullMethodName       = "/rh.driversupply.v1.DriverSupplyService/GetDriverCard"
+	DriverSupplyService_CheckLegalName_FullMethodName      = "/rh.driversupply.v1.DriverSupplyService/CheckLegalName"
 	DriverSupplyService_UpsertProfile_FullMethodName       = "/rh.driversupply.v1.DriverSupplyService/UpsertProfile"
 	DriverSupplyService_AddVehicle_FullMethodName          = "/rh.driversupply.v1.DriverSupplyService/AddVehicle"
 	DriverSupplyService_ListVehicles_FullMethodName        = "/rh.driversupply.v1.DriverSupplyService/ListVehicles"
@@ -67,6 +68,9 @@ type DriverSupplyServiceClient interface {
 	GetDriver(ctx context.Context, in *GetDriverRequest, opts ...grpc.CallOption) (*GetDriverResponse, error)
 	// What a rider may see (SAF-FR-01).
 	GetDriverCard(ctx context.Context, in *GetDriverCardRequest, opts ...grpc.CallOption) (*GetDriverCardResponse, error)
+	// Whether a bank's account-holder name is the driver's legal name (payments, PAY-BR-27).
+	// Only the answer leaves the service, never the name.
+	CheckLegalName(ctx context.Context, in *CheckLegalNameRequest, opts ...grpc.CallOption) (*CheckLegalNameResponse, error)
 	// Onboarding (§5.1).
 	UpsertProfile(ctx context.Context, in *UpsertProfileRequest, opts ...grpc.CallOption) (*UpsertProfileResponse, error)
 	AddVehicle(ctx context.Context, in *AddVehicleRequest, opts ...grpc.CallOption) (*AddVehicleResponse, error)
@@ -159,6 +163,16 @@ func (c *driverSupplyServiceClient) GetDriverCard(ctx context.Context, in *GetDr
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetDriverCardResponse)
 	err := c.cc.Invoke(ctx, DriverSupplyService_GetDriverCard_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *driverSupplyServiceClient) CheckLegalName(ctx context.Context, in *CheckLegalNameRequest, opts ...grpc.CallOption) (*CheckLegalNameResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CheckLegalNameResponse)
+	err := c.cc.Invoke(ctx, DriverSupplyService_CheckLegalName_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -372,6 +386,9 @@ type DriverSupplyServiceServer interface {
 	GetDriver(context.Context, *GetDriverRequest) (*GetDriverResponse, error)
 	// What a rider may see (SAF-FR-01).
 	GetDriverCard(context.Context, *GetDriverCardRequest) (*GetDriverCardResponse, error)
+	// Whether a bank's account-holder name is the driver's legal name (payments, PAY-BR-27).
+	// Only the answer leaves the service, never the name.
+	CheckLegalName(context.Context, *CheckLegalNameRequest) (*CheckLegalNameResponse, error)
 	// Onboarding (§5.1).
 	UpsertProfile(context.Context, *UpsertProfileRequest) (*UpsertProfileResponse, error)
 	AddVehicle(context.Context, *AddVehicleRequest) (*AddVehicleResponse, error)
@@ -427,6 +444,9 @@ func (UnimplementedDriverSupplyServiceServer) GetDriver(context.Context, *GetDri
 }
 func (UnimplementedDriverSupplyServiceServer) GetDriverCard(context.Context, *GetDriverCardRequest) (*GetDriverCardResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetDriverCard not implemented")
+}
+func (UnimplementedDriverSupplyServiceServer) CheckLegalName(context.Context, *CheckLegalNameRequest) (*CheckLegalNameResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CheckLegalName not implemented")
 }
 func (UnimplementedDriverSupplyServiceServer) UpsertProfile(context.Context, *UpsertProfileRequest) (*UpsertProfileResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpsertProfile not implemented")
@@ -610,6 +630,24 @@ func _DriverSupplyService_GetDriverCard_Handler(srv interface{}, ctx context.Con
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(DriverSupplyServiceServer).GetDriverCard(ctx, req.(*GetDriverCardRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DriverSupplyService_CheckLegalName_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CheckLegalNameRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DriverSupplyServiceServer).CheckLegalName(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DriverSupplyService_CheckLegalName_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DriverSupplyServiceServer).CheckLegalName(ctx, req.(*CheckLegalNameRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -986,6 +1024,10 @@ var DriverSupplyService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetDriverCard",
 			Handler:    _DriverSupplyService_GetDriverCard_Handler,
+		},
+		{
+			MethodName: "CheckLegalName",
+			Handler:    _DriverSupplyService_CheckLegalName_Handler,
 		},
 		{
 			MethodName: "UpsertProfile",

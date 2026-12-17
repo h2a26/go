@@ -597,3 +597,26 @@ func TestRiskFlaggedSuspends(t *testing.T) {
 		t.Fatal("local flag not cleared")
 	}
 }
+
+// TestCheckLegalName is payments' bank-account name check (PAY-BR-27): only the answer
+// leaves driver-supply.
+func TestCheckLegalName(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	id, _ := e.onboard(t, domain.Date{Y: 2030, M: time.January, D: 1})
+	for holder, want := range map[string]bool{"AMINAH BINTI ALI": true, "Ali Aminah": true, "AMINAH BINTI ABU": false} {
+		if got, err := e.svc.CheckLegalName(ctx, id, holder); err != nil || got != want {
+			t.Errorf("%q: %v %v, want %v", holder, got, err, want)
+		}
+	}
+	fresh := uuid.NewString()
+	if err := e.svc.EnsureDriver(ctx, fresh); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.CheckLegalName(ctx, fresh, "AMINAH"); reason(err) != domain.ReasonLegalNameMissing {
+		t.Fatalf("no legal name yet: %v", err)
+	}
+	if _, err := e.svc.CheckLegalName(ctx, uuid.NewString(), "AMINAH"); reason(err) != domain.ReasonDriverNotFound {
+		t.Fatalf("unknown driver: %v", err)
+	}
+}

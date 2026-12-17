@@ -50,6 +50,16 @@ func (x txn) User(ctx context.Context, id string) (app.User, error) {
 	return u, err
 }
 
+// UserPhone implements app.Tx.
+func (x txn) UserPhone(ctx context.Context, id string) ([]byte, []byte, error) {
+	var enc, bidx []byte
+	err := x.tx.QueryRow(ctx, `SELECT phone_enc, phone_bidx FROM users WHERE id = $1`, id).Scan(&enc, &bidx)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil, apperr.New(apperr.NotFound, "", "user not found")
+	}
+	return enc, bidx, err
+}
+
 // CreateUser inserts the user, or returns the one a concurrent first sign-in of the same
 // phone and role committed first (created false).
 func (x txn) CreateUser(ctx context.Context, u app.User, phoneEnc, bidx []byte, now time.Time) (app.User, bool, error) {

@@ -40,6 +40,8 @@ const (
 	PaymentsService_ListBreaks_FullMethodName            = "/rh.payments.v1.PaymentsService/ListBreaks"
 	PaymentsService_ResolveBreak_FullMethodName          = "/rh.payments.v1.PaymentsService/ResolveBreak"
 	PaymentsService_RunReconciliation_FullMethodName     = "/rh.payments.v1.PaymentsService/RunReconciliation"
+	PaymentsService_GetBankAccount_FullMethodName        = "/rh.payments.v1.PaymentsService/GetBankAccount"
+	PaymentsService_SetBankAccount_FullMethodName        = "/rh.payments.v1.PaymentsService/SetBankAccount"
 )
 
 // PaymentsServiceClient is the client API for PaymentsService service.
@@ -79,6 +81,10 @@ type PaymentsServiceClient interface {
 	ResolveBreak(ctx context.Context, in *ResolveBreakRequest, opts ...grpc.CallOption) (*ResolveBreakResponse, error)
 	// Runs reconciliation now (it also runs on a schedule).
 	RunReconciliation(ctx context.Context, in *RunReconciliationRequest, opts ...grpc.CallOption) (*RunReconciliationResponse, error)
+	// Bank accounts (slice E3a, TSD §5.14; PAY-BR-08, 27). The owner is the forwarded user
+	// token; SetBankAccount needs a step-up token (acr=step_up, purpose BANK_ACCOUNT).
+	GetBankAccount(ctx context.Context, in *GetBankAccountRequest, opts ...grpc.CallOption) (*GetBankAccountResponse, error)
+	SetBankAccount(ctx context.Context, in *SetBankAccountRequest, opts ...grpc.CallOption) (*SetBankAccountResponse, error)
 }
 
 type paymentsServiceClient struct {
@@ -259,6 +265,26 @@ func (c *paymentsServiceClient) RunReconciliation(ctx context.Context, in *RunRe
 	return out, nil
 }
 
+func (c *paymentsServiceClient) GetBankAccount(ctx context.Context, in *GetBankAccountRequest, opts ...grpc.CallOption) (*GetBankAccountResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetBankAccountResponse)
+	err := c.cc.Invoke(ctx, PaymentsService_GetBankAccount_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *paymentsServiceClient) SetBankAccount(ctx context.Context, in *SetBankAccountRequest, opts ...grpc.CallOption) (*SetBankAccountResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SetBankAccountResponse)
+	err := c.cc.Invoke(ctx, PaymentsService_SetBankAccount_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // PaymentsServiceServer is the server API for PaymentsService service.
 // All implementations must embed UnimplementedPaymentsServiceServer
 // for forward compatibility.
@@ -296,6 +322,10 @@ type PaymentsServiceServer interface {
 	ResolveBreak(context.Context, *ResolveBreakRequest) (*ResolveBreakResponse, error)
 	// Runs reconciliation now (it also runs on a schedule).
 	RunReconciliation(context.Context, *RunReconciliationRequest) (*RunReconciliationResponse, error)
+	// Bank accounts (slice E3a, TSD §5.14; PAY-BR-08, 27). The owner is the forwarded user
+	// token; SetBankAccount needs a step-up token (acr=step_up, purpose BANK_ACCOUNT).
+	GetBankAccount(context.Context, *GetBankAccountRequest) (*GetBankAccountResponse, error)
+	SetBankAccount(context.Context, *SetBankAccountRequest) (*SetBankAccountResponse, error)
 	mustEmbedUnimplementedPaymentsServiceServer()
 }
 
@@ -356,6 +386,12 @@ func (UnimplementedPaymentsServiceServer) ResolveBreak(context.Context, *Resolve
 }
 func (UnimplementedPaymentsServiceServer) RunReconciliation(context.Context, *RunReconciliationRequest) (*RunReconciliationResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RunReconciliation not implemented")
+}
+func (UnimplementedPaymentsServiceServer) GetBankAccount(context.Context, *GetBankAccountRequest) (*GetBankAccountResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetBankAccount not implemented")
+}
+func (UnimplementedPaymentsServiceServer) SetBankAccount(context.Context, *SetBankAccountRequest) (*SetBankAccountResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetBankAccount not implemented")
 }
 func (UnimplementedPaymentsServiceServer) mustEmbedUnimplementedPaymentsServiceServer() {}
 func (UnimplementedPaymentsServiceServer) testEmbeddedByValue()                         {}
@@ -684,6 +720,42 @@ func _PaymentsService_RunReconciliation_Handler(srv interface{}, ctx context.Con
 	return interceptor(ctx, in, info, handler)
 }
 
+func _PaymentsService_GetBankAccount_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetBankAccountRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PaymentsServiceServer).GetBankAccount(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PaymentsService_GetBankAccount_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PaymentsServiceServer).GetBankAccount(ctx, req.(*GetBankAccountRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PaymentsService_SetBankAccount_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetBankAccountRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PaymentsServiceServer).SetBankAccount(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PaymentsService_SetBankAccount_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PaymentsServiceServer).SetBankAccount(ctx, req.(*SetBankAccountRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // PaymentsService_ServiceDesc is the grpc.ServiceDesc for PaymentsService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -758,6 +830,14 @@ var PaymentsService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RunReconciliation",
 			Handler:    _PaymentsService_RunReconciliation_Handler,
+		},
+		{
+			MethodName: "GetBankAccount",
+			Handler:    _PaymentsService_GetBankAccount_Handler,
+		},
+		{
+			MethodName: "SetBankAccount",
+			Handler:    _PaymentsService_SetBankAccount_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

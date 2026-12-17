@@ -52,6 +52,12 @@ const (
 	// IdentityServiceRevokeSessionsProcedure is the fully-qualified name of the IdentityService's
 	// RevokeSessions RPC.
 	IdentityServiceRevokeSessionsProcedure = "/rh.identity.v1.IdentityService/RevokeSessions"
+	// IdentityServiceStartStepUpProcedure is the fully-qualified name of the IdentityService's
+	// StartStepUp RPC.
+	IdentityServiceStartStepUpProcedure = "/rh.identity.v1.IdentityService/StartStepUp"
+	// IdentityServiceCompleteStepUpProcedure is the fully-qualified name of the IdentityService's
+	// CompleteStepUp RPC.
+	IdentityServiceCompleteStepUpProcedure = "/rh.identity.v1.IdentityService/CompleteStepUp"
 )
 
 // IdentityServiceClient is a client for the rh.identity.v1.IdentityService service.
@@ -69,6 +75,10 @@ type IdentityServiceClient interface {
 	ConfirmDevice(context.Context, *connect.Request[v1.ConfirmDeviceRequest]) (*connect.Response[v1.ConfirmDeviceResponse], error)
 	// Revokes every session of a user; lock also blocks new sign-in (ops-bff, trust-safety).
 	RevokeSessions(context.Context, *connect.Request[v1.RevokeSessionsRequest]) (*connect.Response[v1.RevokeSessionsResponse], error)
+	// Step-up (identity TSD §5.5): a fresh code to the account's own phone; the caller is the
+	// forwarded user token. The answer is a short-lived token with acr=step_up and the purpose.
+	StartStepUp(context.Context, *connect.Request[v1.StartStepUpRequest]) (*connect.Response[v1.StartStepUpResponse], error)
+	CompleteStepUp(context.Context, *connect.Request[v1.CompleteStepUpRequest]) (*connect.Response[v1.CompleteStepUpResponse], error)
 }
 
 // NewIdentityServiceClient constructs a client for the rh.identity.v1.IdentityService service. By
@@ -118,6 +128,18 @@ func NewIdentityServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(identityServiceMethods.ByName("RevokeSessions")),
 			connect.WithClientOptions(opts...),
 		),
+		startStepUp: connect.NewClient[v1.StartStepUpRequest, v1.StartStepUpResponse](
+			httpClient,
+			baseURL+IdentityServiceStartStepUpProcedure,
+			connect.WithSchema(identityServiceMethods.ByName("StartStepUp")),
+			connect.WithClientOptions(opts...),
+		),
+		completeStepUp: connect.NewClient[v1.CompleteStepUpRequest, v1.CompleteStepUpResponse](
+			httpClient,
+			baseURL+IdentityServiceCompleteStepUpProcedure,
+			connect.WithSchema(identityServiceMethods.ByName("CompleteStepUp")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -129,6 +151,8 @@ type identityServiceClient struct {
 	logout         *connect.Client[v1.LogoutRequest, v1.LogoutResponse]
 	confirmDevice  *connect.Client[v1.ConfirmDeviceRequest, v1.ConfirmDeviceResponse]
 	revokeSessions *connect.Client[v1.RevokeSessionsRequest, v1.RevokeSessionsResponse]
+	startStepUp    *connect.Client[v1.StartStepUpRequest, v1.StartStepUpResponse]
+	completeStepUp *connect.Client[v1.CompleteStepUpRequest, v1.CompleteStepUpResponse]
 }
 
 // StartOtp calls rh.identity.v1.IdentityService.StartOtp.
@@ -161,6 +185,16 @@ func (c *identityServiceClient) RevokeSessions(ctx context.Context, req *connect
 	return c.revokeSessions.CallUnary(ctx, req)
 }
 
+// StartStepUp calls rh.identity.v1.IdentityService.StartStepUp.
+func (c *identityServiceClient) StartStepUp(ctx context.Context, req *connect.Request[v1.StartStepUpRequest]) (*connect.Response[v1.StartStepUpResponse], error) {
+	return c.startStepUp.CallUnary(ctx, req)
+}
+
+// CompleteStepUp calls rh.identity.v1.IdentityService.CompleteStepUp.
+func (c *identityServiceClient) CompleteStepUp(ctx context.Context, req *connect.Request[v1.CompleteStepUpRequest]) (*connect.Response[v1.CompleteStepUpResponse], error) {
+	return c.completeStepUp.CallUnary(ctx, req)
+}
+
 // IdentityServiceHandler is an implementation of the rh.identity.v1.IdentityService service.
 type IdentityServiceHandler interface {
 	// Risk and rate checks, then an OTP to the phone (identity TSD §5.1).
@@ -176,6 +210,10 @@ type IdentityServiceHandler interface {
 	ConfirmDevice(context.Context, *connect.Request[v1.ConfirmDeviceRequest]) (*connect.Response[v1.ConfirmDeviceResponse], error)
 	// Revokes every session of a user; lock also blocks new sign-in (ops-bff, trust-safety).
 	RevokeSessions(context.Context, *connect.Request[v1.RevokeSessionsRequest]) (*connect.Response[v1.RevokeSessionsResponse], error)
+	// Step-up (identity TSD §5.5): a fresh code to the account's own phone; the caller is the
+	// forwarded user token. The answer is a short-lived token with acr=step_up and the purpose.
+	StartStepUp(context.Context, *connect.Request[v1.StartStepUpRequest]) (*connect.Response[v1.StartStepUpResponse], error)
+	CompleteStepUp(context.Context, *connect.Request[v1.CompleteStepUpRequest]) (*connect.Response[v1.CompleteStepUpResponse], error)
 }
 
 // NewIdentityServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -221,6 +259,18 @@ func NewIdentityServiceHandler(svc IdentityServiceHandler, opts ...connect.Handl
 		connect.WithSchema(identityServiceMethods.ByName("RevokeSessions")),
 		connect.WithHandlerOptions(opts...),
 	)
+	identityServiceStartStepUpHandler := connect.NewUnaryHandler(
+		IdentityServiceStartStepUpProcedure,
+		svc.StartStepUp,
+		connect.WithSchema(identityServiceMethods.ByName("StartStepUp")),
+		connect.WithHandlerOptions(opts...),
+	)
+	identityServiceCompleteStepUpHandler := connect.NewUnaryHandler(
+		IdentityServiceCompleteStepUpProcedure,
+		svc.CompleteStepUp,
+		connect.WithSchema(identityServiceMethods.ByName("CompleteStepUp")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/rh.identity.v1.IdentityService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case IdentityServiceStartOtpProcedure:
@@ -235,6 +285,10 @@ func NewIdentityServiceHandler(svc IdentityServiceHandler, opts ...connect.Handl
 			identityServiceConfirmDeviceHandler.ServeHTTP(w, r)
 		case IdentityServiceRevokeSessionsProcedure:
 			identityServiceRevokeSessionsHandler.ServeHTTP(w, r)
+		case IdentityServiceStartStepUpProcedure:
+			identityServiceStartStepUpHandler.ServeHTTP(w, r)
+		case IdentityServiceCompleteStepUpProcedure:
+			identityServiceCompleteStepUpHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -266,4 +320,12 @@ func (UnimplementedIdentityServiceHandler) ConfirmDevice(context.Context, *conne
 
 func (UnimplementedIdentityServiceHandler) RevokeSessions(context.Context, *connect.Request[v1.RevokeSessionsRequest]) (*connect.Response[v1.RevokeSessionsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.identity.v1.IdentityService.RevokeSessions is not implemented"))
+}
+
+func (UnimplementedIdentityServiceHandler) StartStepUp(context.Context, *connect.Request[v1.StartStepUpRequest]) (*connect.Response[v1.StartStepUpResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.identity.v1.IdentityService.StartStepUp is not implemented"))
+}
+
+func (UnimplementedIdentityServiceHandler) CompleteStepUp(context.Context, *connect.Request[v1.CompleteStepUpRequest]) (*connect.Response[v1.CompleteStepUpResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.identity.v1.IdentityService.CompleteStepUp is not implemented"))
 }

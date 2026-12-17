@@ -85,6 +85,8 @@ type Params struct {
 	Refunds RefundParams
 	// Recon is PAY-P-18 and PAY-P-20 (TSD §5.13).
 	Recon ReconParams
+	// Payouts are PAY-P-03, PAY-P-04 and PAY-P-21 (TSD §5.14).
+	Payouts PayoutParams
 	// Ref is the active version's reference (payments@/v3), filled in by the parameter
 	// store and never stored in the set's body.
 	Ref string `json:"-"`
@@ -94,7 +96,52 @@ type Params struct {
 func DefaultParams() Params {
 	return Params{HoldBufferPct: 120, Schedule: []time.Duration{0, time.Hour, 24 * time.Hour, 72 * time.Hour},
 		DebtLimit: 10_000, DebtBlock: 72 * time.Hour, CarriedLimit: 2_000, WriteOffAge: 90 * 24 * time.Hour,
-		Refunds: DefaultRefundParams(), Recon: DefaultReconParams()}
+		Refunds: DefaultRefundParams(), Recon: DefaultReconParams(), Payouts: DefaultPayoutParams()}
+}
+
+// PayoutParams are the payout rules (TSD §5.14). A version stored before E3 reads as zero,
+// which means the defaults.
+type PayoutParams struct {
+	// MinPayout is PAY-P-03 in sen: a smaller amount waits for a later batch.
+	MinPayout int64
+	// CoolOff is PAY-P-04: how long a new bank account waits before it is paid.
+	CoolOff time.Duration
+	// BatchAfter is PAY-P-21: how long after a day's midnight (MYT) its batch is made,
+	// once the ledger has closed the day.
+	BatchAfter time.Duration
+}
+
+// DefaultPayoutParams are the FSD's values.
+func DefaultPayoutParams() PayoutParams {
+	return PayoutParams{MinPayout: 1_000, CoolOff: 24 * time.Hour, BatchAfter: 26 * time.Hour}
+}
+
+// Effective fills what a version stored before E3 left zero.
+func (p PayoutParams) Effective() PayoutParams {
+	d := DefaultPayoutParams()
+	if p.MinPayout == 0 {
+		p.MinPayout = d.MinPayout
+	}
+	if p.CoolOff == 0 {
+		p.CoolOff = d.CoolOff
+	}
+	if p.BatchAfter == 0 {
+		p.BatchAfter = d.BatchAfter
+	}
+	return p
+}
+
+// Validate refuses payout rules that would pay too eagerly.
+func (p PayoutParams) Validate() error {
+	switch {
+	case p.MinPayout < 0 || p.MinPayout > 1_000_000:
+		return errors.New("MinPayout must be RM 0 to RM 10,000 (PAY-P-03)")
+	case p.CoolOff < 0 || p.CoolOff > 30*24*time.Hour:
+		return errors.New("CoolOff must be at most 30 days (PAY-P-04)")
+	case p.BatchAfter != 0 && (p.BatchAfter < 24*time.Hour || p.BatchAfter > 48*time.Hour):
+		return errors.New("BatchAfter must be 24h to 48h after the day's midnight (PAY-P-21)")
+	}
+	return nil
 }
 
 // ReconParams are reconciliation's windows and calendar (PAY-P-18, PAY-P-20). A version
@@ -228,6 +275,9 @@ func (p Params) Validate() error {
 		return errors.New("DebtLimit and DebtBlock must be positive")
 	case p.WriteOffAge < 30*24*time.Hour:
 		return errors.New("WriteOffAge (PAY-P-10) below 30 days would write off balances still being collected")
+	}
+	if err := p.Payouts.Validate(); err != nil {
+		return err
 	}
 	if err := p.Recon.Validate(); err != nil {
 		return err

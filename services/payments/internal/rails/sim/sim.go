@@ -9,6 +9,7 @@
 //     later; the batch's net is paid into the bank's operating account on that date, the
 //     batch ID as the transfer's reference.
 //   - The bank serves a day's statement once the day has started.
+//   - A payout rail (payouts.go) pays transfers out of the operating account within a minute.
 //   - Sandbox controls, as vendor sandboxes have: cut a batch now, value today; book an
 //     incoming transfer nobody announced.
 package sim
@@ -43,7 +44,9 @@ type Store struct {
 	Pool *pgxpool.Pool
 	// FeeBps is the fee on a payment in basis points; 0 is DefaultFeeBps.
 	FeeBps int64
-	Now    func() time.Time
+	// PayoutFee is the payout rail's charge per transfer in sen; 0 is DefaultPayoutFee.
+	PayoutFee int64
+	Now       func() time.Time
 }
 
 // Migrate applies the simulators' schema (local only).
@@ -253,6 +256,8 @@ func (b Bank) Statement(ctx context.Context, account, day string) (rails.Stateme
 //
 //	POST /sandbox/settlements    cut a batch of everything not yet settled, value today
 //	POST /sandbox/bank/credits   {"amount_minor": 1234, "reference": "..."}: an unannounced transfer
+//	POST /sandbox/payees         {"bank_code", "account_number", "holder_name"}: an account the
+//	                             payout rail's name check knows
 func (s *Store) Sandbox(rail string) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /sandbox/settlements", func(w http.ResponseWriter, r *http.Request) {
@@ -260,6 +265,7 @@ func (s *Store) Sandbox(rail string) http.Handler {
 		id, err := s.Cut(r.Context(), rail, now.Add(time.Second), rails.Day(now))
 		reply(w, map[string]string{"batch_id": id}, err)
 	})
+	mux.HandleFunc("POST /sandbox/payees", s.payeeSandbox)
 	mux.HandleFunc("POST /sandbox/bank/credits", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			Amount    int64  `json:"amount_minor"`

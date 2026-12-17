@@ -44,6 +44,7 @@ const (
 	ReasonIllegalStatus       = "ILLEGAL_STATUS"
 	ReasonPlateTaken          = "PLATE_TAKEN"
 	ReasonICTaken             = "IC_ALREADY_REGISTERED"
+	ReasonLegalNameMissing    = "LEGAL_NAME_MISSING"
 	ReasonActionNotFound      = "ACTION_NOT_FOUND"
 	ReasonLivenessNotFound    = "LIVENESS_NOT_FOUND"
 )

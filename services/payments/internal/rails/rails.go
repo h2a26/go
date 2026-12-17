@@ -1,6 +1,7 @@
-// Package rails holds the ports reconciliation reads (payments-ledger TSD §5.13, ADR-0021
-// D3): what an acquirer settled to us, in batches, and the statements of the platform's
-// bank accounts. Payments themselves go through psp.PSP. Locally the simulators in
+// Package rails holds the ports to the money rails (payments-ledger TSD §5.13, §5.14,
+// ADR-0021 D3): what an acquirer settled to us, in batches; the statements of the
+// platform's bank accounts; and the payout rail that pays drivers and riders. Card
+// payments themselves go through psp.PSP. Locally the simulators in
 // rails/sim implement both; a vendor adapter is accepted by passing rails/railtest.
 package rails
 
@@ -80,6 +81,49 @@ type BankStatements interface {
 	// apperr.FailedPrecondition.
 	Statement(ctx context.Context, account, day string) (Statement, error)
 }
+
+// Payout outcomes a payout rail reports.
+const (
+	PayoutPaid     = "PAID"
+	PayoutFailed   = "FAILED"
+	PayoutReturned = "RETURNED"
+)
+
+// PayoutItem is one transfer to a payee's bank account. Ref is ours (the instruction's
+// key) and makes Submit idempotent.
+type PayoutItem struct {
+	Ref, BankCode, Account, Holder string
+	Amount                         int64
+}
+
+// PayoutEvent is one change to a submitted transfer, in the rail's order (Seq). A
+// transfer ends PAID or FAILED; a PAID one may later be RETURNED. Fee is the rail's charge
+// on a PAID transfer; ValueDate is the business date the money moved.
+type PayoutEvent struct {
+	Seq         int64
+	Ref, State  string
+	Fee         int64
+	Reason      string
+	ValueDate   string
+	ProviderRef string
+}
+
+// PayoutRail pays money out to bank accounts (ADR-0021 D3, TSD §5.14).
+type PayoutRail interface {
+	// Rail is the adapter's name, as on instructions.
+	Rail() string
+	// CheckName returns the name the bank holds the account in; an unknown account is
+	// apperr.NotFound with reason ACCOUNT_NOT_FOUND.
+	CheckName(ctx context.Context, bankCode, account string) (string, error)
+	// Submit sends a transfer and returns the rail's reference; the same Ref again returns
+	// the same reference, and a different amount for it is apperr.Invalid.
+	Submit(ctx context.Context, item PayoutItem) (string, error)
+	// Events returns the changes after seq, oldest first.
+	Events(ctx context.Context, after int64) ([]PayoutEvent, error)
+}
+
+// ReasonAccountNotFound is CheckName's answer for an account the bank does not know.
+const ReasonAccountNotFound = "ACCOUNT_NOT_FOUND"
 
 // MYT is Malaysia time, for business dates.
 var MYT = time.FixedZone("MYT", 8*60*60)

@@ -371,3 +371,17 @@ func (s *Server) DeactivateDriver(ctx context.Context, r *supplyv1.DeactivateDri
 	}
 	return &supplyv1.DeactivateDriverResponse{Action: actionMsg(a), DriverStatus: string(domain.Deactivated)}, nil
 }
+
+func (s *Server) CheckLegalName(ctx context.Context, r *supplyv1.CheckLegalNameRequest) (*supplyv1.CheckLegalNameResponse, error) {
+	if err := isUUID("driver_id", r.GetDriverId()); err != nil {
+		return nil, err
+	}
+	if r.GetHolderName() == "" {
+		return nil, apperr.New(apperr.Invalid, "", "holder_name is required")
+	}
+	ok, err := s.App.CheckLegalName(ctx, r.GetDriverId(), r.GetHolderName())
+	if err != nil {
+		return nil, err
+	}
+	return &supplyv1.CheckLegalNameResponse{Match: ok}, nil
+}

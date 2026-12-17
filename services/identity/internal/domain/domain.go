@@ -38,6 +38,12 @@ const (
 	ReasonDeviceNotFound  = "DEVICE_NOT_FOUND"
 )
 
+// Step-up purposes (identity TSD §5.5): what a step-up token may be used for.
+const PurposeBankAccount = "BANK_ACCOUNT"
+
+// StepUpPurposes are the purposes built so far.
+var StepUpPurposes = map[string]bool{PurposeBankAccount: true}
+
 // Params are the IDN-P parameters (identity TSD §8).
 type Params struct {
 	OTPValidity      time.Duration // IDN-P-01
@@ -52,13 +58,25 @@ type Params struct {
 	MaxRiderDevices  int           // IDN-P-06
 	AccessTTL        time.Duration
 	ResendAfter      time.Duration
+	StepUpTTL        time.Duration // IDN-P-07; zero in versions saved before step-up means the default
+}
+
+// DefaultStepUpTTL is IDN-P-07's default (ADR-0021 D8).
+const DefaultStepUpTTL = 5 * time.Minute
+
+// StepUp is IDN-P-07 with the default filled in.
+func (p Params) StepUp() time.Duration {
+	if p.StepUpTTL == 0 {
+		return DefaultStepUpTTL
+	}
+	return p.StepUpTTL
 }
 
 // DefaultParams are the TSD defaults.
 func DefaultParams() Params {
 	return Params{OTPValidity: 5 * time.Minute, OTPAttempts: 5, OTPLock: 15 * time.Minute, OTPPerPhoneHour: 5,
 		OTPPerDeviceHour: 10, OTPPerIPHour: 30, OTPPerPrefixHour: 100, FamilyLifetime: 60 * 24 * time.Hour, IncidentGrace: 2 * time.Hour, MaxRiderDevices: 3,
-		AccessTTL: 15 * time.Minute, ResendAfter: 30 * time.Second}
+		AccessTTL: 15 * time.Minute, ResendAfter: 30 * time.Second, StepUpTTL: DefaultStepUpTTL}
 }
 
 // DenyTTL is how long a revocation must be remembered: longer than any token accepted
@@ -85,6 +103,8 @@ func (p Params) Validate() error {
 		return errors.New("AccessTTL must be positive and at most 1h")
 	case p.AccessTTL >= p.FamilyLifetime:
 		return errors.New("AccessTTL must be shorter than FamilyLifetime")
+	case p.StepUpTTL < 0 || p.StepUpTTL > 10*time.Minute:
+		return errors.New("StepUpTTL must be at most 10m (IDN-P-07)")
 	case p.IncidentGrace < MaxAccessTTL:
 		return errors.New("IncidentGrace must be at least 1h so revocations outlive tokens (IDN-P-05)")
 	}
@@ -137,6 +157,10 @@ type Challenge struct {
 	// Attestation verdict sent with StartOtp.
 	Attestation string
 	Lang        string
+	// Purpose, UserID and SID are set on a step-up challenge (TSD §5.5) and empty on a
+	// sign-in one: neither can be answered as the other.
+	Purpose     string
+	UserID, SID string
 	Attempts    int
 	Channel     string
 	SentAt      time.Time

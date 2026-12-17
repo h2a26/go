@@ -175,7 +175,9 @@ confirmed and **revoke every other driver family** (one active device), outbox `
 
 ### 5.5 Step-up
 `StartStepUp(purpose)` sends an OTP to the account phone (not one supplied by the client). Success issues a 10-min
-access token (`IDN-P-07`) with `acr=step_up` and `purpose`. Required for: bank account change (PAY-BR-08), phone
+access token (`IDN-P-07`) with `acr=step_up` and `purpose`. Built with payments slice E3a for the purpose
+`BANK_ACCOUNT` (payments TSD §5.14): the BFFs call it with the user's token forwarded, the session must still be
+open, and a step-up challenge cannot sign in (nor a sign-in challenge step up). Required for: bank account change (PAY-BR-08), phone
 number change, account deletion, adding a payment method after a recent new-device sign-in.
 
 ### 5.6 Signing keys and JWKS
@@ -249,7 +251,7 @@ This keeps NFR §6 ("short-lived JWTs ≤ 15 min") as the normal rule; grace is 
 | IDN-P-04 | Refresh family lifetime | 60 days | per role |
 | IDN-P-05 | Incident grace past token expiry | 2 h (max 6 h) | global |
 | IDN-P-06 | Max active rider devices | 3 | global |
-| IDN-P-07 | Step-up token lifetime | 10 min | global |
+| IDN-P-07 | Step-up token lifetime | 5 min (ADR-0021 D8, 2026-12-17) | global |
 | IDN-P-08 | OTP spend alarm per hour | to set with Finance | global |
 
 These are `internal/params` sets (conventions §7) with four-eyes for IDN-P-05 and IDN-P-03.
@@ -303,7 +305,7 @@ version for the whole step.
 `AccountCreated` carries `device_id` and `phone_range` (`NumberPrefix`, kept on the challenge) for trust-safety's
 sign-up counts (SAF-BR-05, trust-safety TSD §13.12).
 
-Not built yet: `ResendOtp`, risk scoring, the OTP spend alarm, step-up, consents, profiles, deletion, `GetContactPoints`, the `DriverSuspended` consumer, key
+Not built yet: `ResendOtp`, risk scoring, the OTP spend alarm, step-up for purposes other than `BANK_ACCOUNT` (built with payments E3a, §5.5), consents, profiles, deletion, `GetContactPoints`, the `DriverSuspended` consumer, key
 rotation and the S3/CloudFront JWKS publisher, incident grace switching (§5.8), the §9 metrics other than
 `rh_authn_*`, pruning of used refresh tokens, and the split into `identity-session` and `identity-signin` deployments.
 

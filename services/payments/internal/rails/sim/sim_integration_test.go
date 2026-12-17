@@ -83,3 +83,39 @@ func TestSimulatorsPassTheContract(t *testing.T) {
 		t.Fatalf("Friday's batch %q %+v %v", id, b, err)
 	}
 }
+
+func TestPayoutRailPassesTheContract(t *testing.T) {
+	now := time.Date(2026, 12, 18, 10, 0, 0, 0, myt) // a Friday
+	s := newStore(t, &now)
+	ctx := context.Background()
+	for acct, holder := range map[string]string{"1234560001": "AMINAH BINTI ALI", "1234560002": "TAN WEI MING",
+		"1234560003": "RAJESH A/L KUMAR"} {
+		if err := s.AddPayee(ctx, "MBB", acct, holder); err != nil {
+			t.Fatal(err)
+		}
+	}
+	railtest.PayoutRail(t, sim.PayoutRail{Store: s, Name: "simrail"}, railtest.PayoutSetup{
+		Paid:        rails.PayoutItem{BankCode: "MBB", Account: "1234560001", Holder: "AMINAH BINTI ALI", Amount: 6500},
+		Failing:     rails.PayoutItem{BankCode: "MBB", Account: "1234560002", Holder: "TAN WEI MING", Amount: 1200},
+		Returning:   rails.PayoutItem{BankCode: "MBB", Account: "1234560003", Holder: "RAJESH A/L KUMAR", Amount: 3000},
+		UnknownBank: "MBB", Unknown: "9999999999",
+		Advance: func(t *testing.T) {
+			if err := s.ProcessPayouts(ctx); err != nil {
+				t.Fatal(err)
+			}
+			now = now.Add(24 * time.Hour) // Saturday and Sunday pass; the return comes on Monday
+		},
+	})
+	// The bank shows each payment, its fee and the return.
+	var paid, fees, returned int64
+	if err := s.Pool.QueryRow(ctx, `SELECT
+			coalesce(sum(amount_minor) FILTER (WHERE amount_minor < 0 AND reference NOT LIKE '%:fee'), 0),
+			coalesce(sum(amount_minor) FILTER (WHERE reference LIKE '%:fee'), 0),
+			coalesce(sum(amount_minor) FILTER (WHERE reference LIKE 'return:%'), 0)
+		FROM sim_bank_lines WHERE account = 'operating'`).Scan(&paid, &fees, &returned); err != nil {
+		t.Fatal(err)
+	}
+	if paid != -(6500+3000) || fees != -2*sim.DefaultPayoutFee || returned != 3000 {
+		t.Fatalf("bank: paid %d, fees %d, returned %d", paid, fees, returned)
+	}
+}

@@ -55,6 +55,9 @@ const (
 	// DriverSupplyServiceGetDriverCardProcedure is the fully-qualified name of the
 	// DriverSupplyService's GetDriverCard RPC.
 	DriverSupplyServiceGetDriverCardProcedure = "/rh.driversupply.v1.DriverSupplyService/GetDriverCard"
+	// DriverSupplyServiceCheckLegalNameProcedure is the fully-qualified name of the
+	// DriverSupplyService's CheckLegalName RPC.
+	DriverSupplyServiceCheckLegalNameProcedure = "/rh.driversupply.v1.DriverSupplyService/CheckLegalName"
 	// DriverSupplyServiceUpsertProfileProcedure is the fully-qualified name of the
 	// DriverSupplyService's UpsertProfile RPC.
 	DriverSupplyServiceUpsertProfileProcedure = "/rh.driversupply.v1.DriverSupplyService/UpsertProfile"
@@ -129,6 +132,9 @@ type DriverSupplyServiceClient interface {
 	GetDriver(context.Context, *connect.Request[v1.GetDriverRequest]) (*connect.Response[v1.GetDriverResponse], error)
 	// What a rider may see (SAF-FR-01).
 	GetDriverCard(context.Context, *connect.Request[v1.GetDriverCardRequest]) (*connect.Response[v1.GetDriverCardResponse], error)
+	// Whether a bank's account-holder name is the driver's legal name (payments, PAY-BR-27).
+	// Only the answer leaves the service, never the name.
+	CheckLegalName(context.Context, *connect.Request[v1.CheckLegalNameRequest]) (*connect.Response[v1.CheckLegalNameResponse], error)
 	// Onboarding (§5.1).
 	UpsertProfile(context.Context, *connect.Request[v1.UpsertProfileRequest]) (*connect.Response[v1.UpsertProfileResponse], error)
 	AddVehicle(context.Context, *connect.Request[v1.AddVehicleRequest]) (*connect.Response[v1.AddVehicleResponse], error)
@@ -204,6 +210,12 @@ func NewDriverSupplyServiceClient(httpClient connect.HTTPClient, baseURL string,
 			httpClient,
 			baseURL+DriverSupplyServiceGetDriverCardProcedure,
 			connect.WithSchema(driverSupplyServiceMethods.ByName("GetDriverCard")),
+			connect.WithClientOptions(opts...),
+		),
+		checkLegalName: connect.NewClient[v1.CheckLegalNameRequest, v1.CheckLegalNameResponse](
+			httpClient,
+			baseURL+DriverSupplyServiceCheckLegalNameProcedure,
+			connect.WithSchema(driverSupplyServiceMethods.ByName("CheckLegalName")),
 			connect.WithClientOptions(opts...),
 		),
 		upsertProfile: connect.NewClient[v1.UpsertProfileRequest, v1.UpsertProfileResponse](
@@ -331,6 +343,7 @@ type driverSupplyServiceClient struct {
 	getOnlineStatus     *connect.Client[v1.GetOnlineStatusRequest, v1.GetOnlineStatusResponse]
 	getDriver           *connect.Client[v1.GetDriverRequest, v1.GetDriverResponse]
 	getDriverCard       *connect.Client[v1.GetDriverCardRequest, v1.GetDriverCardResponse]
+	checkLegalName      *connect.Client[v1.CheckLegalNameRequest, v1.CheckLegalNameResponse]
 	upsertProfile       *connect.Client[v1.UpsertProfileRequest, v1.UpsertProfileResponse]
 	addVehicle          *connect.Client[v1.AddVehicleRequest, v1.AddVehicleResponse]
 	listVehicles        *connect.Client[v1.ListVehiclesRequest, v1.ListVehiclesResponse]
@@ -380,6 +393,11 @@ func (c *driverSupplyServiceClient) GetDriver(ctx context.Context, req *connect.
 // GetDriverCard calls rh.driversupply.v1.DriverSupplyService.GetDriverCard.
 func (c *driverSupplyServiceClient) GetDriverCard(ctx context.Context, req *connect.Request[v1.GetDriverCardRequest]) (*connect.Response[v1.GetDriverCardResponse], error) {
 	return c.getDriverCard.CallUnary(ctx, req)
+}
+
+// CheckLegalName calls rh.driversupply.v1.DriverSupplyService.CheckLegalName.
+func (c *driverSupplyServiceClient) CheckLegalName(ctx context.Context, req *connect.Request[v1.CheckLegalNameRequest]) (*connect.Response[v1.CheckLegalNameResponse], error) {
+	return c.checkLegalName.CallUnary(ctx, req)
 }
 
 // UpsertProfile calls rh.driversupply.v1.DriverSupplyService.UpsertProfile.
@@ -493,6 +511,9 @@ type DriverSupplyServiceHandler interface {
 	GetDriver(context.Context, *connect.Request[v1.GetDriverRequest]) (*connect.Response[v1.GetDriverResponse], error)
 	// What a rider may see (SAF-FR-01).
 	GetDriverCard(context.Context, *connect.Request[v1.GetDriverCardRequest]) (*connect.Response[v1.GetDriverCardResponse], error)
+	// Whether a bank's account-holder name is the driver's legal name (payments, PAY-BR-27).
+	// Only the answer leaves the service, never the name.
+	CheckLegalName(context.Context, *connect.Request[v1.CheckLegalNameRequest]) (*connect.Response[v1.CheckLegalNameResponse], error)
 	// Onboarding (§5.1).
 	UpsertProfile(context.Context, *connect.Request[v1.UpsertProfileRequest]) (*connect.Response[v1.UpsertProfileResponse], error)
 	AddVehicle(context.Context, *connect.Request[v1.AddVehicleRequest]) (*connect.Response[v1.AddVehicleResponse], error)
@@ -564,6 +585,12 @@ func NewDriverSupplyServiceHandler(svc DriverSupplyServiceHandler, opts ...conne
 		DriverSupplyServiceGetDriverCardProcedure,
 		svc.GetDriverCard,
 		connect.WithSchema(driverSupplyServiceMethods.ByName("GetDriverCard")),
+		connect.WithHandlerOptions(opts...),
+	)
+	driverSupplyServiceCheckLegalNameHandler := connect.NewUnaryHandler(
+		DriverSupplyServiceCheckLegalNameProcedure,
+		svc.CheckLegalName,
+		connect.WithSchema(driverSupplyServiceMethods.ByName("CheckLegalName")),
 		connect.WithHandlerOptions(opts...),
 	)
 	driverSupplyServiceUpsertProfileHandler := connect.NewUnaryHandler(
@@ -694,6 +721,8 @@ func NewDriverSupplyServiceHandler(svc DriverSupplyServiceHandler, opts ...conne
 			driverSupplyServiceGetDriverHandler.ServeHTTP(w, r)
 		case DriverSupplyServiceGetDriverCardProcedure:
 			driverSupplyServiceGetDriverCardHandler.ServeHTTP(w, r)
+		case DriverSupplyServiceCheckLegalNameProcedure:
+			driverSupplyServiceCheckLegalNameHandler.ServeHTTP(w, r)
 		case DriverSupplyServiceUpsertProfileProcedure:
 			driverSupplyServiceUpsertProfileHandler.ServeHTTP(w, r)
 		case DriverSupplyServiceAddVehicleProcedure:
@@ -763,6 +792,10 @@ func (UnimplementedDriverSupplyServiceHandler) GetDriver(context.Context, *conne
 
 func (UnimplementedDriverSupplyServiceHandler) GetDriverCard(context.Context, *connect.Request[v1.GetDriverCardRequest]) (*connect.Response[v1.GetDriverCardResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.driversupply.v1.DriverSupplyService.GetDriverCard is not implemented"))
+}
+
+func (UnimplementedDriverSupplyServiceHandler) CheckLegalName(context.Context, *connect.Request[v1.CheckLegalNameRequest]) (*connect.Response[v1.CheckLegalNameResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.driversupply.v1.DriverSupplyService.CheckLegalName is not implemented"))
 }
 
 func (UnimplementedDriverSupplyServiceHandler) UpsertProfile(context.Context, *connect.Request[v1.UpsertProfileRequest]) (*connect.Response[v1.UpsertProfileResponse], error) {

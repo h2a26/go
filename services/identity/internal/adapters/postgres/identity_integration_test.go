@@ -372,3 +372,74 @@ func parallel(n int, fn func(i int) error) []error {
 	wg.Wait()
 	return errs
 }
+
+// TestStepUp is identity TSD §5.5: a fresh code to the account's own phone gives a
+// 5-minute token with acr=step_up and the purpose; a step-up code cannot sign in, nor a
+// sign-in code step up, and an ended session cannot step up.
+func TestStepUp(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	ph, dev := phone(), uuid.NewString()
+	s := e.signIn(t, ph, domain.Driver, dev)
+	claims, err := e.verifier.Verify(ctx, s.Access, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	as := authn.WithClaims(ctx, claims)
+
+	if _, err := e.svc.StartStepUp(ctx, domain.PurposeBankAccount, ""); apperr.KindOf(err) != apperr.Unauthenticated {
+		t.Fatalf("no user token: %v", err)
+	}
+	if _, err := e.svc.StartStepUp(as, "PHONE_CHANGE", ""); apperr.KindOf(err) != apperr.Invalid {
+		t.Fatalf("unknown purpose: %v", err)
+	}
+	c, err := e.svc.StartStepUp(as, domain.PurposeBankAccount, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The step-up code does not sign anyone in.
+	if _, err := e.svc.VerifyOtp(ctx, app.VerifyOtp{ChallengeID: c.ID, Code: code, DeviceID: dev,
+		Device: app.Device{Platform: "ANDROID"}}); reason(err) != domain.ReasonOTPExpired {
+		t.Fatalf("a step-up code signed in: %v", err)
+	}
+	// Another session of the same user cannot answer it.
+	other := *claims
+	other.SID = uuid.NewString()
+	if _, err := e.svc.CompleteStepUp(authn.WithClaims(ctx, &other), c.ID, code); reason(err) != domain.ReasonOTPExpired {
+		t.Fatalf("another session answered: %v", err)
+	}
+	if _, err := e.svc.CompleteStepUp(as, c.ID, "000000"); reason(err) != domain.ReasonOTPInvalid {
+		t.Fatalf("wrong code: %v", err)
+	}
+	tok, err := e.svc.CompleteStepUp(as, c.ID, code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.CompleteStepUp(as, c.ID, code); reason(err) != domain.ReasonOTPExpired {
+		t.Fatalf("a code used twice: %v", err)
+	}
+	up, err := e.verifier.Verify(ctx, tok.Access, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if up.ACR != "step_up" || up.Purpose != domain.PurposeBankAccount || up.Subject != s.UserID || up.SID != s.SessionID ||
+		up.DeviceID != dev || up.Role != "driver" || up.ExpiresAt.Sub(up.IssuedAt.Time) != domain.DefaultStepUpTTL {
+		t.Fatalf("step-up claims: %+v", up)
+	}
+
+	// A sign-in code cannot step up.
+	signIn, err := e.svc.StartOtp(ctx, app.StartOtp{Phone: ph, Role: domain.Driver, DeviceID: dev})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.CompleteStepUp(as, signIn.ID, code); reason(err) != domain.ReasonOTPExpired {
+		t.Fatalf("a sign-in code stepped up: %v", err)
+	}
+	// After sign-out the session cannot step up.
+	if err := e.svc.Logout(as, s.SessionID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.StartStepUp(as, domain.PurposeBankAccount, ""); reason(err) != domain.ReasonSessionRevoked {
+		t.Fatalf("an ended session stepped up: %v", err)
+	}
+}

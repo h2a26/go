@@ -68,6 +68,7 @@ type run struct {
 	riderApp             *device
 	cardID               string
 	pspBase              string // the stand-in PSP's server, for its sandbox controls
+	payoutAccount        string // the driver's payout account number (E3)
 	tripID, bookingTrace string
 	fare                 int64
 	dropoff2             [2]float64 // the second ride's
@@ -132,6 +133,7 @@ func TestBookingPath(t *testing.T) {
 	step(t, "the receipt adds up and shows the refunds", r.receipt)
 	step(t, "Finance adjusts the books four-eyes and the statements balance", r.ledgerOfRecord)
 	step(t, "the card payment settles three ways and Finance clears unexplained money", r.reconciled)
+	step(t, "the driver steps up and adds a payout account in their own name", r.bankAccount)
 	step(t, "an SOS holds the driver until the safety lead clears it", r.sosCase)
 	step(t, "the case keeps its evidence and a legal hold stops its purge", r.caseEvidence)
 	step(t, "reports, a lost item and a block reach the safety team and dispatch", r.reportsAndBlocks)

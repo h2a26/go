@@ -202,7 +202,8 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 
 	srv := grpcx.NewServer(grpcx.ServerOptions{Service: "identity.rh", Policy: rpcpolicy.For(service), Reflection: s.env == "local",
 		Interceptors: []grpc.UnaryServerInterceptor{claimsFor(authn.UnaryServerInterceptor(verifier, nil),
-			identityv1.IdentityService_Logout_FullMethodName)}})
+			identityv1.IdentityService_Logout_FullMethodName, identityv1.IdentityService_StartStepUp_FullMethodName,
+			identityv1.IdentityService_CompleteStepUp_FullMethodName)}})
 	identityv1.RegisterIdentityServiceServer(srv.Server, &grpcapi.Server{App: svc})
 	paramsv1.RegisterParamsServiceServer(srv.Server, &params.Server{Store: paramStore})
 	srv.Health.SetServingStatus(identityv1.IdentityService_ServiceDesc.ServiceName, healthpb.HealthCheckResponse_SERVING)

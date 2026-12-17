@@ -16,6 +16,7 @@ import (
 	supplyv1 "github.com/h2a26/go/gen/rh/driversupply/v1"
 	identityv1 "github.com/h2a26/go/gen/rh/identity/v1"
 	ledgerv1 "github.com/h2a26/go/gen/rh/ledger/v1"
+	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
 	pricingv1 "github.com/h2a26/go/gen/rh/pricing/v1"
 	safetyv1 "github.com/h2a26/go/gen/rh/safety/v1"
 	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
@@ -34,6 +35,8 @@ type Clients struct {
 	Trip     tripv1.TripServiceClient
 	Pricing  pricingv1.PricingServiceClient
 	Ledger   ledgerv1.LedgerServiceClient
+	// Payments holds the driver's payout account (payments TSD §5.14).
+	Payments paymentsv1.PaymentsServiceClient
 	// SOS raises an SOS with its fallback (trust-safety TSD §6).
 	SOS sos.Raiser
 	// Safety takes the driver's ride-check answers (trust-safety TSD §13.6).

@@ -191,7 +191,7 @@ func (s *Service) VerifyOtp(ctx context.Context, r VerifyOtp) (Session, error) {
 	if err != nil {
 		return Session{}, err
 	}
-	if !ok {
+	if !ok || c.Purpose != "" { // a step-up code never signs in
 		return Session{}, apperr.New(apperr.FailedPrecondition, domain.ReasonOTPExpired, "code expired; request a new one")
 	}
 	if locked, err := s.Edge.Locked(ctx, c.PhoneBidx); err != nil || locked {

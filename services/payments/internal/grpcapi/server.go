@@ -10,6 +10,7 @@ import (
 	"github.com/h2a26/go/internal/authn"
 	"github.com/h2a26/go/services/payments/internal/app"
 	"github.com/h2a26/go/services/payments/internal/domain"
+	"github.com/h2a26/go/services/payments/internal/payouts"
 	"github.com/h2a26/go/services/payments/internal/recon"
 )
 
@@ -19,6 +20,8 @@ type Server struct {
 	App *app.Service
 	// Recon is reconciliation (§5.13).
 	Recon *recon.Engine
+	// Payouts are bank accounts and payouts (§5.14).
+	Payouts *payouts.Service
 }
 
 func (s *Server) CreateSetupSession(ctx context.Context, r *paymentsv1.CreateSetupSessionRequest) (*paymentsv1.CreateSetupSessionResponse, error) {

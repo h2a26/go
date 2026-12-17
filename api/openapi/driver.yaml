@@ -47,6 +47,39 @@ paths:
       responses:
         '204': { description: Signed out }
         default: { $ref: '#/components/responses/Problem' }
+  /step-up:
+    post:
+      operationId: startStepUp
+      summary: Send a fresh code to the account's phone before a sensitive change (identity TSD §5.5)
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StepUpRequest' } } } }
+      responses:
+        '200': { description: Code sent, content: { application/json: { schema: { $ref: '#/components/schemas/OtpChallenge' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /step-up/verify:
+    post:
+      operationId: verifyStepUp
+      summary: Answer the code; returns a 5-minute token to send as the bearer token on the change
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StepUpVerifyRequest' } } } }
+      responses:
+        '200': { description: Step-up token, content: { application/json: { schema: { $ref: '#/components/schemas/StepUpToken' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /bank-account:
+    get:
+      operationId: getBankAccount
+      summary: The payout account, masked (PAY-BR-27)
+      responses:
+        '200': { description: The account, content: { application/json: { schema: { $ref: '#/components/schemas/BankAccountView' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+    put:
+      operationId: putBankAccount
+      summary: 'Add or replace the payout account; needs a step-up token as the bearer token (PAY-BR-08, 27)'
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/BankAccountRequest' } } } }
+      responses:
+        '200': { description: Saved, content: { application/json: { schema: { $ref: '#/components/schemas/BankAccountView' } } } }
+        default: { $ref: '#/components/responses/Problem' }
   /me:
     get:
       operationId: getMe
@@ -469,6 +502,51 @@ components:
         attestation: { type: string, description: Play Integrity or App Attest verdict }
         channel: { type: string, enum: [sms, whatsapp] }
         lang: { type: string, enum: [en, ms, zh, ta] }
+
+    StepUpRequest:
+      type: object
+      additionalProperties: false
+      required: [purpose]
+      properties:
+        purpose: { type: string, enum: [BANK_ACCOUNT] }
+        lang: { type: string, enum: [en, ms, zh, ta] }
+
+    StepUpVerifyRequest:
+      type: object
+      additionalProperties: false
+      required: [challenge_id, code]
+      properties:
+        challenge_id: { type: string, minLength: 1, maxLength: 64 }
+        code: { type: string, pattern: '^[0-9]{6}$' }
+
+    StepUpToken:
+      type: object
+      required: [access_token, expires_at_ms, purpose]
+      properties:
+        access_token: { type: string }
+        expires_at_ms: { type: integer, format: int64 }
+        purpose: { type: string }
+
+    BankAccountRequest:
+      type: object
+      additionalProperties: false
+      required: [bank_code, account_number]
+      properties:
+        bank_code: { type: string, pattern: '^[A-Z]{2,8}$', description: 'A Malaysian bank: MBB, CIMB, PBB, RHB, HLB, AMB, BIMB, BSN, UOB, OCBC, HSBC, SCB, AFFIN, ALLIANCE, MUAMALAT, AGRO, RAKYAT' }
+        account_number: { type: string, pattern: '^[0-9]{6,20}$' }
+
+    BankAccountView:
+      type: object
+      required: [has_account]
+      properties:
+        has_account: { type: boolean }
+        bank_code: { type: string }
+        bank_name: { type: string }
+        last4: { type: string }
+        holder_name: { type: string, description: The name the bank holds the account in (riders only) }
+        state: { type: string, description: 'ACTIVE, or INVALID after a failed or returned payout' }
+        cool_off_until_ms: { type: integer, format: int64, description: Payouts wait until then (PAY-P-04) }
+        changed: { type: boolean, description: 'On PUT: false when the same account was already active' }
 
     OtpChallenge:
       type: object

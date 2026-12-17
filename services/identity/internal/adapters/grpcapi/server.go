@@ -145,3 +145,23 @@ func clientIP(ctx context.Context) string {
 	}
 	return ""
 }
+
+func (s *Server) StartStepUp(ctx context.Context, r *identityv1.StartStepUpRequest) (*identityv1.StartStepUpResponse, error) {
+	c, err := s.App.StartStepUp(ctx, r.GetPurpose(), r.GetLang())
+	if err != nil {
+		return nil, err
+	}
+	return &identityv1.StartStepUpResponse{ChallengeId: c.ID, Channel: c.Channel, ExpiresAtMs: c.ExpiresAt.UnixMilli(),
+		ResendAfterMs: c.ResendAfter.UnixMilli()}, nil
+}
+
+func (s *Server) CompleteStepUp(ctx context.Context, r *identityv1.CompleteStepUpRequest) (*identityv1.CompleteStepUpResponse, error) {
+	if err := required("challenge_id", r.GetChallengeId(), "code", r.GetCode()); err != nil {
+		return nil, err
+	}
+	t, err := s.App.CompleteStepUp(ctx, r.GetChallengeId(), r.GetCode())
+	if err != nil {
+		return nil, err
+	}
+	return &identityv1.CompleteStepUpResponse{AccessToken: t.Access, ExpiresAtMs: t.ExpiresAt.UnixMilli(), Purpose: t.Purpose}, nil
+}

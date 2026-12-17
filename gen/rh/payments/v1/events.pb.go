@@ -1144,6 +1144,93 @@ func (x *BankLineReconciled) GetAtMs() int64 {
 	return 0
 }
 
+// BankAccountChanged on payment.payout.lifecycle.v1, key the owner: a payout account was added or
+// replaced (PAY-BR-27). A security notice to the owner once notification exists.
+type BankAccountChanged struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// DRIVER or RIDER.
+	OwnerType      string `protobuf:"bytes,1,opt,name=owner_type,json=ownerType,proto3" json:"owner_type,omitempty"`
+	OwnerId        string `protobuf:"bytes,2,opt,name=owner_id,json=ownerId,proto3" json:"owner_id,omitempty"`
+	BankCode       string `protobuf:"bytes,3,opt,name=bank_code,json=bankCode,proto3" json:"bank_code,omitempty"`
+	Last4          string `protobuf:"bytes,4,opt,name=last4,proto3" json:"last4,omitempty"`
+	CoolOffUntilMs int64  `protobuf:"varint,5,opt,name=cool_off_until_ms,json=coolOffUntilMs,proto3" json:"cool_off_until_ms,omitempty"`
+	AtMs           int64  `protobuf:"varint,6,opt,name=at_ms,json=atMs,proto3" json:"at_ms,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *BankAccountChanged) Reset() {
+	*x = BankAccountChanged{}
+	mi := &file_rh_payments_v1_events_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BankAccountChanged) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BankAccountChanged) ProtoMessage() {}
+
+func (x *BankAccountChanged) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_payments_v1_events_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BankAccountChanged.ProtoReflect.Descriptor instead.
+func (*BankAccountChanged) Descriptor() ([]byte, []int) {
+	return file_rh_payments_v1_events_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *BankAccountChanged) GetOwnerType() string {
+	if x != nil {
+		return x.OwnerType
+	}
+	return ""
+}
+
+func (x *BankAccountChanged) GetOwnerId() string {
+	if x != nil {
+		return x.OwnerId
+	}
+	return ""
+}
+
+func (x *BankAccountChanged) GetBankCode() string {
+	if x != nil {
+		return x.BankCode
+	}
+	return ""
+}
+
+func (x *BankAccountChanged) GetLast4() string {
+	if x != nil {
+		return x.Last4
+	}
+	return ""
+}
+
+func (x *BankAccountChanged) GetCoolOffUntilMs() int64 {
+	if x != nil {
+		return x.CoolOffUntilMs
+	}
+	return 0
+}
+
+func (x *BankAccountChanged) GetAtMs() int64 {
+	if x != nil {
+		return x.AtMs
+	}
+	return 0
+}
+
 var File_rh_payments_v1_events_proto protoreflect.FileDescriptor
 
 const file_rh_payments_v1_events_proto_rawDesc = "" +
@@ -1247,7 +1334,15 @@ const file_rh_payments_v1_events_proto_rawDesc = "" +
 	"\famount_minor\x18\x04 \x01(\x03R\vamountMinor\x12\x12\n" +
 	"\x04rail\x18\x05 \x01(\tR\x04rail\x12\x19\n" +
 	"\bbatch_id\x18\x06 \x01(\tR\abatchId\x12\x13\n" +
-	"\x05at_ms\x18\a \x01(\x03R\x04atMsB\xae\x01\n" +
+	"\x05at_ms\x18\a \x01(\x03R\x04atMs\"\xc1\x01\n" +
+	"\x12BankAccountChanged\x12\x1d\n" +
+	"\n" +
+	"owner_type\x18\x01 \x01(\tR\townerType\x12\x19\n" +
+	"\bowner_id\x18\x02 \x01(\tR\aownerId\x12\x1b\n" +
+	"\tbank_code\x18\x03 \x01(\tR\bbankCode\x12\x14\n" +
+	"\x05last4\x18\x04 \x01(\tR\x05last4\x12)\n" +
+	"\x11cool_off_until_ms\x18\x05 \x01(\x03R\x0ecoolOffUntilMs\x12\x13\n" +
+	"\x05at_ms\x18\x06 \x01(\x03R\x04atMsB\xae\x01\n" +
 	"\x12com.rh.payments.v1B\vEventsProtoP\x01Z1github.com/h2a26/go/gen/rh/payments/v1;paymentsv1\xa2\x02\x03RPX\xaa\x02\x0eRh.Payments.V1\xca\x02\x0eRh\\Payments\\V1\xe2\x02\x1aRh\\Payments\\V1\\GPBMetadata\xea\x02\x10Rh::Payments::V1b\x06proto3"
 
 var (
@@ -1262,7 +1357,7 @@ func file_rh_payments_v1_events_proto_rawDescGZIP() []byte {
 	return file_rh_payments_v1_events_proto_rawDescData
 }
 
-var file_rh_payments_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_rh_payments_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_rh_payments_v1_events_proto_goTypes = []any{
 	(*ChargeAuthorized)(nil),          // 0: rh.payments.v1.ChargeAuthorized
 	(*ChargeCaptured)(nil),            // 1: rh.payments.v1.ChargeCaptured
@@ -1276,6 +1371,7 @@ var file_rh_payments_v1_events_proto_goTypes = []any{
 	(*Refunded)(nil),                  // 9: rh.payments.v1.Refunded
 	(*SettlementBatchReconciled)(nil), // 10: rh.payments.v1.SettlementBatchReconciled
 	(*BankLineReconciled)(nil),        // 11: rh.payments.v1.BankLineReconciled
+	(*BankAccountChanged)(nil),        // 12: rh.payments.v1.BankAccountChanged
 }
 var file_rh_payments_v1_events_proto_depIdxs = []int32{
 	2, // 0: rh.payments.v1.ChargeCaptured.allocations:type_name -> rh.payments.v1.Allocation
@@ -1298,7 +1394,7 @@ func file_rh_payments_v1_events_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_rh_payments_v1_events_proto_rawDesc), len(file_rh_payments_v1_events_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   12,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

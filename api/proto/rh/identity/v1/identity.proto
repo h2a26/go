@@ -18,6 +18,10 @@ service IdentityService {
   rpc ConfirmDevice(ConfirmDeviceRequest) returns (ConfirmDeviceResponse);
   // Revokes every session of a user; lock also blocks new sign-in (ops-bff, trust-safety).
   rpc RevokeSessions(RevokeSessionsRequest) returns (RevokeSessionsResponse);
+  // Step-up (identity TSD §5.5): a fresh code to the account's own phone; the caller is the
+  // forwarded user token. The answer is a short-lived token with acr=step_up and the purpose.
+  rpc StartStepUp(StartStepUpRequest) returns (StartStepUpResponse);
+  rpc CompleteStepUp(CompleteStepUpRequest) returns (CompleteStepUpResponse);
 }
 
 message StartOtpRequest {
@@ -105,4 +109,28 @@ message RevokeSessionsRequest {
 
 message RevokeSessionsResponse {
   int32 revoked = 1;
+}
+
+message StartStepUpRequest {
+  // BANK_ACCOUNT.
+  string purpose = 1;
+  string lang = 2;
+}
+
+message StartStepUpResponse {
+  string challenge_id = 1;
+  string channel = 2;
+  int64 expires_at_ms = 3;
+  int64 resend_after_ms = 4;
+}
+
+message CompleteStepUpRequest {
+  string challenge_id = 1;
+  string code = 2;
+}
+
+message CompleteStepUpResponse {
+  string access_token = 1;
+  int64 expires_at_ms = 2;
+  string purpose = 3;
 }

@@ -153,3 +153,15 @@ message BankLineReconciled {
   string batch_id = 6;
   int64 at_ms = 7;
 }
+
+// BankAccountChanged on payment.payout.lifecycle.v1, key the owner: a payout account was added or
+// replaced (PAY-BR-27). A security notice to the owner once notification exists.
+message BankAccountChanged {
+  // DRIVER or RIDER.
+  string owner_type = 1;
+  string owner_id = 2;
+  string bank_code = 3;
+  string last4 = 4;
+  int64 cool_off_until_ms = 5;
+  int64 at_ms = 6;
+}
