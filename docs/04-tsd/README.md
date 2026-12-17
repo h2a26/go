@@ -28,7 +28,7 @@ Riskiest first: the booking path and the device connection plane, where correctn
 | 9 | [Driver supply](driver-supply.md) | `driver-supply` | Draft; built locally (§12) |
 | 10 | [BFFs](bffs.md) | `rider-bff`, `driver-bff`, `ops-bff` | Draft; built locally (§12) |
 | 11 | [Notification](notification.md) | `notification` | Draft; not built (stand-ins in push-router and identity); readiness in §13 |
-| 12 | [Trust & safety](trust-safety.md) | `trust-safety` | Draft; T1 (cases and SOS), T2 (evidence and retention), T3 (ride check) and T4 (reports and blocks) built locally, §13.3, §13.5, §13.7, §13.9; T5 to come |
+| 12 | [Trust & safety](trust-safety.md) | `trust-safety` | Draft; T1 (cases and SOS), T2 (evidence and retention), T3 (ride check), T4 (reports and blocks) and T5a (integrity) built locally, §13.3, §13.5, §13.7, §13.9, §13.11; T5b (cross-service fraud) to come |
 
 ## TSD template (sections every service TSD has)
 

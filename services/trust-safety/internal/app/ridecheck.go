@@ -119,6 +119,11 @@ func (s *Service) PromptRideCheck(ctx context.Context, tripID, riderID, driverID
 		if err := store.InsertCheck(ctx, tx, c); err != nil {
 			return err
 		}
+		if kind == domain.CheckRouteDeviation { // SAF-BR-07 counts the trip against the driver
+			if _, err := s.tripSignal(ctx, tx, tripID, domain.TripDeviated, driverID, now); err != nil {
+				return err
+			}
+		}
 		p := &safetyv1.RideCheckPrompted{CheckId: c.ID, TripId: tripID, Kind: kind, AnswerByMs: c.AnswerBy.UnixMilli()}
 		tp := obs.Traceparent(ctx)
 		for _, u := range []string{riderID, driverID} {

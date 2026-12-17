@@ -36,6 +36,17 @@
 
 All fraud actions are reversible by ops with an audited reason, and suspensions follow DRV-BR-08 (reason + appeal).
 
+Decided 2026-12-17 (owner), thresholds are placeholders for the Trust & Safety team to confirm:
+- **SAF-BR-01:** a driver whose location pings are marked mock is suspended pending review (cannot go online; a
+  trip under way finishes) and a P3 `FRAUD` case opens; a safety lead clears it if it was a false positive.
+- **SAF-BR-02:** a driver's trace faster than `SAF-P-11` between two points, twice within its window, opens a P3
+  `FRAUD` case for review; no automatic action (the fare already falls back to the quote, PRC-BR-04).
+- **SAF-BR-07:** a trip counts against the driver when a ride check found a route deviation (SAF-FR-04) or it ended
+  more than `SAF-P-12`'s distance from the destination; `SAF-P-12` such trips open a P3 `QUALITY_REVIEW` case.
+- **Locating a driver (threat model TM-10, not an FSD signal above):** a rider who cancels after assignment with the
+  same driver `SAF-P-13` times gets a P3 `FRAUD` case and the pair is blocked (SAF-FR-08).
+- These thresholds are one rule set, changed with a second approver (four-eyes), apart from `SAF-P-01..10`.
+
 ## 3. Safety operations
 
 | ID | Rule |
@@ -63,6 +74,9 @@ All fraud actions are reversible by ops with an audited reason, and suspensions 
 | SAF-P-08 | Legal-hold review interval | 90 days |
 | SAF-P-09 | Window to report a safety issue after the trip | 30 days (placeholder, Ops to confirm) |
 | SAF-P-10 | Lost items not returned before a driver review | 3 within 90 days (placeholder, Ops to confirm) |
+| SAF-P-11 | Impossible speed between two pings; hits before a review | 200 km/h; 2 within 10 min (placeholder, T&S to confirm) |
+| SAF-P-12 | Detoured or far-ended trips before a driver review; "far" | 5 within 30 days; 1 km from the destination (placeholder) |
+| SAF-P-13 | Cancels after assignment with the same driver before a block | 3 within 7 days (placeholder) |
 
 ## 5. Open questions
 1. ~~24/7 safety staffing model~~ — decided 2026-12-16: hybrid, outsourced first line and in-house safety lead

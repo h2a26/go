@@ -200,3 +200,61 @@ func ReportPriority(category string) (int, bool) {
 	}
 	return 0, false
 }
+
+// Fraud signals (FSD Safety §2, TSD §13.10): a FRAUD case's signal, one open case per driver,
+// rider and signal.
+const (
+	SignalMock   = "MOCK_LOCATION"    // SAF-BR-01
+	SignalSpeed  = "IMPOSSIBLE_SPEED" // SAF-BR-02
+	SignalCancel = "CANCEL_TO_LOCATE" // threat model TM-10
+
+	FlagMockLocation = "MOCK_LOCATION"
+
+	// SAF-BR-07's trips that count against the driver.
+	TripDeviated = "ROUTE_DEVIATION"
+	TripFarEnd   = "FAR_END"
+)
+
+// RiskRules are the risk rule set (TSD §13.10), a four-eyes parameter set apart from Params.
+type RiskRules struct {
+	// SAF-BR-01: mock pings suspend the driver pending review (otherwise the case only).
+	MockSuspends bool
+	// SAF-P-11: faster than SpeedMaxKmh between two points SpeedHits times within SpeedWindow.
+	SpeedMaxKmh float64
+	SpeedHits   int
+	SpeedWindow time.Duration
+	// SAF-P-12: FlaggedTrips deviated or far-ended (FarEndM from the dropoff) within FlaggedWindow.
+	FlaggedTrips  int
+	FlaggedWindow time.Duration
+	FarEndM       float64
+	// SAF-P-13: CancelPairs cancels after assignment, same rider and driver, within CancelWindow.
+	CancelPairs  int
+	CancelWindow time.Duration
+	Ref          string `json:"-"`
+}
+
+// DefaultRiskRules are the owner's placeholders of 2026-12-17, for the T&S team to confirm.
+func DefaultRiskRules() RiskRules {
+	return RiskRules{MockSuspends: true, SpeedMaxKmh: 200, SpeedHits: 2, SpeedWindow: 10 * time.Minute,
+		FlaggedTrips: 5, FlaggedWindow: 30 * 24 * time.Hour, FarEndM: 1000, CancelPairs: 3, CancelWindow: 7 * 24 * time.Hour}
+}
+
+// SignalRetention is how long trip signals and cancels are kept for counting (TSD §13.10).
+const SignalRetention = 90 * 24 * time.Hour
+
+// Validate checks a rule set before it is activated; every window fits in SignalRetention.
+func (r RiskRules) Validate() error {
+	switch {
+	case r.SpeedMaxKmh < 120 || r.SpeedMaxKmh > 1000:
+		return errors.New("SpeedMaxKmh (SAF-P-11) must be between 120 and 1000")
+	case r.SpeedHits < 1 || r.SpeedWindow < time.Minute || r.SpeedWindow > time.Hour:
+		return errors.New("SpeedHits must be at least 1 and SpeedWindow (SAF-P-11) between 1 minute and 1 hour")
+	case r.FlaggedTrips < 2 || r.FlaggedWindow < 24*time.Hour || r.FlaggedWindow > SignalRetention:
+		return errors.New("FlaggedTrips must be at least 2 and FlaggedWindow (SAF-P-12) between 1 and 90 days")
+	case r.FarEndM < 200 || r.FarEndM > 10000:
+		return errors.New("FarEndM (SAF-P-12) must be between 200 and 10000 m")
+	case r.CancelPairs < 2 || r.CancelWindow < 24*time.Hour || r.CancelWindow > SignalRetention:
+		return errors.New("CancelPairs must be at least 2 and CancelWindow (SAF-P-13) between 1 and 90 days")
+	}
+	return nil
+}

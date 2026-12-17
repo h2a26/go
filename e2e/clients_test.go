@@ -210,6 +210,7 @@ type device struct {
 
 	pos     atomic.Pointer[[2]float64]
 	lastSeq atomic.Uint64 // the latest report seq the gateway acked
+	mock    atomic.Bool   // marks the points mock, as a location-spoofing app would
 }
 
 // connectDevice opens the stream; the caller closes it.
@@ -297,7 +298,7 @@ func (d *device) report(lat, lng float64) {
 			seq++
 			p := d.pos.Load()
 			pending = append(pending, &devicev1.LocationPoint{Seq: seq, LatE7: int32(p[0] * 1e7), LngE7: int32(p[1] * 1e7),
-				AccuracyM: 5, RecordedAtMs: time.Now().UnixMilli()})
+				AccuracyM: 5, RecordedAtMs: time.Now().UnixMilli(), IsMock: d.mock.Load()})
 			req := connect.NewRequest(&devicev1.ReportLocationsRequest{Points: pending})
 			d.auth(req.Header())
 			if res, err := d.client.ReportLocations(ctx, req); err == nil {

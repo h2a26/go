@@ -49,6 +49,7 @@ const (
 // run is what the steps share.
 type run struct {
 	cleanup         func(func()) // the whole test's, so a step's streams outlive the step
+	staffSessions   map[string]*staff
 	pickup, dropoff [2]float64
 	start           time.Time
 
@@ -129,6 +130,7 @@ func TestBookingPath(t *testing.T) {
 	step(t, "an SOS holds the driver until the safety lead clears it", r.sosCase)
 	step(t, "the case keeps its evidence and a legal hold stops its purge", r.caseEvidence)
 	step(t, "reports, a lost item and a block reach the safety team and dispatch", r.reportsAndBlocks)
+	step(t, "mock location suspends the driver until the safety lead clears it", r.mockLocation)
 	step(t, "ops writes are audited before and after", r.auditRecorded)
 	step(t, "services refuse callers not on their allowlist", r.callersChecked)
 	step(t, "the booking is one trace", r.oneTrace)
@@ -953,7 +955,7 @@ func (r *run) riderShares(t *testing.T) {
 // filters them out of the rider's next search.
 func (r *run) reportsAndBlocks(t *testing.T) {
 	ctx := context.Background()
-	agent, lead := signInStaff(t, "safety"), signInStaff(t, "safetylead")
+	agent, lead := r.staff(t, "safety"), r.staff(t, "safetylead")
 	driverIs := func(want string) {
 		t.Helper()
 		if err := eventually(ctx, 15*time.Second, func() error {
@@ -1029,6 +1031,68 @@ func (r *run) reportsAndBlocks(t *testing.T) {
 	if err := eventually(ctx, 20*time.Second, func() error { return r.searchFiltered(t, b.TripId, "BLOCKED") }); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// mockLocation is SAF-BR-01 (trust-safety TSD §13.10): pings marked mock open a FRAUD case
+// and suspend the driver, who cannot go online; the safety lead clears the flag and the driver
+// is active again.
+func (r *run) mockLocation(t *testing.T) {
+	ctx := context.Background()
+	driverIs := func(want string) {
+		t.Helper()
+		if err := eventually(ctx, 20*time.Second, func() error {
+			var me driverapi.Driver
+			r.driver.do(t, http.MethodGet, "/me", nil).expect(t, http.StatusOK, &me)
+			if me.Status != want {
+				return fmt.Errorf("driver is %s, want %s", me.Status, want)
+			}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r.driverApp.mock.Store(true)
+	driverIs("SUSPENDED")
+	r.driverApp.mock.Store(false)
+	r.driver.do(t, http.MethodPost, "/online", driverapi.OnlineRequest{VehicleId: r.vehicleID}).
+		refused(t, http.StatusConflict, "https://errors.driver-supply.rh/NOT_ACTIVE")
+
+	agent, lead := r.staff(t, "safety"), r.staff(t, "safetylead")
+	var d opsapi.Driver
+	agent.do(t, http.MethodGet, "/drivers/"+r.driverID, nil).expect(t, http.StatusOK, &d)
+	caseID := ""
+	if d.Actions != nil {
+		for _, a := range *d.Actions {
+			if a.ReasonCode != nil && *a.ReasonCode == "MOCK_LOCATION" && a.CaseId != nil {
+				caseID = a.CaseId.String()
+			}
+		}
+	}
+	if caseID == "" {
+		t.Fatalf("no suspension for mock location: %+v", d.Actions)
+	}
+	var c opsapi.SafetyCaseDetail
+	agent.do(t, http.MethodGet, "/safety/cases/"+caseID, nil).expect(t, http.StatusOK, &c)
+	if c.Case.Kind != "FRAUD" || c.Case.Priority != 3 || len(c.Flags) != 1 {
+		t.Fatalf("case: %+v %+v", c.Case, c.Flags)
+	}
+	lead.do(t, http.MethodPost, "/safety/flags/"+c.Flags[0].FlagId+"/clear", opsapi.SafetyClear{Reason: "FALSE_POSITIVE"}).
+		expect(t, http.StatusOK, nil)
+	driverIs("ACTIVE")
+}
+
+// staff reuses a login's session across steps, as ops-bff limits sign-ins per address.
+func (r *run) staff(t *testing.T, login string) *staff {
+	t.Helper()
+	if s := r.staffSessions[login]; s != nil {
+		return s
+	}
+	if r.staffSessions == nil {
+		r.staffSessions = map[string]*staff{}
+	}
+	s := signInStaff(t, login)
+	r.staffSessions[login] = s
+	return s
 }
 
 // searchFiltered checks dispatch's decision log for the job (as ops-bff, for a safety agent):

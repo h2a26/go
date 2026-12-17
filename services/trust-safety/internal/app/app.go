@@ -24,6 +24,7 @@ import (
 	safetyv1 "github.com/h2a26/go/gen/rh/safety/v1"
 	"github.com/h2a26/go/internal/apperr"
 	"github.com/h2a26/go/internal/clock"
+	"github.com/h2a26/go/internal/geo"
 	"github.com/h2a26/go/internal/grpcx"
 	"github.com/h2a26/go/internal/obs"
 	"github.com/h2a26/go/internal/outbox"
@@ -40,6 +41,8 @@ type Trip struct {
 	RiderID, DriverID, State string
 	// Ended is when it completed or was cancelled; zero while it is live.
 	Ended time.Time
+	// Dropoff is the destination the rider asked for.
+	Dropoff *geo.Point
 }
 
 // ErrTripUnavailable is trip not answering (RaiseSos still opens the case, TSD §13.2).
@@ -77,6 +80,9 @@ type Service struct {
 	Clock    clock.Clock
 	ParamSet *params.Set[domain.Params]
 	Params   domain.Params // when ParamSet is nil (tests)
+	// RuleSet is the four-eyes risk rule set (§13.10); Rules when it is nil (tests).
+	RuleSet *params.Set[domain.RiskRules]
+	Rules   domain.RiskRules
 }
 
 var (
@@ -304,7 +310,7 @@ func (s *Service) TripEnded(ctx context.Context, tripID string, at time.Time, fi
 }
 
 // CheckRisk (GO_ONLINE): DENY while the driver or the device has an uncleared suspension
-// flag (TSD §13.2); the fraud rules come in T5.
+// flag (TSD §13.2), mock location's included (§13.10); ADD_CARD and REFUND come in T5b.
 func (s *Service) CheckRisk(ctx context.Context, subjectType, subjectID, deviceID, riskContext string) (string, []string, error) {
 	if riskContext != "GO_ONLINE" || subjectType != domain.SubjectDriver {
 		return "ALLOW", nil, nil

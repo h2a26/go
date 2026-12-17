@@ -41,6 +41,7 @@ import (
 	"github.com/h2a26/go/services/trust-safety/internal/events"
 	"github.com/h2a26/go/services/trust-safety/internal/evidencesrc"
 	"github.com/h2a26/go/services/trust-safety/internal/grpcapi"
+	"github.com/h2a26/go/services/trust-safety/internal/integrity"
 	"github.com/h2a26/go/services/trust-safety/internal/objects"
 	"github.com/h2a26/go/services/trust-safety/internal/pager"
 	"github.com/h2a26/go/services/trust-safety/internal/ridecheck"
@@ -172,6 +173,10 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	paramStore := &params.Store{Pool: pool, Service: service, Clock: clock.System{}, Emit: params.Outbox(service)}
 	paramSet := params.Register(paramStore, params.Def[domain.Params]{Name: service, Default: domain.DefaultParams,
 		Validate: params.Validator(domain.Params.Validate), Stamp: func(p *domain.Params, v params.Version) { p.Ref = v.Ref }})
+	// The risk rule set (SAF-P-11..13, TSD §13.10) is four-eyes.
+	ruleSet := params.Register(paramStore, params.Def[domain.RiskRules]{Name: service + ".risk_rules", FourEyes: true,
+		Default: domain.DefaultRiskRules, Validate: params.Validator(domain.RiskRules.Validate),
+		Stamp: func(r *domain.RiskRules, v params.Version) { r.Ref = v.Ref }})
 	if err := paramStore.Start(ctx); err != nil {
 		producer.Close()
 		return err
@@ -200,7 +205,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		Blocks: blockcache.Cache{VK: vk},
 		Sources: evidencesrc.New(evidencesrc.Sources{Trip: tripv1.NewTripServiceClient(tripConn),
 			Location: locationv1.NewLocationServiceClient(locationConn)}),
-		Objects: objects.Postgres{Pool: pool}, Clock: clock.System{}, ParamSet: paramSet}
+		Objects: objects.Postgres{Pool: pool}, Clock: clock.System{}, ParamSet: paramSet, RuleSet: ruleSet}
 
 	shareConsumer, err := kafkax.NewConsumer(ctx, s.kafka, kafkax.ConsumerOptions{
 		Group: "ts-share", Topics: []string{events.TopicTripLifecycle}, Name: service}, events.Share(svc))
@@ -226,6 +231,15 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	rideConsumer, err := kafkax.NewConsumer(ctx, s.kafka, kafkax.ConsumerOptions{
 		Group: "ts-ridecheck", Topics: []string{events.TopicPings, events.TopicRideTrips}, Name: service + "-ridecheck",
 		Quiet: true, CoPartitioned: true, OnAssigned: rc.Assigned}, rc.Handle)
+	if err != nil {
+		producer.Close()
+		return err
+	}
+
+	ig := &events.Integrity{Svc: svc, Watch: integrity.New(), Now: time.Now}
+	integrityConsumer, err := kafkax.NewConsumer(ctx, s.kafka, kafkax.ConsumerOptions{
+		Group: "ts-integrity", Topics: []string{events.TopicPings}, Name: service + "-integrity", Quiet: true,
+		OnAssigned: ig.Assigned}, ig.Handle)
 	if err != nil {
 		producer.Close()
 		return err
@@ -257,6 +271,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	lc.Go("sos-import", importConsumer.Run)
 	lc.Go("trip-router", routerConsumer.Run)
 	lc.Go("ridecheck", rideConsumer.Run)
+	lc.Go("integrity", integrityConsumer.Run)
 	lc.Go("cell-speeds", func(ctx context.Context) error {
 		t := time.NewTicker(10 * time.Second)
 		defer t.Stop()
@@ -295,7 +310,10 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	})
 	lc.Go("retention", func(ctx context.Context) error {
 		return pgdb.Periodic(ctx, pool, "ts-retention", s.retentionEvery, func(ctx context.Context) error {
-			_, err := svc.PurgeDue(ctx)
+			if _, err := svc.PurgeDue(ctx); err != nil {
+				return err
+			}
+			_, err := svc.PurgeSignals(ctx)
 			return err
 		})
 	})
@@ -304,6 +322,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	lc.OnStop("stop sos import", importConsumer.Stop)
 	lc.OnStop("stop trip router", routerConsumer.Stop)
 	lc.OnStop("stop ride check", rideConsumer.Stop)
+	lc.OnStop("stop integrity", integrityConsumer.Stop)
 	lc.OnStop("drain rpcs", srv.Drain)
 	lc.OnStop("publish outbox", relay.Stop)
 	lc.OnStop("flush producer", func(ctx context.Context) error { defer producer.Close(); return producer.Flush(ctx) })

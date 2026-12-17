@@ -36,23 +36,25 @@ var ErrNotFound = errors.New("not found")
 // Case is one row of cases.
 type Case struct {
 	ID, Kind, State, TripID, RiderID, DriverID, Assignee, Resolution, ParamsVersion string
-	Priority                                                                        int
-	AckBy, ResolveBy, Opened                                                        time.Time
-	Acked, ResolvedAt, Escalated                                                    *time.Time
-	PurgeAfter, Purged                                                              *time.Time
-	LegalHold                                                                       bool
+	// Signal is a FRAUD case's signal (TSD §13.10).
+	Signal                       string
+	Priority                     int
+	AckBy, ResolveBy, Opened     time.Time
+	Acked, ResolvedAt, Escalated *time.Time
+	PurgeAfter, Purged           *time.Time
+	LegalHold                    bool
 }
 
 const caseCols = `id::text, kind, state, coalesce(trip_id::text, ''), coalesce(subject_rider_id::text, ''),
 	coalesce(subject_driver_id::text, ''), coalesce(assignee, ''), coalesce(resolution_code, ''), params_version, priority,
 	sla_ack_by, sla_resolve_by, opened_at, acked_at, resolved_at, escalated_at, purge_after, purged_at,
-	EXISTS (SELECT 1 FROM legal_holds h WHERE h.case_id = cases.id AND h.lifted_at IS NULL)`
+	EXISTS (SELECT 1 FROM legal_holds h WHERE h.case_id = cases.id AND h.lifted_at IS NULL), coalesce(signal, '')`
 
 func scanCase(r pgx.Row) (Case, error) {
 	var c Case
 	err := r.Scan(&c.ID, &c.Kind, &c.State, &c.TripID, &c.RiderID, &c.DriverID, &c.Assignee, &c.Resolution,
 		&c.ParamsVersion, &c.Priority, &c.AckBy, &c.ResolveBy, &c.Opened, &c.Acked, &c.ResolvedAt, &c.Escalated,
-		&c.PurgeAfter, &c.Purged, &c.LegalHold)
+		&c.PurgeAfter, &c.Purged, &c.LegalHold, &c.Signal)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return c, ErrNotFound
 	}
@@ -70,10 +72,10 @@ func null(s string) any {
 // trip, a quality review per driver) and already is, it returns the open case and false.
 func InsertCase(ctx context.Context, tx pgx.Tx, c Case) (Case, bool, error) {
 	tag, err := tx.Exec(ctx, `INSERT INTO cases (id, kind, priority, state, trip_id, subject_rider_id, subject_driver_id,
-		sla_ack_by, sla_resolve_by, opened_at, params_version) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+		sla_ack_by, sla_resolve_by, opened_at, params_version, signal) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
 		ON CONFLICT DO NOTHING`,
 		c.ID, c.Kind, c.Priority, c.State, null(c.TripID), null(c.RiderID), null(c.DriverID), c.AckBy, c.ResolveBy, c.Opened,
-		c.ParamsVersion)
+		c.ParamsVersion, null(c.Signal))
 	if err != nil {
 		return Case{}, false, err
 	}
@@ -81,13 +83,21 @@ func InsertCase(ctx context.Context, tx pgx.Tx, c Case) (Case, bool, error) {
 		return c, true, nil
 	}
 	// An open case of the kind already exists (one_open_sos_per_trip, one_open_lost_item_per_trip,
-	// one_open_quality_review_per_driver).
-	q := `SELECT ` + caseCols + ` FROM cases WHERE trip_id = $1 AND kind = $2 AND state <> 'RESOLVED'`
-	arg := c.TripID
-	if c.Kind == "QUALITY_REVIEW" {
-		q, arg = `SELECT `+caseCols+` FROM cases WHERE subject_driver_id = $1 AND kind = $2 AND state <> 'RESOLVED'`, c.DriverID
+	// one_open_quality_review_per_driver, one_open_fraud_per_signal).
+	var row pgx.Row
+	switch c.Kind {
+	case "QUALITY_REVIEW":
+		row = tx.QueryRow(ctx, `SELECT `+caseCols+` FROM cases WHERE subject_driver_id = $1 AND kind = $2
+			AND state <> 'RESOLVED'`, c.DriverID, c.Kind)
+	case "FRAUD":
+		row = tx.QueryRow(ctx, `SELECT `+caseCols+` FROM cases WHERE subject_driver_id = $1
+			AND subject_rider_id IS NOT DISTINCT FROM $2::uuid AND signal = $3 AND kind = 'FRAUD' AND state <> 'RESOLVED'`,
+			c.DriverID, null(c.RiderID), c.Signal)
+	default:
+		row = tx.QueryRow(ctx, `SELECT `+caseCols+` FROM cases WHERE trip_id = $1 AND kind = $2 AND state <> 'RESOLVED'`,
+			c.TripID, c.Kind)
 	}
-	open, err := scanCase(tx.QueryRow(ctx, q, arg, c.Kind))
+	open, err := scanCase(row)
 	return open, false, err
 }
 

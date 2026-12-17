@@ -39,3 +39,14 @@ func TestDue(t *testing.T) {
 		t.Fatal("only P1 is lead-only")
 	}
 }
+
+func TestRiskRules(t *testing.T) {
+	if err := DefaultRiskRules().Validate(); err != nil {
+		t.Fatal(err)
+	}
+	r := DefaultRiskRules()
+	r.CancelWindow = 120 * 24 * time.Hour // past SignalRetention: the purge would lose cancels
+	if r.Validate() == nil {
+		t.Fatal("a window past the signals' retention")
+	}
+}

@@ -63,7 +63,7 @@ func setup(t *testing.T) *env {
 	pool := pgtest.ServicePool(t, migrations.FS)
 	e := &env{pool: pool, trips: &trips{m: map[string]app.Trip{}}, pages: &pages{}, clk: clock.NewFake(time.Now().UTC())}
 	e.svc = &app.Service{Store: store.Store{Pool: pool}, Trips: e.trips, Pager: e.pages, Clock: e.clk,
-		Params: domain.DefaultParams()}
+		Params: domain.DefaultParams(), Rules: domain.DefaultRiskRules()}
 	return e
 }
 

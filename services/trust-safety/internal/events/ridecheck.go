@@ -33,7 +33,8 @@ var (
 )
 
 // Router handles trip.trip.lifecycle.v1 for ts-trip-router: trips under ride check start
-// and end, re-keyed by driver onto safety.ridecheck.trips.v1.
+// and end, re-keyed by driver onto safety.ridecheck.trips.v1; completions far from the
+// destination and riders' cancels after assignment are counted (TSD §13.10).
 func Router(svc *app.Service) kafkax.Handler {
 	return func(ctx context.Context, r *kgo.Record) error {
 		switch kafkax.Header(r, kafkax.HeaderType) {
@@ -48,13 +49,27 @@ func Router(svc *app.Service) kafkax.Handler {
 			if err := decode(r, &e); err != nil {
 				return err
 			}
-			return svc.TripFinished(ctx, e.GetTripId(), time.UnixMilli(e.GetAtMs()).UTC())
+			if err := svc.TripFinished(ctx, e.GetTripId(), time.UnixMilli(e.GetAtMs()).UTC()); err != nil {
+				return err
+			}
+			var final *geo.Point
+			if f := e.GetFinalPoint(); f != nil {
+				p := geo.FromE7(f.GetLatE7(), f.GetLngE7())
+				final = &p
+			}
+			return svc.TripCompleted(ctx, e.GetTripId(), e.GetDriverId(), final)
 		case tripCancelled:
 			var e tripv1.TripCancelled
 			if err := decode(r, &e); err != nil {
 				return err
 			}
-			return svc.TripFinished(ctx, e.GetTripId(), time.UnixMilli(e.GetAtMs()).UTC())
+			if err := svc.TripFinished(ctx, e.GetTripId(), time.UnixMilli(e.GetAtMs()).UTC()); err != nil {
+				return err
+			}
+			if e.GetActor() != "RIDER" || e.GetDriverId() == "" {
+				return nil
+			}
+			return svc.RiderCancelled(ctx, e.GetTripId(), e.GetRiderId(), e.GetDriverId())
 		}
 		return nil
 	}

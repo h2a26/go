@@ -307,7 +307,8 @@ integration, an e2e step) and committed before the next.
 | **T2 Evidence and retention** | `case_evidence` capture of the trip and trace (`location.GetTrace`) at case open and trip end; `ts-retention` purge; legal holds and their review (§5.7) | Chat and call evidence until notification has `ListChat`/`ListCalls` |
 | **T3 Ride check** | `ts-trip-router`, `ts-ridecheck` (co-partitioned), cell speeds, `RideCheckPrompted` through push-router, `RespondRideCheck`, escalation to P1/P2 (§5.3) | Built (§13.7) |
 | **T4 Reports and blocks** | `ReportIssue`, `ReportLostItem`, `BlockDriver`/`GetBlocks` with the `blk:` cache, dispatch calling `GetBlocks` with its fallback copy (§5.5), rider block from trip history; `RecordDataRequest` | Built (§13.9). The 1-star block (DSP-BR-06) until trip ratings exist; lost-item masked calls (notification) |
-| **T5 Fraud and integrity** | `ts-integrity` (mock location, impossible speed), `CheckRisk` rules for `GO_ONLINE`, `ADD_CARD`, `REFUND`, `ts-pay`, `ts-identity` counters, the four-eyes risk rule set (§5.4) | The nightly lake jobs (SAF-BR-03 pairs, SAF-BR-05 nightly part): no lake locally |
+| **T5a Integrity on existing inputs** (split 2026-12-17) | `ts-integrity` (mock location, impossible speed), the SAF-BR-07 trip count, the TM-10 cancel pattern, the four-eyes risk rule set (§13.10) | Built (§13.11). Selfie mismatch (driver-supply has no face match yet); device flags; rooted or failed-attestation devices |
+| **T5b Cross-service fraud** (was the rest of T5) | `CheckRisk` rules for `ADD_CARD` and `REFUND` (payments), `ts-pay` (`HOLD_PAYOUT` applied by payments), `ts-identity` sign-up counters (identity's `AccountCreated` needs the device and number range), `BLOCK_PROMO` applied by pricing (§5.4) | The nightly lake jobs (SAF-BR-03 pairs, SAF-BR-05 nightly part): no lake locally |
 
 ### 13.2 T1 contract decisions (2026-12-16)
 - **Service:** `services/trust-safety`, gRPC `:9930`, admin `:9931`, schema `trust_safety` in the `platform`
@@ -345,7 +346,7 @@ integration, an e2e step) and committed before the next.
 - **Fallback:** rider-bff and driver-bff write `SosFallback{trip_id, user_id, role, point, at_ms}` to
   `safety.sos.fallback.v1` when `RaiseSos` fails after retries, and answer `202` with no case; `ts-sos-import`
   raises the SOS from it (idempotent on the trip).
-- **Parameters:** the `trust-safety` set holds `SAF-P-01..08` (not four-eyes; the risk rule set in T5 is).
+- **Parameters:** the `trust-safety` set holds `SAF-P-01..10` (not four-eyes; the risk rule set, §13.10, is).
 
 ### 13.4 T2 contract decisions (2026-12-16)
 - **Evidence tasks:** `evidence_tasks(case_id, phase, final_seq, due_at, attempts, created_at)`, primary key
@@ -450,6 +451,35 @@ The owner decided the report categories, the driver hold for P2 reports and the 
 - **Parameters:** `SAF-P-09` `ReportWindow` (30 days, 1–365 days) and `SAF-P-10` `LostNotReturned` (3) within
   `LostWindow` (90 days) join the `trust-safety` set.
 
+### 13.10 T5a contract decisions (2026-12-17)
+T5 is split (owner, 2026-12-17): **T5a** uses inputs trust-safety already receives; **T5b** needs other services to
+change (identity sign-up counters, payments `ADD_CARD`/`REFUND` checks and `HOLD_PAYOUT`, pricing applying
+`BLOCK_PROMO`). Chargebacks wait for payments phase 2.
+- **Risk rule set:** a second parameter set, `trust-safety.risk_rules`, four-eyes: `MockSuspends` (true),
+  `SpeedMaxKmh` 200 and `SpeedHits` 2 within `SpeedWindow` 10 min (`SAF-P-11`), `FlaggedTrips` 5 within
+  `FlaggedWindow` 30 days and `FarEndM` 1000 (`SAF-P-12`), `CancelPairs` 3 within `CancelWindow` 7 days (`SAF-P-13`).
+- **`ts-integrity`** (its own consumer group on `location.driver.ping.v1`, keyed by driver, so one instance sees a
+  driver's pings in order). State per driver in memory: the last good point and recent speed hits; it is dropped on
+  rebalance (a few pings' hits are lost, never doubled).
+  - *Mock location:* a ping with `is_mock` opens a P3 `FRAUD` case with signal `MOCK_LOCATION` and, with
+    `MockSuspends`, a `SUSPEND_DRIVER` flag `MOCK_LOCATION` on the driver (driver-supply suspends it; `CheckRisk`
+    denies going online). One open case per driver and signal; the consumer asks at most once a minute per driver.
+  - *Impossible speed:* between consecutive non-mock points (by `seq`, at least 1 s apart by device time), the
+    distance less both accuracies over the time; above `SpeedMaxKmh` it is a hit. `SpeedHits` hits within the window
+    open a P3 `FRAUD` case, signal `IMPOSSIBLE_SPEED`, no action. Device time is used because buffered points arrive
+    together.
+- **SAF-BR-07:** `trip_signals(trip_id, driver_id, kind, at)`, kinds `ROUTE_DEVIATION` (written when a ride check
+  prompts for one) and `FAR_END` (on `TripCompleted`, the final point more than `FarEndM` from the trip's dropoff,
+  read with `GetTrip`). `FlaggedTrips` within the window open the driver's P3 `QUALITY_REVIEW` (one open per driver,
+  shared with SAF-BR-15).
+- **TM-10:** `pair_cancels(trip_id, rider_id, driver_id, at)` from `TripCancelled` with actor `RIDER` and a driver.
+  `CancelPairs` within the window open a P3 `FRAUD` case (signal `CANCEL_TO_LOCATE`, both subjects) and add a block,
+  source `SAFETY`, with the case.
+- **Cases:** `cases.signal` names a fraud case's signal; one open `FRAUD` case per driver, rider and signal.
+- **Retention:** `trip_signals` and `pair_cancels` hold only IDs and times and are deleted after 90 days by the purge.
+- **Not in T5a:** device flags (a second account on the same phone), rooted or failed-attestation devices (identity's
+  attestation result does not reach trust-safety), selfie mismatch (no face match in driver-supply).
+
 ### 13.3 Implementation status (T1, 2026-12-16)
 Built in `services/trust-safety` (gRPC `:9930`, admin `:9931`; `trust-safety serve` or `migrate`) as §13.2 says, with
 `make run-trust-safety` / `migrate-trust-safety` and its settings in `deploy/local/.env.example`:
@@ -550,3 +580,24 @@ Built as §13.8 says:
 
 Not built in T4: the 1-star mutual block (trip has no ratings yet); the masked call for lost items (notification);
 an unblock (not in the FSD).
+
+### 13.11 Implementation status (T5a, 2026-12-17)
+Built as §13.10 says:
+- **Rule set:** `trust-safety.risk_rules` (four-eyes) with `SAF-P-11..13`; every window is at most the signals'
+  90-day retention.
+- **Store:** migration `0006_integrity` (`cases.signal` with one open `FRAUD` case per driver, rider and signal;
+  `trip_signals`; `pair_cancels`). `ts-retention` also deletes signals and cancels older than 90 days.
+- **`ts-integrity`:** consumer group on `location.driver.ping.v1` (DLQ `location.driver.ping.v1.dlq.trust-safety-integrity`),
+  `internal/integrity` keeps each driver's last point and speed hits; mock pings are reported at most once a minute.
+  Mock location opens the case and the `MOCK_LOCATION` suspension flag; driver-supply suspends the driver and
+  `CheckRisk(GO_ONLINE)` denies until a safety lead clears it. Metric `rh_safety_fraud_cases_total{signal}`.
+- **SAF-BR-07:** a ride check's route-deviation prompt and a completion more than `FarEndM` from the dropoff (from
+  `GetTrip`) count against the driver; the count opens the driver's `QUALITY_REVIEW`.
+- **TM-10:** `ts-trip-router` records riders' cancels after assignment; the count opens the `FRAUD` case and blocks
+  the pair (source `SAFETY`, the `blk:` cache dropped).
+- **Tests:** `TestMockIsPaced`, `TestImpossibleSpeed`, `TestJumpWithinAccuracyIsNotSpeed` (unit);
+  `TestMockLocation`, `TestImpossibleSpeed`, `TestFlaggedTrips`, `TestCancelToLocate` (Postgres); `TestRiskRules`;
+  e2e step "mock location suspends the driver until the safety lead clears it". The e2e now reuses staff sessions
+  across steps, since ops-bff limits sign-ins per address.
+
+Not built in T5a: T5b (§13.1); device flags; selfie mismatch; rooted or failed-attestation devices.

@@ -12,6 +12,7 @@ import (
 
 	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
 	"github.com/h2a26/go/internal/apperr"
+	"github.com/h2a26/go/internal/geo"
 	"github.com/h2a26/go/internal/grpcx"
 	"github.com/h2a26/go/services/trust-safety/internal/app"
 )
@@ -36,6 +37,10 @@ func (c Client) Get(ctx context.Context, id string) (app.Trip, error) {
 	}
 	t := r.GetTrip()
 	out := app.Trip{RiderID: t.GetRiderId(), DriverID: t.GetDriverId(), State: t.GetState()}
+	if d := t.GetDropoff(); d != nil {
+		p := geo.FromE7(d.GetLatE7(), d.GetLngE7())
+		out.Dropoff = &p
+	}
 	switch t.GetState() {
 	case "SEARCHING", "DRIVER_ASSIGNED", "DRIVER_ARRIVED", "ON_TRIP":
 		// live
