@@ -308,7 +308,7 @@ integration, an e2e step) and committed before the next.
 | **T3 Ride check** | `ts-trip-router`, `ts-ridecheck` (co-partitioned), cell speeds, `RideCheckPrompted` through push-router, `RespondRideCheck`, escalation to P1/P2 (§5.3) | Built (§13.7) |
 | **T4 Reports and blocks** | `ReportIssue`, `ReportLostItem`, `BlockDriver`/`GetBlocks` with the `blk:` cache, dispatch calling `GetBlocks` with its fallback copy (§5.5), rider block from trip history; `RecordDataRequest` | Built (§13.9). The 1-star block (DSP-BR-06) until trip ratings exist; lost-item masked calls (notification) |
 | **T5a Integrity on existing inputs** (split 2026-12-17) | `ts-integrity` (mock location, impossible speed), the SAF-BR-07 trip count, the TM-10 cancel pattern, the four-eyes risk rule set (§13.10) | Built (§13.11). Selfie mismatch (driver-supply has no face match yet); device flags; rooted or failed-attestation devices |
-| **T5b Cross-service fraud** (was the rest of T5) | `CheckRisk` rules for `ADD_CARD` and `REFUND` (payments), `ts-pay` (`HOLD_PAYOUT` applied by payments), `ts-identity` sign-up counters (identity's `AccountCreated` needs the device and number range), `BLOCK_PROMO` applied by pricing (§5.4) | The nightly lake jobs (SAF-BR-03 pairs, SAF-BR-05 nightly part): no lake locally |
+| **T5b Cross-service fraud** (was the rest of T5) | `CheckRisk` rules for `ADD_CARD` and `REFUND` (payments), `ts-identity` sign-up counters (identity's `AccountCreated` with the device and number range), `BLOCK_PROMO` applied by pricing (§13.12) | Built (§13.13). `HOLD_PAYOUT` and `ts-pay` wait for payments phase 2 (no payouts, no chargebacks); the nightly lake jobs (SAF-BR-03 pairs, SAF-BR-05 nightly part): no lake locally |
 
 ### 13.2 T1 contract decisions (2026-12-16)
 - **Service:** `services/trust-safety`, gRPC `:9930`, admin `:9931`, schema `trust_safety` in the `platform`
@@ -480,6 +480,38 @@ change (identity sign-up counters, payments `ADD_CARD`/`REFUND` checks and `HOLD
 - **Not in T5a:** device flags (a second account on the same phone), rooted or failed-attestation devices (identity's
   attestation result does not reach trust-safety), selfie mismatch (no face match in driver-supply).
 
+### 13.12 T5b contract decisions (2026-12-17)
+- **Rule set:** `trust-safety.risk_rules` gains `CardStepUp` 3, `CardDeny` 6 within `CardWindow` 24 h (`SAF-P-14`);
+  `RefundStepUp` 3 within `RefundWindow` 30 days (`SAF-P-15`); `DeviceAccounts` 3 within `DeviceWindow` 30 days and
+  `RangeAccounts` 20 within `RangeWindow` 24 h (`SAF-P-16`).
+- **`CheckRisk` contexts:** `subject_type` `RIDER` for these.
+  - `ADD_CARD` (payments, on `CreateSetupSession`, with the device the BFF forwards): each call is recorded in
+    `risk_attempts(context, key_type RIDER|DEVICE, key, at)`; the higher of the rider's and the device's counts within
+    the window decides `ALLOW`, `STEP_UP` (≥ `CardStepUp`) or `DENY` (≥ `CardDeny`, reason `CARD_TESTING`). The first
+    `DENY` opens a P4 `FRAUD` case about the rider (signal `CARD_TESTING`). A device stays denied until its count in the
+    window falls below `CardDeny`, so no separate block is kept.
+  - `REFUND` (payments, on a rider's own new refund request; requests by agents are not checked): recorded the same
+    way per rider; ≥ `RefundStepUp` within the window answers `STEP_UP` (reason `MANY_REFUNDS`). Never `DENY`.
+- **payments:** `CreateSetupSessionRequest.device_id`. `STEP_UP` asks the PSP for 3-D Secure on the setup
+  (`psp.SetupOptions.ThreeDS`; the stand-in page asks for a code after the card), and `ConfirmMethod` refuses a card
+  the PSP did not authenticate (`CARD_NOT_AUTHENTICATED`). `DENY` refuses the setup, `FailedPrecondition`
+  `CARD_ADD_LIMITED`. When trust-safety does not answer: `ADD_CARD` is treated as `STEP_UP`, `REFUND` as `STEP_UP`
+  (both safe defaults: 3-D Secure, an agent). `REFUND` `STEP_UP` sends the request to an agent (`IN_REVIEW`) with the
+  reason in its review.
+- **identity:** `AccountCreated` gains `device_id` and `phone_range` (identity's `NumberPrefix`, the range its OTP
+  velocity alarm already uses: country code and first four national digits; not personal data by itself, never
+  logged).
+- **`ts-identity`** (group on `identity.account.lifecycle.v1`): `signups(user_id, device_id, phone_range, at)` for
+  riders; over either limit, a `RiskFlagged` `BLOCK_PROMO` flag on the rider (flag `MULTI_ACCOUNT`) attached to one
+  open P4 `FRAUD` case per device or range (signal `MULTI_ACCOUNT_DEVICE:` or `MULTI_ACCOUNT_RANGE:` and a hash, so
+  the case keeps no device ID or number).
+- **pricing:** `prc-promo` (group on `safety.case.lifecycle.v1`) keeps `promo_blocks(rider_id, flag_id)`; a blocked
+  rider's promo code answers `PROMO_NOT_ELIGIBLE`; clearing the flag removes it.
+- **Cases:** the open-fraud index treats a missing driver like a missing rider, so a rider-only case is open once.
+- **Retention:** `risk_attempts` and `signups` are deleted after 90 days by the purge.
+- **Not in T5b:** `HOLD_PAYOUT` and SAF-BR-03 (payments phase 2 and the lake); SAF-BR-05's nightly part and the
+  payment-method count (the lake); `LOCK_RIDER`.
+
 ### 13.3 Implementation status (T1, 2026-12-16)
 Built in `services/trust-safety` (gRPC `:9930`, admin `:9931`; `trust-safety serve` or `migrate`) as §13.2 says, with
 `make run-trust-safety` / `migrate-trust-safety` and its settings in `deploy/local/.env.example`:
@@ -601,3 +633,23 @@ Built as §13.10 says:
   across steps, since ops-bff limits sign-ins per address.
 
 Not built in T5a: T5b (§13.1); device flags; selfie mismatch; rooted or failed-attestation devices.
+
+### 13.13 Implementation status (T5b, 2026-12-17)
+Built as §13.12 says:
+- **Rule set:** `trust-safety.risk_rules` holds `SAF-P-11..16`.
+- **`CheckRisk`:** `ADD_CARD` and `REFUND` for riders, counted in `risk_attempts` (migration `0007`, which also makes
+  a rider-only or subject-less `FRAUD` case open once); card testing opens a P4 case at the first `DENY`.
+- **`ts-identity`:** consumer group on `identity.account.lifecycle.v1` (DLQ
+  `identity.account.lifecycle.v1.dlq.trust-safety-identity`), `signups`; over a limit, `BLOCK_PROMO` flag
+  `MULTI_ACCOUNT` on the new rider under one P4 case per hashed device or range. A safety agent may clear a promo
+  block; clearing a suspension stays lead-only.
+- **Other services:** identity's `AccountCreated` fields; payments' risk checks, 3-D Secure step-up and the stand-in
+  page's code step; rider-bff forwarding the device; pricing's promo blocks (each in its TSD).
+- **Retention:** `risk_attempts` and `signups` purged after 90 days with the other signals.
+- **Tests:** `TestCardTesting`, `TestRefundChecks`, `TestSignups` (trust-safety); `TestCardSetupRisk`, the risk cases
+  of `TestFareReview` (payments); `TestPromoBlock` (pricing); e2e step "repeated card adds need 3-D Secure, then are
+  refused".
+
+Not built in T5b: `HOLD_PAYOUT`, SAF-BR-03 and chargebacks (payments phase 2 and the lake); SAF-BR-05's nightly part
+and payment-method counts (the lake); `LOCK_RIDER`; an e2e step for promo blocks and refund step-up (integration
+tests cover them).

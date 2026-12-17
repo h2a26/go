@@ -884,6 +884,13 @@ spec:
               - "/rh.safety.v1.SafetyService/TakeAction"
     - from:
         - source:
+            principals: ["cluster.local/ns/rh/sa/payments"]
+      to:
+        - operation:
+            paths:
+              - "/rh.safety.v1.SafetyService/CheckRisk"
+    - from:
+        - source:
             principals: ["cluster.local/ns/rh/sa/rider-bff"]
       to:
         - operation:

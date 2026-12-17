@@ -241,12 +241,14 @@ func RemoveMethod(ctx context.Context, q Q, ownerID, id string) (bool, error) {
 type Session struct {
 	ID, OwnerID, OwnerType, Kind, PSP, PSPSession, State, MethodID string
 	ExpiresAt                                                      time.Time
+	// StepUp is trust-safety's STEP_UP: the card must pass 3-D Secure (SAF-BR-06).
+	StepUp bool
 }
 
 // InsertSession records a setup session.
 func InsertSession(ctx context.Context, q Q, s Session, now time.Time) error {
-	_, err := q.Exec(ctx, `INSERT INTO setup_sessions (id, owner_id, owner_type, kind, psp, psp_session, state, expires_at, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, 'OPEN', $7, $8)`, s.ID, s.OwnerID, s.OwnerType, s.Kind, s.PSP, s.PSPSession, s.ExpiresAt, now)
+	_, err := q.Exec(ctx, `INSERT INTO setup_sessions (id, owner_id, owner_type, kind, psp, psp_session, state, expires_at, created_at, step_up)
+		VALUES ($1, $2, $3, $4, $5, $6, 'OPEN', $7, $8, $9)`, s.ID, s.OwnerID, s.OwnerType, s.Kind, s.PSP, s.PSPSession, s.ExpiresAt, now, s.StepUp)
 	return err
 }
 
@@ -254,8 +256,8 @@ func InsertSession(ctx context.Context, q Q, s Session, now time.Time) error {
 func LockSession(ctx context.Context, q Q, id, ownerID string) (*Session, error) {
 	var s Session
 	err := q.QueryRow(ctx, `SELECT id::text, owner_id::text, owner_type, kind, psp, psp_session, state,
-		coalesce(method_id::text, ''), expires_at FROM setup_sessions WHERE id = $1 AND owner_id = $2 FOR UPDATE`, id, ownerID).
-		Scan(&s.ID, &s.OwnerID, &s.OwnerType, &s.Kind, &s.PSP, &s.PSPSession, &s.State, &s.MethodID, &s.ExpiresAt)
+		coalesce(method_id::text, ''), expires_at, step_up FROM setup_sessions WHERE id = $1 AND owner_id = $2 FOR UPDATE`, id, ownerID).
+		Scan(&s.ID, &s.OwnerID, &s.OwnerType, &s.Kind, &s.PSP, &s.PSPSession, &s.State, &s.MethodID, &s.ExpiresAt, &s.StepUp)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, apperr.New(apperr.NotFound, domain.ReasonSetupNotFound, "setup session not found")
 	}

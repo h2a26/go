@@ -30,6 +30,15 @@ type Card struct {
 	Brand, Last4      string
 	ExpMonth, ExpYear int
 	Fingerprint       string
+	// Authenticated is true when the cardholder passed 3-D Secure on the setup.
+	Authenticated bool
+}
+
+// SetupOptions shape a hosted setup.
+type SetupOptions struct {
+	// ThreeDS asks the PSP to authenticate the cardholder (3-D Secure) before saving the
+	// card: trust-safety's STEP_UP (SAF-BR-06).
+	ThreeDS bool
 }
 
 // Result is a payment call's outcome.
@@ -46,7 +55,7 @@ type Result struct {
 type PSP interface {
 	Name() string
 	Caps(kind string) Caps
-	CreateSetup(ctx context.Context, ownerID string) (Setup, error)
+	CreateSetup(ctx context.Context, ownerID string, opts SetupOptions) (Setup, error)
 	// SetupResult returns the saved card; done is false while the rider has not finished.
 	SetupResult(ctx context.Context, sessionID string) (card Card, done bool, err error)
 	Authorise(ctx context.Context, token string, amount int64, key string) (Result, error)

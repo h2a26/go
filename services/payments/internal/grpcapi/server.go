@@ -19,7 +19,7 @@ type Server struct {
 }
 
 func (s *Server) CreateSetupSession(ctx context.Context, r *paymentsv1.CreateSetupSessionRequest) (*paymentsv1.CreateSetupSessionResponse, error) {
-	sess, err := s.App.CreateSetup(ctx, r.GetOwnerId(), r.GetOwnerType(), r.GetKind())
+	sess, err := s.App.CreateSetup(ctx, r.GetOwnerId(), r.GetOwnerType(), r.GetKind(), r.GetDeviceId())
 	if err != nil {
 		return nil, err
 	}

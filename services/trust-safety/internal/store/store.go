@@ -90,9 +90,9 @@ func InsertCase(ctx context.Context, tx pgx.Tx, c Case) (Case, bool, error) {
 		row = tx.QueryRow(ctx, `SELECT `+caseCols+` FROM cases WHERE subject_driver_id = $1 AND kind = $2
 			AND state <> 'RESOLVED'`, c.DriverID, c.Kind)
 	case "FRAUD":
-		row = tx.QueryRow(ctx, `SELECT `+caseCols+` FROM cases WHERE subject_driver_id = $1
+		row = tx.QueryRow(ctx, `SELECT `+caseCols+` FROM cases WHERE subject_driver_id IS NOT DISTINCT FROM $1::uuid
 			AND subject_rider_id IS NOT DISTINCT FROM $2::uuid AND signal = $3 AND kind = 'FRAUD' AND state <> 'RESOLVED'`,
-			c.DriverID, null(c.RiderID), c.Signal)
+			null(c.DriverID), null(c.RiderID), c.Signal)
 	default:
 		row = tx.QueryRow(ctx, `SELECT `+caseCols+` FROM cases WHERE trip_id = $1 AND kind = $2 AND state <> 'RESOLVED'`,
 			c.TripID, c.Kind)

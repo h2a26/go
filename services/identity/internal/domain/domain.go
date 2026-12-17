@@ -130,8 +130,10 @@ type Challenge struct {
 	CodeMAC   []byte // HMAC(pepper, id ‖ code); the code itself is never stored
 	PhoneBidx []byte
 	PhoneEnc  []byte // sealed E.164, to create the user on first sign-in
-	Role      string
-	DeviceID  string
+	// PhoneRange is NumberPrefix of the number, for AccountCreated (SAF-BR-05).
+	PhoneRange string
+	Role       string
+	DeviceID   string
 	// Attestation verdict sent with StartOtp.
 	Attestation string
 	Lang        string

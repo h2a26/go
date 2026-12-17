@@ -65,7 +65,7 @@ func setup(t *testing.T) *env {
 func (e *env) addCard(t *testing.T, owner, number string) string {
 	t.Helper()
 	ctx := context.Background()
-	sess, err := e.svc.CreateSetup(ctx, owner, "RIDER", "CARD")
+	sess, err := e.svc.CreateSetup(ctx, owner, "RIDER", "CARD", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -423,5 +423,58 @@ func TestWriteOffKeepsTheDebt(t *testing.T) {
 	}
 	if _, blocked, _, _ := e.svc.Outstanding(ctx, rider); blocked {
 		t.Fatal("still blocked after paying")
+	}
+}
+
+// SAF-BR-06: trust-safety's STEP_UP makes the PSP ask for 3-D Secure and the card is saved
+// only once it passed; DENY refuses the setup; a failing check is a step-up.
+func TestCardSetupRisk(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	owner := uuid.NewString()
+
+	e.svc.Risk = &fakeRisk{decision: "DENY", reasons: []string{"CARD_TESTING"}}
+	if _, err := e.svc.CreateSetup(ctx, owner, "RIDER", "CARD", "dev-1"); apperr.ReasonOf(err) != domain.ReasonCardAddLimited {
+		t.Fatalf("DENY: %v", err)
+	}
+	if r := e.svc.Risk.(*fakeRisk); r.asked[0] != "ADD_CARD" || r.devices[0] != "dev-1" {
+		t.Fatalf("asked %v %v", r.asked, r.devices)
+	}
+	for _, risk := range []*fakeRisk{{decision: "STEP_UP"}, {fail: true}} {
+		e.svc.Risk = risk
+		sess, err := e.svc.CreateSetup(ctx, owner, "RIDER", "CARD", "dev-1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		page := e.page.URL + sess.PSPSession[strings.Index(sess.PSPSession, "/setup/"):]
+		post := func(path string, v url.Values) int {
+			t.Helper()
+			res, err := http.PostForm(page+path, v)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_ = res.Body.Close()
+			return res.StatusCode
+		}
+		if c := post("", url.Values{"number": {"4111111111111111"}, "expiry": {"12/30"}, "cvc": {"123"}}); c != http.StatusOK {
+			t.Fatalf("card page %d", c)
+		}
+		if _, err := e.svc.ConfirmMethod(ctx, sess.ID, owner); apperr.ReasonOf(err) != domain.ReasonSetupNotDone {
+			t.Fatalf("confirmed before 3-D Secure: %v", err)
+		}
+		if c := post("/3ds", url.Values{"code": {"000000"}}); c != http.StatusUnprocessableEntity {
+			t.Fatalf("a wrong code: %d", c)
+		}
+		if c := post("/3ds", url.Values{"code": {devpsp.ThreeDSCode}}); c != http.StatusOK {
+			t.Fatalf("3-D Secure page %d", c)
+		}
+		if m, err := e.svc.ConfirmMethod(ctx, sess.ID, owner); err != nil || m.Last4 != "1111" {
+			t.Fatalf("confirm after 3-D Secure: %+v %v", m, err)
+		}
+	}
+	// A driver's card setup is not a rider check.
+	e.svc.Risk = &fakeRisk{decision: "DENY"}
+	if _, err := e.svc.CreateSetup(ctx, uuid.NewString(), "DRIVER", "CARD", ""); err != nil {
+		t.Fatalf("a driver's setup was checked: %v", err)
 	}
 }

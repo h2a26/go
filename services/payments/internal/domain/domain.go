@@ -50,6 +50,8 @@ const (
 	ReasonMethodNotFound    = "PAYMENT_METHOD_NOT_FOUND"
 	ReasonSetupNotDone      = "SETUP_NOT_COMPLETED"
 	ReasonSetupNotFound     = "SETUP_SESSION_NOT_FOUND"
+	ReasonCardAddLimited    = "CARD_ADD_LIMITED"       // SAF-BR-06
+	ReasonCardNotAuthed     = "CARD_NOT_AUTHENTICATED" // a step-up setup without 3-D Secure
 	ReasonNothingDue        = "NOTHING_DUE"
 	ReasonPSPDeclined       = "PSP_DECLINED"
 	ReasonMethodNotCapable  = "METHOD_NOT_CAPABLE"

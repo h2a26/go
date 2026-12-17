@@ -13,6 +13,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric"
 	"google.golang.org/protobuf/proto"
 
 	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
@@ -92,6 +95,32 @@ type Service struct {
 	RefundRuns RefundRuns
 	// PSPs are the registered adapters by name (PAY-P-15); PSP is the one new charges use.
 	PSPs psp.Registry
+	// Risk is trust-safety's CheckRisk for card setups and refund requests (SAF-BR-06/16);
+	// nil allows everything (tests).
+	Risk Risk
+}
+
+// Risk is trust-safety's CheckRisk for a rider: ALLOW, STEP_UP or DENY with reasons.
+type Risk interface {
+	Check(ctx context.Context, riderID, deviceID, riskContext string) (decision string, reasons []string, err error)
+}
+
+var riskFallbackN, _ = otel.Meter("github.com/h2a26/go/services/payments").Int64Counter("rh_payments_risk_unavailable_total",
+	metric.WithDescription("CheckRisk calls that failed and were taken as STEP_UP"))
+
+// risk asks trust-safety; when it does not answer, the safe answer is STEP_UP (3-D Secure,
+// or an agent for a refund), trust-safety TSD §13.12.
+func (s *Service) risk(ctx context.Context, riderID, deviceID, riskContext string) (string, []string) {
+	if s.Risk == nil {
+		return "ALLOW", nil
+	}
+	d, reasons, err := s.Risk.Check(ctx, riderID, deviceID, riskContext)
+	if err != nil {
+		riskFallbackN.Add(ctx, 1, metric.WithAttributes(attribute.String("context", riskContext)))
+		slog.WarnContext(ctx, "risk check failed; taken as STEP_UP", "context", riskContext, obs.Err(err))
+		return "STEP_UP", []string{"RISK_UNAVAILABLE"}
+	}
+	return d, reasons
 }
 
 func (s *Service) now() time.Time { return s.Clock.Now().UTC() }

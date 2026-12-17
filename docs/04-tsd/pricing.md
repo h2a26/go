@@ -486,9 +486,12 @@ the items as the carried line after rounding (`Quote.carried`, `carried_minor`; 
 `FinalizeFare` keeps the line (step 9a) and lists the items in `FareBreakdown.carried`. Test against Postgres and Valkey:
 only open carried items are quoted, the final fare names them, an older event cannot bring back cleared ones.
 
+Trust-safety's promo blocks (2026-12-17, trust-safety TSD §13.12): `prc-promo` also reads `safety.case.lifecycle.v1`
+and keeps `RiskFlagged{BLOCK_PROMO}` on riders in `promo_blocks` (migration `0004`); a blocked rider's code answers
+`PROMO_NOT_ELIGIBLE` until every flag on them is cleared. Test against Postgres: `TestPromoBlock`.
+
 Not built yet: `RequoteForChange` and destination changes in `FinalizeFare` (step 5), `ApprovePromoCampaign` and
-`SetEmergencyCap` (the emergency cap is `SET ecap:{city} 1`), risk flags
-(`BLOCK_PROMO`) and the device/payment abuse limits (PRC-BR-11), `first_trip` eligibility, the `SYNTHETIC` tier,
+`SetEmergencyCap` (the emergency cap is `SET ecap:{city} 1`), the device/payment abuse limits (PRC-BR-11), `first_trip` eligibility, the `SYNTHETIC` tier,
 `RESTRICTED_PICKUP`, per-city scopes of the parameter sets (`pricing.catalog` is one set with a city map), and the straight-line pickup ETA when location is down. The latency SLOs (§7) are not
 measured; locally a `ClaimQuote` with a promo takes ~5 ms and `CreateTrip` around it ~12 ms.
 

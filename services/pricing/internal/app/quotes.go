@@ -273,6 +273,16 @@ func (s *Service) promoFor(ctx context.Context, riderID, code, city string, now 
 		slog.WarnContext(ctx, "promo lookup failed", obs.Err(err))
 		return nil, domain.ReasonPromoInvalid
 	}
+	if s.PromoBlocks != nil && ok {
+		blocked, err := s.PromoBlocks.PromoBlocked(ctx, riderID)
+		if err != nil {
+			slog.WarnContext(ctx, "promo block lookup failed", obs.Err(err))
+			return nil, domain.ReasonPromoInvalid
+		}
+		if blocked {
+			return nil, domain.ReasonPromoNotEligible
+		}
+	}
 	if !ok {
 		return nil, domain.ReasonPromoInvalid
 	}

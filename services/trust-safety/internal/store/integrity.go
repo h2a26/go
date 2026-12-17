@@ -39,12 +39,52 @@ func PairCancels(ctx context.Context, tx pgx.Tx, riderID, driverID string, from 
 	return n, err
 }
 
-// PurgeSignals deletes trip signals and cancels older than before.
+// PurgeSignals deletes trip signals, cancels, risk attempts and sign-ups older than before.
 func PurgeSignals(ctx context.Context, q Q, before time.Time) (int64, error) {
 	a, err := q.Exec(ctx, `DELETE FROM trip_signals WHERE at < $1`, before)
 	if err != nil {
 		return 0, err
 	}
-	b, err := q.Exec(ctx, `DELETE FROM pair_cancels WHERE at < $1`, before)
-	return a.RowsAffected() + b.RowsAffected(), err
+	n := a.RowsAffected()
+	for _, table := range []string{"pair_cancels", "risk_attempts", "signups"} {
+		t, err := q.Exec(ctx, `DELETE FROM `+table+` WHERE at < $1`, before)
+		if err != nil {
+			return n, err
+		}
+		n += t.RowsAffected()
+	}
+	return n, nil
+}
+
+// AddAttempt records one CheckRisk call (TSD §13.12).
+func AddAttempt(ctx context.Context, tx pgx.Tx, riskContext, keyType, key string, at time.Time) error {
+	_, err := tx.Exec(ctx, `INSERT INTO risk_attempts (context, key_type, key, at) VALUES ($1, $2, $3, $4)`,
+		riskContext, keyType, key, at)
+	return err
+}
+
+// Attempts counts the calls for a key since from.
+func Attempts(ctx context.Context, tx pgx.Tx, riskContext, keyType, key string, from time.Time) (int, error) {
+	var n int
+	err := tx.QueryRow(ctx, `SELECT count(*) FROM risk_attempts WHERE context = $1 AND key_type = $2 AND key = $3
+		AND at >= $4`, riskContext, keyType, key, from).Scan(&n)
+	return n, err
+}
+
+// AddSignup records a new rider account; false when it was recorded already.
+func AddSignup(ctx context.Context, tx pgx.Tx, userID, deviceID, phoneRange string, at time.Time) (bool, error) {
+	tag, err := tx.Exec(ctx, `INSERT INTO signups (user_id, device_id, phone_range, at) VALUES ($1, $2, $3, $4)
+		ON CONFLICT DO NOTHING`, userID, deviceID, phoneRange, at)
+	return tag.RowsAffected() == 1, err
+}
+
+// Signups counts the accounts of a device or a number range since from (column is
+// "device_id" or "phone_range").
+func Signups(ctx context.Context, tx pgx.Tx, column, value string, from time.Time) (int, error) {
+	if column != "device_id" && column != "phone_range" {
+		panic("signups: unknown column " + column)
+	}
+	var n int
+	err := tx.QueryRow(ctx, `SELECT count(*) FROM signups WHERE `+column+` = $1 AND at >= $2`, value, from).Scan(&n)
+	return n, err
 }

@@ -245,7 +245,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	svc := app.New(app.Deps{
 		Maps:   mapsPort,
 		Supply: supply, Quotes: store, Surges: store, Events: events.Surge{Producer: producer, Source: service},
-		Promos: postgres.Promos{Pool: pool}, Vouchers: postgres.Vouchers{Pool: pool}, VoucherCache: store, CarryCache: store, Signer: signer, Keys: keys, Tolls: &postgres.Tolls{Pool: pool},
+		Promos: postgres.Promos{Pool: pool}, PromoBlocks: postgres.Promos{Pool: pool}, Vouchers: postgres.Vouchers{Pool: pool}, VoucherCache: store, CarryCache: store, Signer: signer, Keys: keys, Tolls: &postgres.Tolls{Pool: pool},
 		Clock: clock.System{}, ParamSet: paramSet, ParamsVersion: versionOf(paramSet), CatalogSet: catalogSet, RegistrySet: registrySet,
 	})
 
@@ -267,7 +267,8 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	}{
 		{"demand", kafkax.ConsumerOptions{Group: "prc-demand", Topics: []string{events.TopicTripLifecycle, events.TopicOffers},
 			Name: "pricing-demand"}, events.Demand(svc)},
-		{"promo", kafkax.ConsumerOptions{Group: "prc-promo", Topics: []string{events.TopicTripLifecycle}, Name: "pricing-promo"},
+		{"promo", kafkax.ConsumerOptions{Group: "prc-promo", Topics: []string{events.TopicTripLifecycle, events.TopicSafety},
+			Name: "pricing-promo"},
 			events.Promo(svc)},
 		{"voucher", kafkax.ConsumerOptions{Group: "prc-voucher", Topics: []string{events.TopicCharges, events.TopicTripLifecycle},
 			Name: "pricing-voucher"}, events.Voucher(svc)},

@@ -41,6 +41,9 @@ const (
 
 var behaviours = map[string]string{"4000000000000002": declined, "4000000000009995": noFunds}
 
+// ThreeDSCode is the stand-in's one 3-D Secure code (a step-up setup asks for it).
+const ThreeDSCode = "123456"
+
 // HoldTTL is how long an authorisation holds.
 const HoldTTL = 7 * 24 * time.Hour
 
@@ -59,6 +62,8 @@ type PSP struct {
 type setup struct {
 	owner   string
 	expires time.Time
+	threeDS bool
+	pending *psp.Card // entered, waiting for the 3-D Secure code
 	card    *psp.Card
 }
 
@@ -81,11 +86,11 @@ func random(n int) string {
 }
 
 // CreateSetup implements psp.PSP.
-func (p *PSP) CreateSetup(_ context.Context, ownerID string) (psp.Setup, error) {
+func (p *PSP) CreateSetup(_ context.Context, ownerID string, opts psp.SetupOptions) (psp.Setup, error) {
 	id := "devset_" + random(12)
 	exp := time.Now().Add(30 * time.Minute)
 	p.mu.Lock()
-	p.setups[id] = &setup{owner: ownerID, expires: exp}
+	p.setups[id] = &setup{owner: ownerID, expires: exp, threeDS: opts.ThreeDS}
 	p.mu.Unlock()
 	return psp.Setup{ID: id, URL: p.BaseURL + "/setup/" + id, ExpiresAt: exp}, nil
 }
@@ -225,15 +230,46 @@ func (p *PSP) Handler() http.Handler {
 		}
 		p.mu.Lock()
 		s, found := p.setups[id]
-		if found && time.Now().Before(s.expires) {
+		live := found && time.Now().Before(s.expires)
+		challenge := live && s.threeDS
+		switch {
+		case challenge:
+			s.pending = &card
+		case live:
 			s.card = &card
 		}
 		p.mu.Unlock()
-		if !found || card.Token == "" {
+		if !live || card.Token == "" {
 			http.Error(w, "setup session unknown or expired", http.StatusNotFound)
 			return
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		if challenge {
+			_ = threeDS.Execute(w, map[string]string{"ID": id})
+			return
+		}
+		_ = done.Execute(w, card)
+	})
+	// The 3-D Secure step of a step-up setup: the cardholder's code, then the card is saved
+	// as authenticated.
+	mux.HandleFunc("POST /setup/{id}/3ds", func(w http.ResponseWriter, r *http.Request) {
+		id := r.PathValue("id")
+		p.mu.Lock()
+		s, found := p.setups[id]
+		var card *psp.Card
+		ok := found && time.Now().Before(s.expires) && s.pending != nil && r.PostFormValue("code") == ThreeDSCode
+		if ok {
+			c := *s.pending
+			c.Authenticated = true
+			s.card, s.pending, card = &c, nil, &c
+		}
+		p.mu.Unlock()
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		if !ok {
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			_ = threeDS.Execute(w, map[string]string{"ID": id, "Msg": "That code is not right."})
+			return
+		}
 		_ = done.Execute(w, card)
 	})
 	return mux
@@ -308,6 +344,16 @@ input{width:100%;padding:.5rem;font:inherit}button{margin-top:1rem;padding:.6rem
 <label for="expiry">Expiry (MM/YY)</label><input id="expiry" name="expiry" required>
 <label for="cvc">CVC</label><input id="cvc" name="cvc" inputmode="numeric" required>
 <button type="submit">Save card</button></form></body></html>`))
+
+var threeDS = template.Must(template.New("3ds").Parse(`<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Verify your card (local test PSP)</title></head><body style="font:16px system-ui;max-width:24rem;margin:2rem auto">
+<h1>Verify it's you</h1>
+<p>Your bank asks for a one-time code (3-D Secure). On this local test page the code is 123456.</p>
+{{if .Msg}}<p style="color:#b00020" role="alert">{{.Msg}}</p>{{end}}
+<form method="post" action="/setup/{{.ID}}/3ds" autocomplete="off">
+<label for="code">Code</label><input id="code" name="code" inputmode="numeric" required>
+<button type="submit">Verify</button></form></body></html>`))
 
 var done = template.Must(template.New("done").Parse(`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Card saved</title></head><body style="font:16px system-ui;max-width:24rem;margin:2rem auto">

@@ -33,6 +33,7 @@
 | SAF-BR-05 | Promo abuse: many accounts per device/payment method/phone range | Block promo; restrict account |
 | SAF-BR-06 | Card testing / many failed card adds | Rate-limit adds; require 3-D Secure; block device |
 | SAF-BR-07 | Driver repeatedly ends trips far from the destination or takes long detours | Review; fare adjustments per PRC-BR-09 |
+| SAF-BR-16 | Many refund requests by one rider (decided 2026-12-17) | From the `SAF-P-15`th request, no automatic refund (PAY-BR-14): an agent decides. Never refused outright |
 
 All fraud actions are reversible by ops with an audited reason, and suspensions follow DRV-BR-08 (reason + appeal).
 
@@ -46,6 +47,18 @@ Decided 2026-12-17 (owner), thresholds are placeholders for the Trust & Safety t
 - **Locating a driver (threat model TM-10, not an FSD signal above):** a rider who cancels after assignment with the
   same driver `SAF-P-13` times gets a P3 `FRAUD` case and the pair is blocked (SAF-FR-08).
 - These thresholds are one rule set, changed with a second approver (four-eyes), apart from `SAF-P-01..10`.
+
+Decided 2026-12-17 (owner, slice T5b), thresholds are placeholders for the Trust & Safety team to confirm:
+- **SAF-BR-03 waits for payments phase 2:** there are no payouts to hold yet, and its signal is a nightly job over
+  the data lake.
+- **SAF-BR-05:** a new rider account is over the limit from the third account on one device within `SAF-P-16`, or
+  the twentieth from one phone number range (the range identity already counts for OTP abuse: country code and the
+  first four national digits, IDN-P-03) in a day. That rider cannot use promo
+  codes until an agent clears it; they can still ride and pay. One P4 `FRAUD` case per device or range.
+- **SAF-BR-06:** card-setup attempts are counted per rider and per device over `SAF-P-14`'s window: from the third,
+  the card must pass 3-D Secure at the payment provider; from the sixth, adding a card is refused (and stays refused
+  for that device until its count falls) and a P4 `FRAUD` case opens.
+- **SAF-BR-16** (below) for refunds.
 
 ## 3. Safety operations
 
@@ -77,6 +90,9 @@ Decided 2026-12-17 (owner), thresholds are placeholders for the Trust & Safety t
 | SAF-P-11 | Impossible speed between two pings; hits before a review | 200 km/h; 2 within 10 min (placeholder, T&S to confirm) |
 | SAF-P-12 | Detoured or far-ended trips before a driver review; "far" | 5 within 30 days; 1 km from the destination (placeholder) |
 | SAF-P-13 | Cancels after assignment with the same driver before a block | 3 within 7 days (placeholder) |
+| SAF-P-14 | Card-setup attempts per rider or device: 3-D Secure from, refused from | 3, 6 within 24 h (placeholder) |
+| SAF-P-15 | Rider's refund requests before refunds stop being automatic | 3 within 30 days (placeholder) |
+| SAF-P-16 | New rider accounts before a promo block: per device; per number range | 3 within 30 days; 20 within 24 h (placeholder) |
 
 ## 5. Open questions
 1. ~~24/7 safety staffing model~~ — decided 2026-12-16: hybrid, outsourced first line and in-house safety lead

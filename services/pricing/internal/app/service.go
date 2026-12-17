@@ -25,6 +25,8 @@ type Deps struct {
 	Surges Surges
 	Events SurgeEvents
 	Promos Promos
+	// PromoBlocks are trust-safety's BLOCK_PROMO flags (SAF-BR-05); nil blocks no one.
+	PromoBlocks PromoBlocks
 	// Vouchers are refund vouchers; VoucherCache is vch: on the quote path (TSD §3).
 	Vouchers     Vouchers
 	VoucherCache VoucherCache

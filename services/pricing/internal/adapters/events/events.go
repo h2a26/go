@@ -13,6 +13,7 @@ import (
 	dispatchv1 "github.com/h2a26/go/gen/rh/dispatch/v1"
 	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
 	pricingv1 "github.com/h2a26/go/gen/rh/pricing/v1"
+	safetyv1 "github.com/h2a26/go/gen/rh/safety/v1"
 	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
 	"github.com/h2a26/go/internal/apperr"
 	"github.com/h2a26/go/internal/kafkax"
@@ -27,12 +28,14 @@ const (
 	TopicSurge         = "pricing.surge.updated.v1"
 	TopicCharges       = "payment.charge.lifecycle.v1"
 	TopicAccount       = "payment.account.status.v1"
+	TopicSafety        = "safety.case.lifecycle.v1"
 )
 
 func typeOf(m proto.Message) string { return string(m.ProtoReflect().Descriptor().FullName()) }
 
 var (
 	tripRequested = typeOf(&tripv1.TripRequested{})
+	riskFlagged   = typeOf(&safetyv1.RiskFlagged{})
 	tripCancelled = typeOf(&tripv1.TripCancelled{})
 	fareFinalized = typeOf(&tripv1.FareFinalized{})
 	noDriverFound = typeOf(&dispatchv1.NoDriverFound{})
@@ -95,10 +98,20 @@ func Demand(svc *app.Service) kafkax.Handler {
 	}
 }
 
-// Promo (group prc-promo) follows each promo reservation through its trip.
+// Promo (group prc-promo) follows each promo reservation through its trip, and keeps
+// trust-safety's promo blocks on riders (SAF-BR-05).
 func Promo(svc *app.Service) kafkax.Handler {
 	return func(ctx context.Context, r *kgo.Record) error {
 		switch kafkax.Header(r, kafkax.HeaderType) {
+		case riskFlagged: // trust-safety's promo blocks (SAF-BR-05)
+			var m safetyv1.RiskFlagged
+			if err := decode(r, &m); err != nil {
+				return err
+			}
+			if m.GetAction() != "BLOCK_PROMO" || m.GetSubjectType() != "RIDER" || svc.PromoBlocks == nil {
+				return nil
+			}
+			return svc.PromoBlocks.SetPromoBlock(ctx, m.GetFlagId(), m.GetSubjectId(), m.GetCleared())
 		case tripRequested:
 			e, err := requested(r)
 			if err != nil {

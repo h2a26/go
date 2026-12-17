@@ -28,12 +28,12 @@ func (s *Service) RiskRules() domain.RiskRules {
 	return s.Rules
 }
 
-// fraudCase opens the P3 case for a signal, at most one open per driver, rider and signal;
+// fraudCase opens the case for a signal, at most one open per driver, rider and signal;
 // created is false when one is open already.
-func (s *Service) fraudCase(ctx context.Context, tx pgx.Tx, kind, signal, driverID, riderID, why string, now time.Time) (store.Case, bool, error) {
+func (s *Service) fraudCase(ctx context.Context, tx pgx.Tx, kind, signal, driverID, riderID, why string, priority int, now time.Time) (store.Case, bool, error) {
 	p := s.params()
-	ack, resolve := p.Due(3, now)
-	c, created, err := store.InsertCase(ctx, tx, store.Case{ID: uuid.NewString(), Kind: kind, Priority: 3, State: domain.Open,
+	ack, resolve := p.Due(priority, now)
+	c, created, err := store.InsertCase(ctx, tx, store.Case{ID: uuid.NewString(), Kind: kind, Priority: priority, State: domain.Open,
 		DriverID: driverID, RiderID: riderID, Signal: signal, AckBy: ack, ResolveBy: resolve, Opened: now,
 		ParamsVersion: joinRefs(p.Ref, s.RiskRules().Ref)})
 	if err != nil || !created {
@@ -68,7 +68,7 @@ func (s *Service) MockLocation(ctx context.Context, driverID string) error {
 	created := false
 	err := s.Store.InTx(ctx, func(tx pgx.Tx) error {
 		var err error
-		c, created, err = s.fraudCase(ctx, tx, domain.KindFraud, domain.SignalMock, driverID, "", "location pings marked mock (SAF-BR-01)", now)
+		c, created, err = s.fraudCase(ctx, tx, domain.KindFraud, domain.SignalMock, driverID, "", "location pings marked mock (SAF-BR-01)", 3, now)
 		if err != nil || !created || !rules.MockSuspends {
 			return err
 		}
@@ -91,7 +91,7 @@ func (s *Service) ImpossibleSpeed(ctx context.Context, driverID string) error {
 	created := false
 	err := s.Store.InTx(ctx, func(tx pgx.Tx) error {
 		var err error
-		c, created, err = s.fraudCase(ctx, tx, domain.KindFraud, domain.SignalSpeed, driverID, "", "impossible speed in the trace (SAF-BR-02)", now)
+		c, created, err = s.fraudCase(ctx, tx, domain.KindFraud, domain.SignalSpeed, driverID, "", "impossible speed in the trace (SAF-BR-02)", 3, now)
 		return err
 	})
 	if created {
@@ -163,7 +163,7 @@ func (s *Service) RiderCancelled(ctx context.Context, tripID, riderID, driverID 
 			return err
 		}
 		c, created, err = s.fraudCase(ctx, tx, domain.KindFraud, domain.SignalCancel, driverID, riderID,
-			"rider cancelled after assignment with this driver repeatedly (TM-10)", now)
+			"rider cancelled after assignment with this driver repeatedly (TM-10)", 3, now)
 		if err != nil || !created {
 			return err
 		}

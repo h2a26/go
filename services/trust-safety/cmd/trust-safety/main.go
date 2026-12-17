@@ -245,6 +245,13 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		return err
 	}
 
+	identityConsumer, err := kafkax.NewConsumer(ctx, s.kafka, kafkax.ConsumerOptions{
+		Group: "ts-identity", Topics: []string{events.TopicAccounts}, Name: service + "-identity"}, events.Identity(svc))
+	if err != nil {
+		producer.Close()
+		return err
+	}
+
 	srv := grpcx.NewServer(grpcx.ServerOptions{Service: "trust-safety.rh", Policy: rpcpolicy.For(service),
 		Interceptors: authn.ServerInterceptors(config.FromOS(), "TRUST_SAFETY", nil, rpcpolicy.SubjectsFor(service)),
 		Reflection:   s.env == "local"})
@@ -272,6 +279,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	lc.Go("trip-router", routerConsumer.Run)
 	lc.Go("ridecheck", rideConsumer.Run)
 	lc.Go("integrity", integrityConsumer.Run)
+	lc.Go("identity", identityConsumer.Run)
 	lc.Go("cell-speeds", func(ctx context.Context) error {
 		t := time.NewTicker(10 * time.Second)
 		defer t.Stop()
@@ -323,6 +331,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	lc.OnStop("stop trip router", routerConsumer.Stop)
 	lc.OnStop("stop ride check", rideConsumer.Stop)
 	lc.OnStop("stop integrity", integrityConsumer.Stop)
+	lc.OnStop("stop identity", identityConsumer.Stop)
 	lc.OnStop("drain rpcs", srv.Drain)
 	lc.OnStop("publish outbox", relay.Stop)
 	lc.OnStop("flush producer", func(ctx context.Context) error { defer producer.Close(); return producer.Flush(ctx) })

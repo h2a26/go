@@ -7,12 +7,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"math/rand/v2"
 	"net/http"
 	"net/url"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -131,6 +133,7 @@ func TestBookingPath(t *testing.T) {
 	step(t, "the case keeps its evidence and a legal hold stops its purge", r.caseEvidence)
 	step(t, "reports, a lost item and a block reach the safety team and dispatch", r.reportsAndBlocks)
 	step(t, "mock location suspends the driver until the safety lead clears it", r.mockLocation)
+	step(t, "repeated card adds need 3-D Secure, then are refused", r.cardTesting)
 	step(t, "ops writes are audited before and after", r.auditRecorded)
 	step(t, "services refuse callers not on their allowlist", r.callersChecked)
 	step(t, "the booking is one trace", r.oneTrace)
@@ -1079,6 +1082,42 @@ func (r *run) mockLocation(t *testing.T) {
 	lead.do(t, http.MethodPost, "/safety/flags/"+c.Flags[0].FlagId+"/clear", opsapi.SafetyClear{Reason: "FALSE_POSITIVE"}).
 		expect(t, http.StatusOK, nil)
 	driverIs("ACTIVE")
+}
+
+// cardTesting is SAF-BR-06 across rider-bff, payments, trust-safety and the PSP's page: the
+// rider has started two card setups; the third makes the page ask for 3-D Secure and the card
+// is saved only after the code; from the sixth, adding a card is refused.
+func (r *run) cardTesting(t *testing.T) {
+	var cs riderapi.CardSetup
+	r.rider.do(t, http.MethodPost, "/payment-methods/setup", nil).expect(t, http.StatusCreated, &cs)
+	post := func(u string, v url.Values) (int, string) {
+		t.Helper()
+		res, err := plain.PostForm(u, v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		b, _ := io.ReadAll(res.Body)
+		return res.StatusCode, string(b)
+	}
+	code, page := post(cs.RedirectUrl, url.Values{"number": {"5555555555554444"}, "expiry": {"12/30"}, "cvc": {"123"}})
+	if code != http.StatusOK || !strings.Contains(page, "3-D Secure") {
+		t.Fatalf("third setup did not ask for 3-D Secure: %d", code)
+	}
+	confirm := riderapi.ConfirmCardRequest{SessionId: uuid.MustParse(cs.SessionId)}
+	r.rider.do(t, http.MethodPost, "/payment-methods/confirm", confirm).
+		refused(t, http.StatusConflict, "https://errors.payments.rh/SETUP_NOT_COMPLETED")
+	if code, _ := post(cs.RedirectUrl+"/3ds", url.Values{"code": {"123456"}}); code != http.StatusOK {
+		t.Fatalf("3-D Secure: %d", code)
+	}
+	var m riderapi.PaymentMethod
+	r.rider.do(t, http.MethodPost, "/payment-methods/confirm", confirm).expect(t, http.StatusCreated, &m)
+
+	for range 2 { // the fourth and fifth
+		r.rider.do(t, http.MethodPost, "/payment-methods/setup", nil).expect(t, http.StatusCreated, nil)
+	}
+	r.rider.do(t, http.MethodPost, "/payment-methods/setup", nil).
+		refused(t, http.StatusConflict, "https://errors.payments.rh/CARD_ADD_LIMITED")
 }
 
 // staff reuses a login's session across steps, as ops-bff limits sign-ins per address.

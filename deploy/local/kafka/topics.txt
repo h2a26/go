@@ -50,3 +50,5 @@ trip.trip.lifecycle.v1.dlq.trust-safety-router 1
 location.driver.ping.v1.dlq.trust-safety-ridecheck 1
 safety.ridecheck.trips.v1.dlq.trust-safety-ridecheck 1
 location.driver.ping.v1.dlq.trust-safety-integrity 1
+identity.account.lifecycle.v1.dlq.trust-safety-identity 1
+safety.case.lifecycle.v1.dlq.pricing-promo 1

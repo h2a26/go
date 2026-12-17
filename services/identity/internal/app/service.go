@@ -147,7 +147,8 @@ func (s *Service) StartOtp(ctx context.Context, r StartOtp) (Challenge, error) {
 	if err != nil {
 		return Challenge{}, err
 	}
-	c := domain.Challenge{ID: id, CodeMAC: s.Crypto.OTPMAC(id, code), PhoneBidx: bidx, PhoneEnc: enc, Role: r.Role,
+	c := domain.Challenge{ID: id, CodeMAC: s.Crypto.OTPMAC(id, code), PhoneBidx: bidx, PhoneEnc: enc,
+		PhoneRange: domain.NumberPrefix(phone), Role: r.Role,
 		DeviceID: r.DeviceID, Attestation: verdict(r.Attestation), Lang: r.Lang, Channel: channel, SentAt: now,
 		ExpiresAt: now.Add(p.OTPValidity)}
 	if err := s.Edge.SaveChallenge(ctx, c, p.OTPValidity); err != nil {
@@ -237,7 +238,8 @@ func (s *Service) VerifyOtp(ctx context.Context, r VerifyOtp) (Session, error) {
 			}
 		}
 		if created {
-			if err := tx.Publish(ctx, Event{TopicAccounts, u.ID, &identityv1.AccountCreated{UserId: u.ID, Role: u.Role, AtMs: now.UnixMilli()}}); err != nil {
+			if err := tx.Publish(ctx, Event{TopicAccounts, u.ID, &identityv1.AccountCreated{UserId: u.ID, Role: u.Role, AtMs: now.UnixMilli(),
+				DeviceId: c.DeviceID, PhoneRange: c.PhoneRange}}); err != nil {
 				return err
 			}
 		} else if u.Status != domain.StatusActive {

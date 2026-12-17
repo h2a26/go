@@ -8,6 +8,10 @@ message AccountCreated {
   string user_id = 1;
   string role = 2;
   int64 at_ms = 3;
+  // The device that signed up, and the phone number's range (identity's NumberPrefix: country
+  // code and first four national digits), for trust-safety's sign-up counts (SAF-BR-05); never logged.
+  string device_id = 4;
+  string phone_range = 5;
 }
 
 message AccountLocked {

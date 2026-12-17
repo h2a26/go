@@ -414,3 +414,21 @@ func (t *Tolls) Rate(ctx context.Context, entry, exit string, at time.Time) (int
 	}
 	return best.amount, true, nil
 }
+
+// PromoBlocked implements app.PromoBlocks.
+func (s Promos) PromoBlocked(ctx context.Context, riderID string) (bool, error) {
+	var blocked bool
+	err := s.Pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM promo_blocks WHERE rider_id = $1)`, riderID).Scan(&blocked)
+	return blocked, err
+}
+
+// SetPromoBlock implements app.PromoBlocks.
+func (s Promos) SetPromoBlock(ctx context.Context, flagID, riderID string, cleared bool) error {
+	if cleared {
+		_, err := s.Pool.Exec(ctx, `DELETE FROM promo_blocks WHERE flag_id = $1`, flagID)
+		return err
+	}
+	_, err := s.Pool.Exec(ctx, `INSERT INTO promo_blocks (flag_id, rider_id, created_at) VALUES ($1, $2, now())
+		ON CONFLICT DO NOTHING`, flagID, riderID)
+	return err
+}

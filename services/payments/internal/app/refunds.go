@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 	"strings"
 	"time"
@@ -176,6 +177,13 @@ func (s *Service) RequestRefund(ctx context.Context, r *paymentsv1.RequestRefund
 		if rv.Difference > 0 && rv.Difference <= left && (auto || r.GetAmountMinor() == 0) {
 			// The review's difference is the refund, or the agent's starting suggestion.
 			amount, commission = rv.Difference, rv.Commission
+		}
+	}
+	if by == ByRider {
+		// SAF-BR-16: every rider request is counted; a rider with many gets an agent, not an
+		// automatic refund.
+		if d, reasons := s.risk(ctx, r.GetRiderId(), "", "REFUND"); d != "ALLOW" && auto {
+			auto, review = false, withRisk(review, reasons)
 		}
 	}
 	id, err := uuid.NewV7()
@@ -437,4 +445,17 @@ func RefundProto(f *store.Refund) *paymentsv1.Refund {
 		LiableParty: f.Liable, Destination: f.Destination, AmountMinor: f.Amount, State: f.State,
 		PaymentMethod: f.PaymentMethod, RequestedBy: f.RequestedBy, Note: f.Note, CreatedAtMs: f.CreatedAt.UnixMilli(),
 		UpdatedAtMs: f.UpdatedAt.UnixMilli(), ParamsVersion: f.ParamsVersion}
+}
+
+// withRisk adds trust-safety's reasons to a fare review, so the agent sees why the refund
+// was not automatic.
+func withRisk(review []byte, reasons []string) []byte {
+	m := map[string]any{}
+	_ = json.Unmarshal(review, &m)
+	m["risk_reasons"] = reasons
+	b, err := json.Marshal(m)
+	if err != nil {
+		return review
+	}
+	return b
 }

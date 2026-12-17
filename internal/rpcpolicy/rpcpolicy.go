@@ -187,7 +187,7 @@ func init() {
 		safetyv1.SafetyService_CreateShareLink_FullMethodName:   callers(RiderBFF),
 		safetyv1.SafetyService_RevokeShareLink_FullMethodName:   callers(RiderBFF),
 		safetyv1.SafetyService_ResolveShareLink_FullMethodName:  callers(RiderBFF),
-		safetyv1.SafetyService_CheckRisk_FullMethodName:         callers(DriverSupply),
+		safetyv1.SafetyService_CheckRisk_FullMethodName:         callers(DriverSupply, Payments),
 		safetyv1.SafetyService_ListCases_FullMethodName:         {Staff: safetyStaff},
 		safetyv1.SafetyService_GetCase_FullMethodName:           {Staff: safetyStaff},
 		safetyv1.SafetyService_AssignCase_FullMethodName:        {Staff: safetyStaff},

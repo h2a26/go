@@ -132,7 +132,7 @@ func setup(t *testing.T) *env {
 		events: &fakeEvents{}, maps: m, city: city, centre: centre, signer: signer}
 	store := geostore.Store{Client: vk}
 	e.svc = app.New(app.Deps{Maps: mapsRef{m}, Supply: e.supply, Quotes: store, Surges: store, Events: e.events,
-		Promos: e.promos, Vouchers: postgres.Vouchers{Pool: pool}, VoucherCache: store, CarryCache: store, Signer: signer, Keys: keys, Tolls: &postgres.Tolls{Pool: pool}, Clock: clk, Params: p, Catalog: cat,
+		Promos: e.promos, PromoBlocks: e.promos, Vouchers: postgres.Vouchers{Pool: pool}, VoucherCache: store, CarryCache: store, Signer: signer, Keys: keys, Tolls: &postgres.Tolls{Pool: pool}, Clock: clk, Params: p, Catalog: cat,
 		ParamsVersion: func(_ context.Context, v string) (domain.Params, error) {
 			if v == p.Version {
 				return p, nil
@@ -824,5 +824,34 @@ func TestCarriedFeesOnQuotes(t *testing.T) {
 	}
 	if again, _ := e.quote(t, rider, "", "car"); again[0].Quote.GetCarriedMinor() != 0 {
 		t.Fatal("an older event brought the carried fee back")
+	}
+}
+
+// SAF-BR-05: trust-safety's BLOCK_PROMO makes a rider's promo codes not apply until every
+// flag on the rider is cleared; redeliveries change nothing.
+func TestPromoBlock(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	code, _ := split(e.campaign(t, domain.PromoFixed, 300, 100*300, 5))
+	rider := uuid.NewString()
+	f1, f2 := uuid.NewString(), uuid.NewString()
+	for _, f := range []string{f1, f1, f2} {
+		if err := e.promos.SetPromoBlock(ctx, f, rider, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, reason := e.quote(t, rider, code, "car"); reason != domain.ReasonPromoNotEligible {
+		t.Fatalf("blocked rider: %q", reason)
+	}
+	if offers, reason := e.quote(t, uuid.NewString(), code, "car"); reason != "" || offers[0].Quote.GetPromoDiscountMinor() != 300 {
+		t.Fatalf("another rider: %q", reason)
+	}
+	_ = e.promos.SetPromoBlock(ctx, f1, rider, true)
+	if _, reason := e.quote(t, rider, code, "car"); reason != domain.ReasonPromoNotEligible {
+		t.Fatalf("one flag of two cleared: %q", reason)
+	}
+	_ = e.promos.SetPromoBlock(ctx, f2, rider, true)
+	if offers, reason := e.quote(t, rider, code, "car"); reason != "" || offers[0].Quote.GetPromoDiscountMinor() != 300 {
+		t.Fatalf("all flags cleared: %q", reason)
 	}
 }

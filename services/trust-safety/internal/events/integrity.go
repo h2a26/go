@@ -6,6 +6,7 @@ import (
 
 	"github.com/twmb/franz-go/pkg/kgo"
 
+	identityv1 "github.com/h2a26/go/gen/rh/identity/v1"
 	locationv1 "github.com/h2a26/go/gen/rh/location/v1"
 	"github.com/h2a26/go/internal/geo"
 	"github.com/h2a26/go/internal/kafkax"
@@ -52,4 +53,23 @@ func (i *Integrity) Handle(ctx context.Context, r *kgo.Record) error {
 	}
 	i.Watch.Done(driverID, sig, now)
 	return nil
+}
+
+// TopicAccounts is identity's account lifecycle, read by ts-identity (TSD §13.12).
+const TopicAccounts = "identity.account.lifecycle.v1"
+
+var accountCreated = name(&identityv1.AccountCreated{})
+
+// Identity is ts-identity: new rider accounts counted by device and number range (SAF-BR-05).
+func Identity(svc *app.Service) kafkax.Handler {
+	return func(ctx context.Context, r *kgo.Record) error {
+		if kafkax.Header(r, kafkax.HeaderType) != accountCreated {
+			return nil
+		}
+		var e identityv1.AccountCreated
+		if err := decode(r, &e); err != nil {
+			return err
+		}
+		return svc.AccountCreated(ctx, e.GetUserId(), e.GetRole(), e.GetDeviceId(), e.GetPhoneRange(), time.UnixMilli(e.GetAtMs()).UTC())
+	}
 }

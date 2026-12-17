@@ -9,11 +9,14 @@ import (
 	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
 	"github.com/h2a26/go/internal/apperr"
 	"github.com/h2a26/go/services/payments/internal/domain"
+	"github.com/h2a26/go/services/payments/internal/psp"
 	"github.com/h2a26/go/services/payments/internal/store"
 )
 
-// CreateSetup opens a PSP-hosted card entry (PAY-FR-01): we only ever receive a token.
-func (s *Service) CreateSetup(ctx context.Context, ownerID, ownerType, kind string) (store.Session, error) {
+// CreateSetup opens a PSP-hosted card entry (PAY-FR-01): we only ever receive a token. A
+// rider's setup is first checked against card testing (SAF-BR-06): STEP_UP asks the PSP for
+// 3-D Secure, DENY refuses it.
+func (s *Service) CreateSetup(ctx context.Context, ownerID, ownerType, kind, deviceID string) (store.Session, error) {
 	if _, err := uuid.Parse(ownerID); err != nil {
 		return store.Session{}, apperr.New(apperr.Invalid, "", "owner_id is not a UUID")
 	}
@@ -26,13 +29,23 @@ func (s *Service) CreateSetup(ctx context.Context, ownerID, ownerType, kind stri
 	if kind != "CARD" || (ownerType != "RIDER" && ownerType != "DRIVER") {
 		return store.Session{}, apperr.New(apperr.Invalid, domain.ReasonMethodNotCapable, "only CARD for RIDER or DRIVER")
 	}
-	st, err := s.PSP.CreateSetup(ctx, ownerID)
+	stepUp := false
+	if ownerType == "RIDER" {
+		switch d, _ := s.risk(ctx, ownerID, deviceID, "ADD_CARD"); d {
+		case "DENY":
+			return store.Session{}, apperr.New(apperr.FailedPrecondition, domain.ReasonCardAddLimited,
+				"too many attempts to add a card; try again later")
+		case "STEP_UP":
+			stepUp = true
+		}
+	}
+	st, err := s.PSP.CreateSetup(ctx, ownerID, psp.SetupOptions{ThreeDS: stepUp})
 	if err != nil {
 		return store.Session{}, err
 	}
 	id, _ := uuid.NewV7()
 	sess := store.Session{ID: id.String(), OwnerID: ownerID, OwnerType: ownerType, Kind: kind, PSP: s.PSP.Name(),
-		PSPSession: st.ID, State: "OPEN", ExpiresAt: st.ExpiresAt}
+		PSPSession: st.ID, State: "OPEN", ExpiresAt: st.ExpiresAt, StepUp: stepUp}
 	if err := store.InsertSession(ctx, s.Store.Pool, sess, s.now()); err != nil {
 		return store.Session{}, err
 	}
@@ -66,6 +79,9 @@ func (s *Service) ConfirmMethod(ctx context.Context, sessionID, ownerID string) 
 		}
 		if !done {
 			return apperr.New(apperr.FailedPrecondition, domain.ReasonSetupNotDone, "the card has not been entered yet")
+		}
+		if sess.StepUp && !card.Authenticated {
+			return apperr.New(apperr.FailedPrecondition, domain.ReasonCardNotAuthed, "the card did not pass 3-D Secure")
 		}
 		id, _ := uuid.NewV7()
 		m := &store.Method{ID: id.String(), OwnerID: ownerID, OwnerType: sess.OwnerType, PSP: sess.PSP, Token: card.Token,

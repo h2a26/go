@@ -153,6 +153,8 @@ message CreateSetupSessionRequest {
   string owner_type = 2;
   // CARD.
   string kind = 3;
+  // The rider's device, counted by trust-safety against card testing (SAF-BR-06).
+  string device_id = 4;
 }
 
 message CreateSetupSessionResponse {

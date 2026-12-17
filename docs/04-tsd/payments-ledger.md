@@ -667,7 +667,15 @@ Deviations from the sections above:
   - Not built: carried items written off for a rider who never books again, driver debt write-off (needs
     deactivation, `driver:{d}:writeoff:{date}`), the 1% sample (all accounts are checked locally), and alerting
     rules on the new metrics.
-- **Not built:** payouts and bank accounts, reconciliation, chargebacks, e-invoices,
+- **Risk checks (2026-12-17, trust-safety TSD §13.12):** a rider's `CreateSetupSession` (with `device_id` from
+  rider-bff) calls `trust-safety.CheckRisk(ADD_CARD)`: `STEP_UP` asks the PSP for 3-D Secure
+  (`psp.SetupOptions.ThreeDS`; the stand-in page asks for a code) and `ConfirmMethod` refuses an unauthenticated card
+  (`CARD_NOT_AUTHENTICATED`, `setup_sessions.step_up`, migration `0007`); `DENY` refuses the setup
+  (`CARD_ADD_LIMITED`). A rider's own new refund request calls `CheckRisk(REFUND)`; anything but `ALLOW` turns off the
+  automatic fare-review refund and records `risk_reasons` in the review. When trust-safety does not answer (300 ms),
+  both are taken as `STEP_UP` (`rh_payments_risk_unavailable_total`). Tests: `TestCardSetupRisk`, the risk cases in
+  `TestFareReview`; e2e step "repeated card adds need 3-D Secure, then are refused".
+- **Not built:** payouts and bank accounts (so `HOLD_PAYOUT`, SAF-BR-03), reconciliation, chargebacks, e-invoices,
   `pay-outstanding` (its work is in `pay-trip`), `pay-risk`, the `SYNTHETIC` method, `Notice`s to the apps and a real PSP adapter.
 
 ## 13. Open questions

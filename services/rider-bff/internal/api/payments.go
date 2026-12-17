@@ -53,7 +53,7 @@ func (a *API) ListPaymentMethods(ctx context.Context, _ riderapi.ListPaymentMeth
 
 func (a *API) StartCardSetup(ctx context.Context, _ riderapi.StartCardSetupRequestObject) (riderapi.StartCardSetupResponseObject, error) {
 	res, err := a.Payments.CreateSetupSession(ctx, &paymentsv1.CreateSetupSessionRequest{OwnerId: who(ctx).UserID,
-		OwnerType: "RIDER", Kind: "CARD"})
+		OwnerType: "RIDER", Kind: "CARD", DeviceId: who(ctx).DeviceID})
 	if err != nil {
 		return nil, err
 	}

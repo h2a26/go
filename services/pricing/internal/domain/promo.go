@@ -28,6 +28,7 @@ const (
 	ReasonPromoInvalid         = "PROMO_INVALID"
 	ReasonPromoNoLongerValid   = "PROMO_NO_LONGER_VALID"
 	ReasonPromoBudgetExhausted = "PROMO_BUDGET_EXHAUSTED"
+	ReasonPromoNotEligible     = "PROMO_NOT_ELIGIBLE" // trust-safety's BLOCK_PROMO (SAF-BR-05)
 )
 
 // Terms are the campaign's discount terms.

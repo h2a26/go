@@ -25,10 +25,14 @@ const (
 )
 
 type AccountCreated struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	Role          string                 `protobuf:"bytes,2,opt,name=role,proto3" json:"role,omitempty"`
-	AtMs          int64                  `protobuf:"varint,3,opt,name=at_ms,json=atMs,proto3" json:"at_ms,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	UserId string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Role   string                 `protobuf:"bytes,2,opt,name=role,proto3" json:"role,omitempty"`
+	AtMs   int64                  `protobuf:"varint,3,opt,name=at_ms,json=atMs,proto3" json:"at_ms,omitempty"`
+	// The device that signed up, and the phone number's range (identity's NumberPrefix: country
+	// code and first four national digits), for trust-safety's sign-up counts (SAF-BR-05); never logged.
+	DeviceId      string `protobuf:"bytes,4,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
+	PhoneRange    string `protobuf:"bytes,5,opt,name=phone_range,json=phoneRange,proto3" json:"phone_range,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -82,6 +86,20 @@ func (x *AccountCreated) GetAtMs() int64 {
 		return x.AtMs
 	}
 	return 0
+}
+
+func (x *AccountCreated) GetDeviceId() string {
+	if x != nil {
+		return x.DeviceId
+	}
+	return ""
+}
+
+func (x *AccountCreated) GetPhoneRange() string {
+	if x != nil {
+		return x.PhoneRange
+	}
+	return ""
 }
 
 type AccountLocked struct {
@@ -218,11 +236,14 @@ var File_rh_identity_v1_events_proto protoreflect.FileDescriptor
 
 const file_rh_identity_v1_events_proto_rawDesc = "" +
 	"\n" +
-	"\x1brh/identity/v1/events.proto\x12\x0erh.identity.v1\"R\n" +
+	"\x1brh/identity/v1/events.proto\x12\x0erh.identity.v1\"\x90\x01\n" +
 	"\x0eAccountCreated\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x12\n" +
 	"\x04role\x18\x02 \x01(\tR\x04role\x12\x13\n" +
-	"\x05at_ms\x18\x03 \x01(\x03R\x04atMs\"U\n" +
+	"\x05at_ms\x18\x03 \x01(\x03R\x04atMs\x12\x1b\n" +
+	"\tdevice_id\x18\x04 \x01(\tR\bdeviceId\x12\x1f\n" +
+	"\vphone_range\x18\x05 \x01(\tR\n" +
+	"phoneRange\"U\n" +
 	"\rAccountLocked\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\x12\x13\n" +

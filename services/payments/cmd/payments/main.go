@@ -43,6 +43,7 @@ import (
 	"github.com/h2a26/go/services/payments/internal/pricingclient"
 	pspport "github.com/h2a26/go/services/payments/internal/psp"
 	"github.com/h2a26/go/services/payments/internal/psp/devpsp"
+	"github.com/h2a26/go/services/payments/internal/riskclient"
 	"github.com/h2a26/go/services/payments/internal/store"
 	"github.com/h2a26/go/services/payments/internal/tripclient"
 	"github.com/h2a26/go/services/payments/internal/workflows"
@@ -89,6 +90,7 @@ type settings struct {
 	ledgerAddr     string
 	tripAddr       string
 	pricingAddr    string
+	safetyAddr     string
 	devPSPAddr     string
 	devPSPURL      string
 	params         domain.Params
@@ -110,6 +112,7 @@ func load() (settings, error) {
 		ledgerAddr:   e.Required("PAYMENTS_LEDGER_ADDR"),
 		tripAddr:     e.String("PAYMENTS_TRIP_ADDR", "localhost:9100"),
 		pricingAddr:  e.String("PAYMENTS_PRICING_ADDR", "localhost:9500"),
+		safetyAddr:   e.String("PAYMENTS_SAFETY_ADDR", "localhost:9930"),
 		devPSPAddr:   e.String("PAYMENTS_DEVPSP_ADDR", "localhost:9912"),
 		devPSPURL:    e.String("PAYMENTS_DEVPSP_URL", "http://localhost:9912"),
 		debtSweep:    e.Duration("PAYMENTS_DEBT_SWEEP", 15*time.Minute),
@@ -191,6 +194,11 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		return err
 	}
 	defer pricingConn.Close()
+	safetyConn, err := grpcx.Dial(s.safetyAddr, grpcx.ClientOptions{})
+	if err != nil {
+		return err
+	}
+	defer safetyConn.Close()
 	producer, err := kafkax.NewProducer(ctx, s.kafka)
 	if err != nil {
 		return err
@@ -222,7 +230,8 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	}
 	starter := workflows.Starter{C: tc}
 	svc := &app.Service{Store: store.Store{Pool: pool}, PSP: psp, PSPs: adapters, Workflows: starter, RefundRuns: starter,
-		Trips: tripclient.New(tripConn), Fares: pricingclient.New(pricingConn), Ledger: ledgerclient.New(ledgerConn), Clock: clock.System{}, ParamSet: paramSet}
+		Trips: tripclient.New(tripConn), Fares: pricingclient.New(pricingConn), Ledger: ledgerclient.New(ledgerConn), Clock: clock.System{}, ParamSet: paramSet,
+		Risk: riskclient.New(safetyConn)}
 
 	w := worker.New(tc, workflows.TaskQueue, worker.Options{})
 	workflows.Register(w, &workflows.Activities{App: svc})

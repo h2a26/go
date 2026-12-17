@@ -278,7 +278,7 @@ message CheckRiskRequest {
   string subject_type = 1;
   string subject_id = 2;
   string device_id = 3;
-  // GO_ONLINE.
+  // GO_ONLINE (DRIVER); ADD_CARD or REFUND (RIDER), each call counted (trust-safety TSD §13.12).
   string context = 4;
 }
 

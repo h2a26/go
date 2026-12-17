@@ -274,4 +274,41 @@ func TestFareReview(t *testing.T) {
 	if f := ask(trip("PRICED", 1200), "APP_ERROR"); f.State != domain.RefundInReview || f.Amount != 1200 {
 		t.Errorf("a reason without a fare review: %+v", f)
 	}
+
+	// SAF-BR-16: a rider trust-safety steps up, or a check that fails, gets an agent.
+	rv.answers[domain.ReviewRouteDetour] = &pricingv1.ReviewFareResponse{Original: fare(1200, 240), Corrected: fare(900, 180),
+		Evidence: true}
+	for _, risk := range []*fakeRisk{{decision: "STEP_UP", reasons: []string{"MANY_REFUNDS"}}, {fail: true}} {
+		e.svc.Risk = risk
+		f := ask(trip("PRICED", 1200), "ROUTE_DETOUR")
+		var reasons string
+		if err := e.pool.QueryRow(context.Background(), "SELECT review->>'risk_reasons' FROM refunds WHERE id = $1", f.ID).
+			Scan(&reasons); err != nil {
+			t.Fatal(err)
+		}
+		if f.State != domain.RefundInReview || reasons == "" || len(risk.asked) != 1 || risk.asked[0] != "REFUND" {
+			t.Errorf("risk %+v: %+v, reasons %q", risk, f, reasons)
+		}
+	}
+	e.svc.Risk = &fakeRisk{decision: "ALLOW"}
+	if f := ask(trip("PRICED", 1200), "ROUTE_DETOUR"); f.State != domain.RefundPaid {
+		t.Errorf("ALLOW stopped the automatic refund: %+v", f)
+	}
+}
+
+// fakeRisk is trust-safety's CheckRisk answering one decision (or failing).
+type fakeRisk struct {
+	decision string
+	reasons  []string
+	fail     bool
+	asked    []string
+	devices  []string
+}
+
+func (f *fakeRisk) Check(_ context.Context, _, deviceID, riskContext string) (string, []string, error) {
+	f.asked, f.devices = append(f.asked, riskContext), append(f.devices, deviceID)
+	if f.fail {
+		return "", nil, apperr.New(apperr.Unavailable, "", "trust-safety down")
+	}
+	return f.decision, f.reasons, nil
 }

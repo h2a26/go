@@ -300,6 +300,9 @@ incident grace at least 1 h, so a deny entry written after the lifetime is short
 issued under the longer one; a resend must come before the code expires. Each `StartOtp` and `VerifyOtp` reads one
 version for the whole step.
 
+`AccountCreated` carries `device_id` and `phone_range` (`NumberPrefix`, kept on the challenge) for trust-safety's
+sign-up counts (SAF-BR-05, trust-safety TSD §13.12).
+
 Not built yet: `ResendOtp`, risk scoring, the OTP spend alarm, step-up, consents, profiles, deletion, `GetContactPoints`, the `DriverSuspended` consumer, key
 rotation and the S3/CloudFront JWKS publisher, incident grace switching (§5.8), the §9 metrics other than
 `rh_authn_*`, pruning of used refresh tokens, and the split into `identity-session` and `identity-signin` deployments.

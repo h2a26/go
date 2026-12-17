@@ -986,7 +986,9 @@ type CreateSetupSessionRequest struct {
 	// RIDER.
 	OwnerType string `protobuf:"bytes,2,opt,name=owner_type,json=ownerType,proto3" json:"owner_type,omitempty"`
 	// CARD.
-	Kind          string `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
+	Kind string `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
+	// The rider's device, counted by trust-safety against card testing (SAF-BR-06).
+	DeviceId      string `protobuf:"bytes,4,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1038,6 +1040,13 @@ func (x *CreateSetupSessionRequest) GetOwnerType() string {
 func (x *CreateSetupSessionRequest) GetKind() string {
 	if x != nil {
 		return x.Kind
+	}
+	return ""
+}
+
+func (x *CreateSetupSessionRequest) GetDeviceId() string {
+	if x != nil {
+		return x.DeviceId
 	}
 	return ""
 }
@@ -1987,12 +1996,13 @@ const file_rh_payments_v1_payments_proto_rawDesc = "" +
 	"is_default\x18\b \x01(\bR\tisDefault\x12(\n" +
 	"\x04caps\x18\t \x01(\v2\x14.rh.payments.v1.CapsR\x04caps\x12\x14\n" +
 	"\x05state\x18\n" +
-	" \x01(\tR\x05state\"i\n" +
+	" \x01(\tR\x05state\"\x86\x01\n" +
 	"\x19CreateSetupSessionRequest\x12\x19\n" +
 	"\bowner_id\x18\x01 \x01(\tR\aownerId\x12\x1d\n" +
 	"\n" +
 	"owner_type\x18\x02 \x01(\tR\townerType\x12\x12\n" +
-	"\x04kind\x18\x03 \x01(\tR\x04kind\"\x82\x01\n" +
+	"\x04kind\x18\x03 \x01(\tR\x04kind\x12\x1b\n" +
+	"\tdevice_id\x18\x04 \x01(\tR\bdeviceId\"\x82\x01\n" +
 	"\x1aCreateSetupSessionResponse\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12!\n" +

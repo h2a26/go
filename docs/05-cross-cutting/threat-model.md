@@ -199,6 +199,7 @@ rest are recorded there (§3) for the deployment phase.
 | TM-02 | Per-phone, per-device and per-IP OTP limits (the BFFs forward the client IP); per-prefix velocity alarm | Attestation-based risk, WhatsApp-only mode, spend alarm |
 | TM-07 | Object-level authorisation in trip, payments, dispatch, pricing, ledger and driver-supply; a test calls every user RPC as a second user | Receipts and chat (not built yet) follow the same rules |
 | TM-10 | A rider's repeated cancels after assignment with one driver open a `FRAUD` case and block the pair (trust-safety TSD §13.10, `SAF-P-13`) | — |
+| TM-14 | `CheckRisk(ADD_CARD)` counts setups per rider and device: 3-D Secure from the third, refused from the sixth (SAF-P-14) | A real PSP's 3-D Secure |
 | TM-13 | The role claim is checked again in the domain service (`authn.Subject.Role`) | — |
 | TM-20 | mTLS with SPIFFE identities from a dev CA; per-RPC allowlists, default deny, in every service | Istio ambient and the generated policies on EKS |
 | TM-22 | Consumers dead-letter an event whose CloudEvents `source` is not an expected producer of the topic | MSK IAM produce ACLs |

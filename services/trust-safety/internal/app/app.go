@@ -310,9 +310,12 @@ func (s *Service) TripEnded(ctx context.Context, tripID string, at time.Time, fi
 }
 
 // CheckRisk (GO_ONLINE): DENY while the driver or the device has an uncleared suspension
-// flag (TSD §13.2), mock location's included (§13.10); ADD_CARD and REFUND come in T5b.
+// flag (TSD §13.2), mock location's included (§13.10); a rider's ADD_CARD and REFUND are counted (§13.12).
 func (s *Service) CheckRisk(ctx context.Context, subjectType, subjectID, deviceID, riskContext string) (string, []string, error) {
-	if riskContext != "GO_ONLINE" || subjectType != domain.SubjectDriver {
+	if subjectType == domain.SubjectRider && (riskContext == domain.RiskAddCard || riskContext == domain.RiskRefund) {
+		return s.checkRider(ctx, subjectID, deviceID, riskContext)
+	}
+	if riskContext != domain.RiskGoOnline || subjectType != domain.SubjectDriver {
 		return "ALLOW", nil, nil
 	}
 	var reasons []string
@@ -579,9 +582,6 @@ func (s *Service) ClearFlag(ctx context.Context, flagID, reason string) (store.C
 	if err != nil {
 		return store.Case{}, err
 	}
-	if !st.lead {
-		return store.Case{}, leadOnly("clearing a suspension")
-	}
 	if uuid.Validate(flagID) != nil || reason == "" {
 		return store.Case{}, apperr.New(apperr.Invalid, "", "flag_id and reason are required")
 	}
@@ -593,6 +593,9 @@ func (s *Service) ClearFlag(ctx context.Context, flagID, reason string) (store.C
 			return notFound(domain.ReasonFlagNotFound, "flag not found")
 		} else if err != nil {
 			return err
+		}
+		if f.Action == domain.ActionSuspendDriver && !st.lead {
+			return leadOnly("clearing a suspension") // a promo block an agent may clear (§13.12)
 		}
 		caseID = f.CaseID
 		if f.Cleared != nil {

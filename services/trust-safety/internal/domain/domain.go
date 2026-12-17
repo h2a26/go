@@ -207,6 +207,21 @@ const (
 	SignalMock   = "MOCK_LOCATION"    // SAF-BR-01
 	SignalSpeed  = "IMPOSSIBLE_SPEED" // SAF-BR-02
 	SignalCancel = "CANCEL_TO_LOCATE" // threat model TM-10
+	SignalCards  = "CARD_TESTING"     // SAF-BR-06
+	// SAF-BR-05: followed by a hash of the device or the number range.
+	SignalDeviceAccounts = "MULTI_ACCOUNT_DEVICE:"
+	SignalRangeAccounts  = "MULTI_ACCOUNT_RANGE:"
+
+	FlagMultiAccount = "MULTI_ACCOUNT"
+	ActionBlockPromo = "BLOCK_PROMO"
+	SubjectRider     = "RIDER"
+
+	// CheckRisk contexts and their reasons (TSD §13.12).
+	RiskGoOnline  = "GO_ONLINE"
+	RiskAddCard   = "ADD_CARD"
+	RiskRefund    = "REFUND"
+	ReasonCards   = "CARD_TESTING"
+	ReasonRefunds = "MANY_REFUNDS"
 
 	FlagMockLocation = "MOCK_LOCATION"
 
@@ -230,13 +245,26 @@ type RiskRules struct {
 	// SAF-P-13: CancelPairs cancels after assignment, same rider and driver, within CancelWindow.
 	CancelPairs  int
 	CancelWindow time.Duration
-	Ref          string `json:"-"`
+	// SAF-P-14: card-setup attempts per rider or device within CardWindow; 3-D Secure from
+	// CardStepUp, refused from CardDeny.
+	CardStepUp, CardDeny int
+	CardWindow           time.Duration
+	// SAF-P-15: a rider's refund requests within RefundWindow before no automatic refund.
+	RefundStepUp int
+	RefundWindow time.Duration
+	// SAF-P-16: new rider accounts per device within DeviceWindow, per number range within
+	// RangeWindow, from which the new rider's promos are blocked.
+	DeviceAccounts, RangeAccounts int
+	DeviceWindow, RangeWindow     time.Duration
+	Ref                           string `json:"-"`
 }
 
 // DefaultRiskRules are the owner's placeholders of 2026-12-17, for the T&S team to confirm.
 func DefaultRiskRules() RiskRules {
 	return RiskRules{MockSuspends: true, SpeedMaxKmh: 200, SpeedHits: 2, SpeedWindow: 10 * time.Minute,
-		FlaggedTrips: 5, FlaggedWindow: 30 * 24 * time.Hour, FarEndM: 1000, CancelPairs: 3, CancelWindow: 7 * 24 * time.Hour}
+		FlaggedTrips: 5, FlaggedWindow: 30 * 24 * time.Hour, FarEndM: 1000, CancelPairs: 3, CancelWindow: 7 * 24 * time.Hour,
+		CardStepUp: 3, CardDeny: 6, CardWindow: 24 * time.Hour, RefundStepUp: 3, RefundWindow: 30 * 24 * time.Hour,
+		DeviceAccounts: 3, RangeAccounts: 20, DeviceWindow: 30 * 24 * time.Hour, RangeWindow: 24 * time.Hour}
 }
 
 // SignalRetention is how long trip signals and cancels are kept for counting (TSD §13.10).
@@ -255,6 +283,13 @@ func (r RiskRules) Validate() error {
 		return errors.New("FarEndM (SAF-P-12) must be between 200 and 10000 m")
 	case r.CancelPairs < 2 || r.CancelWindow < 24*time.Hour || r.CancelWindow > SignalRetention:
 		return errors.New("CancelPairs must be at least 2 and CancelWindow (SAF-P-13) between 1 and 90 days")
+	case r.CardStepUp < 2 || r.CardDeny <= r.CardStepUp || r.CardWindow < time.Hour || r.CardWindow > 30*24*time.Hour:
+		return errors.New("CardStepUp at least 2, CardDeny above it and CardWindow (SAF-P-14) between 1 hour and 30 days")
+	case r.RefundStepUp < 2 || r.RefundWindow < 24*time.Hour || r.RefundWindow > SignalRetention:
+		return errors.New("RefundStepUp at least 2 and RefundWindow (SAF-P-15) between 1 and 90 days")
+	case r.DeviceAccounts < 2 || r.RangeAccounts < 2 || r.DeviceWindow < 24*time.Hour || r.DeviceWindow > SignalRetention ||
+		r.RangeWindow < time.Hour || r.RangeWindow > SignalRetention:
+		return errors.New("DeviceAccounts and RangeAccounts at least 2, their windows (SAF-P-16) within 90 days")
 	}
 	return nil
 }
