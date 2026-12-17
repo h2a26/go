@@ -368,6 +368,8 @@ spec:
         - operation:
             paths:
               - "/rh.ledger.v1.LedgerService/GetDriverPosition"
+              - "/rh.ledger.v1.LedgerService/LookupJournals"
+              - "/rh.ledger.v1.LedgerService/ReportReconStatus"
 ---
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
@@ -575,10 +577,15 @@ spec:
               - "/rh.params.v1.ParamsService/Propose"
               - "/rh.params.v1.ParamsService/Reject"
               - "/rh.payments.v1.PaymentsService/GetRefund"
+              - "/rh.payments.v1.PaymentsService/ListBreaks"
+              - "/rh.payments.v1.PaymentsService/ListInstructions"
               - "/rh.payments.v1.PaymentsService/ListRefundReasons"
               - "/rh.payments.v1.PaymentsService/ListRefunds"
+              - "/rh.payments.v1.PaymentsService/ListSettlementBatches"
               - "/rh.payments.v1.PaymentsService/RequestRefund"
+              - "/rh.payments.v1.PaymentsService/ResolveBreak"
               - "/rh.payments.v1.PaymentsService/ReviewRefund"
+              - "/rh.payments.v1.PaymentsService/RunReconciliation"
     - from:
         - source:
             principals: ["cluster.local/ns/rh/sa/rider-bff"]

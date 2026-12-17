@@ -43,6 +43,9 @@ import (
 	"github.com/h2a26/go/services/payments/internal/pricingclient"
 	pspport "github.com/h2a26/go/services/payments/internal/psp"
 	"github.com/h2a26/go/services/payments/internal/psp/devpsp"
+	railsport "github.com/h2a26/go/services/payments/internal/rails"
+	"github.com/h2a26/go/services/payments/internal/rails/sim"
+	"github.com/h2a26/go/services/payments/internal/recon"
 	"github.com/h2a26/go/services/payments/internal/riskclient"
 	"github.com/h2a26/go/services/payments/internal/store"
 	"github.com/h2a26/go/services/payments/internal/tripclient"
@@ -96,6 +99,8 @@ type settings struct {
 	params         domain.Params
 	debtSweep      time.Duration
 	writeOffEvery  time.Duration
+	reconEvery     time.Duration
+	devPSPFeeBps   int
 }
 
 func load() (settings, error) {
@@ -118,6 +123,9 @@ func load() (settings, error) {
 		debtSweep:    e.Duration("PAYMENTS_DEBT_SWEEP", 15*time.Minute),
 		// PAY-BR-17: nightly; the job takes whatever is due, so a missed run catches up.
 		writeOffEvery: e.Duration("PAYMENTS_WRITEOFF_EVERY", 24*time.Hour),
+		// TSD §5.13: each run takes whatever is new; Finance can also run it at once.
+		reconEvery:   e.Duration("PAYMENTS_RECON_EVERY", 15*time.Minute),
+		devPSPFeeBps: e.Int("DEVPSP_FEE_BPS", sim.DefaultFeeBps),
 	}
 	var schedule []time.Duration
 	for _, v := range e.List("PAYMENTS_CAPTURE_SCHEDULE", []string{"0s", "1h", "24h", "72h"}) {
@@ -204,8 +212,15 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		return err
 	}
 
-	// PSP adapters by name (PAY-P-15). Locally only the stand-in exists.
+	// PSP adapters by name (PAY-P-15). Locally only the stand-in exists, with the simulated
+	// rails behind it (ADR-0021 D3): it records what it moves, settles it in batches and
+	// pays the batches into the stand-in bank.
+	if err := sim.Migrate(ctx, pool); err != nil {
+		return err
+	}
+	rails := &sim.Store{Pool: pool, FeeBps: int64(s.devPSPFeeBps)}
 	psp := devpsp.New(s.devPSPURL)
+	psp.Book = rails
 	adapters := pspport.Registry{psp.Name(): psp}
 
 	// Parameter sets (ADR-0018): seeded from the code defaults, then changed only through
@@ -253,7 +268,11 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 
 	srv := grpcx.NewServer(grpcx.ServerOptions{Service: "payments.rh", Policy: rpcpolicy.For(service),
 		Interceptors: authn.ServerInterceptors(config.FromOS(), "PAYMENTS", nil, rpcpolicy.SubjectsFor(service)), Reflection: s.env == "local"})
-	paymentsv1.RegisterPaymentsServiceServer(srv.Server, &grpcapi.Server{App: svc})
+	reconciler := &recon.Engine{Pool: pool, Ledger: ledgerclient.New(ledgerConn),
+		Settlements: []railsport.Settlements{sim.Settlements{Store: rails, Name: psp.Name()}},
+		Banks:       []railsport.BankStatements{sim.Bank{Store: rails}},
+		Params:      func() domain.ReconParams { p, _ := paramSet.Get(); return p.Recon }}
+	paymentsv1.RegisterPaymentsServiceServer(srv.Server, &grpcapi.Server{App: svc, Recon: reconciler})
 	paramsv1.RegisterParamsServiceServer(srv.Server, &params.Server{Store: paramStore})
 	srv.Health.SetServingStatus(paymentsv1.PaymentsService_ServiceDesc.ServiceName, healthpb.HealthCheckResponse_SERVING)
 	ln, err := net.Listen("tcp", s.grpcAddr)
@@ -266,7 +285,10 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		producer.Close()
 		return err
 	}
-	pspSrv := &http.Server{Handler: psp.Handler(), ReadHeaderTimeout: 5 * time.Second}
+	pspMux := http.NewServeMux()
+	pspMux.Handle("/", psp.Handler())
+	pspMux.Handle("/sandbox/", rails.Sandbox(psp.Name()))
+	pspSrv := &http.Server{Handler: pspMux, ReadHeaderTimeout: 5 * time.Second}
 
 	lc := run.New(0)
 	lc.Go("params", paramStore.Run)
@@ -298,6 +320,19 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	lc.Go("debt-sweeper", func(ctx context.Context) error {
 		return pgdb.Periodic(ctx, pool, "debt-sweeper", s.debtSweep, func(ctx context.Context) error {
 			_, err := svc.SweepDebt(ctx)
+			return err
+		})
+	})
+	lc.Go("devpsp-settlement", func(ctx context.Context) error {
+		// The stand-in PSP's nightly settlement: a missed night catches up.
+		return pgdb.Periodic(ctx, pool, "devpsp:settlement", time.Minute, func(ctx context.Context) error {
+			_, err := rails.CutDaily(ctx, psp.Name())
+			return err
+		})
+	})
+	lc.Go("recon", func(ctx context.Context) error {
+		return pgdb.Periodic(ctx, pool, "payments:recon", s.reconEvery, func(ctx context.Context) error {
+			_, err := reconciler.Run(ctx)
 			return err
 		})
 	})

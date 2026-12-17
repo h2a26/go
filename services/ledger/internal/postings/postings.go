@@ -37,6 +37,8 @@ const (
 	TypeCarried      = "CARRIED_COLLECTED"
 	TypeWriteOff     = "WRITE_OFF"
 	TypeVoucherExp   = "VOUCHER_EXPIRED"
+	TypeSettlement   = "SETTLEMENT"
+	TypeBankLine     = "BANK_LINE"
 )
 
 // Line kinds. KindCashCollected is a memo on the earnings read model only: what the driver
@@ -73,6 +75,11 @@ const (
 	// KindAdjustment is a line of a manual journal or a reversal (PAY-BR-21), and the
 	// earnings line it makes for a driver.
 	KindAdjustment = "ADJUSTMENT"
+	// Settlement and bank lines (slice E2, TSD §5.13).
+	KindSettlement  = "SETTLEMENT"
+	KindPSPFee      = "PSP_FEE"
+	KindUnexplained = "UNEXPLAINED"
+	KindBank        = "BANK"
 )
 
 // Memo reports whether an earnings kind is information only, outside the driver's net.
@@ -169,6 +176,9 @@ const (
 
 // Bank is one of the platform's own bank accounts (operating, collection, payout).
 func Bank(name string) string { return "bank:" + name }
+
+// SettlementClearing is what a rail has settled to us and the bank has not yet shown.
+func SettlementClearing(rail string) string { return "settlement_clearing:" + rail }
 
 // Classes of account.
 const (
@@ -617,4 +627,49 @@ func WriteOff(e *paymentsv1.ItemWrittenOff) (Journal, error) {
 	b.add(ExpenseFailedCapture, Debit, e.GetAmountMinor(), KindWriteOff, e.GetTripId())
 	b.add(RiderReceivable(e.GetRiderId()), Credit, e.GetAmountMinor(), KindWriteOff, e.GetTripId())
 	return b.journal("trip:"+e.GetTripId()+":writeoff", TypeWriteOff, at)
+}
+
+// Settlement posts a SettlementBatchReconciled (ref settle:{rail}:{batch}, TSD §5.13): the
+// matched payments and refunds leave psp_clearing, the fees are an expense, money nobody
+// explained goes to suspense, and the net waits in settlement_clearing for the bank.
+func Settlement(e *paymentsv1.SettlementBatchReconciled) (Journal, error) {
+	rail, batch := e.GetRail(), e.GetBatchId()
+	if !validName(rail) || batch == "" || len(batch) > 100 {
+		return Journal{}, apperr.New(apperr.Invalid, "", fmt.Sprintf("settlement batch %q of rail %q", batch, rail))
+	}
+	pay, ref, fee, unexp, net := e.GetPaymentsMinor(), e.GetRefundsMinor(), e.GetFeesMinor(), e.GetUnexplainedMinor(), e.GetNetMinor()
+	if pay < 0 || ref < 0 || fee < 0 || net != pay-ref-fee+unexp {
+		return Journal{}, apperr.New(apperr.Invalid, ReasonUnbalanced,
+			fmt.Sprintf("settlement %s: net %d is not payments %d - refunds %d - fees %d + unexplained %d", batch, net, pay, ref, fee, unexp))
+	}
+	at := time.UnixMilli(e.GetAtMs()).UTC()
+	b := &builder{}
+	b.add(SettlementClearing(rail), Debit, net, KindSettlement, "")
+	b.add(ExpensePSPFees, Debit, fee, KindPSPFee, "")
+	b.add(PSPClearing(rail), Debit, ref, KindRefund, "")
+	b.add(PSPClearing(rail), Credit, pay, KindCapture, "")
+	b.add(Suspense, Credit, unexp, KindUnexplained, "")
+	return b.journal("settle:"+rail+":"+batch, TypeSettlement, at)
+}
+
+// BankLine posts a BankLineReconciled (ref bank:{account}:{bank_ref}): a settlement
+// batch's payout moves from settlement_clearing into the bank; any other line is money
+// nobody explained, held in suspense (PAY-BR-25).
+func BankLine(e *paymentsv1.BankLineReconciled) (Journal, error) {
+	acct, bref := e.GetAccount(), e.GetBankRef()
+	if !validName(acct) || bref == "" || len(bref) > 100 || e.GetAmountMinor() == 0 {
+		return Journal{}, apperr.New(apperr.Invalid, "", fmt.Sprintf("bank line %q of account %q", bref, acct))
+	}
+	other, kind := Suspense, KindUnexplained
+	if e.GetBatchId() != "" {
+		if !validName(e.GetRail()) {
+			return Journal{}, apperr.New(apperr.Invalid, "", "a matched bank line without its rail")
+		}
+		other, kind = SettlementClearing(e.GetRail()), KindSettlement
+	}
+	at := time.UnixMilli(e.GetAtMs()).UTC()
+	b := &builder{}
+	b.add(Bank(acct), Debit, e.GetAmountMinor(), KindBank, "")
+	b.add(other, Credit, e.GetAmountMinor(), kind, "")
+	return b.journal("bank:"+acct+":"+bref, TypeBankLine, at)
 }

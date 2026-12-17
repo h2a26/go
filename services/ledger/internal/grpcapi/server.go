@@ -292,3 +292,29 @@ func (s *Server) ListMonths(ctx context.Context, _ *ledgerv1.ListMonthsRequest) 
 	}
 	return out, nil
 }
+
+// LookupJournals is reconciliation's ledger leg (TSD §5.13), for payments.
+func (s *Server) LookupJournals(ctx context.Context, r *ledgerv1.LookupJournalsRequest) (*ledgerv1.LookupJournalsResponse, error) {
+	found, err := s.Store.LookupJournals(ctx, r.GetAccountCode(), r.GetExternalRefs())
+	if err != nil {
+		return nil, err
+	}
+	out := &ledgerv1.LookupJournalsResponse{}
+	for _, j := range found {
+		out.Found = append(out.Found, &ledgerv1.JournalAmount{ExternalRef: j.Ref, DebitMinor: j.Debit, CreditMinor: j.Credit,
+			AccountingDate: j.AccountingDate})
+	}
+	return out, nil
+}
+
+// ReportReconStatus keeps payments' open breaks for month close (PAY-BR-26).
+func (s *Server) ReportReconStatus(ctx context.Context, r *ledgerv1.ReportReconStatusRequest) (*ledgerv1.ReportReconStatusResponse, error) {
+	days := make([]store.ReconDay, 0, len(r.GetDays()))
+	for _, d := range r.GetDays() {
+		days = append(days, store.ReconDay{Date: d.GetDate(), Count: int(d.GetOpenBreaks()), Minor: d.GetOpenMinor()})
+	}
+	if err := s.Store.ReportReconStatus(ctx, days); err != nil {
+		return nil, err
+	}
+	return &ledgerv1.ReportReconStatusResponse{}, nil
+}

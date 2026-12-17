@@ -83,6 +83,8 @@ type Params struct {
 	WriteOffAge   time.Duration   // PAY-P-10
 	// Refunds are PAY-P-09 and PAY-P-11..15 (refund.go).
 	Refunds RefundParams
+	// Recon is PAY-P-18 and PAY-P-20 (TSD §5.13).
+	Recon ReconParams
 	// Ref is the active version's reference (payments@/v3), filled in by the parameter
 	// store and never stored in the set's body.
 	Ref string `json:"-"`
@@ -92,7 +94,56 @@ type Params struct {
 func DefaultParams() Params {
 	return Params{HoldBufferPct: 120, Schedule: []time.Duration{0, time.Hour, 24 * time.Hour, 72 * time.Hour},
 		DebtLimit: 10_000, DebtBlock: 72 * time.Hour, CarriedLimit: 2_000, WriteOffAge: 90 * 24 * time.Hour,
-		Refunds: DefaultRefundParams()}
+		Refunds: DefaultRefundParams(), Recon: DefaultReconParams()}
+}
+
+// ReconParams are reconciliation's windows and calendar (PAY-P-18, PAY-P-20). A version
+// stored before they existed reads as zero, which means the defaults.
+type ReconParams struct {
+	// SettlementDays: business days after acceptance by which the settlement report must
+	// list a movement.
+	SettlementDays int
+	// BankDays: business days after a batch's value date by which the bank must show it.
+	BankDays int
+	// Holidays are the dates (YYYY-MM-DD) besides weekends when rails do not settle.
+	Holidays []string
+}
+
+// DefaultReconParams are the FSD's values.
+func DefaultReconParams() ReconParams { return ReconParams{SettlementDays: 3, BankDays: 1} }
+
+// Effective fills what a version stored before E2 left zero.
+func (r ReconParams) Effective() ReconParams {
+	d := DefaultReconParams()
+	if r.SettlementDays == 0 {
+		r.SettlementDays = d.SettlementDays
+	}
+	if r.BankDays == 0 {
+		r.BankDays = d.BankDays
+	}
+	return r
+}
+
+// HolidaySet is Holidays as a set.
+func (r ReconParams) HolidaySet() map[string]bool {
+	m := make(map[string]bool, len(r.Holidays))
+	for _, h := range r.Holidays {
+		m[h] = true
+	}
+	return m
+}
+
+// Validate keeps the windows sensible and the holidays dates.
+func (r ReconParams) Validate() error {
+	if r.SettlementDays < 0 || r.SettlementDays > 15 || r.BankDays < 0 || r.BankDays > 10 {
+		return errors.New("Recon.SettlementDays is 1 to 15 and Recon.BankDays 1 to 10 (0 means the default)")
+	}
+	for _, h := range r.Holidays {
+		if _, err := time.Parse(time.DateOnly, h); err != nil {
+			return fmt.Errorf("Recon.Holidays: %q is not YYYY-MM-DD", h)
+		}
+	}
+	return nil
 }
 
 // Hold is the amount to pre-authorise for an upfront total, rounded up to the sen.
@@ -177,6 +228,9 @@ func (p Params) Validate() error {
 		return errors.New("DebtLimit and DebtBlock must be positive")
 	case p.WriteOffAge < 30*24*time.Hour:
 		return errors.New("WriteOffAge (PAY-P-10) below 30 days would write off balances still being collected")
+	}
+	if err := p.Recon.Validate(); err != nil {
+		return err
 	}
 	return p.Refunds.Validate()
 }

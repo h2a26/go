@@ -33,7 +33,7 @@ rules below check flags, not method names.
 | PAY-FR-07 | Automatic daily payouts to a verified bank account | MVP |
 | PAY-FR-08 | Drivers settle commission debt in-app via FPX/DuitNow | MVP |
 | PAY-FR-09 | Receipts by email/in-app; e-invoices per REG-08 | MVP |
-| PAY-FR-10 | Daily reconciliation of PSP settlement and bank payouts against the ledger; breaks become ops tickets | MVP |
+| PAY-FR-10 | Daily reconciliation of PSP settlement and bank payouts against the ledger; breaks become ops tickets. Slice E2 (ADR-0021 D2, D7): every movement through a rail is a payment instruction, matched three ways (instruction and ledger, rail report, bank statement); breaks are queued for Finance | MVP |
 | PAY-FR-11 | Chargeback handling with an auto-generated evidence pack (trip trace, timestamps, receipt) | MVP |
 | PAY-FR-12 | Tips (100% to driver) | Later |
 | PAY-FR-13 | Instant cash-out for drivers | Later |
@@ -65,6 +65,9 @@ rules below check flags, not method names.
 | PAY-BR-21 | **Books are corrected, never edited.** A posted journal is never changed. A mistake is fixed by a reversal (the exact mirror of a journal, at most once per journal) or a manual journal with a reason code and a note. Both are proposed by one Finance user and approved by another (four-eyes), and both post into the open day. |
 | PAY-BR-22 | **Days close; closed days stay closed.** Each business day (MYT) closes once `PAY-P-16` has passed after its midnight, only if its debits equal its credits; its balances are then fixed. An event that arrives for a closed day is booked on the open day and marked late, with its real time kept. A month is closed by two Finance users once all its days are closed. |
 | PAY-BR-23 | **The chart of accounts is Finance's** (`PAY-P-17`). It names every account kind, its class, report line and general-ledger code. A posting to an account not in the chart is refused. Account kinds the system posts to cannot be removed or reclassified; Finance may add platform accounts (for example an expense line) for manual journals. |
+| PAY-BR-24 | **Every movement through a rail is a payment instruction** (ADR-0021 D2): a capture, a card charge, a refund, later a payout or a collection. It records the amount, the party, the rail and the rail's reference, and moves through one lifecycle: submitted, accepted by the rail, settled, or failed. It is settled only when the rail's settlement report lists it with the same amount; the settlement batch is settled only when the bank statement shows its payout. |
+| PAY-BR-25 | **Unexplained money is never guessed.** Money the rail or the bank reports that no instruction explains, and any difference in amount, is booked to `suspense`. Each is a **break** that Finance resolves: by a manual journal (PAY-BR-21, four-eyes) that moves the money where it belongs, or with a written reason when no money has to move. A break that matching can still clear (an instruction not yet settled after `PAY-P-18`, a payout not yet in the bank, a journal not yet in the ledger) clears itself when the match arrives. |
+| PAY-BR-26 | **A month closes only when its reconciliation is clean:** no open break dated in or before the month above `PAY-P-19` in total, and reconciliation has run since the month ended. |
 | PAY-BR-12 | E-invoices: riders can request an individual e-invoice (with tax ID) within `PAY-P-07`; other rider receipts are handled per REG-08 (e.g. consolidated). Driver payout documents per REG-08. |
 
 ## 4. Parameters
@@ -88,6 +91,9 @@ rules below check flags, not method names.
 | PAY-P-15 | PSP routing: which adapter serves each payment method, per city | the local stand-in for every method | per city |
 | PAY-P-16 | Margin after midnight (MYT) before a day closes (PAY-BR-22) | 30 min | global |
 | PAY-P-17 | Chart of accounts (PAY-BR-23): kinds, class, normal side, report line, GL code; four-eyes, Finance | the ADR-0012 chart plus ADR-0021's additions | global |
+| PAY-P-18 | Settlement window: business days after a rail accepts a movement by which its settlement must be reported, and after a batch's value date by which the bank must show it (PAY-BR-25) | 3 business days; 1 business day for the bank | global |
+| PAY-P-19 | Break tolerance for month close (PAY-BR-26): open breaks allowed, in total | RM 0 | global |
+| PAY-P-20 | Business-day calendar: weekends and public holidays when rails do not settle | Saturday and Sunday; holidays empty until Finance lists them | global |
 
 ## 5. Acceptance criteria (examples)
 - **Given** a capture that fails three times, **then** the rider has an unpaid balance, cannot book, and the driver's earnings are unaffected.
@@ -102,6 +108,13 @@ rules below check flags, not method names.
 - **Given** a Finance user proposes a manual journal, **then** it posts only when a different Finance user approves it, and the trial balance still balances.
 - **Given** a capture event that arrives after its day closed, **then** it is booked on the open day, marked late, and the closed day's balances do not change.
 - **Given** a journal reversed once, **then** a second reversal of it is refused.
+- **Given** a captured card trip, **when** the PSP's settlement batch and then the bank statement show it, **then**
+  the capture is settled, the PSP fee is an expense, the bank balance holds the net amount and no break is open.
+- **Given** a credit on the bank statement that no settlement explains, **then** it is booked to `suspense` and a
+  break opens; Finance moves it with an approved manual journal and resolves the break citing that journal.
+- **Given** a capture still not in any settlement report `PAY-P-18` after it was accepted, **then** a break opens,
+  and it clears by itself if the PSP reports it later.
+- **Given** an open break dated in November above `PAY-P-19`, **then** November cannot be proposed for close.
 
 ## 6. Open questions
 1. ~~Marketplace split vs. merchant of record~~ — proposed 2026-12-15: PAY-BR-20 (collection agent, as Grab and Uber);
@@ -124,7 +137,7 @@ replaced by:
 | Slice | Covers | State |
 |---|---|---|
 | **E1 Ledger of record** | Chart-of-accounts registry (four-eyes, Finance), accounting date and daily close, reversals, manual journals (four-eyes, Finance), trial balance, balance sheet, P&L, account history | **Built 2026-12-17** (TSD §5.12, §12) |
-| E2 Instructions, settlement, reconciliation | Payment instructions (today's captures and refunds mapped), simulated PSP settlement reports and bank statements, three-way reconciliation (PAY-FR-10), breaks, suspense | Next |
+| **E2 Instructions, settlement, reconciliation** | Payment instructions (today's captures and refunds mapped, PAY-BR-24), simulated PSP settlement reports and bank statements, three-way reconciliation (PAY-FR-10), breaks and suspense (PAY-BR-25), month close gated on reconciliation (PAY-BR-26) | **Built** 2026-12-18 (TSD §5.13, §12) |
 | E3 Payouts | Bank accounts with OTP step-up, name check and cool-off (PAY-BR-08), daily payouts with netting and holds (PAY-FR-07, PAY-BR-07), simulated payout rail with failures and returns, `BANK_TRANSFER` refunds, earnings statements as data (PAY-BR-10/11) | After E2 |
 | E4 Collections and disputes | Drivers settling debt by a simulated FPX/DuitNow checkout (PAY-FR-08), chargebacks with evidence packs (PAY-FR-11) | After E3 |
 | Future | Real PSP, bank and payout-rail adapters (PAY-1, PAY-2); e-wallets; tax and e-invoices (slice D, REG-08/09) | Waits |

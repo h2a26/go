@@ -417,6 +417,53 @@ paths:
       responses:
         '200': { description: Closed, content: { application/json: { schema: { $ref: '#/components/schemas/LedgerMonth' } } } }
         default: { $ref: '#/components/responses/Problem' }
+  /recon/instructions:
+    get:
+      operationId: listInstructions
+      summary: Payment instructions, newest first (PAY-BR-24)
+      parameters:
+        - { name: state, in: query, required: false, schema: { type: string, pattern: '^(SUBMITTED|ACCEPTED|SETTLED|FAILED)$' } }
+        - { name: source_id, in: query, required: false, description: A charge or refund ID, schema: { type: string, format: uuid } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        '200': { description: Instructions, content: { application/json: { schema: { $ref: '#/components/schemas/InstructionList' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /recon/batches:
+    get:
+      operationId: listSettlementBatches
+      summary: Settlement batches imported from the rails, newest first
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        '200': { description: Batches, content: { application/json: { schema: { $ref: '#/components/schemas/SettlementBatchList' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /recon/breaks:
+    get:
+      operationId: listReconBreaks
+      summary: Reconciliation breaks with open counts by kind and age (PAY-BR-25)
+      parameters:
+        - { name: state, in: query, required: false, schema: { type: string, pattern: '^(OPEN|RESOLVED)$' } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        '200': { description: Breaks, content: { application/json: { schema: { $ref: '#/components/schemas/ReconBreakList' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /recon/breaks/{breakId}/resolve:
+    post:
+      operationId: resolveReconBreak
+      summary: "Resolve a break: ADJUSTED citing a posted journal, or NO_ACTION with a note"
+      parameters: [{ $ref: '#/components/parameters/BreakId' }, { $ref: '#/components/parameters/CSRF' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/BreakResolution' } } } }
+      responses:
+        '200': { description: Resolved, content: { application/json: { schema: { $ref: '#/components/schemas/ReconBreak' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /recon/run:
+    post:
+      operationId: runReconciliation
+      summary: Run reconciliation now (it also runs on a schedule)
+      parameters: [{ $ref: '#/components/parameters/CSRF' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      responses:
+        '200': { description: Run, content: { application/json: { schema: { $ref: '#/components/schemas/ReconRun' } } } }
+        default: { $ref: '#/components/responses/Problem' }
   /params/{service}:
     get:
       operationId: listParamSets
@@ -499,6 +546,7 @@ components:
     CaseId: { name: caseId, in: path, required: true, schema: { type: string, format: uuid } }
     DriverId: { name: driverId, in: path, required: true, schema: { type: string, format: uuid } }
     AdjustmentId: { name: adjustmentId, in: path, required: true, schema: { type: string, format: uuid } }
+    BreakId: { name: breakId, in: path, required: true, schema: { type: string, format: uuid } }
     Month: { name: month, in: path, required: true, schema: { type: string, pattern: '^[0-9]{4}-[0-9]{2}$' } }
     ParamService:
       name: service
@@ -916,6 +964,104 @@ components:
       required: [months]
       properties:
         months: { type: array, items: { $ref: '#/components/schemas/LedgerMonth' } }
+    Instruction:
+      type: object
+      required: [instruction_id, kind, direction, rail, party_type, party_id, amount_minor, state, source_type, source_id, ledger_ref, created_at_ms]
+      properties:
+        instruction_id: { type: string }
+        kind: { type: string, description: 'CAPTURE, MIT_CHARGE or REFUND' }
+        direction: { type: string, description: IN or OUT }
+        rail: { type: string }
+        party_type: { type: string }
+        party_id: { type: string }
+        amount_minor: { type: integer, format: int64 }
+        state: { type: string, description: 'SUBMITTED, ACCEPTED, SETTLED or FAILED' }
+        source_type: { type: string }
+        source_id: { type: string }
+        ledger_ref: { type: string }
+        provider_ref: { type: string }
+        failure_code: { type: string }
+        accepted_at_ms: { type: integer, format: int64 }
+        batch_id: { type: string }
+        value_date: { type: string }
+        created_at_ms: { type: integer, format: int64 }
+    InstructionList:
+      type: object
+      required: [instructions]
+      properties:
+        instructions: { type: array, items: { $ref: '#/components/schemas/Instruction' } }
+    SettlementBatch:
+      type: object
+      required: [rail, batch_id, value_date, gross_minor, fee_minor, net_minor, unexplained_minor, lines, matched_lines, imported_at_ms]
+      properties:
+        rail: { type: string }
+        batch_id: { type: string }
+        value_date: { type: string }
+        gross_minor: { type: integer, format: int64 }
+        fee_minor: { type: integer, format: int64 }
+        net_minor: { type: integer, format: int64 }
+        unexplained_minor: { type: integer, format: int64, description: Booked to suspense; may be negative }
+        lines: { type: integer }
+        matched_lines: { type: integer }
+        bank_account: { type: string, description: Set once the bank shows the payout }
+        bank_ref: { type: string }
+        imported_at_ms: { type: integer, format: int64 }
+    SettlementBatchList:
+      type: object
+      required: [batches]
+      properties:
+        batches: { type: array, items: { $ref: '#/components/schemas/SettlementBatch' } }
+    ReconBreak:
+      type: object
+      required: [break_id, kind, rail, subject, amount_minor, subject_date, detected_at_ms, state, suspense]
+      properties:
+        break_id: { type: string }
+        kind: { type: string, description: 'NOT_ACCEPTED, NOT_SETTLED, NOT_IN_BANK, NOT_IN_LEDGER, LEDGER_DIFFERS, AMOUNT_MISMATCH, UNKNOWN_SETTLEMENT_LINE or UNEXPLAINED_BANK_LINE' }
+        rail: { type: string }
+        subject: { type: string, description: 'The instruction, batch line, batch, bank line or journal it is about' }
+        amount_minor: { type: integer, format: int64 }
+        subject_date: { type: string }
+        detected_at_ms: { type: integer, format: int64 }
+        state: { type: string, description: OPEN or RESOLVED }
+        resolution: { type: string, description: 'MATCHED, ADJUSTED or NO_ACTION' }
+        journal_ref: { type: string }
+        note: { type: string }
+        resolved_by: { type: string }
+        resolved_at_ms: { type: integer, format: int64 }
+        suspense: { type: boolean, description: 'The money is in suspense: resolved only ADJUSTED' }
+    BreakCount:
+      type: object
+      required: [kind, age, count, amount_minor]
+      properties:
+        kind: { type: string }
+        age: { type: string, description: '0-1d, 1-3d or 3d+' }
+        count: { type: integer }
+        amount_minor: { type: integer, format: int64 }
+    ReconBreakList:
+      type: object
+      required: [breaks, open]
+      properties:
+        breaks: { type: array, items: { $ref: '#/components/schemas/ReconBreak' } }
+        open: { type: array, items: { $ref: '#/components/schemas/BreakCount' } }
+        last_run_at_ms: { type: integer, format: int64 }
+    BreakResolution:
+      type: object
+      required: [resolution, note]
+      properties:
+        resolution: { type: string, pattern: '^(ADJUSTED|NO_ACTION)$' }
+        journal_ref: { type: string, maxLength: 200, description: 'ADJUSTED: the posted journal that corrects it, e.g. adj:{id}' }
+        note: { type: string, minLength: 10, maxLength: 500 }
+    ReconRun:
+      type: object
+      required: [batches_imported, bank_lines_imported, journals_confirmed, breaks_opened, breaks_cleared, open_breaks, at_ms]
+      properties:
+        batches_imported: { type: integer }
+        bank_lines_imported: { type: integer }
+        journals_confirmed: { type: integer }
+        breaks_opened: { type: integer }
+        breaks_cleared: { type: integer }
+        open_breaks: { type: integer }
+        at_ms: { type: integer, format: int64 }
     Refund:
       type: object
       required: [refund_id, trip_id, reason, amount_minor, state, created_at_ms]

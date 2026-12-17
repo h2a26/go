@@ -37,6 +37,15 @@ type Store struct {
 	Now  func() time.Time
 	// Chart is the active chart of accounts (PAY-P-17); nil is chart.Default().
 	Chart func() chart.Chart
+	// Settings is the active "ledger" set (PAY-P-16, PAY-P-19); nil is the default.
+	Settings func() chart.Settings
+}
+
+func (s Store) settings() chart.Settings {
+	if s.Settings == nil {
+		return chart.DefaultSettings()
+	}
+	return s.Settings()
 }
 
 func (s Store) chart() chart.Chart {

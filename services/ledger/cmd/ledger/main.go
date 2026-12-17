@@ -149,7 +149,8 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		pool.Close()
 		return err
 	}
-	st := store.Store{Pool: pool, Chart: func() chart.Chart { c, _ := chartSet.Get(); return c }}
+	st := store.Store{Pool: pool, Chart: func() chart.Chart { c, _ := chartSet.Get(); return c },
+		Settings: func() chart.Settings { c, _ := settings.Get(); return c }}
 	tripConsumer, err := kafkax.NewConsumer(ctx, s.kafka, kafkax.ConsumerOptions{
 		Group: "led-trip", Topics: []string{events.TopicTripLifecycle}, Name: service,
 	}, events.Trip(st))
@@ -169,6 +170,14 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	voucherConsumer, err := kafkax.NewConsumer(ctx, s.kafka, kafkax.ConsumerOptions{
 		Group: "led-voucher", Topics: []string{events.TopicPromoLifecycle}, Name: service,
 	}, events.Vouchers(st))
+	if err != nil {
+		producer.Close()
+		pool.Close()
+		return err
+	}
+	settleConsumer, err := kafkax.NewConsumer(ctx, s.kafka, kafkax.ConsumerOptions{
+		Group: "led-settle", Topics: []string{events.TopicSettlement}, Name: service,
+	}, events.Settlement(st))
 	if err != nil {
 		producer.Close()
 		pool.Close()
@@ -196,6 +205,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	lc.Go("trip-consumer", tripConsumer.Run)
 	lc.Go("pay-consumer", payConsumer.Run)
 	lc.Go("voucher-consumer", voucherConsumer.Run)
+	lc.Go("settle-consumer", settleConsumer.Run)
 	relay := &outbox.Relay{Pool: pool, Producer: producer, Source: service}
 	lc.Go("outbox-relay", relay.Run)
 	lc.Go("params", paramStore.Run)

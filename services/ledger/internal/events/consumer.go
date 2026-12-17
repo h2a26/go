@@ -1,6 +1,7 @@
 // Package events turns trip and payment events into journals (payments-ledger TSD §4):
 // group led-trip posts completions and cancellation fees, led-pay posts captures and
-// refunds, led-voucher posts refund vouchers issued and expired. Posting
+// refunds, led-voucher posts refund vouchers issued and expired, led-settle posts
+// settlement batches and bank lines (§5.13). Posting
 // is idempotent by external_ref, so redelivery is harmless; an event no template can post
 // (unbalanced, malformed) is an apperr.Invalid and goes straight to the DLQ.
 package events
@@ -31,6 +32,7 @@ const (
 	TopicTripLifecycle   = "trip.trip.lifecycle.v1"
 	TopicChargeLifecycle = "payment.charge.lifecycle.v1"
 	TopicPromoLifecycle  = "pricing.promo.lifecycle.v1"
+	TopicSettlement      = "payment.settlement.v1"
 )
 
 var (
@@ -41,6 +43,8 @@ var (
 	writtenOff     = name(&paymentsv1.ItemWrittenOff{})
 	voucherIssued  = name(&pricingv1.VoucherIssued{})
 	voucherExpired = name(&pricingv1.VoucherExpired{})
+	batchSettled   = name(&paymentsv1.SettlementBatchReconciled{})
+	bankLine       = name(&paymentsv1.BankLineReconciled{})
 )
 
 func name(m proto.Message) string { return string(m.ProtoReflect().Descriptor().FullName()) }
@@ -176,6 +180,35 @@ func Vouchers(p Poster) kafkax.Handler {
 				return err
 			}
 			return post(ctx, p, j, "refund_id", e.GetRefundId(), "voucher_id", e.GetVoucherId())
+		}
+		return nil
+	}
+}
+
+// Settlement handles payment.settlement.v1 for group led-settle.
+func Settlement(p Poster) kafkax.Handler {
+	return func(ctx context.Context, r *kgo.Record) error {
+		switch kafkax.Header(r, kafkax.HeaderType) {
+		case batchSettled:
+			var e paymentsv1.SettlementBatchReconciled
+			if err := decode(r, &e); err != nil {
+				return err
+			}
+			j, err := postings.Settlement(&e)
+			if err != nil {
+				return err
+			}
+			return post(ctx, p, j, "rail", e.GetRail(), "batch_id", e.GetBatchId())
+		case bankLine:
+			var e paymentsv1.BankLineReconciled
+			if err := decode(r, &e); err != nil {
+				return err
+			}
+			j, err := postings.BankLine(&e)
+			if err != nil {
+				return err
+			}
+			return post(ctx, p, j, "bank_account", e.GetAccount(), "bank_ref", e.GetBankRef())
 		}
 		return nil
 	}

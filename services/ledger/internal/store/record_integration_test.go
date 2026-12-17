@@ -12,6 +12,7 @@ import (
 	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
 	"github.com/h2a26/go/internal/apperr"
 	"github.com/h2a26/go/internal/pgdb/pgtest"
+	"github.com/h2a26/go/services/ledger/internal/chart"
 	"github.com/h2a26/go/services/ledger/internal/postings"
 	"github.com/h2a26/go/services/ledger/internal/store"
 	"github.com/h2a26/go/services/ledger/migrations"
@@ -209,6 +210,24 @@ func TestMonthCloseAndHistory(t *testing.T) {
 	days := must(s.CloseDue(ctx, time.Date(2026, 12, 1, 1, 0, 0, 0, myt), 30*time.Minute))(t)
 	if len(days) != 21 || days[20] != "2026-11-30" {
 		t.Fatalf("closed %d days: %v", len(days), days)
+	}
+	// Month close also needs a clean reconciliation since the month ended (PAY-BR-26).
+	_, err = s.ProposeMonthClose(ctx, f1, "2026-11")
+	wantReason(t, err, store.ReasonReconNotCurrent)
+	if err := s.ReportReconStatus(ctx, []store.ReconDay{{Date: "2026-11-15", Count: 1, Minor: 500},
+		{Date: "2026-12-02", Count: 2, Minor: 900}}); err != nil {
+		t.Fatal(err)
+	}
+	_, err = s.ProposeMonthClose(ctx, f1, "2026-11")
+	wantReason(t, err, store.ReasonReconBreaksOpen)
+	tolerant := store.Store{Pool: pool, Settings: func() chart.Settings {
+		c := chart.DefaultSettings()
+		c.ReconToleranceMinor = 500
+		return c
+	}}
+	must(tolerant.ProposeMonthClose(ctx, f1, "2026-11"))(t)
+	if err := s.ReportReconStatus(ctx, []store.ReconDay{{Date: "2026-12-02", Count: 2, Minor: 900}}); err != nil {
+		t.Fatal(err)
 	}
 	must(s.ProposeMonthClose(ctx, f1, "2026-11"))(t)
 	_, err = s.ApproveMonthClose(ctx, f1, "2026-11")

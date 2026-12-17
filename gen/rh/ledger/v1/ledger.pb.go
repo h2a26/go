@@ -26,6 +26,312 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type LookupJournalsRequest struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	AccountCode string                 `protobuf:"bytes,1,opt,name=account_code,json=accountCode,proto3" json:"account_code,omitempty"`
+	// At most 500.
+	ExternalRefs  []string `protobuf:"bytes,2,rep,name=external_refs,json=externalRefs,proto3" json:"external_refs,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LookupJournalsRequest) Reset() {
+	*x = LookupJournalsRequest{}
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LookupJournalsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LookupJournalsRequest) ProtoMessage() {}
+
+func (x *LookupJournalsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LookupJournalsRequest.ProtoReflect.Descriptor instead.
+func (*LookupJournalsRequest) Descriptor() ([]byte, []int) {
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *LookupJournalsRequest) GetAccountCode() string {
+	if x != nil {
+		return x.AccountCode
+	}
+	return ""
+}
+
+func (x *LookupJournalsRequest) GetExternalRefs() []string {
+	if x != nil {
+		return x.ExternalRefs
+	}
+	return nil
+}
+
+type LookupJournalsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Found         []*JournalAmount       `protobuf:"bytes,1,rep,name=found,proto3" json:"found,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LookupJournalsResponse) Reset() {
+	*x = LookupJournalsResponse{}
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LookupJournalsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LookupJournalsResponse) ProtoMessage() {}
+
+func (x *LookupJournalsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LookupJournalsResponse.ProtoReflect.Descriptor instead.
+func (*LookupJournalsResponse) Descriptor() ([]byte, []int) {
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *LookupJournalsResponse) GetFound() []*JournalAmount {
+	if x != nil {
+		return x.Found
+	}
+	return nil
+}
+
+type JournalAmount struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	ExternalRef    string                 `protobuf:"bytes,1,opt,name=external_ref,json=externalRef,proto3" json:"external_ref,omitempty"`
+	DebitMinor     int64                  `protobuf:"varint,2,opt,name=debit_minor,json=debitMinor,proto3" json:"debit_minor,omitempty"`
+	CreditMinor    int64                  `protobuf:"varint,3,opt,name=credit_minor,json=creditMinor,proto3" json:"credit_minor,omitempty"`
+	AccountingDate string                 `protobuf:"bytes,4,opt,name=accounting_date,json=accountingDate,proto3" json:"accounting_date,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *JournalAmount) Reset() {
+	*x = JournalAmount{}
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *JournalAmount) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*JournalAmount) ProtoMessage() {}
+
+func (x *JournalAmount) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use JournalAmount.ProtoReflect.Descriptor instead.
+func (*JournalAmount) Descriptor() ([]byte, []int) {
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *JournalAmount) GetExternalRef() string {
+	if x != nil {
+		return x.ExternalRef
+	}
+	return ""
+}
+
+func (x *JournalAmount) GetDebitMinor() int64 {
+	if x != nil {
+		return x.DebitMinor
+	}
+	return 0
+}
+
+func (x *JournalAmount) GetCreditMinor() int64 {
+	if x != nil {
+		return x.CreditMinor
+	}
+	return 0
+}
+
+func (x *JournalAmount) GetAccountingDate() string {
+	if x != nil {
+		return x.AccountingDate
+	}
+	return ""
+}
+
+type ReportReconStatusRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Open breaks per business date; a date absent has none.
+	Days          []*ReconDay `protobuf:"bytes,1,rep,name=days,proto3" json:"days,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReportReconStatusRequest) Reset() {
+	*x = ReportReconStatusRequest{}
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReportReconStatusRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReportReconStatusRequest) ProtoMessage() {}
+
+func (x *ReportReconStatusRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReportReconStatusRequest.ProtoReflect.Descriptor instead.
+func (*ReportReconStatusRequest) Descriptor() ([]byte, []int) {
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *ReportReconStatusRequest) GetDays() []*ReconDay {
+	if x != nil {
+		return x.Days
+	}
+	return nil
+}
+
+type ReconDay struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Date          string                 `protobuf:"bytes,1,opt,name=date,proto3" json:"date,omitempty"`
+	OpenBreaks    int32                  `protobuf:"varint,2,opt,name=open_breaks,json=openBreaks,proto3" json:"open_breaks,omitempty"`
+	OpenMinor     int64                  `protobuf:"varint,3,opt,name=open_minor,json=openMinor,proto3" json:"open_minor,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReconDay) Reset() {
+	*x = ReconDay{}
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReconDay) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReconDay) ProtoMessage() {}
+
+func (x *ReconDay) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReconDay.ProtoReflect.Descriptor instead.
+func (*ReconDay) Descriptor() ([]byte, []int) {
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ReconDay) GetDate() string {
+	if x != nil {
+		return x.Date
+	}
+	return ""
+}
+
+func (x *ReconDay) GetOpenBreaks() int32 {
+	if x != nil {
+		return x.OpenBreaks
+	}
+	return 0
+}
+
+func (x *ReconDay) GetOpenMinor() int64 {
+	if x != nil {
+		return x.OpenMinor
+	}
+	return 0
+}
+
+type ReportReconStatusResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReportReconStatusResponse) Reset() {
+	*x = ReportReconStatusResponse{}
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReportReconStatusResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReportReconStatusResponse) ProtoMessage() {}
+
+func (x *ReportReconStatusResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReportReconStatusResponse.ProtoReflect.Descriptor instead.
+func (*ReportReconStatusResponse) Descriptor() ([]byte, []int) {
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{5}
+}
+
 type GetBalancesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	AccountCodes  []string               `protobuf:"bytes,1,rep,name=account_codes,json=accountCodes,proto3" json:"account_codes,omitempty"`
@@ -35,7 +341,7 @@ type GetBalancesRequest struct {
 
 func (x *GetBalancesRequest) Reset() {
 	*x = GetBalancesRequest{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[0]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -47,7 +353,7 @@ func (x *GetBalancesRequest) String() string {
 func (*GetBalancesRequest) ProtoMessage() {}
 
 func (x *GetBalancesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[0]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -60,7 +366,7 @@ func (x *GetBalancesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBalancesRequest.ProtoReflect.Descriptor instead.
 func (*GetBalancesRequest) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{0}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *GetBalancesRequest) GetAccountCodes() []string {
@@ -79,7 +385,7 @@ type GetBalancesResponse struct {
 
 func (x *GetBalancesResponse) Reset() {
 	*x = GetBalancesResponse{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[1]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -91,7 +397,7 @@ func (x *GetBalancesResponse) String() string {
 func (*GetBalancesResponse) ProtoMessage() {}
 
 func (x *GetBalancesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[1]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -104,7 +410,7 @@ func (x *GetBalancesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBalancesResponse.ProtoReflect.Descriptor instead.
 func (*GetBalancesResponse) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{1}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *GetBalancesResponse) GetBalances() []*Balance {
@@ -127,7 +433,7 @@ type Balance struct {
 
 func (x *Balance) Reset() {
 	*x = Balance{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[2]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -139,7 +445,7 @@ func (x *Balance) String() string {
 func (*Balance) ProtoMessage() {}
 
 func (x *Balance) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[2]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -152,7 +458,7 @@ func (x *Balance) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Balance.ProtoReflect.Descriptor instead.
 func (*Balance) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{2}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *Balance) GetAccountCode() string {
@@ -185,7 +491,7 @@ type GetDriverPositionRequest struct {
 
 func (x *GetDriverPositionRequest) Reset() {
 	*x = GetDriverPositionRequest{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[3]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -197,7 +503,7 @@ func (x *GetDriverPositionRequest) String() string {
 func (*GetDriverPositionRequest) ProtoMessage() {}
 
 func (x *GetDriverPositionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[3]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -210,7 +516,7 @@ func (x *GetDriverPositionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDriverPositionRequest.ProtoReflect.Descriptor instead.
 func (*GetDriverPositionRequest) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{3}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GetDriverPositionRequest) GetDriverId() string {
@@ -234,7 +540,7 @@ type GetDriverPositionResponse struct {
 
 func (x *GetDriverPositionResponse) Reset() {
 	*x = GetDriverPositionResponse{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[4]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -246,7 +552,7 @@ func (x *GetDriverPositionResponse) String() string {
 func (*GetDriverPositionResponse) ProtoMessage() {}
 
 func (x *GetDriverPositionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[4]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -259,7 +565,7 @@ func (x *GetDriverPositionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDriverPositionResponse.ProtoReflect.Descriptor instead.
 func (*GetDriverPositionResponse) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{4}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *GetDriverPositionResponse) GetPayableMinor() int64 {
@@ -295,7 +601,7 @@ type GetEarningsRequest struct {
 
 func (x *GetEarningsRequest) Reset() {
 	*x = GetEarningsRequest{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[5]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -307,7 +613,7 @@ func (x *GetEarningsRequest) String() string {
 func (*GetEarningsRequest) ProtoMessage() {}
 
 func (x *GetEarningsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[5]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -320,7 +626,7 @@ func (x *GetEarningsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetEarningsRequest.ProtoReflect.Descriptor instead.
 func (*GetEarningsRequest) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{5}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *GetEarningsRequest) GetDriverId() string {
@@ -357,7 +663,7 @@ type GetEarningsResponse struct {
 
 func (x *GetEarningsResponse) Reset() {
 	*x = GetEarningsResponse{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[6]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -369,7 +675,7 @@ func (x *GetEarningsResponse) String() string {
 func (*GetEarningsResponse) ProtoMessage() {}
 
 func (x *GetEarningsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[6]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -382,7 +688,7 @@ func (x *GetEarningsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetEarningsResponse.ProtoReflect.Descriptor instead.
 func (*GetEarningsResponse) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{6}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *GetEarningsResponse) GetDays() []*EarningsDay {
@@ -425,7 +731,7 @@ type EarningsDay struct {
 
 func (x *EarningsDay) Reset() {
 	*x = EarningsDay{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[7]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -437,7 +743,7 @@ func (x *EarningsDay) String() string {
 func (*EarningsDay) ProtoMessage() {}
 
 func (x *EarningsDay) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[7]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -450,7 +756,7 @@ func (x *EarningsDay) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EarningsDay.ProtoReflect.Descriptor instead.
 func (*EarningsDay) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{7}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *EarningsDay) GetDate() string {
@@ -495,7 +801,7 @@ type EarningsLine struct {
 
 func (x *EarningsLine) Reset() {
 	*x = EarningsLine{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[8]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -507,7 +813,7 @@ func (x *EarningsLine) String() string {
 func (*EarningsLine) ProtoMessage() {}
 
 func (x *EarningsLine) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[8]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -520,7 +826,7 @@ func (x *EarningsLine) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EarningsLine.ProtoReflect.Descriptor instead.
 func (*EarningsLine) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{8}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *EarningsLine) GetKind() string {
@@ -546,7 +852,7 @@ type GetJournalRequest struct {
 
 func (x *GetJournalRequest) Reset() {
 	*x = GetJournalRequest{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[9]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -558,7 +864,7 @@ func (x *GetJournalRequest) String() string {
 func (*GetJournalRequest) ProtoMessage() {}
 
 func (x *GetJournalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[9]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -571,7 +877,7 @@ func (x *GetJournalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetJournalRequest.ProtoReflect.Descriptor instead.
 func (*GetJournalRequest) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{9}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetJournalRequest) GetExternalRef() string {
@@ -590,7 +896,7 @@ type GetJournalResponse struct {
 
 func (x *GetJournalResponse) Reset() {
 	*x = GetJournalResponse{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[10]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -602,7 +908,7 @@ func (x *GetJournalResponse) String() string {
 func (*GetJournalResponse) ProtoMessage() {}
 
 func (x *GetJournalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[10]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -615,7 +921,7 @@ func (x *GetJournalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetJournalResponse.ProtoReflect.Descriptor instead.
 func (*GetJournalResponse) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{10}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *GetJournalResponse) GetTransaction() *JournalTransaction {
@@ -646,7 +952,7 @@ type JournalTransaction struct {
 
 func (x *JournalTransaction) Reset() {
 	*x = JournalTransaction{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[11]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -658,7 +964,7 @@ func (x *JournalTransaction) String() string {
 func (*JournalTransaction) ProtoMessage() {}
 
 func (x *JournalTransaction) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[11]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -671,7 +977,7 @@ func (x *JournalTransaction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JournalTransaction.ProtoReflect.Descriptor instead.
 func (*JournalTransaction) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{11}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *JournalTransaction) GetTxnId() string {
@@ -758,7 +1064,7 @@ type Entry struct {
 
 func (x *Entry) Reset() {
 	*x = Entry{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[12]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -770,7 +1076,7 @@ func (x *Entry) String() string {
 func (*Entry) ProtoMessage() {}
 
 func (x *Entry) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[12]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -783,7 +1089,7 @@ func (x *Entry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Entry.ProtoReflect.Descriptor instead.
 func (*Entry) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{12}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *Entry) GetAccountCode() string {
@@ -835,7 +1141,7 @@ type AdjustmentLine struct {
 
 func (x *AdjustmentLine) Reset() {
 	*x = AdjustmentLine{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[13]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -847,7 +1153,7 @@ func (x *AdjustmentLine) String() string {
 func (*AdjustmentLine) ProtoMessage() {}
 
 func (x *AdjustmentLine) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[13]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -860,7 +1166,7 @@ func (x *AdjustmentLine) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdjustmentLine.ProtoReflect.Descriptor instead.
 func (*AdjustmentLine) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{13}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *AdjustmentLine) GetAccountCode() string {
@@ -911,7 +1217,7 @@ type ProposeAdjustmentRequest struct {
 
 func (x *ProposeAdjustmentRequest) Reset() {
 	*x = ProposeAdjustmentRequest{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[14]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -923,7 +1229,7 @@ func (x *ProposeAdjustmentRequest) String() string {
 func (*ProposeAdjustmentRequest) ProtoMessage() {}
 
 func (x *ProposeAdjustmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[14]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -936,7 +1242,7 @@ func (x *ProposeAdjustmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProposeAdjustmentRequest.ProtoReflect.Descriptor instead.
 func (*ProposeAdjustmentRequest) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{14}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ProposeAdjustmentRequest) GetRequestId() string {
@@ -990,7 +1296,7 @@ type ProposeAdjustmentResponse struct {
 
 func (x *ProposeAdjustmentResponse) Reset() {
 	*x = ProposeAdjustmentResponse{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[15]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1002,7 +1308,7 @@ func (x *ProposeAdjustmentResponse) String() string {
 func (*ProposeAdjustmentResponse) ProtoMessage() {}
 
 func (x *ProposeAdjustmentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[15]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1015,7 +1321,7 @@ func (x *ProposeAdjustmentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProposeAdjustmentResponse.ProtoReflect.Descriptor instead.
 func (*ProposeAdjustmentResponse) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{15}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ProposeAdjustmentResponse) GetAdjustment() *Adjustment {
@@ -1035,7 +1341,7 @@ type ApproveAdjustmentRequest struct {
 
 func (x *ApproveAdjustmentRequest) Reset() {
 	*x = ApproveAdjustmentRequest{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[16]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1047,7 +1353,7 @@ func (x *ApproveAdjustmentRequest) String() string {
 func (*ApproveAdjustmentRequest) ProtoMessage() {}
 
 func (x *ApproveAdjustmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[16]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1060,7 +1366,7 @@ func (x *ApproveAdjustmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApproveAdjustmentRequest.ProtoReflect.Descriptor instead.
 func (*ApproveAdjustmentRequest) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{16}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ApproveAdjustmentRequest) GetAdjustmentId() string {
@@ -1086,7 +1392,7 @@ type ApproveAdjustmentResponse struct {
 
 func (x *ApproveAdjustmentResponse) Reset() {
 	*x = ApproveAdjustmentResponse{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[17]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1098,7 +1404,7 @@ func (x *ApproveAdjustmentResponse) String() string {
 func (*ApproveAdjustmentResponse) ProtoMessage() {}
 
 func (x *ApproveAdjustmentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[17]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1111,7 +1417,7 @@ func (x *ApproveAdjustmentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApproveAdjustmentResponse.ProtoReflect.Descriptor instead.
 func (*ApproveAdjustmentResponse) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{17}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ApproveAdjustmentResponse) GetAdjustment() *Adjustment {
@@ -1131,7 +1437,7 @@ type RejectAdjustmentRequest struct {
 
 func (x *RejectAdjustmentRequest) Reset() {
 	*x = RejectAdjustmentRequest{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[18]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1143,7 +1449,7 @@ func (x *RejectAdjustmentRequest) String() string {
 func (*RejectAdjustmentRequest) ProtoMessage() {}
 
 func (x *RejectAdjustmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[18]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1156,7 +1462,7 @@ func (x *RejectAdjustmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RejectAdjustmentRequest.ProtoReflect.Descriptor instead.
 func (*RejectAdjustmentRequest) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{18}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *RejectAdjustmentRequest) GetAdjustmentId() string {
@@ -1182,7 +1488,7 @@ type RejectAdjustmentResponse struct {
 
 func (x *RejectAdjustmentResponse) Reset() {
 	*x = RejectAdjustmentResponse{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[19]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1194,7 +1500,7 @@ func (x *RejectAdjustmentResponse) String() string {
 func (*RejectAdjustmentResponse) ProtoMessage() {}
 
 func (x *RejectAdjustmentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[19]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1207,7 +1513,7 @@ func (x *RejectAdjustmentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RejectAdjustmentResponse.ProtoReflect.Descriptor instead.
 func (*RejectAdjustmentResponse) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{19}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *RejectAdjustmentResponse) GetAdjustment() *Adjustment {
@@ -1228,7 +1534,7 @@ type ListAdjustmentsRequest struct {
 
 func (x *ListAdjustmentsRequest) Reset() {
 	*x = ListAdjustmentsRequest{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[20]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1240,7 +1546,7 @@ func (x *ListAdjustmentsRequest) String() string {
 func (*ListAdjustmentsRequest) ProtoMessage() {}
 
 func (x *ListAdjustmentsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[20]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1253,7 +1559,7 @@ func (x *ListAdjustmentsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAdjustmentsRequest.ProtoReflect.Descriptor instead.
 func (*ListAdjustmentsRequest) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{20}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ListAdjustmentsRequest) GetState() string {
@@ -1279,7 +1585,7 @@ type ListAdjustmentsResponse struct {
 
 func (x *ListAdjustmentsResponse) Reset() {
 	*x = ListAdjustmentsResponse{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[21]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1291,7 +1597,7 @@ func (x *ListAdjustmentsResponse) String() string {
 func (*ListAdjustmentsResponse) ProtoMessage() {}
 
 func (x *ListAdjustmentsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[21]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1304,7 +1610,7 @@ func (x *ListAdjustmentsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAdjustmentsResponse.ProtoReflect.Descriptor instead.
 func (*ListAdjustmentsResponse) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{21}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ListAdjustmentsResponse) GetAdjustments() []*Adjustment {
@@ -1336,7 +1642,7 @@ type Adjustment struct {
 
 func (x *Adjustment) Reset() {
 	*x = Adjustment{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[22]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1348,7 +1654,7 @@ func (x *Adjustment) String() string {
 func (*Adjustment) ProtoMessage() {}
 
 func (x *Adjustment) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[22]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1361,7 +1667,7 @@ func (x *Adjustment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Adjustment.ProtoReflect.Descriptor instead.
 func (*Adjustment) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{22}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *Adjustment) GetId() string {
@@ -1465,7 +1771,7 @@ type GetTrialBalanceRequest struct {
 
 func (x *GetTrialBalanceRequest) Reset() {
 	*x = GetTrialBalanceRequest{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[23]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1477,7 +1783,7 @@ func (x *GetTrialBalanceRequest) String() string {
 func (*GetTrialBalanceRequest) ProtoMessage() {}
 
 func (x *GetTrialBalanceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[23]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1490,7 +1796,7 @@ func (x *GetTrialBalanceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTrialBalanceRequest.ProtoReflect.Descriptor instead.
 func (*GetTrialBalanceRequest) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{23}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *GetTrialBalanceRequest) GetDate() string {
@@ -1513,7 +1819,7 @@ type GetTrialBalanceResponse struct {
 
 func (x *GetTrialBalanceResponse) Reset() {
 	*x = GetTrialBalanceResponse{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[24]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1525,7 +1831,7 @@ func (x *GetTrialBalanceResponse) String() string {
 func (*GetTrialBalanceResponse) ProtoMessage() {}
 
 func (x *GetTrialBalanceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[24]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1538,7 +1844,7 @@ func (x *GetTrialBalanceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTrialBalanceResponse.ProtoReflect.Descriptor instead.
 func (*GetTrialBalanceResponse) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{24}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *GetTrialBalanceResponse) GetRows() []*TrialBalanceRow {
@@ -1582,7 +1888,7 @@ type TrialBalanceRow struct {
 
 func (x *TrialBalanceRow) Reset() {
 	*x = TrialBalanceRow{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[25]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1594,7 +1900,7 @@ func (x *TrialBalanceRow) String() string {
 func (*TrialBalanceRow) ProtoMessage() {}
 
 func (x *TrialBalanceRow) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[25]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1607,7 +1913,7 @@ func (x *TrialBalanceRow) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrialBalanceRow.ProtoReflect.Descriptor instead.
 func (*TrialBalanceRow) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{25}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *TrialBalanceRow) GetEntry() *ChartEntry {
@@ -1654,7 +1960,7 @@ type ChartEntry struct {
 
 func (x *ChartEntry) Reset() {
 	*x = ChartEntry{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[26]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1666,7 +1972,7 @@ func (x *ChartEntry) String() string {
 func (*ChartEntry) ProtoMessage() {}
 
 func (x *ChartEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[26]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1679,7 +1985,7 @@ func (x *ChartEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChartEntry.ProtoReflect.Descriptor instead.
 func (*ChartEntry) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{26}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ChartEntry) GetKey() string {
@@ -1734,7 +2040,7 @@ type GetStatementsRequest struct {
 
 func (x *GetStatementsRequest) Reset() {
 	*x = GetStatementsRequest{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[27]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1746,7 +2052,7 @@ func (x *GetStatementsRequest) String() string {
 func (*GetStatementsRequest) ProtoMessage() {}
 
 func (x *GetStatementsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[27]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1759,7 +2065,7 @@ func (x *GetStatementsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStatementsRequest.ProtoReflect.Descriptor instead.
 func (*GetStatementsRequest) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{27}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *GetStatementsRequest) GetFromDate() string {
@@ -1796,7 +2102,7 @@ type GetStatementsResponse struct {
 
 func (x *GetStatementsResponse) Reset() {
 	*x = GetStatementsResponse{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[28]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1808,7 +2114,7 @@ func (x *GetStatementsResponse) String() string {
 func (*GetStatementsResponse) ProtoMessage() {}
 
 func (x *GetStatementsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[28]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1821,7 +2127,7 @@ func (x *GetStatementsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetStatementsResponse.ProtoReflect.Descriptor instead.
 func (*GetStatementsResponse) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{28}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *GetStatementsResponse) GetBalanceSheet() []*StatementLine {
@@ -1898,7 +2204,7 @@ type StatementLine struct {
 
 func (x *StatementLine) Reset() {
 	*x = StatementLine{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[29]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1910,7 +2216,7 @@ func (x *StatementLine) String() string {
 func (*StatementLine) ProtoMessage() {}
 
 func (x *StatementLine) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[29]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1923,7 +2229,7 @@ func (x *StatementLine) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StatementLine.ProtoReflect.Descriptor instead.
 func (*StatementLine) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{29}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *StatementLine) GetClass() string {
@@ -1961,7 +2267,7 @@ type GetAccountHistoryRequest struct {
 
 func (x *GetAccountHistoryRequest) Reset() {
 	*x = GetAccountHistoryRequest{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[30]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1973,7 +2279,7 @@ func (x *GetAccountHistoryRequest) String() string {
 func (*GetAccountHistoryRequest) ProtoMessage() {}
 
 func (x *GetAccountHistoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[30]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1986,7 +2292,7 @@ func (x *GetAccountHistoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAccountHistoryRequest.ProtoReflect.Descriptor instead.
 func (*GetAccountHistoryRequest) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{30}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *GetAccountHistoryRequest) GetAccountCode() string {
@@ -2038,7 +2344,7 @@ type GetAccountHistoryResponse struct {
 
 func (x *GetAccountHistoryResponse) Reset() {
 	*x = GetAccountHistoryResponse{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[31]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2050,7 +2356,7 @@ func (x *GetAccountHistoryResponse) String() string {
 func (*GetAccountHistoryResponse) ProtoMessage() {}
 
 func (x *GetAccountHistoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[31]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2063,7 +2369,7 @@ func (x *GetAccountHistoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAccountHistoryResponse.ProtoReflect.Descriptor instead.
 func (*GetAccountHistoryResponse) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{31}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *GetAccountHistoryResponse) GetAccountCode() string {
@@ -2119,7 +2425,7 @@ type HistoryEntry struct {
 
 func (x *HistoryEntry) Reset() {
 	*x = HistoryEntry{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[32]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2131,7 +2437,7 @@ func (x *HistoryEntry) String() string {
 func (*HistoryEntry) ProtoMessage() {}
 
 func (x *HistoryEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[32]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2144,7 +2450,7 @@ func (x *HistoryEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HistoryEntry.ProtoReflect.Descriptor instead.
 func (*HistoryEntry) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{32}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *HistoryEntry) GetExternalRef() string {
@@ -2220,7 +2526,7 @@ type ListDaysRequest struct {
 
 func (x *ListDaysRequest) Reset() {
 	*x = ListDaysRequest{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[33]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2232,7 +2538,7 @@ func (x *ListDaysRequest) String() string {
 func (*ListDaysRequest) ProtoMessage() {}
 
 func (x *ListDaysRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[33]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2245,7 +2551,7 @@ func (x *ListDaysRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDaysRequest.ProtoReflect.Descriptor instead.
 func (*ListDaysRequest) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{33}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ListDaysRequest) GetFromDate() string {
@@ -2273,7 +2579,7 @@ type ListDaysResponse struct {
 
 func (x *ListDaysResponse) Reset() {
 	*x = ListDaysResponse{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[34]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2285,7 +2591,7 @@ func (x *ListDaysResponse) String() string {
 func (*ListDaysResponse) ProtoMessage() {}
 
 func (x *ListDaysResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[34]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2298,7 +2604,7 @@ func (x *ListDaysResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDaysResponse.ProtoReflect.Descriptor instead.
 func (*ListDaysResponse) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{34}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *ListDaysResponse) GetDays() []*LedgerDay {
@@ -2330,7 +2636,7 @@ type LedgerDay struct {
 
 func (x *LedgerDay) Reset() {
 	*x = LedgerDay{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[35]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2342,7 +2648,7 @@ func (x *LedgerDay) String() string {
 func (*LedgerDay) ProtoMessage() {}
 
 func (x *LedgerDay) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[35]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2355,7 +2661,7 @@ func (x *LedgerDay) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LedgerDay.ProtoReflect.Descriptor instead.
 func (*LedgerDay) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{35}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *LedgerDay) GetDate() string {
@@ -2417,7 +2723,7 @@ type ProposeMonthCloseRequest struct {
 
 func (x *ProposeMonthCloseRequest) Reset() {
 	*x = ProposeMonthCloseRequest{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[36]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2429,7 +2735,7 @@ func (x *ProposeMonthCloseRequest) String() string {
 func (*ProposeMonthCloseRequest) ProtoMessage() {}
 
 func (x *ProposeMonthCloseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[36]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2442,7 +2748,7 @@ func (x *ProposeMonthCloseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProposeMonthCloseRequest.ProtoReflect.Descriptor instead.
 func (*ProposeMonthCloseRequest) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{36}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *ProposeMonthCloseRequest) GetMonth() string {
@@ -2461,7 +2767,7 @@ type ProposeMonthCloseResponse struct {
 
 func (x *ProposeMonthCloseResponse) Reset() {
 	*x = ProposeMonthCloseResponse{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[37]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2473,7 +2779,7 @@ func (x *ProposeMonthCloseResponse) String() string {
 func (*ProposeMonthCloseResponse) ProtoMessage() {}
 
 func (x *ProposeMonthCloseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[37]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2486,7 +2792,7 @@ func (x *ProposeMonthCloseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProposeMonthCloseResponse.ProtoReflect.Descriptor instead.
 func (*ProposeMonthCloseResponse) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{37}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *ProposeMonthCloseResponse) GetMonth() *LedgerMonth {
@@ -2506,7 +2812,7 @@ type ApproveMonthCloseRequest struct {
 
 func (x *ApproveMonthCloseRequest) Reset() {
 	*x = ApproveMonthCloseRequest{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[38]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2518,7 +2824,7 @@ func (x *ApproveMonthCloseRequest) String() string {
 func (*ApproveMonthCloseRequest) ProtoMessage() {}
 
 func (x *ApproveMonthCloseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[38]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2531,7 +2837,7 @@ func (x *ApproveMonthCloseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApproveMonthCloseRequest.ProtoReflect.Descriptor instead.
 func (*ApproveMonthCloseRequest) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{38}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *ApproveMonthCloseRequest) GetMonth() string {
@@ -2550,7 +2856,7 @@ type ApproveMonthCloseResponse struct {
 
 func (x *ApproveMonthCloseResponse) Reset() {
 	*x = ApproveMonthCloseResponse{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[39]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2562,7 +2868,7 @@ func (x *ApproveMonthCloseResponse) String() string {
 func (*ApproveMonthCloseResponse) ProtoMessage() {}
 
 func (x *ApproveMonthCloseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[39]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2575,7 +2881,7 @@ func (x *ApproveMonthCloseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApproveMonthCloseResponse.ProtoReflect.Descriptor instead.
 func (*ApproveMonthCloseResponse) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{39}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *ApproveMonthCloseResponse) GetMonth() *LedgerMonth {
@@ -2593,7 +2899,7 @@ type ListMonthsRequest struct {
 
 func (x *ListMonthsRequest) Reset() {
 	*x = ListMonthsRequest{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[40]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2605,7 +2911,7 @@ func (x *ListMonthsRequest) String() string {
 func (*ListMonthsRequest) ProtoMessage() {}
 
 func (x *ListMonthsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[40]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2618,7 +2924,7 @@ func (x *ListMonthsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMonthsRequest.ProtoReflect.Descriptor instead.
 func (*ListMonthsRequest) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{40}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{46}
 }
 
 type ListMonthsResponse struct {
@@ -2630,7 +2936,7 @@ type ListMonthsResponse struct {
 
 func (x *ListMonthsResponse) Reset() {
 	*x = ListMonthsResponse{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[41]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2642,7 +2948,7 @@ func (x *ListMonthsResponse) String() string {
 func (*ListMonthsResponse) ProtoMessage() {}
 
 func (x *ListMonthsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[41]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2655,7 +2961,7 @@ func (x *ListMonthsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMonthsResponse.ProtoReflect.Descriptor instead.
 func (*ListMonthsResponse) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{41}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *ListMonthsResponse) GetMonths() []*LedgerMonth {
@@ -2680,7 +2986,7 @@ type LedgerMonth struct {
 
 func (x *LedgerMonth) Reset() {
 	*x = LedgerMonth{}
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[42]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2692,7 +2998,7 @@ func (x *LedgerMonth) String() string {
 func (*LedgerMonth) ProtoMessage() {}
 
 func (x *LedgerMonth) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[42]
+	mi := &file_rh_ledger_v1_ledger_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2705,7 +3011,7 @@ func (x *LedgerMonth) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LedgerMonth.ProtoReflect.Descriptor instead.
 func (*LedgerMonth) Descriptor() ([]byte, []int) {
-	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{42}
+	return file_rh_ledger_v1_ledger_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *LedgerMonth) GetMonth() string {
@@ -2754,7 +3060,27 @@ var File_rh_ledger_v1_ledger_proto protoreflect.FileDescriptor
 
 const file_rh_ledger_v1_ledger_proto_rawDesc = "" +
 	"\n" +
-	"\x19rh/ledger/v1/ledger.proto\x12\frh.ledger.v1\"9\n" +
+	"\x19rh/ledger/v1/ledger.proto\x12\frh.ledger.v1\"_\n" +
+	"\x15LookupJournalsRequest\x12!\n" +
+	"\faccount_code\x18\x01 \x01(\tR\vaccountCode\x12#\n" +
+	"\rexternal_refs\x18\x02 \x03(\tR\fexternalRefs\"K\n" +
+	"\x16LookupJournalsResponse\x121\n" +
+	"\x05found\x18\x01 \x03(\v2\x1b.rh.ledger.v1.JournalAmountR\x05found\"\x9f\x01\n" +
+	"\rJournalAmount\x12!\n" +
+	"\fexternal_ref\x18\x01 \x01(\tR\vexternalRef\x12\x1f\n" +
+	"\vdebit_minor\x18\x02 \x01(\x03R\n" +
+	"debitMinor\x12!\n" +
+	"\fcredit_minor\x18\x03 \x01(\x03R\vcreditMinor\x12'\n" +
+	"\x0faccounting_date\x18\x04 \x01(\tR\x0eaccountingDate\"F\n" +
+	"\x18ReportReconStatusRequest\x12*\n" +
+	"\x04days\x18\x01 \x03(\v2\x16.rh.ledger.v1.ReconDayR\x04days\"^\n" +
+	"\bReconDay\x12\x12\n" +
+	"\x04date\x18\x01 \x01(\tR\x04date\x12\x1f\n" +
+	"\vopen_breaks\x18\x02 \x01(\x05R\n" +
+	"openBreaks\x12\x1d\n" +
+	"\n" +
+	"open_minor\x18\x03 \x01(\x03R\topenMinor\"\x1b\n" +
+	"\x19ReportReconStatusResponse\"9\n" +
 	"\x12GetBalancesRequest\x12#\n" +
 	"\raccount_codes\x18\x01 \x03(\tR\faccountCodes\"H\n" +
 	"\x13GetBalancesResponse\x121\n" +
@@ -2969,7 +3295,7 @@ const file_rh_ledger_v1_ledger_proto_rawDesc = "" +
 	"\x0eproposed_at_ms\x18\x04 \x01(\x03R\fproposedAtMs\x12\x1f\n" +
 	"\vapproved_by\x18\x05 \x01(\tR\n" +
 	"approvedBy\x12$\n" +
-	"\x0eapproved_at_ms\x18\x06 \x01(\x03R\fapprovedAtMs2\x85\v\n" +
+	"\x0eapproved_at_ms\x18\x06 \x01(\x03R\fapprovedAtMs2\xc8\f\n" +
 	"\rLedgerService\x12R\n" +
 	"\vGetBalances\x12 .rh.ledger.v1.GetBalancesRequest\x1a!.rh.ledger.v1.GetBalancesResponse\x12d\n" +
 	"\x11GetDriverPosition\x12&.rh.ledger.v1.GetDriverPositionRequest\x1a'.rh.ledger.v1.GetDriverPositionResponse\x12R\n" +
@@ -2987,7 +3313,9 @@ const file_rh_ledger_v1_ledger_proto_rawDesc = "" +
 	"\x11ProposeMonthClose\x12&.rh.ledger.v1.ProposeMonthCloseRequest\x1a'.rh.ledger.v1.ProposeMonthCloseResponse\x12d\n" +
 	"\x11ApproveMonthClose\x12&.rh.ledger.v1.ApproveMonthCloseRequest\x1a'.rh.ledger.v1.ApproveMonthCloseResponse\x12O\n" +
 	"\n" +
-	"ListMonths\x12\x1f.rh.ledger.v1.ListMonthsRequest\x1a .rh.ledger.v1.ListMonthsResponseB\xa0\x01\n" +
+	"ListMonths\x12\x1f.rh.ledger.v1.ListMonthsRequest\x1a .rh.ledger.v1.ListMonthsResponse\x12[\n" +
+	"\x0eLookupJournals\x12#.rh.ledger.v1.LookupJournalsRequest\x1a$.rh.ledger.v1.LookupJournalsResponse\x12d\n" +
+	"\x11ReportReconStatus\x12&.rh.ledger.v1.ReportReconStatusRequest\x1a'.rh.ledger.v1.ReportReconStatusResponseB\xa0\x01\n" +
 	"\x10com.rh.ledger.v1B\vLedgerProtoP\x01Z-github.com/h2a26/go/gen/rh/ledger/v1;ledgerv1\xa2\x02\x03RLX\xaa\x02\fRh.Ledger.V1\xca\x02\fRh\\Ledger\\V1\xe2\x02\x18Rh\\Ledger\\V1\\GPBMetadata\xea\x02\x0eRh::Ledger::V1b\x06proto3"
 
 var (
@@ -3002,109 +3330,121 @@ func file_rh_ledger_v1_ledger_proto_rawDescGZIP() []byte {
 	return file_rh_ledger_v1_ledger_proto_rawDescData
 }
 
-var file_rh_ledger_v1_ledger_proto_msgTypes = make([]protoimpl.MessageInfo, 43)
+var file_rh_ledger_v1_ledger_proto_msgTypes = make([]protoimpl.MessageInfo, 49)
 var file_rh_ledger_v1_ledger_proto_goTypes = []any{
-	(*GetBalancesRequest)(nil),        // 0: rh.ledger.v1.GetBalancesRequest
-	(*GetBalancesResponse)(nil),       // 1: rh.ledger.v1.GetBalancesResponse
-	(*Balance)(nil),                   // 2: rh.ledger.v1.Balance
-	(*GetDriverPositionRequest)(nil),  // 3: rh.ledger.v1.GetDriverPositionRequest
-	(*GetDriverPositionResponse)(nil), // 4: rh.ledger.v1.GetDriverPositionResponse
-	(*GetEarningsRequest)(nil),        // 5: rh.ledger.v1.GetEarningsRequest
-	(*GetEarningsResponse)(nil),       // 6: rh.ledger.v1.GetEarningsResponse
-	(*EarningsDay)(nil),               // 7: rh.ledger.v1.EarningsDay
-	(*EarningsLine)(nil),              // 8: rh.ledger.v1.EarningsLine
-	(*GetJournalRequest)(nil),         // 9: rh.ledger.v1.GetJournalRequest
-	(*GetJournalResponse)(nil),        // 10: rh.ledger.v1.GetJournalResponse
-	(*JournalTransaction)(nil),        // 11: rh.ledger.v1.JournalTransaction
-	(*Entry)(nil),                     // 12: rh.ledger.v1.Entry
-	(*AdjustmentLine)(nil),            // 13: rh.ledger.v1.AdjustmentLine
-	(*ProposeAdjustmentRequest)(nil),  // 14: rh.ledger.v1.ProposeAdjustmentRequest
-	(*ProposeAdjustmentResponse)(nil), // 15: rh.ledger.v1.ProposeAdjustmentResponse
-	(*ApproveAdjustmentRequest)(nil),  // 16: rh.ledger.v1.ApproveAdjustmentRequest
-	(*ApproveAdjustmentResponse)(nil), // 17: rh.ledger.v1.ApproveAdjustmentResponse
-	(*RejectAdjustmentRequest)(nil),   // 18: rh.ledger.v1.RejectAdjustmentRequest
-	(*RejectAdjustmentResponse)(nil),  // 19: rh.ledger.v1.RejectAdjustmentResponse
-	(*ListAdjustmentsRequest)(nil),    // 20: rh.ledger.v1.ListAdjustmentsRequest
-	(*ListAdjustmentsResponse)(nil),   // 21: rh.ledger.v1.ListAdjustmentsResponse
-	(*Adjustment)(nil),                // 22: rh.ledger.v1.Adjustment
-	(*GetTrialBalanceRequest)(nil),    // 23: rh.ledger.v1.GetTrialBalanceRequest
-	(*GetTrialBalanceResponse)(nil),   // 24: rh.ledger.v1.GetTrialBalanceResponse
-	(*TrialBalanceRow)(nil),           // 25: rh.ledger.v1.TrialBalanceRow
-	(*ChartEntry)(nil),                // 26: rh.ledger.v1.ChartEntry
-	(*GetStatementsRequest)(nil),      // 27: rh.ledger.v1.GetStatementsRequest
-	(*GetStatementsResponse)(nil),     // 28: rh.ledger.v1.GetStatementsResponse
-	(*StatementLine)(nil),             // 29: rh.ledger.v1.StatementLine
-	(*GetAccountHistoryRequest)(nil),  // 30: rh.ledger.v1.GetAccountHistoryRequest
-	(*GetAccountHistoryResponse)(nil), // 31: rh.ledger.v1.GetAccountHistoryResponse
-	(*HistoryEntry)(nil),              // 32: rh.ledger.v1.HistoryEntry
-	(*ListDaysRequest)(nil),           // 33: rh.ledger.v1.ListDaysRequest
-	(*ListDaysResponse)(nil),          // 34: rh.ledger.v1.ListDaysResponse
-	(*LedgerDay)(nil),                 // 35: rh.ledger.v1.LedgerDay
-	(*ProposeMonthCloseRequest)(nil),  // 36: rh.ledger.v1.ProposeMonthCloseRequest
-	(*ProposeMonthCloseResponse)(nil), // 37: rh.ledger.v1.ProposeMonthCloseResponse
-	(*ApproveMonthCloseRequest)(nil),  // 38: rh.ledger.v1.ApproveMonthCloseRequest
-	(*ApproveMonthCloseResponse)(nil), // 39: rh.ledger.v1.ApproveMonthCloseResponse
-	(*ListMonthsRequest)(nil),         // 40: rh.ledger.v1.ListMonthsRequest
-	(*ListMonthsResponse)(nil),        // 41: rh.ledger.v1.ListMonthsResponse
-	(*LedgerMonth)(nil),               // 42: rh.ledger.v1.LedgerMonth
+	(*LookupJournalsRequest)(nil),     // 0: rh.ledger.v1.LookupJournalsRequest
+	(*LookupJournalsResponse)(nil),    // 1: rh.ledger.v1.LookupJournalsResponse
+	(*JournalAmount)(nil),             // 2: rh.ledger.v1.JournalAmount
+	(*ReportReconStatusRequest)(nil),  // 3: rh.ledger.v1.ReportReconStatusRequest
+	(*ReconDay)(nil),                  // 4: rh.ledger.v1.ReconDay
+	(*ReportReconStatusResponse)(nil), // 5: rh.ledger.v1.ReportReconStatusResponse
+	(*GetBalancesRequest)(nil),        // 6: rh.ledger.v1.GetBalancesRequest
+	(*GetBalancesResponse)(nil),       // 7: rh.ledger.v1.GetBalancesResponse
+	(*Balance)(nil),                   // 8: rh.ledger.v1.Balance
+	(*GetDriverPositionRequest)(nil),  // 9: rh.ledger.v1.GetDriverPositionRequest
+	(*GetDriverPositionResponse)(nil), // 10: rh.ledger.v1.GetDriverPositionResponse
+	(*GetEarningsRequest)(nil),        // 11: rh.ledger.v1.GetEarningsRequest
+	(*GetEarningsResponse)(nil),       // 12: rh.ledger.v1.GetEarningsResponse
+	(*EarningsDay)(nil),               // 13: rh.ledger.v1.EarningsDay
+	(*EarningsLine)(nil),              // 14: rh.ledger.v1.EarningsLine
+	(*GetJournalRequest)(nil),         // 15: rh.ledger.v1.GetJournalRequest
+	(*GetJournalResponse)(nil),        // 16: rh.ledger.v1.GetJournalResponse
+	(*JournalTransaction)(nil),        // 17: rh.ledger.v1.JournalTransaction
+	(*Entry)(nil),                     // 18: rh.ledger.v1.Entry
+	(*AdjustmentLine)(nil),            // 19: rh.ledger.v1.AdjustmentLine
+	(*ProposeAdjustmentRequest)(nil),  // 20: rh.ledger.v1.ProposeAdjustmentRequest
+	(*ProposeAdjustmentResponse)(nil), // 21: rh.ledger.v1.ProposeAdjustmentResponse
+	(*ApproveAdjustmentRequest)(nil),  // 22: rh.ledger.v1.ApproveAdjustmentRequest
+	(*ApproveAdjustmentResponse)(nil), // 23: rh.ledger.v1.ApproveAdjustmentResponse
+	(*RejectAdjustmentRequest)(nil),   // 24: rh.ledger.v1.RejectAdjustmentRequest
+	(*RejectAdjustmentResponse)(nil),  // 25: rh.ledger.v1.RejectAdjustmentResponse
+	(*ListAdjustmentsRequest)(nil),    // 26: rh.ledger.v1.ListAdjustmentsRequest
+	(*ListAdjustmentsResponse)(nil),   // 27: rh.ledger.v1.ListAdjustmentsResponse
+	(*Adjustment)(nil),                // 28: rh.ledger.v1.Adjustment
+	(*GetTrialBalanceRequest)(nil),    // 29: rh.ledger.v1.GetTrialBalanceRequest
+	(*GetTrialBalanceResponse)(nil),   // 30: rh.ledger.v1.GetTrialBalanceResponse
+	(*TrialBalanceRow)(nil),           // 31: rh.ledger.v1.TrialBalanceRow
+	(*ChartEntry)(nil),                // 32: rh.ledger.v1.ChartEntry
+	(*GetStatementsRequest)(nil),      // 33: rh.ledger.v1.GetStatementsRequest
+	(*GetStatementsResponse)(nil),     // 34: rh.ledger.v1.GetStatementsResponse
+	(*StatementLine)(nil),             // 35: rh.ledger.v1.StatementLine
+	(*GetAccountHistoryRequest)(nil),  // 36: rh.ledger.v1.GetAccountHistoryRequest
+	(*GetAccountHistoryResponse)(nil), // 37: rh.ledger.v1.GetAccountHistoryResponse
+	(*HistoryEntry)(nil),              // 38: rh.ledger.v1.HistoryEntry
+	(*ListDaysRequest)(nil),           // 39: rh.ledger.v1.ListDaysRequest
+	(*ListDaysResponse)(nil),          // 40: rh.ledger.v1.ListDaysResponse
+	(*LedgerDay)(nil),                 // 41: rh.ledger.v1.LedgerDay
+	(*ProposeMonthCloseRequest)(nil),  // 42: rh.ledger.v1.ProposeMonthCloseRequest
+	(*ProposeMonthCloseResponse)(nil), // 43: rh.ledger.v1.ProposeMonthCloseResponse
+	(*ApproveMonthCloseRequest)(nil),  // 44: rh.ledger.v1.ApproveMonthCloseRequest
+	(*ApproveMonthCloseResponse)(nil), // 45: rh.ledger.v1.ApproveMonthCloseResponse
+	(*ListMonthsRequest)(nil),         // 46: rh.ledger.v1.ListMonthsRequest
+	(*ListMonthsResponse)(nil),        // 47: rh.ledger.v1.ListMonthsResponse
+	(*LedgerMonth)(nil),               // 48: rh.ledger.v1.LedgerMonth
 }
 var file_rh_ledger_v1_ledger_proto_depIdxs = []int32{
-	2,  // 0: rh.ledger.v1.GetBalancesResponse.balances:type_name -> rh.ledger.v1.Balance
-	7,  // 1: rh.ledger.v1.GetEarningsResponse.days:type_name -> rh.ledger.v1.EarningsDay
-	8,  // 2: rh.ledger.v1.GetEarningsResponse.totals:type_name -> rh.ledger.v1.EarningsLine
-	8,  // 3: rh.ledger.v1.EarningsDay.lines:type_name -> rh.ledger.v1.EarningsLine
-	11, // 4: rh.ledger.v1.GetJournalResponse.transaction:type_name -> rh.ledger.v1.JournalTransaction
-	12, // 5: rh.ledger.v1.JournalTransaction.entries:type_name -> rh.ledger.v1.Entry
-	13, // 6: rh.ledger.v1.ProposeAdjustmentRequest.lines:type_name -> rh.ledger.v1.AdjustmentLine
-	22, // 7: rh.ledger.v1.ProposeAdjustmentResponse.adjustment:type_name -> rh.ledger.v1.Adjustment
-	22, // 8: rh.ledger.v1.ApproveAdjustmentResponse.adjustment:type_name -> rh.ledger.v1.Adjustment
-	22, // 9: rh.ledger.v1.RejectAdjustmentResponse.adjustment:type_name -> rh.ledger.v1.Adjustment
-	22, // 10: rh.ledger.v1.ListAdjustmentsResponse.adjustments:type_name -> rh.ledger.v1.Adjustment
-	13, // 11: rh.ledger.v1.Adjustment.lines:type_name -> rh.ledger.v1.AdjustmentLine
-	25, // 12: rh.ledger.v1.GetTrialBalanceResponse.rows:type_name -> rh.ledger.v1.TrialBalanceRow
-	26, // 13: rh.ledger.v1.TrialBalanceRow.entry:type_name -> rh.ledger.v1.ChartEntry
-	29, // 14: rh.ledger.v1.GetStatementsResponse.balance_sheet:type_name -> rh.ledger.v1.StatementLine
-	29, // 15: rh.ledger.v1.GetStatementsResponse.profit_and_loss:type_name -> rh.ledger.v1.StatementLine
-	32, // 16: rh.ledger.v1.GetAccountHistoryResponse.entries:type_name -> rh.ledger.v1.HistoryEntry
-	35, // 17: rh.ledger.v1.ListDaysResponse.days:type_name -> rh.ledger.v1.LedgerDay
-	42, // 18: rh.ledger.v1.ProposeMonthCloseResponse.month:type_name -> rh.ledger.v1.LedgerMonth
-	42, // 19: rh.ledger.v1.ApproveMonthCloseResponse.month:type_name -> rh.ledger.v1.LedgerMonth
-	42, // 20: rh.ledger.v1.ListMonthsResponse.months:type_name -> rh.ledger.v1.LedgerMonth
-	0,  // 21: rh.ledger.v1.LedgerService.GetBalances:input_type -> rh.ledger.v1.GetBalancesRequest
-	3,  // 22: rh.ledger.v1.LedgerService.GetDriverPosition:input_type -> rh.ledger.v1.GetDriverPositionRequest
-	5,  // 23: rh.ledger.v1.LedgerService.GetEarnings:input_type -> rh.ledger.v1.GetEarningsRequest
-	9,  // 24: rh.ledger.v1.LedgerService.GetJournal:input_type -> rh.ledger.v1.GetJournalRequest
-	14, // 25: rh.ledger.v1.LedgerService.ProposeAdjustment:input_type -> rh.ledger.v1.ProposeAdjustmentRequest
-	16, // 26: rh.ledger.v1.LedgerService.ApproveAdjustment:input_type -> rh.ledger.v1.ApproveAdjustmentRequest
-	18, // 27: rh.ledger.v1.LedgerService.RejectAdjustment:input_type -> rh.ledger.v1.RejectAdjustmentRequest
-	20, // 28: rh.ledger.v1.LedgerService.ListAdjustments:input_type -> rh.ledger.v1.ListAdjustmentsRequest
-	23, // 29: rh.ledger.v1.LedgerService.GetTrialBalance:input_type -> rh.ledger.v1.GetTrialBalanceRequest
-	27, // 30: rh.ledger.v1.LedgerService.GetStatements:input_type -> rh.ledger.v1.GetStatementsRequest
-	30, // 31: rh.ledger.v1.LedgerService.GetAccountHistory:input_type -> rh.ledger.v1.GetAccountHistoryRequest
-	33, // 32: rh.ledger.v1.LedgerService.ListDays:input_type -> rh.ledger.v1.ListDaysRequest
-	36, // 33: rh.ledger.v1.LedgerService.ProposeMonthClose:input_type -> rh.ledger.v1.ProposeMonthCloseRequest
-	38, // 34: rh.ledger.v1.LedgerService.ApproveMonthClose:input_type -> rh.ledger.v1.ApproveMonthCloseRequest
-	40, // 35: rh.ledger.v1.LedgerService.ListMonths:input_type -> rh.ledger.v1.ListMonthsRequest
-	1,  // 36: rh.ledger.v1.LedgerService.GetBalances:output_type -> rh.ledger.v1.GetBalancesResponse
-	4,  // 37: rh.ledger.v1.LedgerService.GetDriverPosition:output_type -> rh.ledger.v1.GetDriverPositionResponse
-	6,  // 38: rh.ledger.v1.LedgerService.GetEarnings:output_type -> rh.ledger.v1.GetEarningsResponse
-	10, // 39: rh.ledger.v1.LedgerService.GetJournal:output_type -> rh.ledger.v1.GetJournalResponse
-	15, // 40: rh.ledger.v1.LedgerService.ProposeAdjustment:output_type -> rh.ledger.v1.ProposeAdjustmentResponse
-	17, // 41: rh.ledger.v1.LedgerService.ApproveAdjustment:output_type -> rh.ledger.v1.ApproveAdjustmentResponse
-	19, // 42: rh.ledger.v1.LedgerService.RejectAdjustment:output_type -> rh.ledger.v1.RejectAdjustmentResponse
-	21, // 43: rh.ledger.v1.LedgerService.ListAdjustments:output_type -> rh.ledger.v1.ListAdjustmentsResponse
-	24, // 44: rh.ledger.v1.LedgerService.GetTrialBalance:output_type -> rh.ledger.v1.GetTrialBalanceResponse
-	28, // 45: rh.ledger.v1.LedgerService.GetStatements:output_type -> rh.ledger.v1.GetStatementsResponse
-	31, // 46: rh.ledger.v1.LedgerService.GetAccountHistory:output_type -> rh.ledger.v1.GetAccountHistoryResponse
-	34, // 47: rh.ledger.v1.LedgerService.ListDays:output_type -> rh.ledger.v1.ListDaysResponse
-	37, // 48: rh.ledger.v1.LedgerService.ProposeMonthClose:output_type -> rh.ledger.v1.ProposeMonthCloseResponse
-	39, // 49: rh.ledger.v1.LedgerService.ApproveMonthClose:output_type -> rh.ledger.v1.ApproveMonthCloseResponse
-	41, // 50: rh.ledger.v1.LedgerService.ListMonths:output_type -> rh.ledger.v1.ListMonthsResponse
-	36, // [36:51] is the sub-list for method output_type
-	21, // [21:36] is the sub-list for method input_type
-	21, // [21:21] is the sub-list for extension type_name
-	21, // [21:21] is the sub-list for extension extendee
-	0,  // [0:21] is the sub-list for field type_name
+	2,  // 0: rh.ledger.v1.LookupJournalsResponse.found:type_name -> rh.ledger.v1.JournalAmount
+	4,  // 1: rh.ledger.v1.ReportReconStatusRequest.days:type_name -> rh.ledger.v1.ReconDay
+	8,  // 2: rh.ledger.v1.GetBalancesResponse.balances:type_name -> rh.ledger.v1.Balance
+	13, // 3: rh.ledger.v1.GetEarningsResponse.days:type_name -> rh.ledger.v1.EarningsDay
+	14, // 4: rh.ledger.v1.GetEarningsResponse.totals:type_name -> rh.ledger.v1.EarningsLine
+	14, // 5: rh.ledger.v1.EarningsDay.lines:type_name -> rh.ledger.v1.EarningsLine
+	17, // 6: rh.ledger.v1.GetJournalResponse.transaction:type_name -> rh.ledger.v1.JournalTransaction
+	18, // 7: rh.ledger.v1.JournalTransaction.entries:type_name -> rh.ledger.v1.Entry
+	19, // 8: rh.ledger.v1.ProposeAdjustmentRequest.lines:type_name -> rh.ledger.v1.AdjustmentLine
+	28, // 9: rh.ledger.v1.ProposeAdjustmentResponse.adjustment:type_name -> rh.ledger.v1.Adjustment
+	28, // 10: rh.ledger.v1.ApproveAdjustmentResponse.adjustment:type_name -> rh.ledger.v1.Adjustment
+	28, // 11: rh.ledger.v1.RejectAdjustmentResponse.adjustment:type_name -> rh.ledger.v1.Adjustment
+	28, // 12: rh.ledger.v1.ListAdjustmentsResponse.adjustments:type_name -> rh.ledger.v1.Adjustment
+	19, // 13: rh.ledger.v1.Adjustment.lines:type_name -> rh.ledger.v1.AdjustmentLine
+	31, // 14: rh.ledger.v1.GetTrialBalanceResponse.rows:type_name -> rh.ledger.v1.TrialBalanceRow
+	32, // 15: rh.ledger.v1.TrialBalanceRow.entry:type_name -> rh.ledger.v1.ChartEntry
+	35, // 16: rh.ledger.v1.GetStatementsResponse.balance_sheet:type_name -> rh.ledger.v1.StatementLine
+	35, // 17: rh.ledger.v1.GetStatementsResponse.profit_and_loss:type_name -> rh.ledger.v1.StatementLine
+	38, // 18: rh.ledger.v1.GetAccountHistoryResponse.entries:type_name -> rh.ledger.v1.HistoryEntry
+	41, // 19: rh.ledger.v1.ListDaysResponse.days:type_name -> rh.ledger.v1.LedgerDay
+	48, // 20: rh.ledger.v1.ProposeMonthCloseResponse.month:type_name -> rh.ledger.v1.LedgerMonth
+	48, // 21: rh.ledger.v1.ApproveMonthCloseResponse.month:type_name -> rh.ledger.v1.LedgerMonth
+	48, // 22: rh.ledger.v1.ListMonthsResponse.months:type_name -> rh.ledger.v1.LedgerMonth
+	6,  // 23: rh.ledger.v1.LedgerService.GetBalances:input_type -> rh.ledger.v1.GetBalancesRequest
+	9,  // 24: rh.ledger.v1.LedgerService.GetDriverPosition:input_type -> rh.ledger.v1.GetDriverPositionRequest
+	11, // 25: rh.ledger.v1.LedgerService.GetEarnings:input_type -> rh.ledger.v1.GetEarningsRequest
+	15, // 26: rh.ledger.v1.LedgerService.GetJournal:input_type -> rh.ledger.v1.GetJournalRequest
+	20, // 27: rh.ledger.v1.LedgerService.ProposeAdjustment:input_type -> rh.ledger.v1.ProposeAdjustmentRequest
+	22, // 28: rh.ledger.v1.LedgerService.ApproveAdjustment:input_type -> rh.ledger.v1.ApproveAdjustmentRequest
+	24, // 29: rh.ledger.v1.LedgerService.RejectAdjustment:input_type -> rh.ledger.v1.RejectAdjustmentRequest
+	26, // 30: rh.ledger.v1.LedgerService.ListAdjustments:input_type -> rh.ledger.v1.ListAdjustmentsRequest
+	29, // 31: rh.ledger.v1.LedgerService.GetTrialBalance:input_type -> rh.ledger.v1.GetTrialBalanceRequest
+	33, // 32: rh.ledger.v1.LedgerService.GetStatements:input_type -> rh.ledger.v1.GetStatementsRequest
+	36, // 33: rh.ledger.v1.LedgerService.GetAccountHistory:input_type -> rh.ledger.v1.GetAccountHistoryRequest
+	39, // 34: rh.ledger.v1.LedgerService.ListDays:input_type -> rh.ledger.v1.ListDaysRequest
+	42, // 35: rh.ledger.v1.LedgerService.ProposeMonthClose:input_type -> rh.ledger.v1.ProposeMonthCloseRequest
+	44, // 36: rh.ledger.v1.LedgerService.ApproveMonthClose:input_type -> rh.ledger.v1.ApproveMonthCloseRequest
+	46, // 37: rh.ledger.v1.LedgerService.ListMonths:input_type -> rh.ledger.v1.ListMonthsRequest
+	0,  // 38: rh.ledger.v1.LedgerService.LookupJournals:input_type -> rh.ledger.v1.LookupJournalsRequest
+	3,  // 39: rh.ledger.v1.LedgerService.ReportReconStatus:input_type -> rh.ledger.v1.ReportReconStatusRequest
+	7,  // 40: rh.ledger.v1.LedgerService.GetBalances:output_type -> rh.ledger.v1.GetBalancesResponse
+	10, // 41: rh.ledger.v1.LedgerService.GetDriverPosition:output_type -> rh.ledger.v1.GetDriverPositionResponse
+	12, // 42: rh.ledger.v1.LedgerService.GetEarnings:output_type -> rh.ledger.v1.GetEarningsResponse
+	16, // 43: rh.ledger.v1.LedgerService.GetJournal:output_type -> rh.ledger.v1.GetJournalResponse
+	21, // 44: rh.ledger.v1.LedgerService.ProposeAdjustment:output_type -> rh.ledger.v1.ProposeAdjustmentResponse
+	23, // 45: rh.ledger.v1.LedgerService.ApproveAdjustment:output_type -> rh.ledger.v1.ApproveAdjustmentResponse
+	25, // 46: rh.ledger.v1.LedgerService.RejectAdjustment:output_type -> rh.ledger.v1.RejectAdjustmentResponse
+	27, // 47: rh.ledger.v1.LedgerService.ListAdjustments:output_type -> rh.ledger.v1.ListAdjustmentsResponse
+	30, // 48: rh.ledger.v1.LedgerService.GetTrialBalance:output_type -> rh.ledger.v1.GetTrialBalanceResponse
+	34, // 49: rh.ledger.v1.LedgerService.GetStatements:output_type -> rh.ledger.v1.GetStatementsResponse
+	37, // 50: rh.ledger.v1.LedgerService.GetAccountHistory:output_type -> rh.ledger.v1.GetAccountHistoryResponse
+	40, // 51: rh.ledger.v1.LedgerService.ListDays:output_type -> rh.ledger.v1.ListDaysResponse
+	43, // 52: rh.ledger.v1.LedgerService.ProposeMonthClose:output_type -> rh.ledger.v1.ProposeMonthCloseResponse
+	45, // 53: rh.ledger.v1.LedgerService.ApproveMonthClose:output_type -> rh.ledger.v1.ApproveMonthCloseResponse
+	47, // 54: rh.ledger.v1.LedgerService.ListMonths:output_type -> rh.ledger.v1.ListMonthsResponse
+	1,  // 55: rh.ledger.v1.LedgerService.LookupJournals:output_type -> rh.ledger.v1.LookupJournalsResponse
+	5,  // 56: rh.ledger.v1.LedgerService.ReportReconStatus:output_type -> rh.ledger.v1.ReportReconStatusResponse
+	40, // [40:57] is the sub-list for method output_type
+	23, // [23:40] is the sub-list for method input_type
+	23, // [23:23] is the sub-list for extension type_name
+	23, // [23:23] is the sub-list for extension extendee
+	0,  // [0:23] is the sub-list for field type_name
 }
 
 func init() { file_rh_ledger_v1_ledger_proto_init() }
@@ -3118,7 +3458,7 @@ func file_rh_ledger_v1_ledger_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_rh_ledger_v1_ledger_proto_rawDesc), len(file_rh_ledger_v1_ledger_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   43,
+			NumMessages:   49,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -166,6 +166,9 @@ func (s Store) ProposeMonthClose(ctx context.Context, staff, month string) (Mont
 		return Month{}, apperr.New(apperr.FailedPrecondition, ReasonMonthNotReady,
 			fmt.Sprintf("%s is not over or not every day is closed (closed through %q)", month, through))
 	}
+	if err := s.reconClean(ctx, last); err != nil {
+		return Month{}, err
+	}
 	if _, err := s.Pool.Exec(ctx, `INSERT INTO ledger_months (month, state, proposed_by, proposed_at) VALUES ($1, 'PROPOSED', $2, $3)
 		ON CONFLICT (month) DO NOTHING`, first, staff, s.now().UTC()); err != nil {
 		return Month{}, err

@@ -352,7 +352,9 @@ func (s *Service) PayRefund(ctx context.Context, refundID string) error {
 	if err != nil {
 		return err
 	}
-	res, err := a.Refund(ctx, c.PSPRef, f.Amount, "refund:"+f.ID)
+	res, err := s.call(ctx, store.Instruction{Kind: store.InsRefund, Direction: store.DirOut, Rail: c.PSP, PartyType: "RIDER",
+		PartyID: f.RiderID, Amount: f.Amount, Key: "refund:" + f.ID, SourceType: "REFUND", SourceID: f.ID, LedgerRef: "refund:" + f.ID},
+		func() (psp.Result, error) { return a.Refund(ctx, c.PSPRef, f.Amount, "refund:"+f.ID) })
 	if err != nil {
 		return err
 	}

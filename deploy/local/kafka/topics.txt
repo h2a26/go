@@ -15,6 +15,7 @@ maps.trace.matched.v1            6
 payment.charge.lifecycle.v1      6
 payment.account.status.v1        3
 payment.payout.lifecycle.v1      3
+payment.settlement.v1            3
 ledger.journal.posted.v1         6
 notify.delivery.v1               3
 safety.case.lifecycle.v1         3
@@ -42,6 +43,7 @@ payment.account.status.v1.dlq.trip 1
 payment.account.status.v1.dlq.driver-supply 1
 trip.trip.lifecycle.v1.dlq.ledger 1
 payment.charge.lifecycle.v1.dlq.ledger 1
+payment.settlement.v1.dlq.ledger 1
 trip.trip.lifecycle.v1.dlq.payments 1
 ledger.journal.posted.v1.dlq.payments 1
 trip.trip.lifecycle.v1.dlq.trust-safety 1

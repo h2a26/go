@@ -36,6 +36,7 @@ money, never a trip.
 | `ListPayouts(driver_id)` | driver-bff | |
 | `RequestEInvoice(trip_id, tax_id, details)` | rider-bff | Within `PAY-P-07` (PAY-BR-12) |
 | `GetAccountStatus(user_id)` | ops-bff | Unpaid balance, debt, blocks |
+| `ListInstructions`, `ListSettlementBatches`, `ListBreaks`, `ResolveBreak`, `RunReconciliation` | ops-bff (Finance) | Slice E2 (§5.13) |
 
 HTTP: `POST /webhooks/psp/{psp}` and `/webhooks/rail/{rail}` exposed through ALB + WAF (provider IP allowlist,
 signature verification). The handler stores the event, deduplicates by provider event ID, and signals the workflow.
@@ -54,12 +55,14 @@ signature verification). The handler stores the event, deduplicates by provider 
 | `GetWatermark()` | payments payout workflow | Time before which all money events are posted (§5.7) |
 | `ProposeAdjustment` / `ApproveAdjustment` / `RejectAdjustment` / `ListAdjustments` | ops-bff (Finance) | Slice E1 (§5.12): manual journal or reversal, four-eyes between two Finance users |
 | `GetTrialBalance(date)`, `GetStatements(from, to)`, `GetAccountHistory(code, from, to)`, `ListAccounts(prefix)` | ops-bff (Finance) | §5.12; `final` when every day asked for is closed |
-| `ListDays(from, to)`, `ProposeMonthClose` / `ApproveMonthClose`, `ListMonths` | ops-bff (Finance) | §5.12 |
+| `ListDays(from, to)`, `ProposeMonthClose` / `ApproveMonthClose`, `ListMonths` | ops-bff (Finance) | §5.12; month close also needs a clean reconciliation (§5.13) |
+| `LookupJournals(account, refs[])`, `ReportReconStatus(days[])` | payments | Slice E2 (§5.13): the ledger leg of reconciliation, and the open breaks month close checks |
 
 `ErrorInfo.reason`: `UNBALANCED_TRANSACTION`, `UNKNOWN_ACCOUNT`, `INSUFFICIENT_BALANCE` (payout reservation),
 `PSP_DECLINED`, `METHOD_NOT_CAPABLE`, `REFUND_EXCEEDS_CAPTURE`, `BANK_COOL_OFF`, `NAME_MISMATCH`, and for E1 `ADJUSTMENT_NOT_FOUND`,
 `ADJUSTMENT_DECIDED`, `SAME_STAFF`, `ALREADY_REVERSED`, `NOT_REVERSIBLE`, `MONTH_NOT_READY`, `MONTH_NOT_PROPOSED`,
-`JOURNAL_NOT_FOUND`, `DAY_UNBALANCED` (the close only).
+`JOURNAL_NOT_FOUND`, `DAY_UNBALANCED` (the close only), and for E2 `BREAK_NOT_FOUND`, `BREAK_RESOLVED`,
+`ADJUSTMENT_REQUIRED`, `RECON_NOT_CURRENT`, `RECON_BREAKS_OPEN` (§5.13).
 
 ### 2.3 Provider adapters (payments `internal/adapters`)
 ```go
@@ -168,9 +171,32 @@ CREATE TABLE einvoices (id uuid PRIMARY KEY, subject_type text NOT NULL, subject
 CREATE TABLE provider_events (provider text NOT NULL, event_id text NOT NULL, payload bytea NOT NULL,
   received_at timestamptz NOT NULL, processed_at timestamptz, PRIMARY KEY (provider, event_id));
 
-CREATE TABLE settlement_lines (provider text NOT NULL, business_date date NOT NULL, provider_ref text NOT NULL,
+-- slice E2 (§5.13)
+CREATE TABLE payment_instructions (
+  id uuid PRIMARY KEY, kind text NOT NULL,          -- CAPTURE | MIT_CHARGE | REFUND (PAYOUT, COLLECTION later)
+  direction text NOT NULL, rail text NOT NULL, party_type text NOT NULL, party_id uuid NOT NULL,
+  amount_minor bigint NOT NULL CHECK (amount_minor > 0), currency char(3) NOT NULL DEFAULT 'MYR',
+  idempotency_key text NOT NULL UNIQUE, source_type text NOT NULL, source_id uuid NOT NULL, ledger_ref text NOT NULL,
+  state text NOT NULL,                              -- SUBMITTED | ACCEPTED | SETTLED | FAILED
+  provider_ref text, failure_code text, accepted_at timestamptz, batch_id text, value_date date,
+  created_at timestamptz NOT NULL, updated_at timestamptz NOT NULL);
+CREATE UNIQUE INDEX instruction_by_provider_ref ON payment_instructions (rail, provider_ref);
+CREATE TABLE settlement_batches (rail text NOT NULL, batch_id text NOT NULL, value_date date NOT NULL,
+  gross_minor bigint NOT NULL, fee_minor bigint NOT NULL, net_minor bigint NOT NULL, unexplained_minor bigint NOT NULL,
+  bank_account text, bank_ref text, imported_at timestamptz NOT NULL, PRIMARY KEY (rail, batch_id));
+CREATE TABLE settlement_lines (rail text NOT NULL, batch_id text NOT NULL, line int NOT NULL, provider_ref text NOT NULL,
   kind text NOT NULL, gross_minor bigint NOT NULL, fee_minor bigint NOT NULL, net_minor bigint NOT NULL,
-  matched_charge_id uuid, match_state text NOT NULL, PRIMARY KEY (provider, provider_ref, kind));
+  instruction_id uuid, match text NOT NULL,         -- MATCHED | AMOUNT_MISMATCH | UNKNOWN
+  PRIMARY KEY (rail, batch_id, line));
+CREATE TABLE bank_lines (account text NOT NULL, bank_ref text NOT NULL, value_date date NOT NULL,
+  amount_minor bigint NOT NULL, reference text NOT NULL, rail text, batch_id text, imported_at timestamptz NOT NULL,
+  PRIMARY KEY (account, bank_ref));
+CREATE TABLE ledger_expectations (external_ref text PRIMARY KEY, account text NOT NULL, debit_minor bigint NOT NULL,
+  credit_minor bigint NOT NULL, subject_date date NOT NULL, created_at timestamptz NOT NULL, confirmed_at timestamptz);
+CREATE TABLE recon_breaks (id uuid PRIMARY KEY, kind text NOT NULL, rail text NOT NULL, subject text NOT NULL,
+  amount_minor bigint NOT NULL, subject_date date NOT NULL, detected_at timestamptz NOT NULL,
+  state text NOT NULL,                              -- OPEN | RESOLVED
+  resolution text, journal_ref text, note text, resolved_by text, resolved_at timestamptz, UNIQUE (kind, subject));
 -- plus outbox, processed_events (conventions §4)
 ```
 
@@ -234,6 +260,7 @@ for `ORIGINAL_METHOD`, at approval for `VOUCHER`. Consumers: ledger (journal), p
 voucher when `destination = VOUCHER`), notification (driver notice when `liable_party = DRIVER`; until notification
 exists the driver sees it in earnings), trust-safety (refund-abuse signals).
 | `PayoutRequested`, `PayoutSettled`, `PayoutFailed` | `payment.payout.lifecycle.v1` | payments (outbox) |
+| `SettlementBatchReconciled{rail, batch_id, value_date, payments_minor, refunds_minor, fees_minor, unexplained_minor, net_minor}`, `BankLineReconciled{account, bank_ref, value_date, amount_minor, rail?, batch_id?}` | `payment.settlement.v1` (new, key `rail` or `account`) | payments (outbox), slice E2 (§5.13) |
 | `RiderOutstandingChanged{rider_id, items[trip_id, kind, amount, state], blocked, blocking_minor}`, `DriverDebtStatusChanged{driver_id, cash_allowed, online_blocked, net_debt_minor}` | `payment.account.status.v1` (new, key `user_id`) | payments (outbox) |
 | `Notice` (action required, receipts) | `device.outbound.v1` | payments (outbox) |
 | `JournalPosted{txn_id, type, accounts[], subject_ids[]}` | `ledger.journal.posted.v1` | ledger (outbox) |
@@ -249,6 +276,7 @@ exists the driver sees it in earnings), trust-safety (refund-abuse signals).
 | `safety.case.lifecycle.v1` `RiskFlagged{HOLD_PAYOUT}` | `pay-risk` | Set or clear a payout hold for the driver (SAF-BR-03) |
 | `trip.trip.lifecycle.v1` `FareFinalized`, `TripCancelled` | `led-trip` | Completion and fee journals (§5.6) |
 | `payment.charge.lifecycle.v1`, `payment.payout.lifecycle.v1` | `led-pay` | Capture, refund, settlement, chargeback, write-off, payout journals |
+| `payment.settlement.v1` | `led-settle` | Settlement batch and bank line journals (§5.13) |
 | `pricing.promo.lifecycle.v1` `VoucherIssued`, `VoucherExpired` | `led-voucher` | Refund payable → voucher liability; voucher liability released on expiry (§5.6) |
 
 Consumers of `payment.account.status.v1`: **trip** keeps a local `rider_payment_blocks` copy (from `blocked`) and rejects
@@ -553,6 +581,108 @@ least 10 characters.
 **Checks.** The trial-balance gauge stays. A closed day's debits equal its credits by a table constraint as well
 as by the close; `rh_ledger_closed_through_days` alerts when the close falls more than one day behind.
 
+### 5.13 Instructions, settlement and reconciliation (slice E2, ADR-0021 D2, D3, D7; PAY-FR-10, PAY-BR-24..26)
+
+**Payment instructions** (table `payment_instructions`, PAY-BR-24). Every money call to a rail is one instruction.
+- Built kinds: `CAPTURE` (from a hold), `MIT_CHARGE` (a saved card), `REFUND` (to the card). `PAYOUT` and
+  `COLLECTION` come with E3 and E4. Each records direction (`IN`, `OUT`), rail (the adapter), party (the rider),
+  amount, the PSP idempotency key (unique), its source (`CHARGE` or `REFUND` and its ID) and the ledger journal the
+  movement posts (`charge:{id}:capture`, `refund:{id}`).
+- Lifecycle `SUBMITTED → ACCEPTED → SETTLED`, or `SUBMITTED → FAILED`. `CREATED` is kept for batch kinds (E3), which
+  are prepared before they are sent. `RETURNED` (after `SETTLED`) comes with payouts.
+  - The instruction is written `SUBMITTED` (idempotent on the key) **before** the PSP call.
+  - A definite answer moves it to `ACCEPTED` (with the PSP's reference and time) or `FAILED` (with the decline code).
+  - An error leaves it `SUBMITTED`; the retry uses the same key, so the PSP answers once.
+  - Every change is a conditional update on `(id, state)`.
+- Today's charge and refund code is unchanged: the instruction is recorded around the PSP call, next to it
+  (`app.Service.call`). A decline is still a decline; captures and refunds post their journals as before.
+- Instructions start with E2: movements made before it have none and are not reconciled.
+
+**Rail ports** (`internal/rails`). The `Acquirer` port gains settlement next to `psp.PSP`; the bank is a port of its own.
+```go
+type Settlements interface {      // what an acquirer settles to us
+    Rail() string
+    Batches(ctx, after string) ([]BatchHeader, error)   // batches cut after the cursor, oldest first
+    Batch(ctx, id string) (Batch, error)                // lines: provider ref, PAYMENT | REFUND, gross, fee, net
+}
+type BankStatements interface {
+    Accounts() []string                                  // the platform's accounts at this bank (operating)
+    Statement(ctx, account string, day civil.Date) (Statement, error)  // lines: bank ref, value date, amount ±, reference
+}
+```
+One contract test suite per port (`rails/railtest`) runs against every adapter; the simulators pass it.
+
+**Simulators, local only (ADR-0021 D3).** They persist, so settlement survives restarts, in tables of their own
+(`sim_psp_operations`, `sim_psp_batches`, `sim_bank_lines`) created by their own migrations (`devrails_*`) only
+when `ENV=local`.
+- `devpsp` records every successful capture, card charge and refund. Each day after midnight MYT it cuts a
+  **settlement batch** of the previous day's operations: per line gross, fee (`DEVPSP_FEE_BPS`, 150 = 1.5% of a
+  payment, rounded half up; none on refunds) and net, with a value date one business day later (weekends skipped).
+  On the value date it pays the batch's net total into `simbank` with the batch ID as the transfer reference.
+- `simbank` keeps the platform's `operating` account and serves a day's statement once the day has started
+  (lines with that value date, opening and closing balances).
+- Sandbox controls on the stand-in's HTTP server, as a vendor sandbox has: `POST /sandbox/settlements` cuts a batch
+  of everything not yet settled, value date today; `POST /sandbox/bank/credits {amount_minor, reference}` books an
+  incoming transfer nobody announced. Tests and e2e use them instead of waiting for midnight.
+
+**Reconciliation** (`internal/recon`; leader-only job `payments:recon` each `PAYMENTS_RECON_EVERY`, and
+`RunReconciliation` for Finance). One run, in order, each step idempotent:
+1. **Settlement reports.** Import the batches cut since the last one per rail (`settlement_batches`,
+   `settlement_lines`). Match each line to an instruction by `(rail, provider_ref)` and kind:
+   - same amount: `MATCHED`; the instruction becomes `SETTLED` with the batch and value date;
+   - different amount: `AMOUNT_MISMATCH`; the instruction is settled for its own amount and the difference is
+     unexplained;
+   - no instruction: `UNKNOWN`; the whole line is unexplained.
+
+   In the same transaction it writes `SettlementBatchReconciled` (outbox) with the matched payments, matched
+   refunds, fees, unexplained amount and net, and opens a break for each mismatch or unknown line.
+2. **Bank statements.** For each account, read the statement of every day from the last complete day to today
+   (today again on each run; lines are unique by bank reference). A credit whose reference names a settlement batch
+   of the same net amount marks the batch banked; anything else is unexplained and opens a break. Each line writes
+   `BankLineReconciled`.
+3. **Ledger.** Every movement payments expects the ledger to post is recorded in `ledger_expectations` (journal,
+   account, debit, credit): each accepted instruction, each batch and each bank line. Unconfirmed ones are looked up
+   in batches of 500 with the ledger's `LookupJournals`; a journal with other amounts opens a break at once.
+4. **Ageing** (PAY-P-18, business days by PAY-P-20). Breaks open for: an instruction still `SUBMITTED` after an hour
+   (`NOT_ACCEPTED`); an accepted instruction in no batch after `PAY-P-18` (`NOT_SETTLED`); a batch not in the bank a
+   bank window after its value date (`NOT_IN_BANK`); an expected journal still missing after an hour
+   (`NOT_IN_LEDGER`). Breaks of these kinds **clear themselves** (`MATCHED`) on the run that finds the match.
+5. **Status to the ledger.** `ReportReconStatus` sends the open breaks' total per date (the date of what each break
+   is about). The ledger keeps the last report for month close.
+
+**Postings** (ledger, consumer `led-settle` on `payment.settlement.v1`, templates in `postings`):
+
+| Event | Debit | Credit | `external_ref` |
+|---|---|---|---|
+| `SettlementBatchReconciled` | `settlement_clearing:{rail}` net; `expense:psp_fees` fees; `psp_clearing:{rail}` matched refunds; `suspense` if unexplained < 0 | `psp_clearing:{rail}` matched payments; `suspense` if unexplained > 0 (net < 0 is a credit to the clearing account) | `settle:{rail}:{batch}` |
+| `BankLineReconciled`, batch matched | `bank:{account}` | `settlement_clearing:{rail}` | `bank:{account}:{bank_ref}` |
+| `BankLineReconciled`, unexplained | `bank:{account}` (credit line) or `suspense` (debit line) | `suspense` or `bank:{account}` | `bank:{account}:{bank_ref}` |
+
+Money is conserved by construction: what the card paid sits in `psp_clearing` until the batch moves it, net of the
+fee, into `settlement_clearing`, and the bank line moves it into `bank`. `suspense` holds exactly the unexplained
+money, which leaves only by a manual journal (PAY-BR-21).
+
+**Breaks** (`recon_breaks`, PAY-BR-25): kind, rail, subject (instruction, line, batch, bank line or journal),
+amount, the subject's date, detected time, and `OPEN` or `RESOLVED`.
+- Kinds that book `suspense` (`AMOUNT_MISMATCH`, `UNKNOWN_SETTLEMENT_LINE`, `UNEXPLAINED_BANK_LINE`) are resolved
+  only `ADJUSTED`: citing a posted journal (`adj:{id}`), which payments looks up in the ledger.
+- The other kinds clear themselves, or Finance resolves them `ADJUSTED` or `NO_ACTION` with a note of at least 10
+  characters (for example "PSP confirmed the reversal on case 123").
+- One Finance user resolves a break; moving money stays four-eyes through the manual journal.
+
+**Month close (PAY-BR-26).** `ProposeMonthClose` also needs the last reconciliation report to be after the month
+ended (`RECON_NOT_CURRENT`) and its open breaks dated in or before the month to total at most `PAY-P-19`
+(`RECON_BREAKS_OPEN`).
+
+**API (payments, Finance through ops-bff):** `ListInstructions(state, source)`, `ListSettlementBatches`,
+`ListBreaks(state)` with counts and amounts by kind and age, `ResolveBreak(id, resolution, journal_ref, note)` and
+`RunReconciliation`. **Ledger:** `LookupJournals(account, refs[])` and `ReportReconStatus(days[])`, payments only.
+Reasons: `BREAK_NOT_FOUND`, `BREAK_RESOLVED`, `ADJUSTMENT_REQUIRED`, `JOURNAL_NOT_FOUND`, `RECON_NOT_CURRENT`,
+`RECON_BREAKS_OPEN`.
+
+**Metrics.** `rh_recon_breaks{kind,age}` (age `0-1d`, `1-3d`, `3d+`), `rh_recon_runs_total{result}`,
+`rh_payment_instructions_submitted_stale` (`SUBMITTED` over an hour). Alerts: breaks older than 3 days, a failed run.
+
 ## 6. Failure modes
 
 | Failure | Behaviour |
@@ -563,6 +693,8 @@ as by the close; `rh_ledger_closed_through_days` alerts when the close falls mor
 | Ledger consumer down | Events wait in Kafka; payout waits for the watermark (F12) |
 | Temporal unavailable | Workflows pause and resume (F13); consumers keep offsets uncommitted until the start succeeds |
 | Unbalanced template (bug) | Posting rejected; event goes to DLQ; alert pages Payments on-call — no partial posting is possible |
+| Settlement batch or statement unreadable | The run fails and is retried next time (`rh_recon_runs_total{result="error"}`); what is not imported is aged as usual, so a long outage shows as breaks |
+| Ledger consumer behind when reconciliation runs | Expected journals are rechecked each run; `NOT_IN_LEDGER` only after an hour |
 | Bank rail rejects the batch | Batch retried with the same key; reservations stay until a final item status |
 | trust-safety `CheckRisk` unavailable | Card adds always require 3-D Secure; refunds go to the agent queue instead of auto-approval |
 | pricing or trip unreachable during `RequestRefund` | The request is stored `IN_REVIEW` without a fare review and goes to the agent queue (HLA F21) |
@@ -581,14 +713,18 @@ as by the close; `rh_ledger_closed_through_days` alerts when the close falls mor
 15) are a map keyed by city with a default. Checks that depend on other state run only on proposal and approval
 (`Def.Change`): adapters named in `PAY-P-15` must be registered; `PAY-P-11` must not exceed `OPS-P-01`. Posting
 templates are code, not parameters. Refund role limits come from OPS. The ledger has its own set, `ledger.chart`
-(`PAY-P-17`, four-eyes, Finance only), and `ledger` (`PAY-P-16`, `close_margin_minutes`).
+(`PAY-P-17`, four-eyes, Finance only), and `ledger` (`PAY-P-16`, `close_margin_minutes`; `PAY-P-19`,
+`recon_tolerance_minor`). `PAY-P-18` and `PAY-P-20` are the `Recon` part of the `payments` set
+(`settlement_days`, `bank_days`, `holidays`).
 
 ## 9. Observability
 `rh_payments_capture_latency_seconds`, `rh_payments_charge_state_total{state}`, `rh_payments_psp_errors_total{psp,op,code}`,
 `rh_payments_unpaid_open_minor`, `rh_payments_payout_amount_minor`, `rh_ledger_posting_lag_seconds`,
-`rh_ledger_trial_balance_minor` (must be 0), `rh_ledger_recon_breaks_open`, `rh_ledger_dlq_messages`.
+`rh_ledger_trial_balance_minor` (must be 0), `rh_ledger_dlq_messages`; reconciliation (E2, §5.13):
+`rh_recon_breaks{kind,age}` (open breaks by age band 0-1d, 1-3d, 3d+), `rh_recon_runs_total{result}`,
+`rh_payment_instructions_submitted_stale`.
 Alerts: trial balance ≠ 0 (page), any ledger DLQ message (page), capture success < 99% over 1 h, recon breaks
-older than 3 days, payout batch not settled by 12:00 MYT.
+in the 3d+ band, a failed recon run twice in a row, payout batch not settled by 12:00 MYT.
 
 ## 10. Security and privacy
 - PCI scope minimised: card entry is PSP-hosted (SDK or hosted fields); we store tokens only (target SAQ A).
@@ -698,6 +834,30 @@ Built as two services, local only (`ENV=local`), on Temporal SDK v1.51.0 (ADR-00
   - *e2e step "Finance adjusts the books four-eyes and the statements balance":* an opening balance approved by
     the second Finance user; `expense:office` refused until Finance adds it to the chart (admin cannot); a
     reversal posted once; statements, bank history and days consistent; the open month cannot be closed.
+- **Instructions, settlement and reconciliation, slice E2 (2026-12-18, §5.13; ADR-0021 D2, D3, D7):**
+  - *Instructions:* every capture, MIT charge and PSP refund is written `SUBMITTED` before the provider call
+    (idempotent on the PSP key) and finished `ACCEPTED` or `FAILED`; acceptance records the ledger journal it
+    expects (`ledger_expectations`). Migration 0008.
+  - *Rails:* the ports in `internal/rails` and their contract suite `internal/rails/railtest`. The local
+    simulators (`internal/rails/sim`, tables `devrails_*`) are fed by devpsp's `Book`: a nightly batch per business
+    day (fee `DEVPSP_FEE_BPS`), paid into simbank's `operating` account on the value date, plus the sandbox
+    `POST /sandbox/settlements` and `POST /sandbox/bank/credits` on devpsp's port.
+  - *Engine:* `internal/recon`, the leader-only job `payments:recon` (`PAYMENTS_RECON_EVERY`, 15 min) and
+    `RunReconciliation`; ageing per PAY-P-18/20; open breaks reported to the ledger each run.
+  - *Ledger:* consumer `led-settle` on `payment.settlement.v1` posts `SETTLEMENT` and `BANK_LINE` journals;
+    `LookupJournals` and `ReportReconStatus` (migration 0006); `ProposeMonthClose` refuses `RECON_NOT_CURRENT` or
+    `RECON_BREAKS_OPEN` above `recon_tolerance_minor` (PAY-P-19).
+  - *ops-bff:* `GET /v1/recon/instructions`, `/batches`, `/breaks`; `POST /v1/recon/breaks/{id}/resolve` and
+    `/v1/recon/run`, Finance only, the writes audited.
+  - *Tests:* business days; the simulators pass the contract suite (ordering, line arithmetic, each movement settled
+    once, statements that add up, no future statements); a three-way scenario (match, refund, amount mismatch,
+    unknown line, unexplained credit, not accepted, not in ledger, not settled after the window, auto-clearing,
+    resolve rules, the status report); instructions recorded by capture, retries, declines and refunds; settlement
+    postings conserve money; month close refused until reconciliation is current and clean.
+  - *e2e step "the card payment settles three ways and Finance clears unexplained money":* the trip's capture is
+    an instruction; a sandbox batch and an unannounced transfer; Finance runs reconciliation, the capture is
+    `SETTLED` and the settlement and payout journals are posted; the transfer is an `UNEXPLAINED_BANK_LINE` that
+    `NO_ACTION` cannot close, moved out of suspense by a four-eyes journal and resolved once; cs1 is refused.
 
 Deviations from the sections above:
 - **One consumer group, `pay-trip`,** handles `TripRequested`, `FareFinalized` and `TripCancelled` in partition order,

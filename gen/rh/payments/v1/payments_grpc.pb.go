@@ -23,18 +23,23 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	PaymentsService_CreateSetupSession_FullMethodName = "/rh.payments.v1.PaymentsService/CreateSetupSession"
-	PaymentsService_ConfirmMethod_FullMethodName      = "/rh.payments.v1.PaymentsService/ConfirmMethod"
-	PaymentsService_ListMethods_FullMethodName        = "/rh.payments.v1.PaymentsService/ListMethods"
-	PaymentsService_RemoveMethod_FullMethodName       = "/rh.payments.v1.PaymentsService/RemoveMethod"
-	PaymentsService_GetTripPayment_FullMethodName     = "/rh.payments.v1.PaymentsService/GetTripPayment"
-	PaymentsService_GetOutstanding_FullMethodName     = "/rh.payments.v1.PaymentsService/GetOutstanding"
-	PaymentsService_PayOutstanding_FullMethodName     = "/rh.payments.v1.PaymentsService/PayOutstanding"
-	PaymentsService_RequestRefund_FullMethodName      = "/rh.payments.v1.PaymentsService/RequestRefund"
-	PaymentsService_ReviewRefund_FullMethodName       = "/rh.payments.v1.PaymentsService/ReviewRefund"
-	PaymentsService_GetRefund_FullMethodName          = "/rh.payments.v1.PaymentsService/GetRefund"
-	PaymentsService_ListRefunds_FullMethodName        = "/rh.payments.v1.PaymentsService/ListRefunds"
-	PaymentsService_ListRefundReasons_FullMethodName  = "/rh.payments.v1.PaymentsService/ListRefundReasons"
+	PaymentsService_CreateSetupSession_FullMethodName    = "/rh.payments.v1.PaymentsService/CreateSetupSession"
+	PaymentsService_ConfirmMethod_FullMethodName         = "/rh.payments.v1.PaymentsService/ConfirmMethod"
+	PaymentsService_ListMethods_FullMethodName           = "/rh.payments.v1.PaymentsService/ListMethods"
+	PaymentsService_RemoveMethod_FullMethodName          = "/rh.payments.v1.PaymentsService/RemoveMethod"
+	PaymentsService_GetTripPayment_FullMethodName        = "/rh.payments.v1.PaymentsService/GetTripPayment"
+	PaymentsService_GetOutstanding_FullMethodName        = "/rh.payments.v1.PaymentsService/GetOutstanding"
+	PaymentsService_PayOutstanding_FullMethodName        = "/rh.payments.v1.PaymentsService/PayOutstanding"
+	PaymentsService_RequestRefund_FullMethodName         = "/rh.payments.v1.PaymentsService/RequestRefund"
+	PaymentsService_ReviewRefund_FullMethodName          = "/rh.payments.v1.PaymentsService/ReviewRefund"
+	PaymentsService_GetRefund_FullMethodName             = "/rh.payments.v1.PaymentsService/GetRefund"
+	PaymentsService_ListRefunds_FullMethodName           = "/rh.payments.v1.PaymentsService/ListRefunds"
+	PaymentsService_ListRefundReasons_FullMethodName     = "/rh.payments.v1.PaymentsService/ListRefundReasons"
+	PaymentsService_ListInstructions_FullMethodName      = "/rh.payments.v1.PaymentsService/ListInstructions"
+	PaymentsService_ListSettlementBatches_FullMethodName = "/rh.payments.v1.PaymentsService/ListSettlementBatches"
+	PaymentsService_ListBreaks_FullMethodName            = "/rh.payments.v1.PaymentsService/ListBreaks"
+	PaymentsService_ResolveBreak_FullMethodName          = "/rh.payments.v1.PaymentsService/ResolveBreak"
+	PaymentsService_RunReconciliation_FullMethodName     = "/rh.payments.v1.PaymentsService/RunReconciliation"
 )
 
 // PaymentsServiceClient is the client API for PaymentsService service.
@@ -64,6 +69,16 @@ type PaymentsServiceClient interface {
 	ListRefunds(ctx context.Context, in *ListRefundsRequest, opts ...grpc.CallOption) (*ListRefundsResponse, error)
 	// The active reason catalog (PAY-P-14) for an audience.
 	ListRefundReasons(ctx context.Context, in *ListRefundReasonsRequest, opts ...grpc.CallOption) (*ListRefundReasonsResponse, error)
+	// Payment instructions, newest first.
+	ListInstructions(ctx context.Context, in *ListInstructionsRequest, opts ...grpc.CallOption) (*ListInstructionsResponse, error)
+	// Settlement batches imported from the rails, newest first.
+	ListSettlementBatches(ctx context.Context, in *ListSettlementBatchesRequest, opts ...grpc.CallOption) (*ListSettlementBatchesResponse, error)
+	// Reconciliation breaks with counts and amounts by kind and age.
+	ListBreaks(ctx context.Context, in *ListBreaksRequest, opts ...grpc.CallOption) (*ListBreaksResponse, error)
+	// Resolves a break: ADJUSTED citing a posted journal, or NO_ACTION with a note.
+	ResolveBreak(ctx context.Context, in *ResolveBreakRequest, opts ...grpc.CallOption) (*ResolveBreakResponse, error)
+	// Runs reconciliation now (it also runs on a schedule).
+	RunReconciliation(ctx context.Context, in *RunReconciliationRequest, opts ...grpc.CallOption) (*RunReconciliationResponse, error)
 }
 
 type paymentsServiceClient struct {
@@ -194,6 +209,56 @@ func (c *paymentsServiceClient) ListRefundReasons(ctx context.Context, in *ListR
 	return out, nil
 }
 
+func (c *paymentsServiceClient) ListInstructions(ctx context.Context, in *ListInstructionsRequest, opts ...grpc.CallOption) (*ListInstructionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListInstructionsResponse)
+	err := c.cc.Invoke(ctx, PaymentsService_ListInstructions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *paymentsServiceClient) ListSettlementBatches(ctx context.Context, in *ListSettlementBatchesRequest, opts ...grpc.CallOption) (*ListSettlementBatchesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListSettlementBatchesResponse)
+	err := c.cc.Invoke(ctx, PaymentsService_ListSettlementBatches_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *paymentsServiceClient) ListBreaks(ctx context.Context, in *ListBreaksRequest, opts ...grpc.CallOption) (*ListBreaksResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListBreaksResponse)
+	err := c.cc.Invoke(ctx, PaymentsService_ListBreaks_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *paymentsServiceClient) ResolveBreak(ctx context.Context, in *ResolveBreakRequest, opts ...grpc.CallOption) (*ResolveBreakResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ResolveBreakResponse)
+	err := c.cc.Invoke(ctx, PaymentsService_ResolveBreak_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *paymentsServiceClient) RunReconciliation(ctx context.Context, in *RunReconciliationRequest, opts ...grpc.CallOption) (*RunReconciliationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RunReconciliationResponse)
+	err := c.cc.Invoke(ctx, PaymentsService_RunReconciliation_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // PaymentsServiceServer is the server API for PaymentsService service.
 // All implementations must embed UnimplementedPaymentsServiceServer
 // for forward compatibility.
@@ -221,6 +286,16 @@ type PaymentsServiceServer interface {
 	ListRefunds(context.Context, *ListRefundsRequest) (*ListRefundsResponse, error)
 	// The active reason catalog (PAY-P-14) for an audience.
 	ListRefundReasons(context.Context, *ListRefundReasonsRequest) (*ListRefundReasonsResponse, error)
+	// Payment instructions, newest first.
+	ListInstructions(context.Context, *ListInstructionsRequest) (*ListInstructionsResponse, error)
+	// Settlement batches imported from the rails, newest first.
+	ListSettlementBatches(context.Context, *ListSettlementBatchesRequest) (*ListSettlementBatchesResponse, error)
+	// Reconciliation breaks with counts and amounts by kind and age.
+	ListBreaks(context.Context, *ListBreaksRequest) (*ListBreaksResponse, error)
+	// Resolves a break: ADJUSTED citing a posted journal, or NO_ACTION with a note.
+	ResolveBreak(context.Context, *ResolveBreakRequest) (*ResolveBreakResponse, error)
+	// Runs reconciliation now (it also runs on a schedule).
+	RunReconciliation(context.Context, *RunReconciliationRequest) (*RunReconciliationResponse, error)
 	mustEmbedUnimplementedPaymentsServiceServer()
 }
 
@@ -266,6 +341,21 @@ func (UnimplementedPaymentsServiceServer) ListRefunds(context.Context, *ListRefu
 }
 func (UnimplementedPaymentsServiceServer) ListRefundReasons(context.Context, *ListRefundReasonsRequest) (*ListRefundReasonsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListRefundReasons not implemented")
+}
+func (UnimplementedPaymentsServiceServer) ListInstructions(context.Context, *ListInstructionsRequest) (*ListInstructionsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListInstructions not implemented")
+}
+func (UnimplementedPaymentsServiceServer) ListSettlementBatches(context.Context, *ListSettlementBatchesRequest) (*ListSettlementBatchesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListSettlementBatches not implemented")
+}
+func (UnimplementedPaymentsServiceServer) ListBreaks(context.Context, *ListBreaksRequest) (*ListBreaksResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListBreaks not implemented")
+}
+func (UnimplementedPaymentsServiceServer) ResolveBreak(context.Context, *ResolveBreakRequest) (*ResolveBreakResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ResolveBreak not implemented")
+}
+func (UnimplementedPaymentsServiceServer) RunReconciliation(context.Context, *RunReconciliationRequest) (*RunReconciliationResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RunReconciliation not implemented")
 }
 func (UnimplementedPaymentsServiceServer) mustEmbedUnimplementedPaymentsServiceServer() {}
 func (UnimplementedPaymentsServiceServer) testEmbeddedByValue()                         {}
@@ -504,6 +594,96 @@ func _PaymentsService_ListRefundReasons_Handler(srv interface{}, ctx context.Con
 	return interceptor(ctx, in, info, handler)
 }
 
+func _PaymentsService_ListInstructions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListInstructionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PaymentsServiceServer).ListInstructions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PaymentsService_ListInstructions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PaymentsServiceServer).ListInstructions(ctx, req.(*ListInstructionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PaymentsService_ListSettlementBatches_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListSettlementBatchesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PaymentsServiceServer).ListSettlementBatches(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PaymentsService_ListSettlementBatches_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PaymentsServiceServer).ListSettlementBatches(ctx, req.(*ListSettlementBatchesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PaymentsService_ListBreaks_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListBreaksRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PaymentsServiceServer).ListBreaks(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PaymentsService_ListBreaks_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PaymentsServiceServer).ListBreaks(ctx, req.(*ListBreaksRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PaymentsService_ResolveBreak_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ResolveBreakRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PaymentsServiceServer).ResolveBreak(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PaymentsService_ResolveBreak_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PaymentsServiceServer).ResolveBreak(ctx, req.(*ResolveBreakRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PaymentsService_RunReconciliation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RunReconciliationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PaymentsServiceServer).RunReconciliation(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PaymentsService_RunReconciliation_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PaymentsServiceServer).RunReconciliation(ctx, req.(*RunReconciliationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // PaymentsService_ServiceDesc is the grpc.ServiceDesc for PaymentsService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -558,6 +738,26 @@ var PaymentsService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListRefundReasons",
 			Handler:    _PaymentsService_ListRefundReasons_Handler,
+		},
+		{
+			MethodName: "ListInstructions",
+			Handler:    _PaymentsService_ListInstructions_Handler,
+		},
+		{
+			MethodName: "ListSettlementBatches",
+			Handler:    _PaymentsService_ListSettlementBatches_Handler,
+		},
+		{
+			MethodName: "ListBreaks",
+			Handler:    _PaymentsService_ListBreaks_Handler,
+		},
+		{
+			MethodName: "ResolveBreak",
+			Handler:    _PaymentsService_ResolveBreak_Handler,
+		},
+		{
+			MethodName: "RunReconciliation",
+			Handler:    _PaymentsService_RunReconciliation_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

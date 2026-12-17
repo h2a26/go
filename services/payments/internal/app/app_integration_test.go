@@ -155,6 +155,12 @@ func TestCardTripIsHeldThenCaptured(t *testing.T) {
 	if count(t, e.pool, "rh.payments.v1.ChargeAuthorized") != 1 || count(t, e.pool, "rh.payments.v1.ChargeCaptured") != 1 {
 		t.Fatal("events")
 	}
+	// The capture is one instruction (PAY-BR-24); the hold moved no money and is none.
+	ins, err := store.Instructions(ctx, e.pool, "", cs[0].ID, 5)
+	if err != nil || len(ins) != 1 || ins[0].Kind != store.InsCapture || ins[0].State != store.InsAccepted ||
+		ins[0].Amount != 1860 || ins[0].ProviderRef == "" || ins[0].LedgerRef != "charge:"+cs[0].ID+":capture" {
+		t.Fatalf("instructions %+v %v", ins, err)
+	}
 }
 
 // PAY-FR-04 and PAY-BR-05: a capture that keeps failing leaves the rider owing and
@@ -199,6 +205,15 @@ func TestFailedCaptureBlocksUntilPaid(t *testing.T) {
 	}
 	if status, _, _ := e.svc.TripPayment(ctx, trip); status != "SETTLED" {
 		t.Fatal(status)
+	}
+	// Every attempt is an instruction: the declines FAILED, the good card ACCEPTED.
+	failed, err := store.Instructions(ctx, e.pool, store.InsFailed, "", 50)
+	if err != nil || len(failed) < 2 {
+		t.Fatalf("failed instructions %d %v", len(failed), err)
+	}
+	ok, err := store.Instructions(ctx, e.pool, "", r.ChargeId, 5)
+	if err != nil || len(ok) != 1 || ok[0].Kind != store.InsMIT || ok[0].State != store.InsAccepted || ok[0].Amount != 1860 {
+		t.Fatalf("settlement instruction %+v %v", ok, err)
 	}
 	// Blocked once, unblocked once.
 	if n := count(t, e.pool, "rh.payments.v1.RiderOutstandingChanged"); n != 2 {

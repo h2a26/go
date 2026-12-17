@@ -935,6 +935,215 @@ func (x *Refunded) GetAtMs() int64 {
 	return 0
 }
 
+// payment.settlement.v1, key rail (outbox; slice E2, TSD §5.13). A rail's settlement batch
+// after matching: the ledger moves the matched payments and refunds out of psp_clearing, the
+// fees to expense and the unexplained amount to suspense, and the net into
+// settlement_clearing. net = payments - refunds - fees + unexplained.
+type SettlementBatchReconciled struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Rail    string                 `protobuf:"bytes,1,opt,name=rail,proto3" json:"rail,omitempty"`
+	BatchId string                 `protobuf:"bytes,2,opt,name=batch_id,json=batchId,proto3" json:"batch_id,omitempty"`
+	// YYYY-MM-DD.
+	ValueDate     string `protobuf:"bytes,3,opt,name=value_date,json=valueDate,proto3" json:"value_date,omitempty"`
+	PaymentsMinor int64  `protobuf:"varint,4,opt,name=payments_minor,json=paymentsMinor,proto3" json:"payments_minor,omitempty"`
+	RefundsMinor  int64  `protobuf:"varint,5,opt,name=refunds_minor,json=refundsMinor,proto3" json:"refunds_minor,omitempty"`
+	FeesMinor     int64  `protobuf:"varint,6,opt,name=fees_minor,json=feesMinor,proto3" json:"fees_minor,omitempty"`
+	// Money no instruction explains; negative when the rail paid less than it should.
+	UnexplainedMinor int64 `protobuf:"varint,7,opt,name=unexplained_minor,json=unexplainedMinor,proto3" json:"unexplained_minor,omitempty"`
+	NetMinor         int64 `protobuf:"varint,8,opt,name=net_minor,json=netMinor,proto3" json:"net_minor,omitempty"`
+	AtMs             int64 `protobuf:"varint,9,opt,name=at_ms,json=atMs,proto3" json:"at_ms,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *SettlementBatchReconciled) Reset() {
+	*x = SettlementBatchReconciled{}
+	mi := &file_rh_payments_v1_events_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SettlementBatchReconciled) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SettlementBatchReconciled) ProtoMessage() {}
+
+func (x *SettlementBatchReconciled) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_payments_v1_events_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SettlementBatchReconciled.ProtoReflect.Descriptor instead.
+func (*SettlementBatchReconciled) Descriptor() ([]byte, []int) {
+	return file_rh_payments_v1_events_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *SettlementBatchReconciled) GetRail() string {
+	if x != nil {
+		return x.Rail
+	}
+	return ""
+}
+
+func (x *SettlementBatchReconciled) GetBatchId() string {
+	if x != nil {
+		return x.BatchId
+	}
+	return ""
+}
+
+func (x *SettlementBatchReconciled) GetValueDate() string {
+	if x != nil {
+		return x.ValueDate
+	}
+	return ""
+}
+
+func (x *SettlementBatchReconciled) GetPaymentsMinor() int64 {
+	if x != nil {
+		return x.PaymentsMinor
+	}
+	return 0
+}
+
+func (x *SettlementBatchReconciled) GetRefundsMinor() int64 {
+	if x != nil {
+		return x.RefundsMinor
+	}
+	return 0
+}
+
+func (x *SettlementBatchReconciled) GetFeesMinor() int64 {
+	if x != nil {
+		return x.FeesMinor
+	}
+	return 0
+}
+
+func (x *SettlementBatchReconciled) GetUnexplainedMinor() int64 {
+	if x != nil {
+		return x.UnexplainedMinor
+	}
+	return 0
+}
+
+func (x *SettlementBatchReconciled) GetNetMinor() int64 {
+	if x != nil {
+		return x.NetMinor
+	}
+	return 0
+}
+
+func (x *SettlementBatchReconciled) GetAtMs() int64 {
+	if x != nil {
+		return x.AtMs
+	}
+	return 0
+}
+
+// payment.settlement.v1, key account. One line of a platform bank account's statement:
+// the payout of a settlement batch (rail and batch_id set) or money nobody explained.
+type BankLineReconciled struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Account   string                 `protobuf:"bytes,1,opt,name=account,proto3" json:"account,omitempty"`
+	BankRef   string                 `protobuf:"bytes,2,opt,name=bank_ref,json=bankRef,proto3" json:"bank_ref,omitempty"`
+	ValueDate string                 `protobuf:"bytes,3,opt,name=value_date,json=valueDate,proto3" json:"value_date,omitempty"`
+	// Positive for money in, negative for money out.
+	AmountMinor   int64  `protobuf:"varint,4,opt,name=amount_minor,json=amountMinor,proto3" json:"amount_minor,omitempty"`
+	Rail          string `protobuf:"bytes,5,opt,name=rail,proto3" json:"rail,omitempty"`
+	BatchId       string `protobuf:"bytes,6,opt,name=batch_id,json=batchId,proto3" json:"batch_id,omitempty"`
+	AtMs          int64  `protobuf:"varint,7,opt,name=at_ms,json=atMs,proto3" json:"at_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BankLineReconciled) Reset() {
+	*x = BankLineReconciled{}
+	mi := &file_rh_payments_v1_events_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BankLineReconciled) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BankLineReconciled) ProtoMessage() {}
+
+func (x *BankLineReconciled) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_payments_v1_events_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BankLineReconciled.ProtoReflect.Descriptor instead.
+func (*BankLineReconciled) Descriptor() ([]byte, []int) {
+	return file_rh_payments_v1_events_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *BankLineReconciled) GetAccount() string {
+	if x != nil {
+		return x.Account
+	}
+	return ""
+}
+
+func (x *BankLineReconciled) GetBankRef() string {
+	if x != nil {
+		return x.BankRef
+	}
+	return ""
+}
+
+func (x *BankLineReconciled) GetValueDate() string {
+	if x != nil {
+		return x.ValueDate
+	}
+	return ""
+}
+
+func (x *BankLineReconciled) GetAmountMinor() int64 {
+	if x != nil {
+		return x.AmountMinor
+	}
+	return 0
+}
+
+func (x *BankLineReconciled) GetRail() string {
+	if x != nil {
+		return x.Rail
+	}
+	return ""
+}
+
+func (x *BankLineReconciled) GetBatchId() string {
+	if x != nil {
+		return x.BatchId
+	}
+	return ""
+}
+
+func (x *BankLineReconciled) GetAtMs() int64 {
+	if x != nil {
+		return x.AtMs
+	}
+	return 0
+}
+
 var File_rh_payments_v1_events_proto protoreflect.FileDescriptor
 
 const file_rh_payments_v1_events_proto_rawDesc = "" +
@@ -1017,7 +1226,28 @@ const file_rh_payments_v1_events_proto_rawDesc = "" +
 	"\vdestination\x18\f \x01(\tR\vdestination\x121\n" +
 	"\x15voucher_expires_at_ms\x18\r \x01(\x03R\x12voucherExpiresAtMs\x12%\n" +
 	"\x0eparams_version\x18\x0e \x01(\tR\rparamsVersion\x12\x13\n" +
-	"\x05at_ms\x18\x0f \x01(\x03R\x04atMsB\xae\x01\n" +
+	"\x05at_ms\x18\x0f \x01(\x03R\x04atMs\"\xb3\x02\n" +
+	"\x19SettlementBatchReconciled\x12\x12\n" +
+	"\x04rail\x18\x01 \x01(\tR\x04rail\x12\x19\n" +
+	"\bbatch_id\x18\x02 \x01(\tR\abatchId\x12\x1d\n" +
+	"\n" +
+	"value_date\x18\x03 \x01(\tR\tvalueDate\x12%\n" +
+	"\x0epayments_minor\x18\x04 \x01(\x03R\rpaymentsMinor\x12#\n" +
+	"\rrefunds_minor\x18\x05 \x01(\x03R\frefundsMinor\x12\x1d\n" +
+	"\n" +
+	"fees_minor\x18\x06 \x01(\x03R\tfeesMinor\x12+\n" +
+	"\x11unexplained_minor\x18\a \x01(\x03R\x10unexplainedMinor\x12\x1b\n" +
+	"\tnet_minor\x18\b \x01(\x03R\bnetMinor\x12\x13\n" +
+	"\x05at_ms\x18\t \x01(\x03R\x04atMs\"\xcf\x01\n" +
+	"\x12BankLineReconciled\x12\x18\n" +
+	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x19\n" +
+	"\bbank_ref\x18\x02 \x01(\tR\abankRef\x12\x1d\n" +
+	"\n" +
+	"value_date\x18\x03 \x01(\tR\tvalueDate\x12!\n" +
+	"\famount_minor\x18\x04 \x01(\x03R\vamountMinor\x12\x12\n" +
+	"\x04rail\x18\x05 \x01(\tR\x04rail\x12\x19\n" +
+	"\bbatch_id\x18\x06 \x01(\tR\abatchId\x12\x13\n" +
+	"\x05at_ms\x18\a \x01(\x03R\x04atMsB\xae\x01\n" +
 	"\x12com.rh.payments.v1B\vEventsProtoP\x01Z1github.com/h2a26/go/gen/rh/payments/v1;paymentsv1\xa2\x02\x03RPX\xaa\x02\x0eRh.Payments.V1\xca\x02\x0eRh\\Payments\\V1\xe2\x02\x1aRh\\Payments\\V1\\GPBMetadata\xea\x02\x10Rh::Payments::V1b\x06proto3"
 
 var (
@@ -1032,18 +1262,20 @@ func file_rh_payments_v1_events_proto_rawDescGZIP() []byte {
 	return file_rh_payments_v1_events_proto_rawDescData
 }
 
-var file_rh_payments_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_rh_payments_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_rh_payments_v1_events_proto_goTypes = []any{
-	(*ChargeAuthorized)(nil),        // 0: rh.payments.v1.ChargeAuthorized
-	(*ChargeCaptured)(nil),          // 1: rh.payments.v1.ChargeCaptured
-	(*Allocation)(nil),              // 2: rh.payments.v1.Allocation
-	(*ItemWrittenOff)(nil),          // 3: rh.payments.v1.ItemWrittenOff
-	(*ChargeFailed)(nil),            // 4: rh.payments.v1.ChargeFailed
-	(*ChargeVoided)(nil),            // 5: rh.payments.v1.ChargeVoided
-	(*RiderOutstandingChanged)(nil), // 6: rh.payments.v1.RiderOutstandingChanged
-	(*OutstandingEntry)(nil),        // 7: rh.payments.v1.OutstandingEntry
-	(*DriverDebtStatusChanged)(nil), // 8: rh.payments.v1.DriverDebtStatusChanged
-	(*Refunded)(nil),                // 9: rh.payments.v1.Refunded
+	(*ChargeAuthorized)(nil),          // 0: rh.payments.v1.ChargeAuthorized
+	(*ChargeCaptured)(nil),            // 1: rh.payments.v1.ChargeCaptured
+	(*Allocation)(nil),                // 2: rh.payments.v1.Allocation
+	(*ItemWrittenOff)(nil),            // 3: rh.payments.v1.ItemWrittenOff
+	(*ChargeFailed)(nil),              // 4: rh.payments.v1.ChargeFailed
+	(*ChargeVoided)(nil),              // 5: rh.payments.v1.ChargeVoided
+	(*RiderOutstandingChanged)(nil),   // 6: rh.payments.v1.RiderOutstandingChanged
+	(*OutstandingEntry)(nil),          // 7: rh.payments.v1.OutstandingEntry
+	(*DriverDebtStatusChanged)(nil),   // 8: rh.payments.v1.DriverDebtStatusChanged
+	(*Refunded)(nil),                  // 9: rh.payments.v1.Refunded
+	(*SettlementBatchReconciled)(nil), // 10: rh.payments.v1.SettlementBatchReconciled
+	(*BankLineReconciled)(nil),        // 11: rh.payments.v1.BankLineReconciled
 }
 var file_rh_payments_v1_events_proto_depIdxs = []int32{
 	2, // 0: rh.payments.v1.ChargeCaptured.allocations:type_name -> rh.payments.v1.Allocation
@@ -1066,7 +1298,7 @@ func file_rh_payments_v1_events_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_rh_payments_v1_events_proto_rawDesc), len(file_rh_payments_v1_events_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   10,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

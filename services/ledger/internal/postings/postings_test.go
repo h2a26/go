@@ -1,6 +1,7 @@
 package postings
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -268,5 +269,33 @@ func TestWriteOffAndRecovery(t *testing.T) {
 	if err != nil || balanceOf(j, RevenueRecovery) != 1860 || balanceOf(j, RiderReceivable(rider)) != -500 ||
 		balanceOf(j, PSPClearing("devpsp")) != 2360 {
 		t.Fatalf("%v %+v", err, j)
+	}
+}
+
+func TestSettlementTemplates(t *testing.T) {
+	j, err := Settlement(&paymentsv1.SettlementBatchReconciled{Rail: "devpsp", BatchId: "b1", ValueDate: "2026-12-11",
+		PaymentsMinor: 1000, RefundsMinor: 1500, FeesMinor: 15, UnexplainedMinor: -20, NetMinor: 1000 - 1500 - 15 - 20})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, l := range j.Lines {
+		got[l.Account+"/"+string(l.Side)] = fmt.Sprint(l.Amount)
+	}
+	want := map[string]string{"settlement_clearing:devpsp/C": "535", "expense:psp_fees/D": "15", "psp_clearing:devpsp/D": "1500",
+		"psp_clearing:devpsp/C": "1000", "suspense/D": "20"}
+	if fmt.Sprint(got) != fmt.Sprint(want) || j.Ref != "settle:devpsp:b1" {
+		t.Fatalf("%s %v", j.Ref, got)
+	}
+	if _, err := Settlement(&paymentsv1.SettlementBatchReconciled{Rail: "devpsp", BatchId: "b1", PaymentsMinor: 10, NetMinor: 9}); err == nil {
+		t.Fatal("a net that does not add up was posted")
+	}
+	j, err = BankLine(&paymentsv1.BankLineReconciled{Account: "operating", BankRef: "SB9", AmountMinor: -700})
+	if err != nil || j.Lines[0].Account != "bank:operating" || j.Lines[0].Side != Credit || j.Lines[1].Account != Suspense ||
+		j.Lines[1].Side != Debit {
+		t.Fatalf("%+v %v", j, err)
+	}
+	if _, err := BankLine(&paymentsv1.BankLineReconciled{Account: "operating", BankRef: "SB9", AmountMinor: 5, BatchId: "b1"}); err == nil {
+		t.Fatal("a matched line without its rail was posted")
 	}
 }

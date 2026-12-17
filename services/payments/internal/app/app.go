@@ -328,8 +328,10 @@ func (s *Service) Collect(ctx context.Context, in CollectInput, attempt int) (Co
 // charge collects amount on c: from the trip's hold when it is usable, otherwise as a
 // merchant-initiated charge on the saved card.
 func (s *Service) charge(ctx context.Context, c, hold *store.Charge, amount int64, key string, now time.Time) (psp.Result, string, error) {
+	in := store.Instruction{Kind: store.InsCapture, Direction: store.DirIn, Rail: s.PSP.Name(), PartyType: "RIDER",
+		PartyID: c.RiderID, Amount: amount, Key: key, SourceType: "CHARGE", SourceID: c.ID, LedgerRef: "charge:" + c.ID + ":capture"}
 	if hold != nil && holdUsable(hold, now) && amount <= hold.Authorised {
-		res, err := s.PSP.Capture(ctx, hold.PSPRef, amount, key)
+		res, err := s.call(ctx, in, func() (psp.Result, error) { return s.PSP.Capture(ctx, hold.PSPRef, amount, key) })
 		return res, "CAPTURE", err
 	}
 	m, err := s.method(ctx, c)
@@ -342,8 +344,23 @@ func (s *Service) charge(ctx context.Context, c, hold *store.Charge, amount int6
 	if !m.Caps.Recurring {
 		return psp.Result{Code: domain.ReasonMethodNotCapable}, "CHARGE_MIT", nil
 	}
-	res, err := s.PSP.ChargeMIT(ctx, m.Token, amount, key)
+	in.Kind = store.InsMIT
+	res, err := s.call(ctx, in, func() (psp.Result, error) { return s.PSP.ChargeMIT(ctx, m.Token, amount, key) })
 	return res, "CHARGE_MIT", err
+}
+
+// call records a payment instruction around one money call to a rail (TSD §5.13,
+// PAY-BR-24): SUBMITTED before it, then ACCEPTED or FAILED on a definite answer. An error
+// leaves it SUBMITTED; the retry carries the same key, so the rail answers once.
+func (s *Service) call(ctx context.Context, in store.Instruction, fn func() (psp.Result, error)) (psp.Result, error) {
+	if err := store.SubmitInstruction(ctx, s.Store.Pool, in, s.now()); err != nil {
+		return psp.Result{}, err
+	}
+	res, err := fn()
+	if err != nil {
+		return res, err
+	}
+	return res, store.FinishInstruction(ctx, s.Store.Pool, in.Key, res, s.now())
 }
 
 func (s *Service) collectTrip(ctx context.Context, in CollectInput, trip *store.Charge, attempt int) (CollectResult, error) {
@@ -653,7 +670,9 @@ func (s *Service) PayOutstanding(ctx context.Context, r *paymentsv1.PayOutstandi
 	if err != nil {
 		return nil, err
 	}
-	res, err := s.PSP.ChargeMIT(ctx, m.Token, c.Final, c.Key)
+	res, err := s.call(ctx, store.Instruction{Kind: store.InsMIT, Direction: store.DirIn, Rail: s.PSP.Name(), PartyType: "RIDER",
+		PartyID: c.RiderID, Amount: c.Final, Key: c.Key, SourceType: "CHARGE", SourceID: c.ID, LedgerRef: "charge:" + c.ID + ":capture"},
+		func() (psp.Result, error) { return s.PSP.ChargeMIT(ctx, m.Token, c.Final, c.Key) })
 	if err != nil {
 		return nil, err
 	}

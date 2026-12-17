@@ -174,6 +174,8 @@ var tables = map[string]grpcx.Policy{
 		ledgerv1.LedgerService_ProposeMonthClose_FullMethodName: {Staff: finance},
 		ledgerv1.LedgerService_ApproveMonthClose_FullMethodName: {Staff: finance},
 		ledgerv1.LedgerService_ListMonths_FullMethodName:        {Staff: finance},
+		ledgerv1.LedgerService_LookupJournals_FullMethodName:    callers(Payments),
+		ledgerv1.LedgerService_ReportReconStatus_FullMethodName: callers(Payments),
 	},
 	Payments: {
 		paymentsv1.PaymentsService_CreateSetupSession_FullMethodName: callers(RiderBFF),
@@ -184,11 +186,16 @@ var tables = map[string]grpcx.Policy{
 		paymentsv1.PaymentsService_GetOutstanding_FullMethodName:     callers(RiderBFF),
 		paymentsv1.PaymentsService_PayOutstanding_FullMethodName:     callers(RiderBFF),
 		// Refunds (OPS-FR-04): limits by role are payments' check, not the mesh's.
-		paymentsv1.PaymentsService_RequestRefund_FullMethodName:     {Callers: []string{RiderBFF}, Staff: refunders},
-		paymentsv1.PaymentsService_ReviewRefund_FullMethodName:      {Staff: refunders},
-		paymentsv1.PaymentsService_GetRefund_FullMethodName:         {Callers: []string{RiderBFF}, Staff: refunders},
-		paymentsv1.PaymentsService_ListRefunds_FullMethodName:       {Callers: []string{RiderBFF}, Staff: refunders},
-		paymentsv1.PaymentsService_ListRefundReasons_FullMethodName: {Callers: []string{RiderBFF}, Staff: refunders},
+		paymentsv1.PaymentsService_RequestRefund_FullMethodName:         {Callers: []string{RiderBFF}, Staff: refunders},
+		paymentsv1.PaymentsService_ReviewRefund_FullMethodName:          {Staff: refunders},
+		paymentsv1.PaymentsService_GetRefund_FullMethodName:             {Callers: []string{RiderBFF}, Staff: refunders},
+		paymentsv1.PaymentsService_ListRefunds_FullMethodName:           {Callers: []string{RiderBFF}, Staff: refunders},
+		paymentsv1.PaymentsService_ListRefundReasons_FullMethodName:     {Callers: []string{RiderBFF}, Staff: refunders},
+		paymentsv1.PaymentsService_ListInstructions_FullMethodName:      {Staff: finance},
+		paymentsv1.PaymentsService_ListSettlementBatches_FullMethodName: {Staff: finance},
+		paymentsv1.PaymentsService_ListBreaks_FullMethodName:            {Staff: finance},
+		paymentsv1.PaymentsService_ResolveBreak_FullMethodName:          {Staff: finance},
+		paymentsv1.PaymentsService_RunReconciliation_FullMethodName:     {Staff: finance},
 	},
 }
 

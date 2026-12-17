@@ -36,7 +36,45 @@ service LedgerService {
   rpc ProposeMonthClose(ProposeMonthCloseRequest) returns (ProposeMonthCloseResponse);
   rpc ApproveMonthClose(ApproveMonthCloseRequest) returns (ApproveMonthCloseResponse);
   rpc ListMonths(ListMonthsRequest) returns (ListMonthsResponse);
+
+  // Reconciliation (slice E2, TSD §5.13), payments only.
+
+  // The journals found among refs, with their debits and credits on account (or, with no
+  // account, the journal's total).
+  rpc LookupJournals(LookupJournalsRequest) returns (LookupJournalsResponse);
+  // Replaces the open reconciliation breaks month close checks (PAY-BR-26).
+  rpc ReportReconStatus(ReportReconStatusRequest) returns (ReportReconStatusResponse);
 }
+
+message LookupJournalsRequest {
+  string account_code = 1;
+  // At most 500.
+  repeated string external_refs = 2;
+}
+
+message LookupJournalsResponse {
+  repeated JournalAmount found = 1;
+}
+
+message JournalAmount {
+  string external_ref = 1;
+  int64 debit_minor = 2;
+  int64 credit_minor = 3;
+  string accounting_date = 4;
+}
+
+message ReportReconStatusRequest {
+  // Open breaks per business date; a date absent has none.
+  repeated ReconDay days = 1;
+}
+
+message ReconDay {
+  string date = 1;
+  int32 open_breaks = 2;
+  int64 open_minor = 3;
+}
+
+message ReportReconStatusResponse {}
 
 message GetBalancesRequest {
   repeated string account_codes = 1;

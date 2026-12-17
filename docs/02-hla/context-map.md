@@ -124,6 +124,7 @@ Naming per ADR-0003: `<domain>.<entity>.<event-or-stream>.v<major>`. Payloads ar
 | `identity.account.lifecycle.v1` | identity | `user_id` | `AccountCreated`, `AccountDeletionRequested`, `AccountDeleted`, `AccountLocked`, `ConsentChanged` | driver-supply, trip, payments, maps, notification, trust-safety, lake |
 | `identity.session.revoked.v1` | identity | `user_id` | `SessionRevoked` | device-gateway, push-router |
 | `payment.payout.lifecycle.v1` | payments | `payout_id` | `PayoutRequested`, `PayoutSettled`, `PayoutFailed` | ledger, notification |
+| `payment.settlement.v1` | payments | `rail` or bank account | `SettlementBatchReconciled`, `BankLineReconciled` (ADR-0021 D7) | ledger |
 | `ledger.journal.posted.v1` | ledger | `account_id` | `JournalPosted` | lake, finance read models |
 | `safety.case.lifecycle.v1` | trust-safety | `case_id` | `SosRaised`, `CaseOpened`, `CaseResolved`, `RideCheckEscalated`, `RiskFlagged{action}` | notification, driver-supply (suspend), payments (payout hold), pricing (promo block), lake |
 | `safety.sos.fallback.v1` | rider-bff, driver-bff | `trip_id` | `SosRaised` (written only when trust-safety is unreachable) | notification (pages on-call, texts emergency contacts), trust-safety (imports as cases on recovery) |

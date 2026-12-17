@@ -73,6 +73,21 @@ const (
 	// PaymentsServiceListRefundReasonsProcedure is the fully-qualified name of the PaymentsService's
 	// ListRefundReasons RPC.
 	PaymentsServiceListRefundReasonsProcedure = "/rh.payments.v1.PaymentsService/ListRefundReasons"
+	// PaymentsServiceListInstructionsProcedure is the fully-qualified name of the PaymentsService's
+	// ListInstructions RPC.
+	PaymentsServiceListInstructionsProcedure = "/rh.payments.v1.PaymentsService/ListInstructions"
+	// PaymentsServiceListSettlementBatchesProcedure is the fully-qualified name of the
+	// PaymentsService's ListSettlementBatches RPC.
+	PaymentsServiceListSettlementBatchesProcedure = "/rh.payments.v1.PaymentsService/ListSettlementBatches"
+	// PaymentsServiceListBreaksProcedure is the fully-qualified name of the PaymentsService's
+	// ListBreaks RPC.
+	PaymentsServiceListBreaksProcedure = "/rh.payments.v1.PaymentsService/ListBreaks"
+	// PaymentsServiceResolveBreakProcedure is the fully-qualified name of the PaymentsService's
+	// ResolveBreak RPC.
+	PaymentsServiceResolveBreakProcedure = "/rh.payments.v1.PaymentsService/ResolveBreak"
+	// PaymentsServiceRunReconciliationProcedure is the fully-qualified name of the PaymentsService's
+	// RunReconciliation RPC.
+	PaymentsServiceRunReconciliationProcedure = "/rh.payments.v1.PaymentsService/RunReconciliation"
 )
 
 // PaymentsServiceClient is a client for the rh.payments.v1.PaymentsService service.
@@ -100,6 +115,16 @@ type PaymentsServiceClient interface {
 	ListRefunds(context.Context, *connect.Request[v1.ListRefundsRequest]) (*connect.Response[v1.ListRefundsResponse], error)
 	// The active reason catalog (PAY-P-14) for an audience.
 	ListRefundReasons(context.Context, *connect.Request[v1.ListRefundReasonsRequest]) (*connect.Response[v1.ListRefundReasonsResponse], error)
+	// Payment instructions, newest first.
+	ListInstructions(context.Context, *connect.Request[v1.ListInstructionsRequest]) (*connect.Response[v1.ListInstructionsResponse], error)
+	// Settlement batches imported from the rails, newest first.
+	ListSettlementBatches(context.Context, *connect.Request[v1.ListSettlementBatchesRequest]) (*connect.Response[v1.ListSettlementBatchesResponse], error)
+	// Reconciliation breaks with counts and amounts by kind and age.
+	ListBreaks(context.Context, *connect.Request[v1.ListBreaksRequest]) (*connect.Response[v1.ListBreaksResponse], error)
+	// Resolves a break: ADJUSTED citing a posted journal, or NO_ACTION with a note.
+	ResolveBreak(context.Context, *connect.Request[v1.ResolveBreakRequest]) (*connect.Response[v1.ResolveBreakResponse], error)
+	// Runs reconciliation now (it also runs on a schedule).
+	RunReconciliation(context.Context, *connect.Request[v1.RunReconciliationRequest]) (*connect.Response[v1.RunReconciliationResponse], error)
 }
 
 // NewPaymentsServiceClient constructs a client for the rh.payments.v1.PaymentsService service. By
@@ -185,23 +210,58 @@ func NewPaymentsServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(paymentsServiceMethods.ByName("ListRefundReasons")),
 			connect.WithClientOptions(opts...),
 		),
+		listInstructions: connect.NewClient[v1.ListInstructionsRequest, v1.ListInstructionsResponse](
+			httpClient,
+			baseURL+PaymentsServiceListInstructionsProcedure,
+			connect.WithSchema(paymentsServiceMethods.ByName("ListInstructions")),
+			connect.WithClientOptions(opts...),
+		),
+		listSettlementBatches: connect.NewClient[v1.ListSettlementBatchesRequest, v1.ListSettlementBatchesResponse](
+			httpClient,
+			baseURL+PaymentsServiceListSettlementBatchesProcedure,
+			connect.WithSchema(paymentsServiceMethods.ByName("ListSettlementBatches")),
+			connect.WithClientOptions(opts...),
+		),
+		listBreaks: connect.NewClient[v1.ListBreaksRequest, v1.ListBreaksResponse](
+			httpClient,
+			baseURL+PaymentsServiceListBreaksProcedure,
+			connect.WithSchema(paymentsServiceMethods.ByName("ListBreaks")),
+			connect.WithClientOptions(opts...),
+		),
+		resolveBreak: connect.NewClient[v1.ResolveBreakRequest, v1.ResolveBreakResponse](
+			httpClient,
+			baseURL+PaymentsServiceResolveBreakProcedure,
+			connect.WithSchema(paymentsServiceMethods.ByName("ResolveBreak")),
+			connect.WithClientOptions(opts...),
+		),
+		runReconciliation: connect.NewClient[v1.RunReconciliationRequest, v1.RunReconciliationResponse](
+			httpClient,
+			baseURL+PaymentsServiceRunReconciliationProcedure,
+			connect.WithSchema(paymentsServiceMethods.ByName("RunReconciliation")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // paymentsServiceClient implements PaymentsServiceClient.
 type paymentsServiceClient struct {
-	createSetupSession *connect.Client[v1.CreateSetupSessionRequest, v1.CreateSetupSessionResponse]
-	confirmMethod      *connect.Client[v1.ConfirmMethodRequest, v1.ConfirmMethodResponse]
-	listMethods        *connect.Client[v1.ListMethodsRequest, v1.ListMethodsResponse]
-	removeMethod       *connect.Client[v1.RemoveMethodRequest, v1.RemoveMethodResponse]
-	getTripPayment     *connect.Client[v1.GetTripPaymentRequest, v1.GetTripPaymentResponse]
-	getOutstanding     *connect.Client[v1.GetOutstandingRequest, v1.GetOutstandingResponse]
-	payOutstanding     *connect.Client[v1.PayOutstandingRequest, v1.PayOutstandingResponse]
-	requestRefund      *connect.Client[v1.RequestRefundRequest, v1.RequestRefundResponse]
-	reviewRefund       *connect.Client[v1.ReviewRefundRequest, v1.ReviewRefundResponse]
-	getRefund          *connect.Client[v1.GetRefundRequest, v1.GetRefundResponse]
-	listRefunds        *connect.Client[v1.ListRefundsRequest, v1.ListRefundsResponse]
-	listRefundReasons  *connect.Client[v1.ListRefundReasonsRequest, v1.ListRefundReasonsResponse]
+	createSetupSession    *connect.Client[v1.CreateSetupSessionRequest, v1.CreateSetupSessionResponse]
+	confirmMethod         *connect.Client[v1.ConfirmMethodRequest, v1.ConfirmMethodResponse]
+	listMethods           *connect.Client[v1.ListMethodsRequest, v1.ListMethodsResponse]
+	removeMethod          *connect.Client[v1.RemoveMethodRequest, v1.RemoveMethodResponse]
+	getTripPayment        *connect.Client[v1.GetTripPaymentRequest, v1.GetTripPaymentResponse]
+	getOutstanding        *connect.Client[v1.GetOutstandingRequest, v1.GetOutstandingResponse]
+	payOutstanding        *connect.Client[v1.PayOutstandingRequest, v1.PayOutstandingResponse]
+	requestRefund         *connect.Client[v1.RequestRefundRequest, v1.RequestRefundResponse]
+	reviewRefund          *connect.Client[v1.ReviewRefundRequest, v1.ReviewRefundResponse]
+	getRefund             *connect.Client[v1.GetRefundRequest, v1.GetRefundResponse]
+	listRefunds           *connect.Client[v1.ListRefundsRequest, v1.ListRefundsResponse]
+	listRefundReasons     *connect.Client[v1.ListRefundReasonsRequest, v1.ListRefundReasonsResponse]
+	listInstructions      *connect.Client[v1.ListInstructionsRequest, v1.ListInstructionsResponse]
+	listSettlementBatches *connect.Client[v1.ListSettlementBatchesRequest, v1.ListSettlementBatchesResponse]
+	listBreaks            *connect.Client[v1.ListBreaksRequest, v1.ListBreaksResponse]
+	resolveBreak          *connect.Client[v1.ResolveBreakRequest, v1.ResolveBreakResponse]
+	runReconciliation     *connect.Client[v1.RunReconciliationRequest, v1.RunReconciliationResponse]
 }
 
 // CreateSetupSession calls rh.payments.v1.PaymentsService.CreateSetupSession.
@@ -264,6 +324,31 @@ func (c *paymentsServiceClient) ListRefundReasons(ctx context.Context, req *conn
 	return c.listRefundReasons.CallUnary(ctx, req)
 }
 
+// ListInstructions calls rh.payments.v1.PaymentsService.ListInstructions.
+func (c *paymentsServiceClient) ListInstructions(ctx context.Context, req *connect.Request[v1.ListInstructionsRequest]) (*connect.Response[v1.ListInstructionsResponse], error) {
+	return c.listInstructions.CallUnary(ctx, req)
+}
+
+// ListSettlementBatches calls rh.payments.v1.PaymentsService.ListSettlementBatches.
+func (c *paymentsServiceClient) ListSettlementBatches(ctx context.Context, req *connect.Request[v1.ListSettlementBatchesRequest]) (*connect.Response[v1.ListSettlementBatchesResponse], error) {
+	return c.listSettlementBatches.CallUnary(ctx, req)
+}
+
+// ListBreaks calls rh.payments.v1.PaymentsService.ListBreaks.
+func (c *paymentsServiceClient) ListBreaks(ctx context.Context, req *connect.Request[v1.ListBreaksRequest]) (*connect.Response[v1.ListBreaksResponse], error) {
+	return c.listBreaks.CallUnary(ctx, req)
+}
+
+// ResolveBreak calls rh.payments.v1.PaymentsService.ResolveBreak.
+func (c *paymentsServiceClient) ResolveBreak(ctx context.Context, req *connect.Request[v1.ResolveBreakRequest]) (*connect.Response[v1.ResolveBreakResponse], error) {
+	return c.resolveBreak.CallUnary(ctx, req)
+}
+
+// RunReconciliation calls rh.payments.v1.PaymentsService.RunReconciliation.
+func (c *paymentsServiceClient) RunReconciliation(ctx context.Context, req *connect.Request[v1.RunReconciliationRequest]) (*connect.Response[v1.RunReconciliationResponse], error) {
+	return c.runReconciliation.CallUnary(ctx, req)
+}
+
 // PaymentsServiceHandler is an implementation of the rh.payments.v1.PaymentsService service.
 type PaymentsServiceHandler interface {
 	// Starts PSP-hosted card entry (PAY-FR-01): the app opens redirect_url, the PSP takes the
@@ -289,6 +374,16 @@ type PaymentsServiceHandler interface {
 	ListRefunds(context.Context, *connect.Request[v1.ListRefundsRequest]) (*connect.Response[v1.ListRefundsResponse], error)
 	// The active reason catalog (PAY-P-14) for an audience.
 	ListRefundReasons(context.Context, *connect.Request[v1.ListRefundReasonsRequest]) (*connect.Response[v1.ListRefundReasonsResponse], error)
+	// Payment instructions, newest first.
+	ListInstructions(context.Context, *connect.Request[v1.ListInstructionsRequest]) (*connect.Response[v1.ListInstructionsResponse], error)
+	// Settlement batches imported from the rails, newest first.
+	ListSettlementBatches(context.Context, *connect.Request[v1.ListSettlementBatchesRequest]) (*connect.Response[v1.ListSettlementBatchesResponse], error)
+	// Reconciliation breaks with counts and amounts by kind and age.
+	ListBreaks(context.Context, *connect.Request[v1.ListBreaksRequest]) (*connect.Response[v1.ListBreaksResponse], error)
+	// Resolves a break: ADJUSTED citing a posted journal, or NO_ACTION with a note.
+	ResolveBreak(context.Context, *connect.Request[v1.ResolveBreakRequest]) (*connect.Response[v1.ResolveBreakResponse], error)
+	// Runs reconciliation now (it also runs on a schedule).
+	RunReconciliation(context.Context, *connect.Request[v1.RunReconciliationRequest]) (*connect.Response[v1.RunReconciliationResponse], error)
 }
 
 // NewPaymentsServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -370,6 +465,36 @@ func NewPaymentsServiceHandler(svc PaymentsServiceHandler, opts ...connect.Handl
 		connect.WithSchema(paymentsServiceMethods.ByName("ListRefundReasons")),
 		connect.WithHandlerOptions(opts...),
 	)
+	paymentsServiceListInstructionsHandler := connect.NewUnaryHandler(
+		PaymentsServiceListInstructionsProcedure,
+		svc.ListInstructions,
+		connect.WithSchema(paymentsServiceMethods.ByName("ListInstructions")),
+		connect.WithHandlerOptions(opts...),
+	)
+	paymentsServiceListSettlementBatchesHandler := connect.NewUnaryHandler(
+		PaymentsServiceListSettlementBatchesProcedure,
+		svc.ListSettlementBatches,
+		connect.WithSchema(paymentsServiceMethods.ByName("ListSettlementBatches")),
+		connect.WithHandlerOptions(opts...),
+	)
+	paymentsServiceListBreaksHandler := connect.NewUnaryHandler(
+		PaymentsServiceListBreaksProcedure,
+		svc.ListBreaks,
+		connect.WithSchema(paymentsServiceMethods.ByName("ListBreaks")),
+		connect.WithHandlerOptions(opts...),
+	)
+	paymentsServiceResolveBreakHandler := connect.NewUnaryHandler(
+		PaymentsServiceResolveBreakProcedure,
+		svc.ResolveBreak,
+		connect.WithSchema(paymentsServiceMethods.ByName("ResolveBreak")),
+		connect.WithHandlerOptions(opts...),
+	)
+	paymentsServiceRunReconciliationHandler := connect.NewUnaryHandler(
+		PaymentsServiceRunReconciliationProcedure,
+		svc.RunReconciliation,
+		connect.WithSchema(paymentsServiceMethods.ByName("RunReconciliation")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/rh.payments.v1.PaymentsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case PaymentsServiceCreateSetupSessionProcedure:
@@ -396,6 +521,16 @@ func NewPaymentsServiceHandler(svc PaymentsServiceHandler, opts ...connect.Handl
 			paymentsServiceListRefundsHandler.ServeHTTP(w, r)
 		case PaymentsServiceListRefundReasonsProcedure:
 			paymentsServiceListRefundReasonsHandler.ServeHTTP(w, r)
+		case PaymentsServiceListInstructionsProcedure:
+			paymentsServiceListInstructionsHandler.ServeHTTP(w, r)
+		case PaymentsServiceListSettlementBatchesProcedure:
+			paymentsServiceListSettlementBatchesHandler.ServeHTTP(w, r)
+		case PaymentsServiceListBreaksProcedure:
+			paymentsServiceListBreaksHandler.ServeHTTP(w, r)
+		case PaymentsServiceResolveBreakProcedure:
+			paymentsServiceResolveBreakHandler.ServeHTTP(w, r)
+		case PaymentsServiceRunReconciliationProcedure:
+			paymentsServiceRunReconciliationHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -451,4 +586,24 @@ func (UnimplementedPaymentsServiceHandler) ListRefunds(context.Context, *connect
 
 func (UnimplementedPaymentsServiceHandler) ListRefundReasons(context.Context, *connect.Request[v1.ListRefundReasonsRequest]) (*connect.Response[v1.ListRefundReasonsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.payments.v1.PaymentsService.ListRefundReasons is not implemented"))
+}
+
+func (UnimplementedPaymentsServiceHandler) ListInstructions(context.Context, *connect.Request[v1.ListInstructionsRequest]) (*connect.Response[v1.ListInstructionsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.payments.v1.PaymentsService.ListInstructions is not implemented"))
+}
+
+func (UnimplementedPaymentsServiceHandler) ListSettlementBatches(context.Context, *connect.Request[v1.ListSettlementBatchesRequest]) (*connect.Response[v1.ListSettlementBatchesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.payments.v1.PaymentsService.ListSettlementBatches is not implemented"))
+}
+
+func (UnimplementedPaymentsServiceHandler) ListBreaks(context.Context, *connect.Request[v1.ListBreaksRequest]) (*connect.Response[v1.ListBreaksResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.payments.v1.PaymentsService.ListBreaks is not implemented"))
+}
+
+func (UnimplementedPaymentsServiceHandler) ResolveBreak(context.Context, *connect.Request[v1.ResolveBreakRequest]) (*connect.Response[v1.ResolveBreakResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.payments.v1.PaymentsService.ResolveBreak is not implemented"))
+}
+
+func (UnimplementedPaymentsServiceHandler) RunReconciliation(context.Context, *connect.Request[v1.RunReconciliationRequest]) (*connect.Response[v1.RunReconciliationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.payments.v1.PaymentsService.RunReconciliation is not implemented"))
 }

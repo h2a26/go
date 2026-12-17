@@ -47,9 +47,16 @@ const ThreeDSCode = "123456"
 // HoldTTL is how long an authorisation holds.
 const HoldTTL = 7 * 24 * time.Hour
 
+// Book records the money the stand-in moves, for its settlement batches (rails/sim).
+type Book interface {
+	RecordOp(ctx context.Context, rail, ref, kind string, amount int64, at time.Time) error
+}
+
 // PSP implements psp.PSP. BaseURL is where Handler is served, for the setup links.
 type PSP struct {
 	BaseURL string
+	// Book, when set, records every payment and refund, so they are settled (ADR-0021 D3).
+	Book Book
 
 	mu       sync.Mutex
 	setups   map[string]*setup
@@ -131,6 +138,18 @@ func behaviourOf(ref string) string {
 }
 
 // Authorise implements psp.PSP.
+// book records a successful payment or refund; a failure makes the outcome unknown to the
+// caller, who retries with the same key and gets the same answer, recorded again.
+func (p *PSP) book(ctx context.Context, res psp.Result, kind string, amount int64) (psp.Result, error) {
+	if !res.OK || p.Book == nil {
+		return res, nil
+	}
+	if err := p.Book.RecordOp(ctx, Name, res.Ref, kind, amount, time.Now()); err != nil {
+		return psp.Result{}, err
+	}
+	return res, nil
+}
+
 func (p *PSP) Authorise(_ context.Context, token string, amount int64, key string) (psp.Result, error) {
 	b := behaviourOf(token)
 	if b == "" {
@@ -145,13 +164,13 @@ func (p *PSP) Authorise(_ context.Context, token string, amount int64, key strin
 }
 
 // Capture implements psp.PSP.
-func (p *PSP) Capture(_ context.Context, hold string, amount int64, key string) (psp.Result, error) {
+func (p *PSP) Capture(ctx context.Context, hold string, amount int64, key string) (psp.Result, error) {
 	parts := strings.Split(hold, "_")
 	if len(parts) != 4 || parts[0] != "devauth" {
 		return psp.Result{}, apperr.New(apperr.Invalid, "", "not a devpsp hold")
 	}
 	held, _ := strconv.ParseInt(parts[2], 10, 64)
-	return p.once(key, func() psp.Result {
+	res := p.once(key, func() psp.Result {
 		switch {
 		case amount > held:
 			return psp.Result{Code: "AMOUNT_TOO_LARGE"}
@@ -164,7 +183,8 @@ func (p *PSP) Capture(_ context.Context, hold string, amount int64, key string) 
 		ref := "devpay_" + random(8)
 		p.paid[hold], p.paid[ref] = amount, amount
 		return psp.Result{OK: true, Ref: ref}
-	}), nil
+	})
+	return p.book(ctx, res, "PAYMENT", amount)
 }
 
 // Void implements psp.PSP.
@@ -177,12 +197,12 @@ func (p *PSP) Void(_ context.Context, hold, key string) error {
 }
 
 // ChargeMIT implements psp.PSP.
-func (p *PSP) ChargeMIT(_ context.Context, token string, amount int64, key string) (psp.Result, error) {
+func (p *PSP) ChargeMIT(ctx context.Context, token string, amount int64, key string) (psp.Result, error) {
 	b := behaviourOf(token)
 	if b == "" {
 		return psp.Result{}, apperr.New(apperr.Invalid, "", "not a devpsp token")
 	}
-	return p.once(key, func() psp.Result {
+	res := p.once(key, func() psp.Result {
 		switch {
 		case amount <= 0:
 			return psp.Result{Code: "AMOUNT_INVALID"}
@@ -194,13 +214,14 @@ func (p *PSP) ChargeMIT(_ context.Context, token string, amount int64, key strin
 		ref := "devpay_" + random(8)
 		p.paid[ref] = amount
 		return psp.Result{OK: true, Ref: ref}
-	}), nil
+	})
+	return p.book(ctx, res, "PAYMENT", amount)
 }
 
 // Refund implements psp.PSP: at most what the ref took, less earlier refunds. A ref the
 // stand-in has not seen (it keeps nothing across restarts) is REFUND_UNKNOWN_PAYMENT.
-func (p *PSP) Refund(_ context.Context, ref string, amount int64, key string) (psp.Result, error) {
-	return p.once(key, func() psp.Result {
+func (p *PSP) Refund(ctx context.Context, ref string, amount int64, key string) (psp.Result, error) {
+	res := p.once(key, func() psp.Result {
 		paid, seen := p.paid[ref]
 		switch {
 		case amount <= 0:
@@ -212,7 +233,8 @@ func (p *PSP) Refund(_ context.Context, ref string, amount int64, key string) (p
 		}
 		p.refunded[ref] += amount
 		return psp.Result{OK: true, Ref: "devref_" + random(8)}
-	}), nil
+	})
+	return p.book(ctx, res, "REFUND", amount)
 }
 
 // Handler serves the hosted card page: GET /setup/{id} shows the form, POST saves the card.

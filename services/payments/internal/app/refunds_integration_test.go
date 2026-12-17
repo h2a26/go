@@ -146,6 +146,18 @@ func TestCardRefundGoesBackToTheCard(t *testing.T) {
 	if f.State != domain.RefundPaid || f.PSPRef == "" || count(t, e.pool, "rh.payments.v1.Refunded") != 1 {
 		t.Fatalf("not paid once: %+v", f)
 	}
+	// One instruction for the money going back (PAY-BR-24), and the journal it expects.
+	ins, err := store.Instructions(ctx, e.pool, "", f.ID, 5)
+	if err != nil || len(ins) != 1 || ins[0].Kind != store.InsRefund || ins[0].Direction != store.DirOut ||
+		ins[0].State != store.InsAccepted || ins[0].Amount != f.Amount || ins[0].ProviderRef != f.PSPRef ||
+		ins[0].LedgerRef != "refund:"+f.ID {
+		t.Fatalf("refund instruction %+v %v", ins, err)
+	}
+	var credit int64
+	if err := e.pool.QueryRow(ctx, `SELECT credit_minor FROM ledger_expectations WHERE external_ref = $1`,
+		"refund:"+f.ID).Scan(&credit); err != nil || credit != f.Amount {
+		t.Fatalf("expected journal %d %v", credit, err)
+	}
 	// 500 sen are left; a second refund may take at most that.
 	g, err := e.svc.RequestRefund(staffCtx("agent-2", "cs_l2"), &paymentsv1.RequestRefundRequest{RequestId: "s1",
 		TripId: tr.TripId, Reason: "GOODWILL", AmountMinor: 600})

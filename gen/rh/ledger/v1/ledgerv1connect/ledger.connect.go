@@ -82,6 +82,12 @@ const (
 	// LedgerServiceListMonthsProcedure is the fully-qualified name of the LedgerService's ListMonths
 	// RPC.
 	LedgerServiceListMonthsProcedure = "/rh.ledger.v1.LedgerService/ListMonths"
+	// LedgerServiceLookupJournalsProcedure is the fully-qualified name of the LedgerService's
+	// LookupJournals RPC.
+	LedgerServiceLookupJournalsProcedure = "/rh.ledger.v1.LedgerService/LookupJournals"
+	// LedgerServiceReportReconStatusProcedure is the fully-qualified name of the LedgerService's
+	// ReportReconStatus RPC.
+	LedgerServiceReportReconStatusProcedure = "/rh.ledger.v1.LedgerService/ReportReconStatus"
 )
 
 // LedgerServiceClient is a client for the rh.ledger.v1.LedgerService service.
@@ -111,6 +117,11 @@ type LedgerServiceClient interface {
 	ProposeMonthClose(context.Context, *connect.Request[v1.ProposeMonthCloseRequest]) (*connect.Response[v1.ProposeMonthCloseResponse], error)
 	ApproveMonthClose(context.Context, *connect.Request[v1.ApproveMonthCloseRequest]) (*connect.Response[v1.ApproveMonthCloseResponse], error)
 	ListMonths(context.Context, *connect.Request[v1.ListMonthsRequest]) (*connect.Response[v1.ListMonthsResponse], error)
+	// The journals found among refs, with their debits and credits on account (or, with no
+	// account, the journal's total).
+	LookupJournals(context.Context, *connect.Request[v1.LookupJournalsRequest]) (*connect.Response[v1.LookupJournalsResponse], error)
+	// Replaces the open reconciliation breaks month close checks (PAY-BR-26).
+	ReportReconStatus(context.Context, *connect.Request[v1.ReportReconStatusRequest]) (*connect.Response[v1.ReportReconStatusResponse], error)
 }
 
 // NewLedgerServiceClient constructs a client for the rh.ledger.v1.LedgerService service. By
@@ -214,6 +225,18 @@ func NewLedgerServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(ledgerServiceMethods.ByName("ListMonths")),
 			connect.WithClientOptions(opts...),
 		),
+		lookupJournals: connect.NewClient[v1.LookupJournalsRequest, v1.LookupJournalsResponse](
+			httpClient,
+			baseURL+LedgerServiceLookupJournalsProcedure,
+			connect.WithSchema(ledgerServiceMethods.ByName("LookupJournals")),
+			connect.WithClientOptions(opts...),
+		),
+		reportReconStatus: connect.NewClient[v1.ReportReconStatusRequest, v1.ReportReconStatusResponse](
+			httpClient,
+			baseURL+LedgerServiceReportReconStatusProcedure,
+			connect.WithSchema(ledgerServiceMethods.ByName("ReportReconStatus")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -234,6 +257,8 @@ type ledgerServiceClient struct {
 	proposeMonthClose *connect.Client[v1.ProposeMonthCloseRequest, v1.ProposeMonthCloseResponse]
 	approveMonthClose *connect.Client[v1.ApproveMonthCloseRequest, v1.ApproveMonthCloseResponse]
 	listMonths        *connect.Client[v1.ListMonthsRequest, v1.ListMonthsResponse]
+	lookupJournals    *connect.Client[v1.LookupJournalsRequest, v1.LookupJournalsResponse]
+	reportReconStatus *connect.Client[v1.ReportReconStatusRequest, v1.ReportReconStatusResponse]
 }
 
 // GetBalances calls rh.ledger.v1.LedgerService.GetBalances.
@@ -311,6 +336,16 @@ func (c *ledgerServiceClient) ListMonths(ctx context.Context, req *connect.Reque
 	return c.listMonths.CallUnary(ctx, req)
 }
 
+// LookupJournals calls rh.ledger.v1.LedgerService.LookupJournals.
+func (c *ledgerServiceClient) LookupJournals(ctx context.Context, req *connect.Request[v1.LookupJournalsRequest]) (*connect.Response[v1.LookupJournalsResponse], error) {
+	return c.lookupJournals.CallUnary(ctx, req)
+}
+
+// ReportReconStatus calls rh.ledger.v1.LedgerService.ReportReconStatus.
+func (c *ledgerServiceClient) ReportReconStatus(ctx context.Context, req *connect.Request[v1.ReportReconStatusRequest]) (*connect.Response[v1.ReportReconStatusResponse], error) {
+	return c.reportReconStatus.CallUnary(ctx, req)
+}
+
 // LedgerServiceHandler is an implementation of the rh.ledger.v1.LedgerService service.
 type LedgerServiceHandler interface {
 	// Balances of balance-maintained accounts (rider_receivable:*, driver_payable:*,
@@ -338,6 +373,11 @@ type LedgerServiceHandler interface {
 	ProposeMonthClose(context.Context, *connect.Request[v1.ProposeMonthCloseRequest]) (*connect.Response[v1.ProposeMonthCloseResponse], error)
 	ApproveMonthClose(context.Context, *connect.Request[v1.ApproveMonthCloseRequest]) (*connect.Response[v1.ApproveMonthCloseResponse], error)
 	ListMonths(context.Context, *connect.Request[v1.ListMonthsRequest]) (*connect.Response[v1.ListMonthsResponse], error)
+	// The journals found among refs, with their debits and credits on account (or, with no
+	// account, the journal's total).
+	LookupJournals(context.Context, *connect.Request[v1.LookupJournalsRequest]) (*connect.Response[v1.LookupJournalsResponse], error)
+	// Replaces the open reconciliation breaks month close checks (PAY-BR-26).
+	ReportReconStatus(context.Context, *connect.Request[v1.ReportReconStatusRequest]) (*connect.Response[v1.ReportReconStatusResponse], error)
 }
 
 // NewLedgerServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -437,6 +477,18 @@ func NewLedgerServiceHandler(svc LedgerServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(ledgerServiceMethods.ByName("ListMonths")),
 		connect.WithHandlerOptions(opts...),
 	)
+	ledgerServiceLookupJournalsHandler := connect.NewUnaryHandler(
+		LedgerServiceLookupJournalsProcedure,
+		svc.LookupJournals,
+		connect.WithSchema(ledgerServiceMethods.ByName("LookupJournals")),
+		connect.WithHandlerOptions(opts...),
+	)
+	ledgerServiceReportReconStatusHandler := connect.NewUnaryHandler(
+		LedgerServiceReportReconStatusProcedure,
+		svc.ReportReconStatus,
+		connect.WithSchema(ledgerServiceMethods.ByName("ReportReconStatus")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/rh.ledger.v1.LedgerService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case LedgerServiceGetBalancesProcedure:
@@ -469,6 +521,10 @@ func NewLedgerServiceHandler(svc LedgerServiceHandler, opts ...connect.HandlerOp
 			ledgerServiceApproveMonthCloseHandler.ServeHTTP(w, r)
 		case LedgerServiceListMonthsProcedure:
 			ledgerServiceListMonthsHandler.ServeHTTP(w, r)
+		case LedgerServiceLookupJournalsProcedure:
+			ledgerServiceLookupJournalsHandler.ServeHTTP(w, r)
+		case LedgerServiceReportReconStatusProcedure:
+			ledgerServiceReportReconStatusHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -536,4 +592,12 @@ func (UnimplementedLedgerServiceHandler) ApproveMonthClose(context.Context, *con
 
 func (UnimplementedLedgerServiceHandler) ListMonths(context.Context, *connect.Request[v1.ListMonthsRequest]) (*connect.Response[v1.ListMonthsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.ledger.v1.LedgerService.ListMonths is not implemented"))
+}
+
+func (UnimplementedLedgerServiceHandler) LookupJournals(context.Context, *connect.Request[v1.LookupJournalsRequest]) (*connect.Response[v1.LookupJournalsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.ledger.v1.LedgerService.LookupJournals is not implemented"))
+}
+
+func (UnimplementedLedgerServiceHandler) ReportReconStatus(context.Context, *connect.Request[v1.ReportReconStatusRequest]) (*connect.Response[v1.ReportReconStatusResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.ledger.v1.LedgerService.ReportReconStatus is not implemented"))
 }

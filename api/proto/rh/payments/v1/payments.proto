@@ -30,6 +30,153 @@ service PaymentsService {
   rpc ListRefunds(ListRefundsRequest) returns (ListRefundsResponse);
   // The active reason catalog (PAY-P-14) for an audience.
   rpc ListRefundReasons(ListRefundReasonsRequest) returns (ListRefundReasonsResponse);
+
+  // Instructions, settlement and reconciliation (slice E2, TSD §5.13; PAY-BR-24..26).
+  // Finance only, through ops-bff; the staff member comes from the call's staff identity.
+
+  // Payment instructions, newest first.
+  rpc ListInstructions(ListInstructionsRequest) returns (ListInstructionsResponse);
+  // Settlement batches imported from the rails, newest first.
+  rpc ListSettlementBatches(ListSettlementBatchesRequest) returns (ListSettlementBatchesResponse);
+  // Reconciliation breaks with counts and amounts by kind and age.
+  rpc ListBreaks(ListBreaksRequest) returns (ListBreaksResponse);
+  // Resolves a break: ADJUSTED citing a posted journal, or NO_ACTION with a note.
+  rpc ResolveBreak(ResolveBreakRequest) returns (ResolveBreakResponse);
+  // Runs reconciliation now (it also runs on a schedule).
+  rpc RunReconciliation(RunReconciliationRequest) returns (RunReconciliationResponse);
+}
+
+message ListInstructionsRequest {
+  // SUBMITTED, ACCEPTED, SETTLED or FAILED; empty for all.
+  string state = 1;
+  // A charge or refund ID: only its instructions.
+  string source_id = 2;
+  int32 limit = 3;
+}
+
+message ListInstructionsResponse {
+  repeated Instruction instructions = 1;
+}
+
+message Instruction {
+  string instruction_id = 1;
+  // CAPTURE, MIT_CHARGE or REFUND.
+  string kind = 2;
+  // IN or OUT.
+  string direction = 3;
+  string rail = 4;
+  string party_type = 5;
+  string party_id = 6;
+  int64 amount_minor = 7;
+  string state = 8;
+  // CHARGE or REFUND, and its ID.
+  string source_type = 9;
+  string source_id = 10;
+  // The journal the movement posts, e.g. charge:{id}:capture.
+  string ledger_ref = 11;
+  string provider_ref = 12;
+  string failure_code = 13;
+  int64 accepted_at_ms = 14;
+  // Set once settled.
+  string batch_id = 15;
+  string value_date = 16;
+  int64 created_at_ms = 17;
+}
+
+message ListSettlementBatchesRequest {
+  int32 limit = 1;
+}
+
+message ListSettlementBatchesResponse {
+  repeated SettlementBatch batches = 1;
+}
+
+message SettlementBatch {
+  string rail = 1;
+  string batch_id = 2;
+  string value_date = 3;
+  int64 gross_minor = 4;
+  int64 fee_minor = 5;
+  int64 net_minor = 6;
+  // Money in the batch no instruction explains (booked to suspense); may be negative.
+  int64 unexplained_minor = 7;
+  int32 lines = 8;
+  int32 matched_lines = 9;
+  // Set once the bank statement shows the payout.
+  string bank_account = 10;
+  string bank_ref = 11;
+  int64 imported_at_ms = 12;
+}
+
+message ListBreaksRequest {
+  // OPEN (default) or RESOLVED.
+  string state = 1;
+  int32 limit = 2;
+}
+
+message ListBreaksResponse {
+  repeated ReconBreak breaks = 1;
+  // Open breaks by kind and age.
+  repeated BreakCount open = 2;
+  int64 last_run_at_ms = 3;
+}
+
+message ReconBreak {
+  string break_id = 1;
+  // NOT_ACCEPTED, NOT_SETTLED, NOT_IN_BANK, NOT_IN_LEDGER, LEDGER_DIFFERS, AMOUNT_MISMATCH,
+  // UNKNOWN_SETTLEMENT_LINE or UNEXPLAINED_BANK_LINE.
+  string kind = 2;
+  string rail = 3;
+  // What the break is about: an instruction, batch line, batch, bank line or journal.
+  string subject = 4;
+  int64 amount_minor = 5;
+  // The business date of the subject.
+  string subject_date = 6;
+  int64 detected_at_ms = 7;
+  // OPEN or RESOLVED.
+  string state = 8;
+  // MATCHED (cleared by itself), ADJUSTED or NO_ACTION.
+  string resolution = 9;
+  string journal_ref = 10;
+  string note = 11;
+  string resolved_by = 12;
+  int64 resolved_at_ms = 13;
+  // Whether the money is in suspense: such a break is resolved only ADJUSTED.
+  bool suspense = 14;
+}
+
+message BreakCount {
+  string kind = 1;
+  // 0-1d, 1-3d or 3d+.
+  string age = 2;
+  int32 count = 3;
+  int64 amount_minor = 4;
+}
+
+message ResolveBreakRequest {
+  string break_id = 1;
+  // ADJUSTED or NO_ACTION.
+  string resolution = 2;
+  // ADJUSTED: the posted journal that corrects it, e.g. adj:{id}.
+  string journal_ref = 3;
+  // At least 10 characters.
+  string note = 4;
+}
+
+message ResolveBreakResponse {
+  ReconBreak break = 1;
+}
+
+message RunReconciliationRequest {}
+
+message RunReconciliationResponse {
+  int32 batches_imported = 1;
+  int32 bank_lines_imported = 2;
+  int32 journals_confirmed = 3;
+  int32 breaks_opened = 4;
+  int32 breaks_cleared = 5;
+  int32 open_breaks = 6;
+  int64 at_ms = 7;
 }
 
 message RequestRefundRequest {

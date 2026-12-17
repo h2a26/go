@@ -122,3 +122,34 @@ message Refunded {
   string params_version = 14;
   int64 at_ms = 15;
 }
+
+// payment.settlement.v1, key rail (outbox; slice E2, TSD §5.13). A rail's settlement batch
+// after matching: the ledger moves the matched payments and refunds out of psp_clearing, the
+// fees to expense and the unexplained amount to suspense, and the net into
+// settlement_clearing. net = payments - refunds - fees + unexplained.
+message SettlementBatchReconciled {
+  string rail = 1;
+  string batch_id = 2;
+  // YYYY-MM-DD.
+  string value_date = 3;
+  int64 payments_minor = 4;
+  int64 refunds_minor = 5;
+  int64 fees_minor = 6;
+  // Money no instruction explains; negative when the rail paid less than it should.
+  int64 unexplained_minor = 7;
+  int64 net_minor = 8;
+  int64 at_ms = 9;
+}
+
+// payment.settlement.v1, key account. One line of a platform bank account's statement:
+// the payout of a settlement batch (rail and batch_id set) or money nobody explained.
+message BankLineReconciled {
+  string account = 1;
+  string bank_ref = 2;
+  string value_date = 3;
+  // Positive for money in, negative for money out.
+  int64 amount_minor = 4;
+  string rail = 5;
+  string batch_id = 6;
+  int64 at_ms = 7;
+}

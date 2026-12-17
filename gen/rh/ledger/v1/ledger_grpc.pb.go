@@ -39,6 +39,8 @@ const (
 	LedgerService_ProposeMonthClose_FullMethodName = "/rh.ledger.v1.LedgerService/ProposeMonthClose"
 	LedgerService_ApproveMonthClose_FullMethodName = "/rh.ledger.v1.LedgerService/ApproveMonthClose"
 	LedgerService_ListMonths_FullMethodName        = "/rh.ledger.v1.LedgerService/ListMonths"
+	LedgerService_LookupJournals_FullMethodName    = "/rh.ledger.v1.LedgerService/LookupJournals"
+	LedgerService_ReportReconStatus_FullMethodName = "/rh.ledger.v1.LedgerService/ReportReconStatus"
 )
 
 // LedgerServiceClient is the client API for LedgerService service.
@@ -70,6 +72,11 @@ type LedgerServiceClient interface {
 	ProposeMonthClose(ctx context.Context, in *ProposeMonthCloseRequest, opts ...grpc.CallOption) (*ProposeMonthCloseResponse, error)
 	ApproveMonthClose(ctx context.Context, in *ApproveMonthCloseRequest, opts ...grpc.CallOption) (*ApproveMonthCloseResponse, error)
 	ListMonths(ctx context.Context, in *ListMonthsRequest, opts ...grpc.CallOption) (*ListMonthsResponse, error)
+	// The journals found among refs, with their debits and credits on account (or, with no
+	// account, the journal's total).
+	LookupJournals(ctx context.Context, in *LookupJournalsRequest, opts ...grpc.CallOption) (*LookupJournalsResponse, error)
+	// Replaces the open reconciliation breaks month close checks (PAY-BR-26).
+	ReportReconStatus(ctx context.Context, in *ReportReconStatusRequest, opts ...grpc.CallOption) (*ReportReconStatusResponse, error)
 }
 
 type ledgerServiceClient struct {
@@ -230,6 +237,26 @@ func (c *ledgerServiceClient) ListMonths(ctx context.Context, in *ListMonthsRequ
 	return out, nil
 }
 
+func (c *ledgerServiceClient) LookupJournals(ctx context.Context, in *LookupJournalsRequest, opts ...grpc.CallOption) (*LookupJournalsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(LookupJournalsResponse)
+	err := c.cc.Invoke(ctx, LedgerService_LookupJournals_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ledgerServiceClient) ReportReconStatus(ctx context.Context, in *ReportReconStatusRequest, opts ...grpc.CallOption) (*ReportReconStatusResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReportReconStatusResponse)
+	err := c.cc.Invoke(ctx, LedgerService_ReportReconStatus_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // LedgerServiceServer is the server API for LedgerService service.
 // All implementations must embed UnimplementedLedgerServiceServer
 // for forward compatibility.
@@ -259,6 +286,11 @@ type LedgerServiceServer interface {
 	ProposeMonthClose(context.Context, *ProposeMonthCloseRequest) (*ProposeMonthCloseResponse, error)
 	ApproveMonthClose(context.Context, *ApproveMonthCloseRequest) (*ApproveMonthCloseResponse, error)
 	ListMonths(context.Context, *ListMonthsRequest) (*ListMonthsResponse, error)
+	// The journals found among refs, with their debits and credits on account (or, with no
+	// account, the journal's total).
+	LookupJournals(context.Context, *LookupJournalsRequest) (*LookupJournalsResponse, error)
+	// Replaces the open reconciliation breaks month close checks (PAY-BR-26).
+	ReportReconStatus(context.Context, *ReportReconStatusRequest) (*ReportReconStatusResponse, error)
 	mustEmbedUnimplementedLedgerServiceServer()
 }
 
@@ -313,6 +345,12 @@ func (UnimplementedLedgerServiceServer) ApproveMonthClose(context.Context, *Appr
 }
 func (UnimplementedLedgerServiceServer) ListMonths(context.Context, *ListMonthsRequest) (*ListMonthsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListMonths not implemented")
+}
+func (UnimplementedLedgerServiceServer) LookupJournals(context.Context, *LookupJournalsRequest) (*LookupJournalsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method LookupJournals not implemented")
+}
+func (UnimplementedLedgerServiceServer) ReportReconStatus(context.Context, *ReportReconStatusRequest) (*ReportReconStatusResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReportReconStatus not implemented")
 }
 func (UnimplementedLedgerServiceServer) mustEmbedUnimplementedLedgerServiceServer() {}
 func (UnimplementedLedgerServiceServer) testEmbeddedByValue()                       {}
@@ -605,6 +643,42 @@ func _LedgerService_ListMonths_Handler(srv interface{}, ctx context.Context, dec
 	return interceptor(ctx, in, info, handler)
 }
 
+func _LedgerService_LookupJournals_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(LookupJournalsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServiceServer).LookupJournals(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: LedgerService_LookupJournals_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServiceServer).LookupJournals(ctx, req.(*LookupJournalsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _LedgerService_ReportReconStatus_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReportReconStatusRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServiceServer).ReportReconStatus(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: LedgerService_ReportReconStatus_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServiceServer).ReportReconStatus(ctx, req.(*ReportReconStatusRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // LedgerService_ServiceDesc is the grpc.ServiceDesc for LedgerService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -671,6 +745,14 @@ var LedgerService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListMonths",
 			Handler:    _LedgerService_ListMonths_Handler,
+		},
+		{
+			MethodName: "LookupJournals",
+			Handler:    _LedgerService_LookupJournals_Handler,
+		},
+		{
+			MethodName: "ReportReconStatus",
+			Handler:    _LedgerService_ReportReconStatus_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

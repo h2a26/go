@@ -10,12 +10,15 @@ import (
 	"github.com/h2a26/go/internal/authn"
 	"github.com/h2a26/go/services/payments/internal/app"
 	"github.com/h2a26/go/services/payments/internal/domain"
+	"github.com/h2a26/go/services/payments/internal/recon"
 )
 
 // Server implements paymentsv1.PaymentsServiceServer.
 type Server struct {
 	paymentsv1.UnimplementedPaymentsServiceServer
 	App *app.Service
+	// Recon is reconciliation (§5.13).
+	Recon *recon.Engine
 }
 
 func (s *Server) CreateSetupSession(ctx context.Context, r *paymentsv1.CreateSetupSessionRequest) (*paymentsv1.CreateSetupSessionResponse, error) {
