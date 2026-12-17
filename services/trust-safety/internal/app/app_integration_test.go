@@ -4,6 +4,7 @@ package app_test
 
 import (
 	"context"
+	"fmt"
 	"sync"
 	"testing"
 	"time"
@@ -271,5 +272,154 @@ func TestFallbackImport(t *testing.T) {
 	}
 	if err := e.svc.ImportFallback(ctx, &safetyv1.SosFallback{TripId: trip, UserId: uuid.NewString(), Role: "RIDER"}); err != nil {
 		t.Fatalf("a stranger's record should be dropped, not retried: %v", err)
+	}
+}
+
+type sources struct {
+	fail  int // failures left before an answer
+	trips map[string]bool
+}
+
+func (s *sources) Trip(_ context.Context, id string) ([]byte, error) {
+	if s.fail > 0 {
+		s.fail--
+		return nil, apperr.New(apperr.Unavailable, "", "trip down")
+	}
+	if !s.trips[id] {
+		return nil, apperr.New(apperr.NotFound, "TRIP_NOT_FOUND", "trip not found")
+	}
+	return []byte(`{"trip_id":"` + id + `"}`), nil
+}
+
+func (s *sources) Trace(_ context.Context, _ string, seq uint64) ([]byte, error) {
+	return []byte(`{"points":[],"high_seq":"` + fmt.Sprint(seq) + `"}`), nil
+}
+
+type objects struct{ m map[string][]byte }
+
+func (o *objects) Put(_ context.Context, k string, b []byte) error { o.m[k] = b; return nil }
+func (o *objects) Get(_ context.Context, k string) ([]byte, error) { return o.m[k], nil }
+func (o *objects) Delete(_ context.Context, k string) error        { delete(o.m, k); return nil }
+
+func timeline(t *testing.T, e *env, caseID, typ string) int {
+	t.Helper()
+	var n int
+	if err := e.pool.QueryRow(context.Background(), "SELECT count(*) FROM case_events WHERE case_id = $1 AND type = $2",
+		caseID, typ).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+// SAF-BR-13 (TSD §5.7, §13.4): evidence is copied when the case opens, retried until done,
+// copied again at trip end, and every read is in the timeline.
+func TestEvidenceCapture(t *testing.T) {
+	e := setup(t)
+	src, objs := &sources{fail: 1, trips: map[string]bool{}}, &objects{m: map[string][]byte{}}
+	e.svc.Sources, e.svc.Objects = src, objs
+	ctx := context.Background()
+	trip, rider, _ := e.trip("IN_PROGRESS")
+	src.trips[trip] = true
+	c, _, err := e.svc.RaiseSos(ctx, trip, rider, "RIDER", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := e.svc.CaptureDue(ctx); n != 0 {
+		t.Fatal("captured while trip was down")
+	}
+	if n, _ := e.svc.CaptureDue(ctx); n != 0 {
+		t.Fatal("retried before the backoff")
+	}
+	e.clk.Advance(11 * time.Second)
+	if n, err := e.svc.CaptureDue(ctx); n != 1 || err != nil {
+		t.Fatalf("retry: %d %v", n, err)
+	}
+	if err := e.svc.TripEnded(ctx, trip, e.clk.Now(), 42); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := e.svc.CaptureDue(ctx); n != 1 || err != nil {
+		t.Fatalf("trip end: %d %v", n, err)
+	}
+	if _, _, err := e.svc.Evidence(ctx, c.ID); apperr.KindOf(err) != apperr.PermissionDenied {
+		t.Fatalf("read without a staff caller: %v", err)
+	}
+	items, purged, err := e.svc.Evidence(staff("agent-1", domain.RoleAgent), c.ID)
+	if err != nil || purged != nil || len(items) != 4 {
+		t.Fatalf("evidence: %d items, purged %v, %v", len(items), purged, err)
+	}
+	if items[3].Source != domain.SourceTrace || items[3].Phase != domain.PhaseTripEnd || len(items[3].Content) == 0 ||
+		len(items[3].SHA256Hex()) != 64 {
+		t.Fatalf("last item %+v", items[3].Item)
+	}
+	if timeline(t, e, c.ID, "EVIDENCE_CAPTURED") != 4 || timeline(t, e, c.ID, "EVIDENCE_READ") != 1 {
+		t.Fatal("timeline lacks the captures or the read")
+	}
+
+	// A trip that trip does not know ends the capture with a note instead of retrying forever.
+	trip2, rider2, _ := e.trip("IN_PROGRESS")
+	c2, _, _ := e.svc.RaiseSos(ctx, trip2, rider2, "RIDER", nil)
+	if n, _ := e.svc.CaptureDue(ctx); n != 1 || timeline(t, e, c2.ID, "EVIDENCE_UNAVAILABLE") != 1 {
+		t.Fatal("unknown trip not ended")
+	}
+}
+
+// SAF-BR-13: a resolved case is purged after SAF-P-07 unless a legal hold stops it; holds are
+// for the safety lead and are reviewed after SAF-P-08.
+func TestRetentionAndLegalHolds(t *testing.T) {
+	e := setup(t)
+	src, objs := &sources{trips: map[string]bool{}}, &objects{m: map[string][]byte{}}
+	e.svc.Sources, e.svc.Objects = src, objs
+	ctx, lead, agent := context.Background(), staff("lead-1", domain.RoleLead), staff("agent-1", domain.RoleAgent)
+	trip, rider, _ := e.trip("COMPLETED")
+	src.trips[trip] = true
+	c, _, _ := e.svc.RaiseSos(ctx, trip, rider, "RIDER", nil)
+	if _, err := e.svc.CaptureDue(ctx); err != nil {
+		t.Fatal(err)
+	}
+	flags, _ := store.CaseFlags(ctx, e.pool, c.ID)
+	if _, err := e.svc.ClearFlag(lead, flags[0].ID, "spoke to both"); err != nil {
+		t.Fatal(err)
+	}
+	resolved, err := e.svc.Resolve(lead, c.ID, "NO_ISSUE", false)
+	if err != nil || resolved.PurgeAfter == nil || resolved.PurgeAfter.Sub(*resolved.ResolvedAt) != domain.DefaultParams().EvidenceRetention {
+		t.Fatalf("resolve: %+v %v", resolved, err)
+	}
+
+	if _, err := e.svc.PlaceHold(agent, c.ID, "police request", "IPD-1"); apperr.ReasonOf(err) != domain.ReasonLeadOnly {
+		t.Fatalf("agent placed a hold: %v", err)
+	}
+	h, err := e.svc.PlaceHold(lead, c.ID, "police request", "IPD-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.clk.Advance(domain.DefaultParams().EvidenceRetention + time.Hour)
+	if n, err := e.svc.PurgeDue(ctx); n != 0 || err != nil {
+		t.Fatalf("purged under a hold: %d %v", n, err)
+	}
+	if due, _ := e.svc.Holds(lead, true, ""); len(due) != 1 {
+		t.Fatalf("hold not due a review: %+v", due)
+	}
+	if h, err = e.svc.RenewHold(lead, h.ID, "investigation open"); err != nil || !h.ReviewBy.After(e.clk.Now()) {
+		t.Fatalf("renew: %+v %v", h, err)
+	}
+	if _, err := e.svc.LiftHold(lead, h.ID, "case closed by police"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.LiftHold(lead, h.ID, "again"); apperr.ReasonOf(err) != domain.ReasonHoldLifted {
+		t.Fatalf("lifted twice: %v", err)
+	}
+	if n, err := e.svc.PurgeDue(ctx); n != 1 || err != nil {
+		t.Fatalf("purge: %d %v", n, err)
+	}
+	got, _ := store.GetCase(ctx, e.pool, c.ID, false)
+	if got.Purged == nil || got.TripID != "" || got.RiderID != "" || got.DriverID != "" || got.Kind != "SOS" ||
+		got.Resolution != "NO_ISSUE" || len(objs.m) != 0 {
+		t.Fatalf("after purge: %+v, %d objects", got, len(objs.m))
+	}
+	if items, purged, err := e.svc.Evidence(agent, c.ID); err != nil || purged == nil || len(items) != 0 {
+		t.Fatalf("purged evidence: %d %v %v", len(items), purged, err)
+	}
+	if _, err := e.svc.PlaceHold(lead, c.ID, "late request", ""); apperr.ReasonOf(err) != domain.ReasonCasePurged {
+		t.Fatalf("hold on a purged case: %v", err)
 	}
 }

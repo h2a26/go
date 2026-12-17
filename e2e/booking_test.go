@@ -58,6 +58,7 @@ type run struct {
 
 	rider                *app
 	shareToken           string
+	sosCaseID            string
 	riderPhone, riderID  string
 	riderApp             *device
 	cardID               string
@@ -124,6 +125,7 @@ func TestBookingPath(t *testing.T) {
 	step(t, "a refund as a voucher comes off the next quote", r.voucherRefund)
 	step(t, "the receipt adds up and shows the refunds", r.receipt)
 	step(t, "an SOS holds the driver until the safety lead clears it", r.sosCase)
+	step(t, "the case keeps its evidence and a legal hold stops its purge", r.caseEvidence)
 	step(t, "ops writes are audited before and after", r.auditRecorded)
 	step(t, "services refuse callers not on their allowlist", r.callersChecked)
 	step(t, "the booking is one trace", r.oneTrace)
@@ -963,6 +965,7 @@ func (r *run) sosCase(t *testing.T) {
 		}
 	}
 	driverStatus("SUSPENDED")
+	r.sosCaseID = sos.CaseId
 
 	agent := signInStaff(t, "safety")
 	var q opsapi.SafetyCaseList
@@ -994,5 +997,65 @@ func (r *run) sosCase(t *testing.T) {
 		expect(t, http.StatusOK, &c)
 	if c.State != "RESOLVED" {
 		t.Fatalf("resolve: %+v", c)
+	}
+}
+
+// caseEvidence is SAF-BR-13: the SOS case holds a copy of the trip and its trace, every read is
+// in the timeline, and only the safety lead places and lifts a legal hold.
+func (r *run) caseEvidence(t *testing.T) {
+	ctx := context.Background()
+	agent, lead := signInStaff(t, "safety"), signInStaff(t, "safetylead")
+	var ev opsapi.SafetyEvidence
+	if err := eventually(ctx, 15*time.Second, func() error {
+		agent.do(t, http.MethodGet, "/safety/cases/"+r.sosCaseID+"/evidence", nil).expect(t, http.StatusOK, &ev)
+		if len(ev.Items) < 2 {
+			return fmt.Errorf("%d evidence items", len(ev.Items))
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	sources := map[string]opsapi.SafetyEvidenceItem{}
+	for _, it := range ev.Items {
+		sources[it.Source] = it
+	}
+	if trip := sources["TRIP"]; trip.Content["trip_id"] != r.tripID || len(trip.Sha256) != 64 {
+		t.Fatalf("trip evidence %+v", trip)
+	}
+	if _, ok := sources["TRACE"].Content["points"]; !ok {
+		t.Fatalf("trace evidence without points: %+v", sources["TRACE"])
+	}
+	var d opsapi.SafetyCaseDetail
+	agent.do(t, http.MethodGet, "/safety/cases/"+r.sosCaseID, nil).expect(t, http.StatusOK, &d)
+	reads := 0
+	for _, e := range d.Timeline {
+		if e.Type == "EVIDENCE_READ" {
+			reads++
+		}
+	}
+	if reads == 0 || d.Case.PurgeAfterMs == nil {
+		t.Fatalf("timeline reads %d, purge_after %v", reads, d.Case.PurgeAfterMs)
+	}
+
+	ref := "IPD-E2E-1"
+	agent.do(t, http.MethodPost, "/safety/cases/"+r.sosCaseID+"/holds", opsapi.LegalHoldRequest{Reason: "police request"}).
+		refused(t, http.StatusForbidden, "https://errors.ops-bff.rh/ROLE_REQUIRED")
+	var h opsapi.LegalHold
+	lead.do(t, http.MethodPost, "/safety/cases/"+r.sosCaseID+"/holds", opsapi.LegalHoldRequest{Reason: "police request",
+		AuthorityRef: &ref}).expect(t, http.StatusOK, &h)
+	var c opsapi.SafetyCaseDetail
+	lead.do(t, http.MethodGet, "/safety/cases/"+r.sosCaseID, nil).expect(t, http.StatusOK, &c)
+	if c.Case.LegalHold == nil || !*c.Case.LegalHold {
+		t.Fatalf("case not on hold: %+v", c.Case)
+	}
+	var list opsapi.LegalHoldList
+	lead.do(t, http.MethodGet, "/safety/holds?case_id="+r.sosCaseID, nil).expect(t, http.StatusOK, &list)
+	if len(list.Holds) != 1 || list.Holds[0].HoldId != h.HoldId {
+		t.Fatalf("holds %+v", list.Holds)
+	}
+	lead.do(t, http.MethodPost, "/safety/holds/"+h.HoldId+"/lift", opsapi.LegalHoldNote{Reason: "police closed the file"}).
+		expect(t, http.StatusOK, &h)
+	if h.LiftedAtMs == nil {
+		t.Fatalf("lift: %+v", h)
 	}
 }

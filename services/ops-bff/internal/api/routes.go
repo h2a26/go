@@ -47,6 +47,12 @@ func Routes() bffkit.Routes {
 		"POST /v1/safety/cases/{caseId}/notes":   write(Safety, SafetyLead),
 		"POST /v1/safety/cases/{caseId}/resolve": write(Safety, SafetyLead),
 		"POST /v1/safety/cases/{caseId}/actions": write(Safety, SafetyLead),
+		// Evidence reads are audited (SAF-BR-13); legal holds are the lead's.
+		"GET /v1/safety/cases/{caseId}/evidence": read(Safety, SafetyLead),
+		"POST /v1/safety/cases/{caseId}/holds":   write(SafetyLead),
+		"GET /v1/safety/holds":                   read(SafetyLead),
+		"POST /v1/safety/holds/{holdId}/renew":   write(SafetyLead),
+		"POST /v1/safety/holds/{holdId}/lift":    write(SafetyLead),
 		"POST /v1/safety/flags/{flagId}/clear":   write(SafetyLead),
 
 		// Refunds (OPS-FR-04): payments enforces each role's limit (OPS-P-01/02) and that

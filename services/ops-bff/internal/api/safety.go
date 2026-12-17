@@ -14,11 +14,13 @@ func caseView(c *safetyv1.Case) opsapi.SafetyCase {
 	v := opsapi.SafetyCase{CaseId: c.GetCaseId(), Kind: c.GetKind(), Priority: int(c.GetPriority()), State: c.GetState(),
 		TripId: opt(c.GetTripId()), SubjectRiderId: opt(c.GetSubjectRiderId()), SubjectDriverId: opt(c.GetSubjectDriverId()),
 		Assignee: opt(c.GetAssignee()), OpenedAtMs: c.GetOpenedAtMs(), SlaAckByMs: c.GetSlaAckByMs(),
-		SlaResolveByMs: c.GetSlaResolveByMs(), ResolutionCode: opt(c.GetResolutionCode()), ParamsVersion: opt(c.GetParamsVersion())}
+		SlaResolveByMs: c.GetSlaResolveByMs(), ResolutionCode: opt(c.GetResolutionCode()), ParamsVersion: opt(c.GetParamsVersion()),
+		LegalHold: &[]bool{c.GetLegalHold()}[0]}
 	for _, f := range []struct {
 		dst **int64
 		ms  int64
-	}{{&v.AckedAtMs, c.GetAckedAtMs()}, {&v.ResolvedAtMs, c.GetResolvedAtMs()}, {&v.EscalatedAtMs, c.GetEscalatedAtMs()}} {
+	}{{&v.AckedAtMs, c.GetAckedAtMs()}, {&v.ResolvedAtMs, c.GetResolvedAtMs()}, {&v.EscalatedAtMs, c.GetEscalatedAtMs()},
+		{&v.PurgeAfterMs, c.GetPurgeAfterMs()}, {&v.PurgedAtMs, c.GetPurgedAtMs()}} {
 		if f.ms > 0 {
 			ms := f.ms
 			*f.dst = &ms

@@ -416,6 +416,13 @@ spec:
             paths:
               - "/rh.location.v1.LocationService/GetPosition"
               - "/rh.location.v1.LocationService/GetTrace"
+    - from:
+        - source:
+            principals: ["cluster.local/ns/rh/sa/trust-safety"]
+      to:
+        - operation:
+            paths:
+              - "/rh.location.v1.LocationService/GetTrace"
 ---
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
@@ -854,7 +861,12 @@ spec:
               - "/rh.safety.v1.SafetyService/AssignCase"
               - "/rh.safety.v1.SafetyService/ClearFlag"
               - "/rh.safety.v1.SafetyService/GetCase"
+              - "/rh.safety.v1.SafetyService/GetCaseEvidence"
+              - "/rh.safety.v1.SafetyService/LiftLegalHold"
               - "/rh.safety.v1.SafetyService/ListCases"
+              - "/rh.safety.v1.SafetyService/ListLegalHolds"
+              - "/rh.safety.v1.SafetyService/PlaceLegalHold"
+              - "/rh.safety.v1.SafetyService/RenewLegalHold"
               - "/rh.safety.v1.SafetyService/ResolveCase"
               - "/rh.safety.v1.SafetyService/TakeAction"
     - from:

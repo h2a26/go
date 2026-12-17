@@ -103,6 +103,7 @@ func (s *stack) start() error {
 	s.env["LOG_LEVEL"], s.env["LOG_FORMAT"], s.env["DISPATCH_SEARCH_TIMEOUT"] = "info", "json", "60s"
 	// A failed capture turns into an unpaid balance in seconds.
 	s.env["PAYMENTS_CAPTURE_SCHEDULE"] = "0s,1s,2s"
+	s.env["TRUST_SAFETY_EVIDENCE_EVERY"] = "1s"
 	if s.external {
 		return s.waitReady(30 * time.Second)
 	}

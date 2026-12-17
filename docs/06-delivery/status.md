@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| As of | 2026-12-16, after service types (ADR-0020 r2), the documents refresh (00 → 06) and payments slices A1 (refunds), A1b (fare review), A2 (vouchers) and A3 (carried fees) |
+| As of | 2026-12-17, after service types (ADR-0020 r2), the documents refresh (00 → 06), payments slice A (A1–A4) and trust-safety slices T1 (cases and SOS) and T2 (evidence and retention) |
 | Sources | Each TSD's implementation-status section (the detail lives there), [ADR index](../adr/README.md), [threat model §9](../05-cross-cutting/threat-model.md) |
 | Next | The owner picks the next backend feature from the queue (§3.2), starting at its FSD. Apps: the [Figma prototype](app-prototype.md) stages 1–2 before more app code (§6) |
 
@@ -34,7 +34,7 @@ production half of controls that need AWS (§4), measurements on AWS (§5), and 
 | device-gateway, push-router | HTTP/3 and HTTP/2 streams, delivery with acks, drain, sync | Break-glass mode, QUIC per-IP limits |
 | ledger | Double-entry journals, insert-only by trigger and grants, earnings and positions, refund and voucher postings | Hash chain, payouts, reconciliation |
 | payments | Stand-in card provider, holds, captures with retries (Temporal), unpaid balances, debt evaluation, `payments` parameter set recorded on charges and debt status; refunds with agent review, reason catalog, destination policy and PSP refund (phase 2 slice A1), fare review with automatic approval (A1b), refunds as vouchers (A2), cash fees carried to the next trip (A3), write-offs with recovery and nightly ledger invariant checks (A4) | Payouts, chargebacks, real PSP, e-invoices |
-| trust-safety | Slice T1: SOS with P1 cases and the driver hold, share links and the public page, the case queue and actions for safety agents and the safety lead, SLA escalation, paging port (logged locally), SOS fallback import, `trust-safety` parameter set | T2 evidence and retention, T3 ride check, T4 reports and blocks, T5 fraud rules; SMS to emergency contacts |
+| trust-safety | Slice T1: SOS with P1 cases and the driver hold, share links and the public page, the case queue and actions for safety agents and the safety lead, SLA escalation, paging port (logged locally), SOS fallback import, `trust-safety` parameter set; slice T2: trip and trace evidence copied into cases, the retention purge, legal holds | T3 ride check, T4 reports and blocks, T5 fraud rules; SMS to emergency contacts |
 | rider-bff, driver-bff, ops-bff | The apps' and console's HTTP APIs (OpenAPI), idempotency, rate classes, version gate, staff OIDC and audit, parameter endpoints, refund routes, the rider's vouchers and receipts, SOS with its fallback, share links, safety cases | Endpoints for unbuilt domains (places, reports) |
 
 Not started: **notification** (TSD drafted; no service).
@@ -88,7 +88,7 @@ is complete. Alongside: **notification** (push, SMS and WhatsApp through one ser
 
 Owner questions that shape them are listed once in the [FSD index](../03-fsd/README.md#open-questions-for-the-owner-all-fsds):
 SAF-1 and SAF-2 are decided (2026-12-16: hybrid staffing with an in-house safety lead, SAF-BR-12; case evidence kept
-2 years after resolution with legal hold, SAF-BR-13), so trust and safety can start from its TSD, built in slices T1–T5 (trust-safety TSD §13.1, approved 2026-12-16; T1 built, §13.3; T2 next); PAY-1 and PAY-2
+2 years after resolution with legal hold, SAF-BR-13), so trust and safety can start from its TSD, built in slices T1–T5 (trust-safety TSD §13.1, approved 2026-12-16; T1 and T2 built, §13.3 and §13.5; T3 next); PAY-1 and PAY-2
 still block payments slices B–D. The trust-safety and notification
 TSDs list what must exist before their code (§13 of each).
 

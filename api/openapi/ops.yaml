@@ -209,6 +209,51 @@ paths:
       responses:
         '200': { description: Cleared, content: { application/json: { schema: { $ref: '#/components/schemas/SafetyCase' } } } }
         default: { $ref: '#/components/responses/Problem' }
+  /safety/cases/{caseId}/evidence:
+    get:
+      operationId: getSafetyEvidence
+      summary: The evidence copied into the case (SAF-BR-13); every read is audited and in the case timeline
+      parameters: [{ $ref: '#/components/parameters/CaseId' }]
+      responses:
+        '200': { description: Evidence, content: { application/json: { schema: { $ref: '#/components/schemas/SafetyEvidence' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /safety/cases/{caseId}/holds:
+    post:
+      operationId: placeLegalHold
+      summary: Stop the case's purge (safety lead only, SAF-BR-13)
+      parameters: [{ $ref: '#/components/parameters/CaseId' }, { $ref: '#/components/parameters/CSRF' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/LegalHoldRequest' } } } }
+      responses:
+        '200': { description: Placed, content: { application/json: { schema: { $ref: '#/components/schemas/LegalHold' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /safety/holds:
+    get:
+      operationId: listLegalHolds
+      summary: Active legal holds, those due a review, or one case's holds (safety lead only)
+      parameters:
+        - { name: review_due, in: query, required: false, schema: { type: boolean, default: false } }
+        - { name: case_id, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Holds, content: { application/json: { schema: { $ref: '#/components/schemas/LegalHoldList' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /safety/holds/{holdId}/renew:
+    post:
+      operationId: renewLegalHold
+      summary: Review a hold and keep it (review again after SAF-P-08)
+      parameters: [{ name: holdId, in: path, required: true, schema: { type: string, format: uuid } }, { $ref: '#/components/parameters/CSRF' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/LegalHoldNote' } } } }
+      responses:
+        '200': { description: Renewed, content: { application/json: { schema: { $ref: '#/components/schemas/LegalHold' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /safety/holds/{holdId}/lift:
+    post:
+      operationId: liftLegalHold
+      summary: Lift a hold; the case is purged at the next run once due
+      parameters: [{ name: holdId, in: path, required: true, schema: { type: string, format: uuid } }, { $ref: '#/components/parameters/CSRF' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/LegalHoldNote' } } } }
+      responses:
+        '200': { description: Lifted, content: { application/json: { schema: { $ref: '#/components/schemas/LegalHold' } } } }
+        default: { $ref: '#/components/responses/Problem' }
   /review-queue:
     get:
       operationId: getReviewQueue
@@ -628,6 +673,9 @@ components:
         escalated_at_ms: { type: integer, format: int64 }
         resolution_code: { type: string }
         params_version: { type: string }
+        purge_after_ms: { type: integer, format: int64 }
+        purged_at_ms: { type: integer, format: int64 }
+        legal_hold: { type: boolean }
     SafetyCaseList:
       type: object
       required: [cases]
@@ -687,3 +735,49 @@ components:
       required: [reason]
       properties:
         reason: { type: string }
+    SafetyEvidence:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/SafetyEvidenceItem' } }
+        purged_at_ms: { type: integer, format: int64, description: Set once the case is purged; items is then empty }
+    SafetyEvidenceItem:
+      type: object
+      required: [seq, source, phase, sha256, size_bytes, captured_at_ms, content]
+      properties:
+        seq: { type: integer }
+        source: { type: string, description: TRIP or TRACE }
+        phase: { type: string, description: OPEN or TRIP_END }
+        sha256: { type: string }
+        size_bytes: { type: integer, format: int64 }
+        captured_at_ms: { type: integer, format: int64 }
+        content: { type: object, additionalProperties: true, description: The trip or trace as its owner answered }
+    LegalHold:
+      type: object
+      required: [hold_id, case_id, reason, placed_by, placed_at_ms, review_by_ms]
+      properties:
+        hold_id: { type: string }
+        case_id: { type: string }
+        reason: { type: string }
+        authority_ref: { type: string }
+        placed_by: { type: string }
+        placed_at_ms: { type: integer, format: int64 }
+        review_by_ms: { type: integer, format: int64 }
+        lifted_by: { type: string }
+        lifted_at_ms: { type: integer, format: int64 }
+    LegalHoldList:
+      type: object
+      required: [holds]
+      properties:
+        holds: { type: array, items: { $ref: '#/components/schemas/LegalHold' } }
+    LegalHoldRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 1 }
+        authority_ref: { type: string }
+    LegalHoldNote:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 1 }

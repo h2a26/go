@@ -504,6 +504,35 @@ type EnforcementRequest struct {
 	ReasonCode       string              `json:"reason_code"`
 }
 
+// LegalHold defines model for LegalHold.
+type LegalHold struct {
+	AuthorityRef *string `json:"authority_ref,omitempty"`
+	CaseId       string  `json:"case_id"`
+	HoldId       string  `json:"hold_id"`
+	LiftedAtMs   *int64  `json:"lifted_at_ms,omitempty"`
+	LiftedBy     *string `json:"lifted_by,omitempty"`
+	PlacedAtMs   int64   `json:"placed_at_ms"`
+	PlacedBy     string  `json:"placed_by"`
+	Reason       string  `json:"reason"`
+	ReviewByMs   int64   `json:"review_by_ms"`
+}
+
+// LegalHoldList defines model for LegalHoldList.
+type LegalHoldList struct {
+	Holds []LegalHold `json:"holds"`
+}
+
+// LegalHoldNote defines model for LegalHoldNote.
+type LegalHoldNote struct {
+	Reason string `json:"reason"`
+}
+
+// LegalHoldRequest defines model for LegalHoldRequest.
+type LegalHoldRequest struct {
+	AuthorityRef *string `json:"authority_ref,omitempty"`
+	Reason       string  `json:"reason"`
+}
+
 // OpsMap defines model for OpsMap.
 type OpsMap struct {
 	Cells []struct {
@@ -684,11 +713,14 @@ type SafetyCase struct {
 
 	// Kind SOS, RIDE_CHECK, SAFETY_REPORT, LOST_ITEM, FRAUD, QUALITY_REVIEW or APPEAL_REVIEW
 	Kind          string  `json:"kind"`
+	LegalHold     *bool   `json:"legal_hold,omitempty"`
 	OpenedAtMs    int64   `json:"opened_at_ms"`
 	ParamsVersion *string `json:"params_version,omitempty"`
 
 	// Priority 1 (P1) to 4
 	Priority        int     `json:"priority"`
+	PurgeAfterMs    *int64  `json:"purge_after_ms,omitempty"`
+	PurgedAtMs      *int64  `json:"purged_at_ms,omitempty"`
 	ResolutionCode  *string `json:"resolution_code,omitempty"`
 	ResolvedAtMs    *int64  `json:"resolved_at_ms,omitempty"`
 	SlaAckByMs      int64   `json:"sla_ack_by_ms"`
@@ -723,6 +755,31 @@ type SafetyCaseList struct {
 // SafetyClear defines model for SafetyClear.
 type SafetyClear struct {
 	Reason string `json:"reason"`
+}
+
+// SafetyEvidence defines model for SafetyEvidence.
+type SafetyEvidence struct {
+	Items []SafetyEvidenceItem `json:"items"`
+
+	// PurgedAtMs Set once the case is purged; items is then empty
+	PurgedAtMs *int64 `json:"purged_at_ms,omitempty"`
+}
+
+// SafetyEvidenceItem defines model for SafetyEvidenceItem.
+type SafetyEvidenceItem struct {
+	CapturedAtMs int64 `json:"captured_at_ms"`
+
+	// Content The trip or trace as its owner answered
+	Content map[string]interface{} `json:"content"`
+
+	// Phase OPEN or TRIP_END
+	Phase     string `json:"phase"`
+	Seq       int    `json:"seq"`
+	Sha256    string `json:"sha256"`
+	SizeBytes int64  `json:"size_bytes"`
+
+	// Source TRIP or TRACE
+	Source string `json:"source"`
 }
 
 // SafetyFlag defines model for SafetyFlag.
@@ -985,6 +1042,13 @@ type AssignSafetyCaseParams struct {
 	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
 }
 
+// PlaceLegalHoldParams defines parameters for PlaceLegalHold.
+type PlaceLegalHoldParams struct {
+	// XCSRFToken The session's token from GET /me
+	XCSRFToken     CSRF           `json:"X-CSRF-Token"`
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
 // AddSafetyNoteParams defines parameters for AddSafetyNote.
 type AddSafetyNoteParams struct {
 	// XCSRFToken The session's token from GET /me
@@ -1001,6 +1065,26 @@ type ResolveSafetyCaseParams struct {
 
 // ClearSafetyFlagParams defines parameters for ClearSafetyFlag.
 type ClearSafetyFlagParams struct {
+	// XCSRFToken The session's token from GET /me
+	XCSRFToken     CSRF           `json:"X-CSRF-Token"`
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// ListLegalHoldsParams defines parameters for ListLegalHolds.
+type ListLegalHoldsParams struct {
+	ReviewDue *bool               `form:"review_due,omitempty" json:"review_due,omitempty"`
+	CaseId    *openapi_types.UUID `form:"case_id,omitempty" json:"case_id,omitempty"`
+}
+
+// LiftLegalHoldParams defines parameters for LiftLegalHold.
+type LiftLegalHoldParams struct {
+	// XCSRFToken The session's token from GET /me
+	XCSRFToken     CSRF           `json:"X-CSRF-Token"`
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// RenewLegalHoldParams defines parameters for RenewLegalHold.
+type RenewLegalHoldParams struct {
 	// XCSRFToken The session's token from GET /me
 	XCSRFToken     CSRF           `json:"X-CSRF-Token"`
 	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
@@ -1050,6 +1134,9 @@ type TakeSafetyActionJSONRequestBody = SafetyAction
 // AssignSafetyCaseJSONRequestBody defines body for AssignSafetyCase for application/json ContentType.
 type AssignSafetyCaseJSONRequestBody = SafetyAssign
 
+// PlaceLegalHoldJSONRequestBody defines body for PlaceLegalHold for application/json ContentType.
+type PlaceLegalHoldJSONRequestBody = LegalHoldRequest
+
 // AddSafetyNoteJSONRequestBody defines body for AddSafetyNote for application/json ContentType.
 type AddSafetyNoteJSONRequestBody = SafetyNote
 
@@ -1058,6 +1145,12 @@ type ResolveSafetyCaseJSONRequestBody = SafetyResolve
 
 // ClearSafetyFlagJSONRequestBody defines body for ClearSafetyFlag for application/json ContentType.
 type ClearSafetyFlagJSONRequestBody = SafetyClear
+
+// LiftLegalHoldJSONRequestBody defines body for LiftLegalHold for application/json ContentType.
+type LiftLegalHoldJSONRequestBody = LegalHoldNote
+
+// RenewLegalHoldJSONRequestBody defines body for RenewLegalHold for application/json ContentType.
+type RenewLegalHoldJSONRequestBody = LegalHoldNote
 
 // CancelTripJSONRequestBody defines body for CancelTrip for application/json ContentType.
 type CancelTripJSONRequestBody = CancelRequest
@@ -1139,6 +1232,12 @@ type ServerInterface interface {
 	// AssignSafetyCase Assign the case (to the caller when no assignee is given)
 	// (POST /safety/cases/{caseId}/assign)
 	AssignSafetyCase(w http.ResponseWriter, r *http.Request, caseId CaseId, params AssignSafetyCaseParams)
+	// GetSafetyEvidence The evidence copied into the case (SAF-BR-13); every read is audited and in the case timeline
+	// (GET /safety/cases/{caseId}/evidence)
+	GetSafetyEvidence(w http.ResponseWriter, r *http.Request, caseId CaseId)
+	// PlaceLegalHold Stop the case's purge (safety lead only, SAF-BR-13)
+	// (POST /safety/cases/{caseId}/holds)
+	PlaceLegalHold(w http.ResponseWriter, r *http.Request, caseId CaseId, params PlaceLegalHoldParams)
 	// AddSafetyNote Add a note to the timeline
 	// (POST /safety/cases/{caseId}/notes)
 	AddSafetyNote(w http.ResponseWriter, r *http.Request, caseId CaseId, params AddSafetyNoteParams)
@@ -1148,6 +1247,15 @@ type ServerInterface interface {
 	// ClearSafetyFlag Clear a flag and undo its suspension (safety lead only, SAF-BR-10/12)
 	// (POST /safety/flags/{flagId}/clear)
 	ClearSafetyFlag(w http.ResponseWriter, r *http.Request, flagId openapi_types.UUID, params ClearSafetyFlagParams)
+	// ListLegalHolds Active legal holds, those due a review, or one case's holds (safety lead only)
+	// (GET /safety/holds)
+	ListLegalHolds(w http.ResponseWriter, r *http.Request, params ListLegalHoldsParams)
+	// LiftLegalHold Lift a hold; the case is purged at the next run once due
+	// (POST /safety/holds/{holdId}/lift)
+	LiftLegalHold(w http.ResponseWriter, r *http.Request, holdId openapi_types.UUID, params LiftLegalHoldParams)
+	// RenewLegalHold Review a hold and keep it (review again after SAF-P-08)
+	// (POST /safety/holds/{holdId}/renew)
+	RenewLegalHold(w http.ResponseWriter, r *http.Request, holdId openapi_types.UUID, params RenewLegalHoldParams)
 	// GetTrip A trip with its dispatch history (offers, ranked candidates)
 	// (GET /trips/{tripId})
 	GetTrip(w http.ResponseWriter, r *http.Request, tripId TripId)
@@ -1300,6 +1408,18 @@ func (_ Unimplemented) AssignSafetyCase(w http.ResponseWriter, r *http.Request, 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetSafetyEvidence The evidence copied into the case (SAF-BR-13); every read is audited and in the case timeline
+// (GET /safety/cases/{caseId}/evidence)
+func (_ Unimplemented) GetSafetyEvidence(w http.ResponseWriter, r *http.Request, caseId CaseId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PlaceLegalHold Stop the case's purge (safety lead only, SAF-BR-13)
+// (POST /safety/cases/{caseId}/holds)
+func (_ Unimplemented) PlaceLegalHold(w http.ResponseWriter, r *http.Request, caseId CaseId, params PlaceLegalHoldParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // AddSafetyNote Add a note to the timeline
 // (POST /safety/cases/{caseId}/notes)
 func (_ Unimplemented) AddSafetyNote(w http.ResponseWriter, r *http.Request, caseId CaseId, params AddSafetyNoteParams) {
@@ -1315,6 +1435,24 @@ func (_ Unimplemented) ResolveSafetyCase(w http.ResponseWriter, r *http.Request,
 // ClearSafetyFlag Clear a flag and undo its suspension (safety lead only, SAF-BR-10/12)
 // (POST /safety/flags/{flagId}/clear)
 func (_ Unimplemented) ClearSafetyFlag(w http.ResponseWriter, r *http.Request, flagId openapi_types.UUID, params ClearSafetyFlagParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListLegalHolds Active legal holds, those due a review, or one case's holds (safety lead only)
+// (GET /safety/holds)
+func (_ Unimplemented) ListLegalHolds(w http.ResponseWriter, r *http.Request, params ListLegalHoldsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// LiftLegalHold Lift a hold; the case is purged at the next run once due
+// (POST /safety/holds/{holdId}/lift)
+func (_ Unimplemented) LiftLegalHold(w http.ResponseWriter, r *http.Request, holdId openapi_types.UUID, params LiftLegalHoldParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RenewLegalHold Review a hold and keep it (review again after SAF-P-08)
+// (POST /safety/holds/{holdId}/renew)
+func (_ Unimplemented) RenewLegalHold(w http.ResponseWriter, r *http.Request, holdId openapi_types.UUID, params RenewLegalHoldParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2766,6 +2904,109 @@ func (siw *ServerInterfaceWrapper) AssignSafetyCase(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// GetSafetyEvidence operation middleware
+func (siw *ServerInterfaceWrapper) GetSafetyEvidence(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "caseId" -------------
+	var caseId CaseId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "caseId", chi.URLParam(r, "caseId"), &caseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "caseId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSafetyEvidence(w, r, caseId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PlaceLegalHold operation middleware
+func (siw *ServerInterfaceWrapper) PlaceLegalHold(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "caseId" -------------
+	var caseId CaseId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "caseId", chi.URLParam(r, "caseId"), &caseId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "caseId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PlaceLegalHoldParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-CSRF-Token" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-CSRF-Token")]; found {
+		var XCSRFToken CSRF
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-CSRF-Token", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-CSRF-Token", valueList[0], &XCSRFToken, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-CSRF-Token", Err: err})
+			return
+		}
+
+		params.XCSRFToken = XCSRFToken
+
+	} else {
+		err := fmt.Errorf("Header parameter X-CSRF-Token is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-CSRF-Token", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PlaceLegalHold(w, r, caseId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // AddSafetyNote operation middleware
 func (siw *ServerInterfaceWrapper) AddSafetyNote(w http.ResponseWriter, r *http.Request) {
 
@@ -2988,6 +3229,206 @@ func (siw *ServerInterfaceWrapper) ClearSafetyFlag(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ClearSafetyFlag(w, r, flagId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListLegalHolds operation middleware
+func (siw *ServerInterfaceWrapper) ListLegalHolds(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListLegalHoldsParams
+
+	// ------------- Optional query parameter "review_due" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "review_due", r.URL.Query(), &params.ReviewDue, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "review_due"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "review_due", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "case_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "case_id", r.URL.Query(), &params.CaseId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "case_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "case_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListLegalHolds(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LiftLegalHold operation middleware
+func (siw *ServerInterfaceWrapper) LiftLegalHold(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "holdId" -------------
+	var holdId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "holdId", chi.URLParam(r, "holdId"), &holdId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "holdId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params LiftLegalHoldParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-CSRF-Token" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-CSRF-Token")]; found {
+		var XCSRFToken CSRF
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-CSRF-Token", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-CSRF-Token", valueList[0], &XCSRFToken, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-CSRF-Token", Err: err})
+			return
+		}
+
+		params.XCSRFToken = XCSRFToken
+
+	} else {
+		err := fmt.Errorf("Header parameter X-CSRF-Token is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-CSRF-Token", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LiftLegalHold(w, r, holdId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RenewLegalHold operation middleware
+func (siw *ServerInterfaceWrapper) RenewLegalHold(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "holdId" -------------
+	var holdId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "holdId", chi.URLParam(r, "holdId"), &holdId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "holdId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RenewLegalHoldParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-CSRF-Token" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-CSRF-Token")]; found {
+		var XCSRFToken CSRF
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-CSRF-Token", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-CSRF-Token", valueList[0], &XCSRFToken, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-CSRF-Token", Err: err})
+			return
+		}
+
+		params.XCSRFToken = XCSRFToken
+
+	} else {
+		err := fmt.Errorf("Header parameter X-CSRF-Token is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-CSRF-Token", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RenewLegalHold(w, r, holdId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3384,6 +3825,21 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/safety/flags/{flagId}/clear", wrapper.ClearSafetyFlag)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/safety/cases/{caseId}/evidence", wrapper.GetSafetyEvidence)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/safety/cases/{caseId}/holds", wrapper.PlaceLegalHold)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/safety/holds", wrapper.ListLegalHolds)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/safety/holds/{holdId}/renew", wrapper.RenewLegalHold)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/safety/holds/{holdId}/lift", wrapper.LiftLegalHold)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/review-queue", wrapper.GetReviewQueue)
@@ -4389,6 +4845,86 @@ func (response AssignSafetyCasedefaultApplicationProblemPlusJSONResponse) VisitA
 	return err
 }
 
+type GetSafetyEvidenceRequestObject struct {
+	CaseId CaseId `json:"caseId"`
+}
+
+type GetSafetyEvidenceResponseObject interface {
+	VisitGetSafetyEvidenceResponse(w http.ResponseWriter) error
+}
+
+type GetSafetyEvidence200JSONResponse SafetyEvidence
+
+func (response GetSafetyEvidence200JSONResponse) VisitGetSafetyEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSafetyEvidencedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetSafetyEvidencedefaultApplicationProblemPlusJSONResponse) VisitGetSafetyEvidenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PlaceLegalHoldRequestObject struct {
+	CaseId CaseId `json:"caseId"`
+	Params PlaceLegalHoldParams
+	Body   *PlaceLegalHoldJSONRequestBody
+}
+
+type PlaceLegalHoldResponseObject interface {
+	VisitPlaceLegalHoldResponse(w http.ResponseWriter) error
+}
+
+type PlaceLegalHold200JSONResponse LegalHold
+
+func (response PlaceLegalHold200JSONResponse) VisitPlaceLegalHoldResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PlaceLegalHolddefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response PlaceLegalHolddefaultApplicationProblemPlusJSONResponse) VisitPlaceLegalHoldResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type AddSafetyNoteRequestObject struct {
 	CaseId CaseId `json:"caseId"`
 	Params AddSafetyNoteParams
@@ -4501,6 +5037,127 @@ type ClearSafetyFlagdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ClearSafetyFlagdefaultApplicationProblemPlusJSONResponse) VisitClearSafetyFlagResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLegalHoldsRequestObject struct {
+	Params ListLegalHoldsParams
+}
+
+type ListLegalHoldsResponseObject interface {
+	VisitListLegalHoldsResponse(w http.ResponseWriter) error
+}
+
+type ListLegalHolds200JSONResponse LegalHoldList
+
+func (response ListLegalHolds200JSONResponse) VisitListLegalHoldsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLegalHoldsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListLegalHoldsdefaultApplicationProblemPlusJSONResponse) VisitListLegalHoldsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LiftLegalHoldRequestObject struct {
+	HoldId openapi_types.UUID `json:"holdId"`
+	Params LiftLegalHoldParams
+	Body   *LiftLegalHoldJSONRequestBody
+}
+
+type LiftLegalHoldResponseObject interface {
+	VisitLiftLegalHoldResponse(w http.ResponseWriter) error
+}
+
+type LiftLegalHold200JSONResponse LegalHold
+
+func (response LiftLegalHold200JSONResponse) VisitLiftLegalHoldResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LiftLegalHolddefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response LiftLegalHolddefaultApplicationProblemPlusJSONResponse) VisitLiftLegalHoldResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RenewLegalHoldRequestObject struct {
+	HoldId openapi_types.UUID `json:"holdId"`
+	Params RenewLegalHoldParams
+	Body   *RenewLegalHoldJSONRequestBody
+}
+
+type RenewLegalHoldResponseObject interface {
+	VisitRenewLegalHoldResponse(w http.ResponseWriter) error
+}
+
+type RenewLegalHold200JSONResponse LegalHold
+
+func (response RenewLegalHold200JSONResponse) VisitRenewLegalHoldResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RenewLegalHolddefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RenewLegalHolddefaultApplicationProblemPlusJSONResponse) VisitRenewLegalHoldResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -4746,6 +5403,12 @@ type StrictServerInterface interface {
 	// AssignSafetyCase Assign the case (to the caller when no assignee is given)
 	// (POST /safety/cases/{caseId}/assign)
 	AssignSafetyCase(ctx context.Context, request AssignSafetyCaseRequestObject) (AssignSafetyCaseResponseObject, error)
+	// GetSafetyEvidence The evidence copied into the case (SAF-BR-13); every read is audited and in the case timeline
+	// (GET /safety/cases/{caseId}/evidence)
+	GetSafetyEvidence(ctx context.Context, request GetSafetyEvidenceRequestObject) (GetSafetyEvidenceResponseObject, error)
+	// PlaceLegalHold Stop the case's purge (safety lead only, SAF-BR-13)
+	// (POST /safety/cases/{caseId}/holds)
+	PlaceLegalHold(ctx context.Context, request PlaceLegalHoldRequestObject) (PlaceLegalHoldResponseObject, error)
 	// AddSafetyNote Add a note to the timeline
 	// (POST /safety/cases/{caseId}/notes)
 	AddSafetyNote(ctx context.Context, request AddSafetyNoteRequestObject) (AddSafetyNoteResponseObject, error)
@@ -4755,6 +5418,15 @@ type StrictServerInterface interface {
 	// ClearSafetyFlag Clear a flag and undo its suspension (safety lead only, SAF-BR-10/12)
 	// (POST /safety/flags/{flagId}/clear)
 	ClearSafetyFlag(ctx context.Context, request ClearSafetyFlagRequestObject) (ClearSafetyFlagResponseObject, error)
+	// ListLegalHolds Active legal holds, those due a review, or one case's holds (safety lead only)
+	// (GET /safety/holds)
+	ListLegalHolds(ctx context.Context, request ListLegalHoldsRequestObject) (ListLegalHoldsResponseObject, error)
+	// LiftLegalHold Lift a hold; the case is purged at the next run once due
+	// (POST /safety/holds/{holdId}/lift)
+	LiftLegalHold(ctx context.Context, request LiftLegalHoldRequestObject) (LiftLegalHoldResponseObject, error)
+	// RenewLegalHold Review a hold and keep it (review again after SAF-P-08)
+	// (POST /safety/holds/{holdId}/renew)
+	RenewLegalHold(ctx context.Context, request RenewLegalHoldRequestObject) (RenewLegalHoldResponseObject, error)
 	// GetTrip A trip with its dispatch history (offers, ranked candidates)
 	// (GET /trips/{tripId})
 	GetTrip(ctx context.Context, request GetTripRequestObject) (GetTripResponseObject, error)
@@ -5519,6 +6191,66 @@ func (sh *strictHandler) AssignSafetyCase(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// GetSafetyEvidence operation middleware
+func (sh *strictHandler) GetSafetyEvidence(w http.ResponseWriter, r *http.Request, caseId CaseId) {
+	var request GetSafetyEvidenceRequestObject
+
+	request.CaseId = caseId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetSafetyEvidence(ctx, request.(GetSafetyEvidenceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSafetyEvidence")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSafetyEvidenceResponseObject); ok {
+		if err := validResponse.VisitGetSafetyEvidenceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PlaceLegalHold operation middleware
+func (sh *strictHandler) PlaceLegalHold(w http.ResponseWriter, r *http.Request, caseId CaseId, params PlaceLegalHoldParams) {
+	var request PlaceLegalHoldRequestObject
+
+	request.CaseId = caseId
+	request.Params = params
+
+	var body PlaceLegalHoldJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PlaceLegalHold(ctx, request.(PlaceLegalHoldRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PlaceLegalHold")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PlaceLegalHoldResponseObject); ok {
+		if err := validResponse.VisitPlaceLegalHoldResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // AddSafetyNote operation middleware
 func (sh *strictHandler) AddSafetyNote(w http.ResponseWriter, r *http.Request, caseId CaseId, params AddSafetyNoteParams) {
 	var request AddSafetyNoteRequestObject
@@ -5614,6 +6346,100 @@ func (sh *strictHandler) ClearSafetyFlag(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ClearSafetyFlagResponseObject); ok {
 		if err := validResponse.VisitClearSafetyFlagResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListLegalHolds operation middleware
+func (sh *strictHandler) ListLegalHolds(w http.ResponseWriter, r *http.Request, params ListLegalHoldsParams) {
+	var request ListLegalHoldsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListLegalHolds(ctx, request.(ListLegalHoldsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListLegalHolds")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListLegalHoldsResponseObject); ok {
+		if err := validResponse.VisitListLegalHoldsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// LiftLegalHold operation middleware
+func (sh *strictHandler) LiftLegalHold(w http.ResponseWriter, r *http.Request, holdId openapi_types.UUID, params LiftLegalHoldParams) {
+	var request LiftLegalHoldRequestObject
+
+	request.HoldId = holdId
+	request.Params = params
+
+	var body LiftLegalHoldJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.LiftLegalHold(ctx, request.(LiftLegalHoldRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "LiftLegalHold")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LiftLegalHoldResponseObject); ok {
+		if err := validResponse.VisitLiftLegalHoldResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RenewLegalHold operation middleware
+func (sh *strictHandler) RenewLegalHold(w http.ResponseWriter, r *http.Request, holdId openapi_types.UUID, params RenewLegalHoldParams) {
+	var request RenewLegalHoldRequestObject
+
+	request.HoldId = holdId
+	request.Params = params
+
+	var body RenewLegalHoldJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RenewLegalHold(ctx, request.(RenewLegalHoldRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RenewLegalHold")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RenewLegalHoldResponseObject); ok {
+		if err := validResponse.VisitRenewLegalHoldResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -5746,91 +6572,101 @@ func (sh *strictHandler) CreateRefund(w http.ResponseWriter, r *http.Request, tr
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

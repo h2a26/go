@@ -279,7 +279,7 @@ Alerts: any SOS not acked within `SAF-P-05` (page); ride-check consumer lag > 30
 
 ## 13. Build readiness (checked against the conventions, 2026-12-15)
 
-T1 is built (§13.3); the list below was the readiness check before it. Before code, in the docs-first order:
+T1 and T2 are built (§13.3, §13.5); the list below was the readiness check before it. Before code, in the docs-first order:
 1. **FSD decisions:** SAF open questions 1 (staffing) and 2 (retention) are decided (2026-12-16: SAF-BR-12, SAF-BR-13,
    `SAF-P-06..08`); §5.6 and §5.7 carry them. The staff role `safety_lead` is new: identity's staff sign-in and the
    ops-bff role claim need it, and `internal/rpcpolicy` a `SafetyLead` role.
@@ -356,7 +356,8 @@ integration, an e2e step) and committed before the next.
 - **Sources in T2:** `TRIP` (the `rh.trip.v1.Trip` as JSON) and `TRACE` (the `GetTraceResponse` as JSON; for
   `TRIP_END` it waits up to 5 s for `final_seq`). `CHAT` and `CALLS` wait for notification. trust-safety becomes an
   allowed caller of `location.GetTrace`.
-- **Objects:** an `EvidenceStore` port (`Put`, `Get`, `Delete` by object key `case/{case_id}/{seq}`); in AWS S3 under
+- **Objects:** an `EvidenceStore` port (`Put`, `Get`, `Delete` by object key `case/{case_id}/{phase}/{source}`, so a
+  retried capture overwrites rather than duplicates); in AWS S3 under
   the trust-safety KMS key, locally the table `evidence_objects`. `case_evidence` gains `phase`. Evidence holds
   coordinates and IDs: it is never logged.
 - **Reading:** `GetCaseEvidence(case_id)` (safety agent or lead) returns each item's source, phase, hash, size,
@@ -368,7 +369,7 @@ integration, an e2e step) and committed before the next.
 - **Legal holds** (safety lead only): `PlaceLegalHold(case_id, reason, authority_ref)` (refused on a purged case,
   `CASE_PURGED`), `RenewLegalHold(hold_id, note)` (the review: `review_by = now + SAF-P-08`), `LiftLegalHold(hold_id,
   reason)`, `ListLegalHolds(review_due, case_id)`. Each is a timeline entry and an ops-bff audit record. The gauge
-  `rh_safety_legal_holds_review_due` is set by `ts-retention`'s run and by `ts-sla`.
+  `rh_safety_legal_holds_review_due` and `rh_safety_evidence_missing` are set by the `ts-sla` job.
 - **Not in T2:** `RecordDataRequest` (SAF-BR-11 disclosure log) moves to T4 with reports; reopening a case (which
   would clear `purge_after`) has no RPC yet.
 
@@ -403,3 +404,24 @@ Built in `services/trust-safety` (gRPC `:9930`, admin `:9931`; `trust-safety ser
 
 Not built in T1 (later slices, §13.1): evidence capture and retention (T2), ride check (T3), reports and blocks (T4),
 fraud rules (T5), SMS to emergency contacts and identity session revocation.
+
+### 13.5 Implementation status (T2, 2026-12-17)
+Built as §13.4 says:
+- **Store:** migration `0003_evidence_retention` (`purge_after`/`purged_at` on cases, `evidence_tasks`,
+  `case_evidence` unique per case, phase and source, `evidence_objects` as the local object store, `legal_holds`).
+- **Jobs:** `ts-evidence` (`TRUST_SAFETY_EVIDENCE_EVERY`, 10 s) captures the trip and trace per task with backoff from
+  10 s doubling to 10 min; `ts-share` adds the `TRIP_END` task with the trace's final seq; `ts-retention`
+  (`TRUST_SAFETY_RETENTION_EVERY`, 24 h) purges on the locked case row, so a hold placed meanwhile wins; `ts-sla` sets
+  the two gauges. Counter `rh_safety_cases_purged_total`.
+- **Adapters:** `internal/evidencesrc` (trip `GetTrip` and location `GetTrace` as JSON; `TRUST_SAFETY_LOCATION_ADDR`),
+  `internal/objects` (the `evidence_objects` table; S3 with KMS is the AWS adapter, not built).
+- **ops-bff:** `GET /v1/safety/cases/{id}/evidence` (agent or lead, audited as `safety.evidence.read`),
+  `POST /v1/safety/cases/{id}/holds`, `GET /v1/safety/holds`, `POST /v1/safety/holds/{id}/renew` and `/lift` (lead);
+  safety cases show `purge_after_ms`, `purged_at_ms` and `legal_hold`.
+- **Tests:** `TestEvidenceCapture` (retry with backoff, trip-end capture, unknown trip, the read in the timeline) and
+  `TestRetentionAndLegalHolds` (purge date at resolution, hold placement lead-only, no purge under a hold, review,
+  lift, purge keeps statistics and drops personal fields and objects, no hold on a purged case); e2e step "the case
+  keeps its evidence and a legal hold stops its purge".
+
+Not built in T2: chat and call evidence (notification), the S3 adapter and the purge's own database role (AWS),
+`RecordDataRequest` (T4), reopening a case.
