@@ -340,6 +340,29 @@ spec:
               - "/rh.ledger.v1.LedgerService/GetEarnings"
     - from:
         - source:
+            principals: ["cluster.local/ns/rh/sa/ops-bff"]
+      to:
+        - operation:
+            paths:
+              - "/rh.ledger.v1.LedgerService/ApproveAdjustment"
+              - "/rh.ledger.v1.LedgerService/ApproveMonthClose"
+              - "/rh.ledger.v1.LedgerService/GetAccountHistory"
+              - "/rh.ledger.v1.LedgerService/GetJournal"
+              - "/rh.ledger.v1.LedgerService/GetStatements"
+              - "/rh.ledger.v1.LedgerService/GetTrialBalance"
+              - "/rh.ledger.v1.LedgerService/ListAdjustments"
+              - "/rh.ledger.v1.LedgerService/ListDays"
+              - "/rh.ledger.v1.LedgerService/ListMonths"
+              - "/rh.ledger.v1.LedgerService/ProposeAdjustment"
+              - "/rh.ledger.v1.LedgerService/ProposeMonthClose"
+              - "/rh.ledger.v1.LedgerService/RejectAdjustment"
+              - "/rh.params.v1.ParamsService/Approve"
+              - "/rh.params.v1.ParamsService/GetSet"
+              - "/rh.params.v1.ParamsService/ListSets"
+              - "/rh.params.v1.ParamsService/Propose"
+              - "/rh.params.v1.ParamsService/Reject"
+    - from:
+        - source:
             principals: ["cluster.local/ns/rh/sa/payments"]
       to:
         - operation:

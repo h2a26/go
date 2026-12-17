@@ -37,6 +37,7 @@ rules below check flags, not method names.
 | PAY-FR-11 | Chargeback handling with an auto-generated evidence pack (trip trace, timestamps, receipt) | MVP |
 | PAY-FR-12 | Tips (100% to driver) | Later |
 | PAY-FR-13 | Instant cash-out for drivers | Later |
+| PAY-FR-14 | **Ledger of record** (ADR-0021, slice E1): a chart of accounts Finance governs; every journal dated to a business day and each day closed with a zero trial balance; corrections by reversal or manual journal only; trial balance, balance sheet, profit and loss, and any account's history with a running balance, for Finance | MVP |
 
 ## 3. Business rules
 
@@ -49,7 +50,7 @@ rules below check flags, not method names.
 | PAY-BR-05 | A rider with a **blocking** outstanding balance cannot book until it is settled (card, FPX or DuitNow). Blocking = a failed charge after the `PAY-P-02` retries, or carried fees above `PAY-P-08` (PAY-BR-13). |
 | PAY-BR-06 | Refunds never exceed what the rider actually paid for the trip (platform-funded promo is not refunded as money). Cashless trips: back to the original payment method (the PSP sets the timing, typically a few business days). Where a refund goes is set by PAY-BR-18. |
 | PAY-BR-07 | Payout = `driver_payable` − `driver_commission_receivable` (netting first). Paid daily if ≥ `PAY-P-03`. |
-| PAY-BR-08 | Changing payout bank account needs step-up verification, name match with the driver's identity, and a `PAY-P-04` cool-off before the next payout. |
+| PAY-BR-08 | Changing payout bank account needs step-up verification, name match with the driver's identity, and a `PAY-P-04` cool-off before the next payout. Step-up is an OTP re-check: a fresh code to the account's phone (decided 2026-12-17, ADR-0021 D8). |
 | PAY-BR-09 | **Cash commission debt:** a driver may owe up to `PAY-P-05`. Above it, cash trips stop being offered (DSP-BR-08). If debt stays above the limit for `PAY-P-06`, the driver cannot go online until settled. Structured as debt repayment, not stored value. [REG-04] |
 | PAY-BR-10 | Statutory deductions for drivers (if any) are configurable lines in the payout calculation and shown on statements. [REG-06] |
 | PAY-BR-11 | Earnings statements weekly and monthly, downloadable as PDF. [REG-06] |
@@ -61,6 +62,9 @@ rules below check flags, not method names.
 | PAY-BR-18 | **Refund destination is a policy, not code.** Each refund goes to one destination allowed by `PAY-P-12` for the trip's payment method: `ORIGINAL_METHOD` (the PSP refunds the card or e-wallet), `VOUCHER` (a single-use, platform-funded discount on a future trip for the refund amount, valid `PAY-P-13`; not cash, not transferable, no balance is ever held), or `BANK_TRANSFER` (DuitNow to an account in the rider's name, once the payout rail exists). Defaults: cashless → `ORIGINAL_METHOD`; cash → `VOUCHER`, with `BANK_TRANSFER` added when available. An agent may pick any allowed destination within OPS limits; the rider may ask for an unexpired voucher to be turned into a bank transfer once that exists. No rider balance or wallet is created (REG-04). |
 | PAY-BR-19 | **Refund reasons are a catalog, not code.** Each reason code in `PAY-P-14` names the liable party (driver, platform, goodwill), whether the automatic fare review applies, and the evidence required; PAY-BR-15 is applied through it. Adding or changing a reason is a parameter change with four-eyes approval. |
 | PAY-BR-20 | **Collection model:** the driver provides the ride; the platform collects digital payments as the driver's **limited payment collection agent** through its own PSP merchant account, keeps the commission and platform fees, and owes the rest to the driver in the ledger (`driver_payable`) until payout (PAY-BR-07). This is the model Grab (Malaysian transport terms §6) and Uber (rider payments terms) use; it is not a marketplace split by the PSP. [REG-05] |
+| PAY-BR-21 | **Books are corrected, never edited.** A posted journal is never changed. A mistake is fixed by a reversal (the exact mirror of a journal, at most once per journal) or a manual journal with a reason code and a note. Both are proposed by one Finance user and approved by another (four-eyes), and both post into the open day. |
+| PAY-BR-22 | **Days close; closed days stay closed.** Each business day (MYT) closes once `PAY-P-16` has passed after its midnight, only if its debits equal its credits; its balances are then fixed. An event that arrives for a closed day is booked on the open day and marked late, with its real time kept. A month is closed by two Finance users once all its days are closed. |
+| PAY-BR-23 | **The chart of accounts is Finance's** (`PAY-P-17`). It names every account kind, its class, report line and general-ledger code. A posting to an account not in the chart is refused. Account kinds the system posts to cannot be removed or reclassified; Finance may add platform accounts (for example an expense line) for manual journals. |
 | PAY-BR-12 | E-invoices: riders can request an individual e-invoice (with tax ID) within `PAY-P-07`; other rider receipts are handled per REG-08 (e.g. consolidated). Driver payout documents per REG-08. |
 
 ## 4. Parameters
@@ -82,6 +86,8 @@ rules below check flags, not method names.
 | PAY-P-13 | Refund voucher validity | 90 days | global |
 | PAY-P-14 | Refund reason catalog (PAY-BR-19): code, liable party, fare review yes/no, evidence | the PAY-BR-15 reasons | global |
 | PAY-P-15 | PSP routing: which adapter serves each payment method, per city | the local stand-in for every method | per city |
+| PAY-P-16 | Margin after midnight (MYT) before a day closes (PAY-BR-22) | 30 min | global |
+| PAY-P-17 | Chart of accounts (PAY-BR-23): kinds, class, normal side, report line, GL code; four-eyes, Finance | the ADR-0012 chart plus ADR-0021's additions | global |
 
 ## 5. Acceptance criteria (examples)
 - **Given** a capture that fails three times, **then** the rider has an unpaid balance, cannot book, and the driver's earnings are unaffected.
@@ -93,17 +99,37 @@ rules below check flags, not method names.
 - **Given** an approved RM 8 refund on a cash trip, **then** the rider gets a single-use RM 8 voucher valid `PAY-P-13`, no balance exists anywhere for the rider, and the ledger shows a refund liability settled when the voucher is used or expires.
 - **Given** an approved RM 8 refund on a card trip, **then** RM 8 is refunded to that card once, even if the request is retried.
 - **Given** ops adds a refund reason to `PAY-P-14`, **then** it is offered to agents after approval with no release.
+- **Given** a Finance user proposes a manual journal, **then** it posts only when a different Finance user approves it, and the trial balance still balances.
+- **Given** a capture event that arrives after its day closed, **then** it is booked on the open day, marked late, and the closed day's balances do not change.
+- **Given** a journal reversed once, **then** a second reversal of it is refused.
 
 ## 6. Open questions
 1. ~~Marketplace split vs. merchant of record~~ — proposed 2026-12-15: PAY-BR-20 (collection agent, as Grab and Uber);
    counsel to confirm under REG-05. Still open: **which PSP** (Finance), and e-wallet auto-debit coverage; the vendor
    no longer blocks design, because PSPs are adapters chosen by `PAY-P-15`.
-2. Payout rail and timing (DuitNow bulk via bank vs. PSP payouts) and cost per payout.
+2. Payout rail and timing (DuitNow bulk via bank vs. PSP payouts) and cost per payout. **No longer blocks design**
+   (2026-12-17, ADR-0021): rails are adapters; locally a simulated rail. The vendor is chosen when real rails come.
 3. ~~Whether the platform absorbs failed captures fully or recovers via collections~~ — decided: PAY-BR-17 (blocked until paid; written off in the accounts after `PAY-P-10`; no collection agency at launch).
 4. Is a refund voucher outside e-money rules (REG-04)? Proposed: yes, as a platform-funded discount with no cash
    value (Grab treats its vouchers the same way); counsel to confirm. If not, cash refunds are `BANK_TRANSFER` only.
 
-## 7. Phase 2 scope (decided 2026-12-15)
+## 7. Phase 2 scope (decided 2026-12-15; re-sliced 2026-12-17)
+
+**Re-sliced 2026-12-17 (owner, ADR-0021).** Integration with real payment rails is not in this phase. The system is
+built now as a complete payment engine on simulated rails: the ledger of record with a governed chart of accounts
+and period close, every external movement a payment instruction, settlement, payouts and three-way reconciliation.
+Real PSPs, banks and payout rails come later as adapters that pass the same contract tests. Slices B–C below are
+replaced by:
+
+| Slice | Covers | State |
+|---|---|---|
+| **E1 Ledger of record** | Chart-of-accounts registry (four-eyes, Finance), accounting date and daily close, reversals, manual journals (four-eyes, Finance), trial balance, balance sheet, P&L, account history | **Built 2026-12-17** (TSD §5.12, §12) |
+| E2 Instructions, settlement, reconciliation | Payment instructions (today's captures and refunds mapped), simulated PSP settlement reports and bank statements, three-way reconciliation (PAY-FR-10), breaks, suspense | Next |
+| E3 Payouts | Bank accounts with OTP step-up, name check and cool-off (PAY-BR-08), daily payouts with netting and holds (PAY-FR-07, PAY-BR-07), simulated payout rail with failures and returns, `BANK_TRANSFER` refunds, earnings statements as data (PAY-BR-10/11) | After E2 |
+| E4 Collections and disputes | Drivers settling debt by a simulated FPX/DuitNow checkout (PAY-FR-08), chargebacks with evidence packs (PAY-FR-11) | After E3 |
+| Future | Real PSP, bank and payout-rail adapters (PAY-1, PAY-2); e-wallets; tax and e-invoices (slice D, REG-08/09) | Waits |
+
+The original slicing, kept for reference:
 
 Phase 1 (built): card holds and captures, retries and unpaid balances, cash commission debt, driver earnings, the
 ledger. Phase 2 is split by what blocks each part:

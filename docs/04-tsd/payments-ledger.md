@@ -52,9 +52,14 @@ signature verification). The handler stores the event, deduplicates by provider 
 | `GetEarnings(driver_id, from, to, granularity)` | driver-bff | Per trip, day, week with line breakdown (PAY-FR-06) |
 | `GetStatement(driver_id, period)` | driver-bff | Weekly/monthly PDF source (PAY-BR-11) |
 | `GetWatermark()` | payments payout workflow | Time before which all money events are posted (§5.7) |
+| `ProposeAdjustment` / `ApproveAdjustment` / `RejectAdjustment` / `ListAdjustments` | ops-bff (Finance) | Slice E1 (§5.12): manual journal or reversal, four-eyes between two Finance users |
+| `GetTrialBalance(date)`, `GetStatements(from, to)`, `GetAccountHistory(code, from, to)`, `ListAccounts(prefix)` | ops-bff (Finance) | §5.12; `final` when every day asked for is closed |
+| `ListDays(from, to)`, `ProposeMonthClose` / `ApproveMonthClose`, `ListMonths` | ops-bff (Finance) | §5.12 |
 
 `ErrorInfo.reason`: `UNBALANCED_TRANSACTION`, `UNKNOWN_ACCOUNT`, `INSUFFICIENT_BALANCE` (payout reservation),
-`PSP_DECLINED`, `METHOD_NOT_CAPABLE`, `REFUND_EXCEEDS_CAPTURE`, `BANK_COOL_OFF`, `NAME_MISMATCH`.
+`PSP_DECLINED`, `METHOD_NOT_CAPABLE`, `REFUND_EXCEEDS_CAPTURE`, `BANK_COOL_OFF`, `NAME_MISMATCH`, and for E1 `ADJUSTMENT_NOT_FOUND`,
+`ADJUSTMENT_DECIDED`, `SAME_STAFF`, `ALREADY_REVERSED`, `NOT_REVERSIBLE`, `MONTH_NOT_READY`, `MONTH_NOT_PROPOSED`,
+`JOURNAL_NOT_FOUND`, `DAY_UNBALANCED` (the close only).
 
 ### 2.3 Provider adapters (payments `internal/adapters`)
 ```go
@@ -480,6 +485,74 @@ with unpaid fees, plus standard accounting (bad-debt expense, recovery income).
 wait for validation (signal or poll) → store the LHDN UUID and send the rider a copy. Riders without a request are
 covered by the consolidated monthly document if REG-08 confirms that model. Driver documents follow the payout cycle.
 
+### 5.12 Ledger of record (slice E1, ADR-0021 D4–D6, D9; PAY-FR-14, PAY-BR-21..23)
+
+**Chart of accounts (`PAY-P-17`, set `ledger.chart`, four-eyes, Finance).** One entry per account kind:
+`prefix` (an owned kind such as `driver_payable`, where the code is `prefix:{owner uuid}`) or `code` (a platform
+account such as `revenue:commission`), with `name`, `class` (`ASSET`, `LIABILITY`, `EQUITY`, `REVENUE`, `EXPENSE`),
+`normal_side`, `report_line` (the statement line it adds to) and `gl_code` (Finance's general ledger, for exports).
+- The structure of what the templates post (kind, class, side, owner type, maintained) is code (`postings.Describe`).
+- The set must list every kind and code the code posts to, with the same class and side, so it cannot drift.
+  Finance may rename, regroup, give GL codes and **add platform accounts** for manual journals.
+- A posting to a platform code not in the active chart is refused with `UNKNOWN_ACCOUNT`.
+- Proposals and approvals are Finance's: the ledger's parameter policy lets `finance`, not `admin`, write.
+
+**Accounting date.** `journal_transactions` gains `accounting_date`, `late_for` and `reverses`.
+- `ledger_period(closed_through)` is one row. Posting reads it `FOR SHARE`, and the day close takes it `FOR UPDATE`,
+  so a post and a close never interleave.
+- The accounting date is the MYT date of `occurred_at`. If that day is already closed, it is `closed_through + 1`,
+  and `late_for` keeps the real date.
+- Migration 0004 sets the date on existing journals once, as the schema owner. The service's role still cannot
+  update journals.
+
+**Daily close** (leader-only, each minute; `PAY-P-16`, default 30 min). Close the day after `closed_through` (or
+the first journal's day) once `now ≥ next midnight MYT + PAY-P-16`, one day at a time until caught up:
+1. Lock the period row.
+2. Sum each account's debits and credits for journals of that accounting date. If the day's debits ≠ credits,
+   refuse: the day stays open, `rh_ledger_close_failures_total` counts it, and an error is logged.
+3. Write `account_balances_daily` (closing = the previous closing + debits − credits, debit-positive) for each
+   account that moved.
+4. Write the `ledger_days` row (journals, late journals, totals) and move `closed_through`.
+
+Both tables are insert-only. `rh_ledger_closed_through_days` (days behind yesterday) alerts when above 1.
+
+**Month close.** `ProposeMonthClose(month)` needs every day of the month closed (`MONTH_NOT_READY` otherwise).
+`ApproveMonthClose` needs a different Finance user (`SAME_STAFF`). A closed month is final for reports; posting is
+unaffected, because late events already go to the open day.
+
+**Adjustments (PAY-BR-21).** Table `adjustments`: a `MANUAL` or `REVERSAL` proposal moves from `PENDING` to `POSTED`
+or `REJECTED`. It carries the request ID (idempotent), the proposer, the approver, the reason code and a note of at
+least 10 characters.
+- Reason codes: `CORRECTION`, `RECLASSIFICATION`, `DUPLICATE_POSTING`, `OPENING_BALANCE` and `OTHER`.
+- **Manual journal:** 2–20 lines, balanced, each to an account the chart allows. A `rider_receivable` line names its
+  trip (`subject_id`).
+- **Reversal:** names a journal by `external_ref`; the posted journal is its exact mirror (same accounts, amounts,
+  kinds and subjects, opposite sides).
+  - A reversal cannot itself be reversed (`NOT_REVERSIBLE`).
+  - A journal is reversed at most once: a unique index on `reverses` (`ALREADY_REVERSED`) and one pending reversal
+    per journal.
+- **Approval** by a different Finance user posts `adj:{id}` (type `MANUAL_ADJUSTMENT` or `REVERSAL`) and marks the
+  proposal `POSTED`, in the same transaction. Posting moves balances and receivable items like any journal. A line
+  on `driver_payable:{d}` adds an `ADJUSTMENT` earnings line for that driver on the open day, so earnings still add
+  up to the payable.
+- `JournalPosted` goes out as usual, so payments recomputes driver debt after an adjustment.
+
+**Reports** (Finance; bounded by the chart, not by the number of riders).
+- Balances as of a date are the last snapshot on or before `min(date, closed_through)`, plus movements of the open
+  days up to the date. `final` is true when the date is closed.
+- `GetTrialBalance(date)`: one row per chart entry, with owned kinds summed over owners and an account count,
+  showing the debit or credit balance. Total debits must equal total credits.
+- `GetStatements(from, to)`:
+  - the balance sheet at `to`, by class and report line: assets = liabilities + equity + earnings to date
+    (revenue − expense);
+  - profit and loss for `from..to`: revenue and expense movements by report line.
+- `GetAccountHistory(code, from, to, page)`: entries by accounting date and posting time, with the opening balance
+  and a running balance. Pages hold at most 200 entries, and the page token carries the running balance.
+- Ranges are at most 366 days.
+
+**Checks.** The trial-balance gauge stays. A closed day's debits equal its credits by a table constraint as well
+as by the close; `rh_ledger_closed_through_days` alerts when the close falls more than one day behind.
+
 ## 6. Failure modes
 
 | Failure | Behaviour |
@@ -507,7 +580,8 @@ covered by the consolidated monthly document if REG-08 confirms that model. Driv
 `PAY-P-01..15` in the `payments` set (`internal/params`, four-eyes). Per-city values (`PAY-P-05`, 06, 08, 11, 12,
 15) are a map keyed by city with a default. Checks that depend on other state run only on proposal and approval
 (`Def.Change`): adapters named in `PAY-P-15` must be registered; `PAY-P-11` must not exceed `OPS-P-01`. Posting
-templates are code, not parameters. Refund role limits come from OPS.
+templates are code, not parameters. Refund role limits come from OPS. The ledger has its own set, `ledger.chart`
+(`PAY-P-17`, four-eyes, Finance only), and `ledger` (`PAY-P-16`, `close_margin_minutes`).
 
 ## 9. Observability
 `rh_payments_capture_latency_seconds`, `rh_payments_charge_state_total{state}`, `rh_payments_psp_errors_total{psp,op,code}`,
@@ -592,6 +666,38 @@ Built as two services, local only (`ENV=local`), on Temporal SDK v1.51.0 (ADR-00
   above the limit; no review for other reasons), agent-only reasons refused to riders, a retried request, a second open refund, another rider's refund and trip
   are not found, role limits, the requester cannot review their own, at most what was paid, a retried PSP activity
   refunds once, a cash refund is a voucher, the window.
+- **Ledger of record, slice E1 (2026-12-17, §5.12; ADR-0021):**
+  - *Chart:* `internal/chart` holds the chart of accounts as the four-eyes set `ledger.chart` and the close margin
+    as the set `ledger`. The ledger now serves `rh.params.v1.ParamsService`, and its sets are changed by Finance,
+    not admin (`internal/rpcpolicy`). `postings.Describe` knows account families by structure; ADR-0021's
+    `bank:*`, `settlement_clearing:*`, `dispute_clearing:*`, `payout_clearing`, `suspense`, `equity:opening` and
+    the payment-cost expenses are known so manual journals can use them. Every posting checks the chart.
+  - *Migrations:* 0004 (`param_sets`) and 0005 (accounting date, `late_for`, `reverses`, `ledger_period`,
+    `ledger_days`, `account_balances_daily`, `ledger_months`, `adjustments`). Existing journals are dated by a
+    column type change run by the table owner, with no UPDATE.
+  - *Day close:* the leader-only `ledger:day-close` job, each minute, with `rh_ledger_close_failures_total` and
+    `rh_ledger_closed_through_days`.
+  - *RPCs:* the §2.2 E1 rows, Finance staff only.
+  - *ops-bff:* `GET /v1/ledger/trial-balance`, `/statements`, `/account-history`, `/journal`, `/days`,
+    `/adjustments` and `/months`; `POST /v1/ledger/adjustments`, `/adjustments/{id}/approve|reject` and
+    `/months/{month}/propose-close|approve-close`. All are Finance only, and the changes are audited. Finance may
+    also propose and approve parameter sets, and only the ledger's accept that.
+  - *Dev sign-in:* devidp gains `finance2` for four-eyes.
+  - *Tests:*
+    - the chart against the code (a missing or reclassified kind is refused; Finance can add an expense);
+    - the day close at the margin;
+    - a late capture booked on the open day while the closed day's balances do not move, and closed days that
+      cannot be edited;
+    - statements that balance;
+    - four-eyes adjustments (idempotent proposal; the same approver is refused; retried approval; an account not
+      in the chart, an unbalanced journal, or a receivable line without its trip is refused);
+    - a reversal that zeroes the driver's payable and writes an `ADJUSTMENT` earnings line, is refused a second
+      time, and cannot itself be reversed;
+    - month close (not ready, four-eyes);
+    - account history paged with a running balance carried across pages.
+  - *e2e step "Finance adjusts the books four-eyes and the statements balance":* an opening balance approved by
+    the second Finance user; `expense:office` refused until Finance adds it to the chart (admin cannot); a
+    reversal posted once; statements, bank history and days consistent; the open month cannot be closed.
 
 Deviations from the sections above:
 - **One consumer group, `pay-trip`,** handles `TripRequested`, `FareFinalized` and `TripCancelled` in partition order,

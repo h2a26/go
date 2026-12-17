@@ -136,7 +136,9 @@ func TestCaptureSettlesEachAllocatedTrip(t *testing.T) {
 
 func TestDescribe(t *testing.T) {
 	for code, ok := range map[string]bool{"rider_receivable:" + uuid.NewString(): true, "driver_payable:x": false,
-		"revenue:commission": true, "revenue:": false, "psp_clearing:devpsp": true, "bank:1": false} {
+		"revenue:commission": true, "revenue:": false, "psp_clearing:devpsp": true, "bank:1": true, "bank:Ops": false,
+		"widget:x": false, "equity:opening": true, "payout_clearing": true, "suspense": true, "suspense:x": false,
+		"expense:office supplies": false} {
 		if _, err := Describe(code); (err == nil) != ok {
 			t.Errorf("%s: %v", code, err)
 		}

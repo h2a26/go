@@ -60,6 +60,9 @@ const (
 
 func callers(c ...string) grpcx.Rule { return grpcx.Rule{Callers: c} }
 
+// finance keeps the books (FSD Ops Console §1, PAY-BR-21..23).
+var finance = []string{Finance}
+
 // tripReaders may open a trip in the ops console.
 var tripReaders = []string{CSL1, CSL2, Safety, SafetyLead, Finance, CityOps}
 
@@ -158,6 +161,19 @@ var tables = map[string]grpcx.Policy{
 	Ledger: {
 		ledgerv1.LedgerService_GetEarnings_FullMethodName:       callers(DriverBFF),
 		ledgerv1.LedgerService_GetDriverPosition_FullMethodName: callers(DriverBFF, Payments),
+		// The ledger of record (TSD §5.12) is Finance's; four-eyes is checked in the ledger.
+		ledgerv1.LedgerService_ProposeAdjustment_FullMethodName: {Staff: finance},
+		ledgerv1.LedgerService_ApproveAdjustment_FullMethodName: {Staff: finance},
+		ledgerv1.LedgerService_RejectAdjustment_FullMethodName:  {Staff: finance},
+		ledgerv1.LedgerService_ListAdjustments_FullMethodName:   {Staff: finance},
+		ledgerv1.LedgerService_GetTrialBalance_FullMethodName:   {Staff: finance},
+		ledgerv1.LedgerService_GetStatements_FullMethodName:     {Staff: finance},
+		ledgerv1.LedgerService_GetAccountHistory_FullMethodName: {Staff: finance},
+		ledgerv1.LedgerService_GetJournal_FullMethodName:        {Staff: finance},
+		ledgerv1.LedgerService_ListDays_FullMethodName:          {Staff: finance},
+		ledgerv1.LedgerService_ProposeMonthClose_FullMethodName: {Staff: finance},
+		ledgerv1.LedgerService_ApproveMonthClose_FullMethodName: {Staff: finance},
+		ledgerv1.LedgerService_ListMonths_FullMethodName:        {Staff: finance},
 	},
 	Payments: {
 		paymentsv1.PaymentsService_CreateSetupSession_FullMethodName: callers(RiderBFF),
@@ -218,7 +234,7 @@ func init() {
 }
 
 // ParamsOwners serve rh.params.v1.ParamsService for their parameter sets (ADR-0018).
-var ParamsOwners = []string{Trip, DriverSupply, Maps, Pricing, Dispatch, Payments, Identity, TrustSafety}
+var ParamsOwners = []string{Trip, DriverSupply, Maps, Pricing, Dispatch, Payments, Identity, TrustSafety, Ledger}
 
 // Parameter sets are read by the roles that tune or audit them and changed only by admin,
 // through ops-bff; four-eyes is enforced in the owning service (internal/params).
@@ -232,6 +248,12 @@ func init() {
 		tables[svc][paramsv1.ParamsService_Approve_FullMethodName] = write
 		tables[svc][paramsv1.ParamsService_Reject_FullMethodName] = write
 	}
+	// The ledger's sets, the chart of accounts above all, are Finance's to change, not
+	// admin's (PAY-BR-23).
+	financeWrite := grpcx.Rule{Staff: []string{Finance}}
+	tables[Ledger][paramsv1.ParamsService_Propose_FullMethodName] = financeWrite
+	tables[Ledger][paramsv1.ParamsService_Approve_FullMethodName] = financeWrite
+	tables[Ledger][paramsv1.ParamsService_Reject_FullMethodName] = financeWrite
 }
 
 // For returns the service's policy; a service without gRPC methods gets an empty one.

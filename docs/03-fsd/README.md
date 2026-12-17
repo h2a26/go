@@ -72,7 +72,7 @@ Collected 2026-12-15 from each FSD's open-questions section; each FSD stays the 
 | DSP-1 | Should acceptance rate ever affect dispatch priority? | Product | [DSP §8](03-dispatch.md) |
 | DSP-2 | Airport concession rules and queue design [REG-14] | Ops, Legal | [DSP §8](03-dispatch.md) |
 | PAY-1 | Which PSP, and e-wallet auto-debit; the collection-agent model (PAY-BR-20) is proposed, counsel to confirm [REG-05] | Finance, Legal | [PAY §6](04-payments.md) |
-| PAY-2 | Payout rail, timing and cost per payout | Finance | [PAY §6](04-payments.md) |
+| PAY-2 | Payout rail, timing and cost per payout (no longer blocks design: rails are adapters, ADR-0021) | Finance | [PAY §6](04-payments.md) |
 | PAY-4 | Is a refund voucher outside e-money rules? [REG-04] | Legal | [PAY §6](04-payments.md) |
 | RID-1 | Booking for someone else at launch? | Product | [RID §6](05-rider.md) |
 | RID-2 | Accessibility target (WCAG level) for the apps | Product | [RID §6](05-rider.md) |
@@ -87,4 +87,5 @@ Collected 2026-12-15 from each FSD's open-questions section; each FSD stays the 
 | OPS-2 | Outsourced support: separate roles and stricter PII reveal? | Ops | [OPS §5](08-ops-console.md) |
 | SVC-S3 | Vehicle age limits (placeholders 14 / 14 / 10 years) [REG-02] | Counsel | [SVC §6](09-service-types.md) |
 
-SAF-1 and SAF-2, which shaped trust and safety, are decided; before payments phase 2, PAY-1 and PAY-2.
+SAF-1 and SAF-2, which shaped trust and safety, are decided. PAY-1 and PAY-2 no longer block payments phase 2: since
+2026-12-17 (ADR-0021) it is built on simulated rails, and the vendors are chosen when real rails come.

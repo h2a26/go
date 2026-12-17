@@ -29,6 +29,7 @@ Status lifecycle: `Proposed` → (spike, if required) → `Accepted` | `Rejected
 | [0018](0018-parameter-store.md) | Parameter store: versioned sets in the owning service, four-eyes, activation events | Accepted | — |
 | [0019](0019-ci-cd-and-supply-chain.md) | CI/CD and supply chain | Accepted (CI); CD Proposed | AWS deployment phase for CD |
 | [0020](0020-service-types-and-vehicle-catalog.md) | Service types: registry, offer, rules and car models as configuration; behaviour classes in code; pictures served (r2) | Proposed | Counsel on vehicle age (S3, REG-02); revision 2 reviewed by the owner 2026-12-15 |
+| [0021](0021-payment-engine.md) | Payment engine: ledger of record, payment instructions, simulated rails; real rails later as adapters | Accepted (2026-12-17) | — (Finance to review the chart of accounts and the close) |
 
 ## Gate evidence from the local build (2026-12-15)
 

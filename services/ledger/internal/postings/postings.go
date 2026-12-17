@@ -70,6 +70,9 @@ const (
 	KindVoucher = "VOUCHER"
 	// KindVoucherExpired is a voucher's unused amount at expiry.
 	KindVoucherExpired = "VOUCHER_EXPIRED"
+	// KindAdjustment is a line of a manual journal or a reversal (PAY-BR-21), and the
+	// earnings line it makes for a driver.
+	KindAdjustment = "ADJUSTMENT"
 )
 
 // Memo reports whether an earnings kind is information only, outside the driver's net.
@@ -111,6 +114,8 @@ type Journal struct {
 	OccurredAt time.Time
 	Lines      []Line
 	Earnings   []Earning
+	// Reverses is the transaction a reversal mirrors (PAY-BR-21).
+	Reverses string
 }
 
 // Account codes.
@@ -150,6 +155,69 @@ const (
 	RevenueRecovery      = "revenue:bad_debt_recovery"
 )
 
+// Accounts ADR-0021 adds for settlement, payouts and opening balances (slice E1 makes them
+// known, so manual journals can use them; later slices post to them).
+const (
+	PayoutClearing       = "payout_clearing"
+	Suspense             = "suspense"
+	EquityOpening        = "equity:opening"
+	ExpensePSPFees       = "expense:psp_fees"
+	ExpensePayoutFees    = "expense:payout_fees"
+	ExpenseChargebacks   = "expense:chargebacks"
+	ExpenseDriverBadDebt = "expense:driver_bad_debt"
+)
+
+// Bank is one of the platform's own bank accounts (operating, collection, payout).
+func Bank(name string) string { return "bank:" + name }
+
+// Classes of account.
+const (
+	Asset     = "ASSET"
+	Liability = "LIABILITY"
+	Equity    = "EQUITY"
+	Revenue   = "REVENUE"
+	Expense   = "EXPENSE"
+)
+
+// NormalSide is the side a class grows on.
+func NormalSide(class string) Side {
+	if class == Asset || class == Expense {
+		return Debit
+	}
+	return Credit
+}
+
+// Family is an account kind with one account per owner or name: its code is
+// Prefix + ":" + the owner's UUID (Owner set) or a name.
+type Family struct {
+	Prefix, Class, Owner string
+	Maintained           bool
+}
+
+// Families are the account kinds the ledger knows, by structure. The chart of accounts
+// (PAY-P-17) names and groups them but cannot change them.
+var Families = []Family{
+	{"rider_receivable", Asset, "RIDER", true},
+	{"driver_payable", Liability, "DRIVER", true},
+	{"driver_commission_receivable", Asset, "DRIVER", true},
+	{"refund_payable", Liability, "RIDER", true},
+	{"voucher_liability", Liability, "REFUND", true},
+	{"psp_clearing", Asset, "", false},
+	{"bank", Asset, "", false},
+	{"settlement_clearing", Asset, "", false},
+	{"dispute_clearing", Asset, "", false},
+}
+
+// Singles are the single accounts outside the revenue, expense and equity families.
+var Singles = map[string]string{PayoutClearing: Liability, Suspense: Liability}
+
+// Platform lists every revenue, expense and equity account the code posts to; the chart of
+// accounts must keep each of them.
+var Platform = []string{RevenueCommission, RevenueBookingFee, RevenueSurcharge, RevenueRounding, RevenueCancellation,
+	RevenueVoucherBreakage, RevenueRecovery, ExpensePromo, ExpenseTopup, ExpenseCompensation, ExpenseRefunds,
+	ExpenseGoodwill, ExpenseFailedCapture, ExpensePSPFees, ExpensePayoutFees, ExpenseChargebacks,
+	ExpenseDriverBadDebt, EquityOpening}
+
 // Account describes an account code: how it is kept and who owns it.
 type Account struct {
 	Code       string
@@ -162,44 +230,59 @@ type Account struct {
 	Maintained bool
 }
 
-// Describe parses an account code; an unknown pattern is UNKNOWN_ACCOUNT.
+// Describe parses an account code by structure; an unknown pattern is UNKNOWN_ACCOUNT.
+// Whether a platform account may be posted to is the chart's call (PAY-BR-23).
 func Describe(code string) (Account, error) {
-	prefix, rest, _ := strings.Cut(code, ":")
-	owned := func(kind, owner string, side Side) (Account, error) {
-		if _, err := uuid.Parse(rest); err != nil {
-			return Account{}, apperr.New(apperr.Invalid, ReasonUnknownAccount, fmt.Sprintf("account %q: owner is not a UUID", code))
-		}
-		return Account{Code: code, Kind: kind, OwnerType: owner, OwnerID: rest, NormalSide: side, Maintained: true}, nil
+	prefix, rest, cut := strings.Cut(code, ":")
+	bad := func(why string) (Account, error) {
+		return Account{}, apperr.New(apperr.Invalid, ReasonUnknownAccount, fmt.Sprintf("account %q: %s", code, why))
 	}
-	switch prefix {
-	case "rider_receivable":
-		return owned("ASSET", "RIDER", Debit)
-	case "driver_payable":
-		return owned("LIABILITY", "DRIVER", Credit)
-	case "driver_commission_receivable":
-		return owned("ASSET", "DRIVER", Debit)
-	case "refund_payable":
-		return owned("LIABILITY", "RIDER", Credit)
-	case "voucher_liability":
-		return owned("LIABILITY", "REFUND", Credit)
-	case "psp_clearing":
-		if rest != "" {
-			return Account{Code: code, Kind: "ASSET", NormalSide: Debit}, nil
+	if class, ok := Singles[code]; ok {
+		return Account{Code: code, Kind: class, NormalSide: NormalSide(class)}, nil
+	}
+	for _, f := range Families {
+		if f.Prefix != prefix {
+			continue
 		}
-	case "revenue":
-		if rest != "" {
-			return Account{Code: code, Kind: "REVENUE", NormalSide: Credit}, nil
+		if !cut || rest == "" {
+			return bad("no owner or name")
 		}
-	case "expense":
-		if rest != "" {
-			return Account{Code: code, Kind: "EXPENSE", NormalSide: Debit}, nil
+		a := Account{Code: code, Kind: f.Class, NormalSide: NormalSide(f.Class), Maintained: f.Maintained}
+		if f.Owner != "" {
+			if _, err := uuid.Parse(rest); err != nil {
+				return bad("owner is not a UUID")
+			}
+			a.OwnerType, a.OwnerID = f.Owner, rest
+		} else if !validName(rest) {
+			return bad("name must be lower-case letters, digits and _")
+		}
+		return a, nil
+	}
+	class := map[string]string{"revenue": Revenue, "expense": Expense, "equity": Equity}[prefix]
+	if class == "" || !cut || !validName(rest) {
+		return bad("unknown account")
+	}
+	return Account{Code: code, Kind: class, NormalSide: NormalSide(class)}, nil
+}
+
+// validName is a platform account's name part: 1 to 40 of a-z, 0-9 and _.
+func validName(s string) bool {
+	if s == "" || len(s) > 40 {
+		return false
+	}
+	for _, c := range s {
+		if (c < 'a' || c > 'z') && (c < '0' || c > '9') && c != '_' {
+			return false
 		}
 	}
-	return Account{}, apperr.New(apperr.Invalid, ReasonUnknownAccount, fmt.Sprintf("unknown account %q", code))
+	return true
 }
 
 // myt is Malaysia time for business dates (no daylight saving).
 var myt = time.FixedZone("MYT", 8*60*60)
+
+// DayStart is the instant a business date (YYYY-MM-DD) begins in Malaysia.
+func DayStart(date string) (time.Time, error) { return time.ParseInLocation(time.DateOnly, date, myt) }
 
 // BusinessDate is the MYT date of t.
 func BusinessDate(t time.Time) string { return t.In(myt).Format(time.DateOnly) }

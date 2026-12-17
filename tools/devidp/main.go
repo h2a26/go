@@ -46,6 +46,7 @@ var users = []user{
 	{"safety", "Safety agent", []string{"safety_agent"}},
 	{"safetylead", "Safety lead", []string{"safety_lead"}},
 	{"finance", "Finance", []string{"finance"}},
+	{"finance2", "Second finance (four-eyes approvals)", []string{"finance"}},
 	{"cityops", "City ops manager", []string{"city_ops"}},
 	{"admin", "Admin", []string{"admin"}},
 	{"admin2", "Second admin (four-eyes approvals)", []string{"admin"}},

@@ -1,5 +1,6 @@
-// Ledger API: balances, driver positions and earnings. The ledger posts journals from the
-// events it consumes; nothing writes to it over gRPC in this slice.
+// Ledger API: balances, driver positions, earnings, and the ledger of record for Finance.
+// The ledger posts journals from the events it consumes; over gRPC only approved
+// adjustments post (TSD §5.12).
 // Source of truth: docs/04-tsd/payments-ledger.md §2.2.
 syntax = "proto3";
 
@@ -15,6 +16,26 @@ service LedgerService {
   rpc GetEarnings(GetEarningsRequest) returns (GetEarningsResponse);
   // One journal by its external reference, e.g. trip:{id}:completion (ops and tests).
   rpc GetJournal(GetJournalRequest) returns (GetJournalResponse);
+
+  // Ledger of record (slice E1, TSD §5.12; PAY-BR-21..23). Finance only, through ops-bff;
+  // the staff member comes from the call's staff identity.
+
+  // A manual journal or a reversal, to be approved by another Finance user.
+  rpc ProposeAdjustment(ProposeAdjustmentRequest) returns (ProposeAdjustmentResponse);
+  rpc ApproveAdjustment(ApproveAdjustmentRequest) returns (ApproveAdjustmentResponse);
+  rpc RejectAdjustment(RejectAdjustmentRequest) returns (RejectAdjustmentResponse);
+  rpc ListAdjustments(ListAdjustmentsRequest) returns (ListAdjustmentsResponse);
+  // Balances by chart entry as of the end of a business day.
+  rpc GetTrialBalance(GetTrialBalanceRequest) returns (GetTrialBalanceResponse);
+  // Balance sheet at to_date and profit and loss over from_date..to_date.
+  rpc GetStatements(GetStatementsRequest) returns (GetStatementsResponse);
+  // One account's entries with opening and running balances.
+  rpc GetAccountHistory(GetAccountHistoryRequest) returns (GetAccountHistoryResponse);
+  // Business days and whether they are closed.
+  rpc ListDays(ListDaysRequest) returns (ListDaysResponse);
+  rpc ProposeMonthClose(ProposeMonthCloseRequest) returns (ProposeMonthCloseResponse);
+  rpc ApproveMonthClose(ApproveMonthCloseRequest) returns (ApproveMonthCloseResponse);
+  rpc ListMonths(ListMonthsRequest) returns (ListMonthsResponse);
 }
 
 message GetBalancesRequest {
@@ -93,6 +114,12 @@ message JournalTransaction {
   int64 occurred_at_ms = 5;
   int64 posted_at_ms = 6;
   repeated Entry entries = 7;
+  // Business date (MYT) the journal is booked on, YYYY-MM-DD.
+  string accounting_date = 8;
+  // Set when the event's own day was already closed: that day.
+  string late_for = 9;
+  // A reversal: the transaction it mirrors.
+  string reverses_txn_id = 10;
 }
 
 message Entry {
@@ -102,4 +129,221 @@ message Entry {
   int64 amount_minor = 3;
   string line_kind = 4;
   string subject_id = 5;
+}
+
+message AdjustmentLine {
+  string account_code = 1;
+  // D or C.
+  string direction = 2;
+  int64 amount_minor = 3;
+  // Required on rider_receivable lines: the trip the amount belongs to.
+  string subject_id = 4;
+}
+
+message ProposeAdjustmentRequest {
+  // Idempotency: the same request_id returns the same proposal.
+  string request_id = 1;
+  // MANUAL or REVERSAL.
+  string kind = 2;
+  // MANUAL: 2 to 20 balanced lines.
+  repeated AdjustmentLine lines = 3;
+  // REVERSAL: the journal to mirror.
+  string reverses_ref = 4;
+  // CORRECTION, RECLASSIFICATION, DUPLICATE_POSTING, OPENING_BALANCE or OTHER.
+  string reason_code = 5;
+  // At least 10 characters.
+  string note = 6;
+}
+
+message ProposeAdjustmentResponse {
+  Adjustment adjustment = 1;
+}
+
+message ApproveAdjustmentRequest {
+  string adjustment_id = 1;
+  string note = 2;
+}
+
+message ApproveAdjustmentResponse {
+  Adjustment adjustment = 1;
+}
+
+message RejectAdjustmentRequest {
+  string adjustment_id = 1;
+  string note = 2;
+}
+
+message RejectAdjustmentResponse {
+  Adjustment adjustment = 1;
+}
+
+message ListAdjustmentsRequest {
+  // PENDING, POSTED or REJECTED; empty for all, newest first.
+  string state = 1;
+  int32 limit = 2;
+}
+
+message ListAdjustmentsResponse {
+  repeated Adjustment adjustments = 1;
+}
+
+message Adjustment {
+  string id = 1;
+  string kind = 2;
+  string state = 3;
+  repeated AdjustmentLine lines = 4;
+  string reverses_ref = 5;
+  string reason_code = 6;
+  string note = 7;
+  string proposed_by = 8;
+  int64 proposed_at_ms = 9;
+  string decided_by = 10;
+  int64 decided_at_ms = 11;
+  string decision_note = 12;
+  // POSTED: the journal, adj:{id}.
+  string external_ref = 13;
+}
+
+message GetTrialBalanceRequest {
+  // Business date (MYT), YYYY-MM-DD: balances at the end of that day.
+  string date = 1;
+}
+
+message GetTrialBalanceResponse {
+  repeated TrialBalanceRow rows = 1;
+  int64 debit_total_minor = 2;
+  int64 credit_total_minor = 3;
+  // True when the date is closed, so the figures cannot change.
+  bool final = 4;
+}
+
+// One chart entry: an owned kind summed over its owners, or one platform account.
+message TrialBalanceRow {
+  ChartEntry entry = 1;
+  int32 accounts = 2;
+  int64 debit_minor = 3;
+  int64 credit_minor = 4;
+}
+
+message ChartEntry {
+  // prefix (owned kinds) or code (platform accounts).
+  string key = 1;
+  string name = 2;
+  // ASSET, LIABILITY, EQUITY, REVENUE or EXPENSE.
+  string class = 3;
+  string normal_side = 4;
+  string report_line = 5;
+  string gl_code = 6;
+}
+
+message GetStatementsRequest {
+  string from_date = 1;
+  string to_date = 2;
+}
+
+message GetStatementsResponse {
+  // Balance sheet at to_date: ASSET, LIABILITY and EQUITY lines on their normal side.
+  repeated StatementLine balance_sheet = 1;
+  int64 assets_minor = 2;
+  int64 liabilities_minor = 3;
+  int64 equity_minor = 4;
+  // Revenue less expense from the first journal to to_date.
+  int64 earnings_to_date_minor = 5;
+  // Profit and loss over from_date..to_date: REVENUE and EXPENSE lines on their normal side.
+  repeated StatementLine profit_and_loss = 6;
+  int64 revenue_minor = 7;
+  int64 expense_minor = 8;
+  bool final = 9;
+}
+
+message StatementLine {
+  string class = 1;
+  string report_line = 2;
+  int64 amount_minor = 3;
+}
+
+message GetAccountHistoryRequest {
+  string account_code = 1;
+  string from_date = 2;
+  string to_date = 3;
+  string page_token = 4;
+  // At most 200 (default 50).
+  int32 page_size = 5;
+}
+
+message GetAccountHistoryResponse {
+  string account_code = 1;
+  string normal_side = 2;
+  // Debit-positive balance at the end of the day before from_date.
+  int64 opening_minor = 3;
+  repeated HistoryEntry entries = 4;
+  string next_page_token = 5;
+}
+
+message HistoryEntry {
+  string external_ref = 1;
+  string type = 2;
+  string accounting_date = 3;
+  int64 posted_at_ms = 4;
+  string direction = 5;
+  int64 amount_minor = 6;
+  string line_kind = 7;
+  string subject_id = 8;
+  // Debit-positive balance after this entry.
+  int64 running_minor = 9;
+}
+
+message ListDaysRequest {
+  string from_date = 1;
+  string to_date = 2;
+}
+
+message ListDaysResponse {
+  repeated LedgerDay days = 1;
+  // The last closed business date; empty if none.
+  string closed_through = 2;
+}
+
+message LedgerDay {
+  string date = 1;
+  bool closed = 2;
+  int32 journals = 3;
+  int32 late_journals = 4;
+  int64 debits_minor = 5;
+  int64 credits_minor = 6;
+  int64 closed_at_ms = 7;
+}
+
+message ProposeMonthCloseRequest {
+  // YYYY-MM.
+  string month = 1;
+}
+
+message ProposeMonthCloseResponse {
+  LedgerMonth month = 1;
+}
+
+message ApproveMonthCloseRequest {
+  // YYYY-MM.
+  string month = 1;
+}
+
+message ApproveMonthCloseResponse {
+  LedgerMonth month = 1;
+}
+
+message ListMonthsRequest {}
+
+message ListMonthsResponse {
+  repeated LedgerMonth months = 1;
+}
+
+message LedgerMonth {
+  string month = 1;
+  // PROPOSED or CLOSED.
+  string state = 2;
+  string proposed_by = 3;
+  int64 proposed_at_ms = 4;
+  string approved_by = 5;
+  int64 approved_at_ms = 6;
 }

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| As of | 2026-12-17, after service types (ADR-0020 r2), the documents refresh (00 → 06), payments slice A (A1–A4) and trust-safety slices T1 (cases and SOS), T2 (evidence and retention), T3 (ride check) and T4 (reports and blocks) |
+| As of | 2026-12-17, after service types (ADR-0020 r2), the documents refresh (00 → 06), payments slice A (A1–A4) and E1 (ledger of record, ADR-0021) and trust-safety slices T1 (cases and SOS), T2 (evidence and retention), T3 (ride check) and T4 (reports and blocks) |
 | Sources | Each TSD's implementation-status section (the detail lives there), [ADR index](../adr/README.md), [threat model §9](../05-cross-cutting/threat-model.md) |
 | Next | The owner picks the next backend feature from the queue (§3.2), starting at its FSD. Apps: the [Figma prototype](app-prototype.md) stages 1–2 before more app code (§6) |
 
@@ -32,7 +32,7 @@ production half of controls that need AWS (§4), measurements on AWS (§5), and 
 | pricing | Signed quotes and ranges, surge, promos, tolls, final fares by recorded version, refund fare review (`ReviewFare`), refund vouchers (issued, quoted, reserved, used, expired), carried fees on quotes, trust-safety's promo blocks, `pricing` parameter set, the service type registry and catalog (ADR-0020 r2) | Re-quote on change, promo campaign approval, emergency-cap API |
 | dispatch | Region actors, sequential offers, scoring, timeouts, auto-offline, explain, `dispatch` parameter set, mutual blocks from trust-safety with a 1 h fallback copy | Zone rules and airport queue, batching |
 | device-gateway, push-router | HTTP/3 and HTTP/2 streams, delivery with acks, drain, sync | Break-glass mode, QUIC per-IP limits |
-| ledger | Double-entry journals, insert-only by trigger and grants, earnings and positions, refund and voucher postings | Hash chain, payouts, reconciliation |
+| ledger | Double-entry journals, insert-only by trigger and grants, earnings and positions, refund and voucher postings; slice E1: the chart of accounts as a four-eyes Finance parameter set, accounting dates and the daily close with late events on the open day, four-eyes manual journals and reversals, month close, trial balance, balance sheet, profit and loss and account history for Finance | Hash chain, settlement and reconciliation (E2), payouts (E3) |
 | payments | Stand-in card provider, holds, captures with retries (Temporal), unpaid balances, debt evaluation, `payments` parameter set recorded on charges and debt status; refunds with agent review, reason catalog, destination policy and PSP refund (phase 2 slice A1), fare review with automatic approval (A1b), refunds as vouchers (A2), cash fees carried to the next trip (A3), write-offs with recovery and nightly ledger invariant checks (A4); trust-safety's card-testing check with 3-D Secure step-up and the refund check | Payouts, chargebacks, real PSP, e-invoices |
 | trust-safety | Slice T1: SOS with P1 cases and the driver hold, share links and the public page, the case queue and actions for safety agents and the safety lead, SLA escalation, paging port (logged locally), SOS fallback import, `trust-safety` parameter set; slice T2: trip and trace evidence copied into cases, the retention purge, legal holds; slice T3: ride check (long stop and route deviation, cell speeds, "Are you OK?" to both apps, answers, P1/P2 escalation); slice T4: safety reports with the P2 driver hold, lost items and the non-return review, rider and safety blocks honoured by dispatch, the disclosure log; slice T5a: mock location suspends the driver, impossible speed, detoured or far-ended trips and repeated cancels with one driver open cases, the four-eyes risk rule set; slice T5b: card testing (3-D Secure, then refused), many refund requests sent to an agent, many accounts per device or number range blocking promos | Payout holds and chargeback signals (payments phase 2); the lake's nightly fraud jobs; the 1-star block (needs trip ratings); SMS to emergency contacts; the apps' safety screens |
 | rider-bff, driver-bff, ops-bff | The apps' and console's HTTP APIs (OpenAPI), idempotency, rate classes, version gate, staff OIDC and audit, parameter endpoints, refund routes, the rider's vouchers and receipts, SOS with its fallback, share links, safety cases | Endpoints for unbuilt domains (places, reports) |
@@ -84,12 +84,15 @@ Each starts at its FSD and follows the order in [docs/README.md](../README.md#ho
 pricing), then **payments phase 2**: scoped 2026-12-15 (PAY FSD §7) into slices A (money corrections), B (real PSP),
 C (payouts) and D (tax). Slice A is being built in parts: **A1 refunds built** (agent review; 2026-12-15), **A1b fare
 review built** (2026-12-16), **A2 vouchers built** (2026-12-16), **A3 carried fees built** (2026-12-16), **A4 write-offs, receipts and invariant checks built** (2026-12-16); slice A
-is complete. Alongside: **notification** (push, SMS and WhatsApp through one service), maps places and pickup points. The apps need some of these to be complete products (§6.4).
+is complete. **Re-sliced 2026-12-17 (owner, [ADR-0021](../adr/0021-payment-engine.md))**: real payment rails are not
+in this phase; the engine is built complete on simulated rails, in slices E1 (ledger of record, **built 2026-12-17**),
+E2 (payment instructions, settlement, reconciliation), E3 (payouts with OTP step-up for bank accounts) and E4
+(collections and disputes). Real PSP, bank and payout-rail adapters and tax (slice D) come later. Alongside: **notification** (push, SMS and WhatsApp through one service), maps places and pickup points. The apps need some of these to be complete products (§6.4).
 
 Owner questions that shape them are listed once in the [FSD index](../03-fsd/README.md#open-questions-for-the-owner-all-fsds):
 SAF-1 and SAF-2 are decided (2026-12-16: hybrid staffing with an in-house safety lead, SAF-BR-12; case evidence kept
-2 years after resolution with legal hold, SAF-BR-13), so trust and safety can start from its TSD, built in slices T1–T5 (trust-safety TSD §13.1, approved 2026-12-16; T1–T5 built, §13.3, §13.5, §13.7, §13.9, §13.11 and §13.13; T5 split 2026-12-17; payout holds wait for payments phase 2); PAY-1 and PAY-2
-still block payments slices B–D. The trust-safety and notification
+2 years after resolution with legal hold, SAF-BR-13), so trust and safety can start from its TSD, built in slices T1–T5 (trust-safety TSD §13.1, approved 2026-12-16; T1–T5 built, §13.3, §13.5, §13.7, §13.9, §13.11 and §13.13; T5 split 2026-12-17; payout holds wait for payments slice E3); PAY-1 and PAY-2
+no longer block payments (ADR-0021: rails are adapters, chosen when real rails come). The trust-safety and notification
 TSDs list what must exist before their code (§13 of each).
 
 ### 3.3 Docs

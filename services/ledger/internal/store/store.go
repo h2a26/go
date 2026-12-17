@@ -21,6 +21,7 @@ import (
 	"github.com/h2a26/go/internal/apperr"
 	"github.com/h2a26/go/internal/outbox"
 	"github.com/h2a26/go/internal/pgdb"
+	"github.com/h2a26/go/services/ledger/internal/chart"
 	"github.com/h2a26/go/services/ledger/internal/postings"
 )
 
@@ -34,6 +35,15 @@ const ReasonJournalNotFound = "JOURNAL_NOT_FOUND"
 type Store struct {
 	Pool *pgxpool.Pool
 	Now  func() time.Time
+	// Chart is the active chart of accounts (PAY-P-17); nil is chart.Default().
+	Chart func() chart.Chart
+}
+
+func (s Store) chart() chart.Chart {
+	if s.Chart == nil {
+		return chart.Default()
+	}
+	return s.Chart()
 }
 
 func (s Store) now() time.Time {
@@ -48,37 +58,76 @@ type Posted struct {
 	TxnID string
 	// Replay is true when the external_ref was already posted: nothing changed.
 	Replay bool
+	// AccountingDate is the business day the journal is booked on; LateFor is set when the
+	// event's own day was already closed (PAY-BR-22).
+	AccountingDate, LateFor string
 }
 
 // Post writes j once per external_ref (invariant 3: balanced; idempotent by reference).
 func (s Store) Post(ctx context.Context, j postings.Journal) (Posted, error) {
-	if err := j.Check(); err != nil {
-		return Posted{}, err
-	}
 	var out Posted
-	err := pgdb.InTx(ctx, s.Pool, func(tx pgx.Tx) error {
-		id, err := uuid.NewV7()
-		if err != nil {
-			return err
+	err := pgdb.InTx(ctx, s.Pool, func(tx pgx.Tx) (err error) {
+		out, err = s.post(ctx, tx, j)
+		return err
+	})
+	return out, err
+}
+
+// post writes j inside tx.
+func (s Store) post(ctx context.Context, tx pgx.Tx, j postings.Journal) (Posted, error) {
+	var out Posted
+	if err := j.Check(); err != nil {
+		return out, err
+	}
+	ch := s.chart()
+	for _, l := range j.Lines {
+		if err := ch.Allow(l.Account); err != nil {
+			return out, err
 		}
-		var txn string
-		err = tx.QueryRow(ctx, `INSERT INTO journal_refs (external_ref, txn_id) VALUES ($1, $2)
-			ON CONFLICT (external_ref) DO NOTHING RETURNING txn_id::text`, j.Ref, id).Scan(&txn)
-		if errors.Is(err, pgx.ErrNoRows) {
-			out.Replay = true
-			return tx.QueryRow(ctx, "SELECT txn_id::text FROM journal_refs WHERE external_ref = $1", j.Ref).Scan(&out.TxnID)
-		}
-		if err != nil {
-			return err
-		}
-		out.TxnID = txn
+	}
+	id, err := uuid.NewV7()
+	if err != nil {
+		return out, err
+	}
+	var txn string
+	err = tx.QueryRow(ctx, `INSERT INTO journal_refs (external_ref, txn_id) VALUES ($1, $2)
+		ON CONFLICT (external_ref) DO NOTHING RETURNING txn_id::text`, j.Ref, id).Scan(&txn)
+	if errors.Is(err, pgx.ErrNoRows) {
+		out.Replay = true
+		return out, tx.QueryRow(ctx, `SELECT r.txn_id::text, to_char(t.accounting_date, 'YYYY-MM-DD'), coalesce(to_char(t.late_for, 'YYYY-MM-DD'), '')
+			FROM journal_refs r JOIN journal_transactions t ON t.id = r.txn_id WHERE r.external_ref = $1`, j.Ref).
+			Scan(&out.TxnID, &out.AccountingDate, &out.LateFor)
+	}
+	if err != nil {
+		return out, err
+	}
+	out.TxnID = txn
+	// The period row: shared with other posts, exclusive with the day close (TSD §5.12).
+	var through *string
+	if err := tx.QueryRow(ctx, "SELECT to_char(closed_through, 'YYYY-MM-DD') FROM ledger_period FOR SHARE").Scan(&through); err != nil {
+		return out, err
+	}
+	out.AccountingDate = postings.BusinessDate(j.OccurredAt)
+	if through != nil && out.AccountingDate <= *through {
+		out.LateFor, out.AccountingDate = out.AccountingDate, nextDay(*through)
+	}
+	return out, s.write(ctx, tx, j, out)
+}
+
+func (s Store) write(ctx context.Context, tx pgx.Tx, j postings.Journal, out Posted) error {
+	txn := out.TxnID
+	{
 		accounts, err := ensureAccounts(ctx, tx, j.Lines)
 		if err != nil {
 			return err
 		}
 		postedAt := s.now().UTC()
-		if _, err := tx.Exec(ctx, `INSERT INTO journal_transactions (id, external_ref, type, template_version, occurred_at, posted_at)
-			VALUES ($1, $2, $3, $4, $5, $6)`, txn, j.Ref, j.Type, j.Version, j.OccurredAt, postedAt); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO journal_transactions (id, external_ref, type, template_version, occurred_at, posted_at,
+			accounting_date, late_for, reverses) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+			txn, j.Ref, j.Type, j.Version, j.OccurredAt, postedAt, out.AccountingDate, nullText(out.LateFor), nullUUID(j.Reverses)); err != nil {
+			if pgdb.UniqueViolation(err, "journal_reversed_once") {
+				return apperr.New(apperr.AlreadyExists, ReasonAlreadyReversed, "the journal is already reversed")
+			}
 			return err
 		}
 		b := &pgx.Batch{}
@@ -99,8 +148,13 @@ func (s Store) Post(ctx context.Context, j postings.Journal) (Posted, error) {
 			return err
 		}
 		return outbox.Write(ctx, tx, journalPosted(txn, j, postedAt))
-	})
-	return out, err
+	}
+}
+
+// nextDay is the business date after d (YYYY-MM-DD).
+func nextDay(d string) string {
+	t, _ := time.Parse(time.DateOnly, d)
+	return t.AddDate(0, 0, 1).Format(time.DateOnly)
 }
 
 type account struct {
@@ -305,9 +359,10 @@ func (s Store) Earnings(ctx context.Context, driverID, from, to string) ([]Earni
 func (s Store) Journal(ctx context.Context, ref string) (*ledgerv1.JournalTransaction, error) {
 	t := &ledgerv1.JournalTransaction{ExternalRef: ref}
 	var occurred, posted time.Time
-	err := s.Pool.QueryRow(ctx, `SELECT t.id::text, t.type, t.template_version, t.occurred_at, t.posted_at
+	err := s.Pool.QueryRow(ctx, `SELECT t.id::text, t.type, t.template_version, t.occurred_at, t.posted_at,
+		to_char(t.accounting_date, 'YYYY-MM-DD'), coalesce(to_char(t.late_for, 'YYYY-MM-DD'), ''), coalesce(t.reverses::text, '')
 		FROM journal_refs r JOIN journal_transactions t ON t.id = r.txn_id WHERE r.external_ref = $1`, ref).
-		Scan(&t.TxnId, &t.Type, &t.TemplateVersion, &occurred, &posted)
+		Scan(&t.TxnId, &t.Type, &t.TemplateVersion, &occurred, &posted, &t.AccountingDate, &t.LateFor, &t.ReversesTxnId)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, apperr.New(apperr.NotFound, ReasonJournalNotFound, fmt.Sprintf("no journal %q", ref))
 	}
@@ -328,8 +383,8 @@ func (s Store) Journal(ctx context.Context, ref string) (*ledgerv1.JournalTransa
 	return t, err
 }
 
-// TrialBalance is Σ debits − Σ credits over every entry; anything but 0 is a page.
-func (s Store) TrialBalance(ctx context.Context) (int64, error) {
+// NetOfAllEntries is Σ debits − Σ credits over every entry; anything but 0 is a page.
+func (s Store) NetOfAllEntries(ctx context.Context) (int64, error) {
 	var tb int64
 	err := s.Pool.QueryRow(ctx, `SELECT coalesce(sum(CASE direction WHEN 'D' THEN amount_minor ELSE -amount_minor END), 0)
 		FROM ledger_entries`).Scan(&tb)

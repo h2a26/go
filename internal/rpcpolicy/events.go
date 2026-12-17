@@ -23,7 +23,7 @@ var EventProducers = map[string][]string{
 	"ledger.journal.posted.v1":      {Ledger},
 	"ops.audit.v1":                  {OpsBFF},
 	"safety.case.lifecycle.v1":      {TrustSafety},
-	"safety.ridecheck.trips.v1":     {TrustSafety},                                                            // internal: ride check's trips, co-partitioned with the pings
-	"safety.sos.fallback.v1":        {RiderBFF, DriverBFF},                                                    // only when trust-safety cannot take an SOS
-	"platform.params.activated.v1":  {Trip, DriverSupply, Pricing, Dispatch, Payments, Identity, TrustSafety}, // maps has no outbox: NOTIFY only
+	"safety.ridecheck.trips.v1":     {TrustSafety},                                                                    // internal: ride check's trips, co-partitioned with the pings
+	"safety.sos.fallback.v1":        {RiderBFF, DriverBFF},                                                            // only when trust-safety cannot take an SOS
+	"platform.params.activated.v1":  {Trip, DriverSupply, Pricing, Dispatch, Payments, Identity, TrustSafety, Ledger}, // maps has no outbox: NOTIFY only
 }

@@ -21,17 +21,22 @@ import (
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
 	ledgerv1 "github.com/h2a26/go/gen/rh/ledger/v1"
+	paramsv1 "github.com/h2a26/go/gen/rh/params/v1"
 	"github.com/h2a26/go/internal/authn"
+	"github.com/h2a26/go/internal/clock"
 	"github.com/h2a26/go/internal/config"
 	"github.com/h2a26/go/internal/grpcx"
 	"github.com/h2a26/go/internal/kafkax"
 	"github.com/h2a26/go/internal/obs"
 	"github.com/h2a26/go/internal/outbox"
+	"github.com/h2a26/go/internal/params"
 	"github.com/h2a26/go/internal/pgdb"
 	"github.com/h2a26/go/internal/rpcpolicy"
 	"github.com/h2a26/go/internal/run"
+	"github.com/h2a26/go/services/ledger/internal/chart"
 	"github.com/h2a26/go/services/ledger/internal/events"
 	"github.com/h2a26/go/services/ledger/internal/grpcapi"
+	"github.com/h2a26/go/services/ledger/internal/postings"
 	"github.com/h2a26/go/services/ledger/internal/store"
 	"github.com/h2a26/go/services/ledger/migrations"
 )
@@ -112,8 +117,8 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		return err
 	}
 	if s.env != "local" {
-		// Partitioning, DB grants, adjustments, the watermark and finance-reviewed
-		// templates for refunds and payouts are not built yet.
+		// Partitioning, the watermark and finance-reviewed templates for payouts are not
+		// built yet.
 		return errors.New("ledger: only ENV=local is supported")
 	}
 	pool, err := pgdb.Open(ctx, s.databaseURL, pgdb.Options{})
@@ -131,7 +136,20 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		pool.Close()
 		return err
 	}
-	st := store.Store{Pool: pool}
+	// Parameter sets (ADR-0018): the close margin (PAY-P-16) and the chart of accounts
+	// (PAY-P-17, four-eyes, Finance's; TSD §5.12).
+	paramStore := &params.Store{Pool: pool, Service: service, Clock: clock.System{}, Emit: params.Outbox(service)}
+	settings := params.Register(paramStore, params.Def[chart.Settings]{Name: service, Default: chart.DefaultSettings,
+		Validate: params.Validator(chart.Settings.Validate), Stamp: func(c *chart.Settings, v params.Version) { c.Ref = v.Ref }})
+	chartSet := params.Register(paramStore, params.Def[chart.Chart]{Name: service + ".chart", FourEyes: true,
+		Default: chart.Default, Validate: params.Validator(chart.Chart.Validate),
+		Stamp: func(c *chart.Chart, v params.Version) { c.Ref = v.Ref }})
+	if err := paramStore.Start(ctx); err != nil {
+		producer.Close()
+		pool.Close()
+		return err
+	}
+	st := store.Store{Pool: pool, Chart: func() chart.Chart { c, _ := chartSet.Get(); return c }}
 	tripConsumer, err := kafkax.NewConsumer(ctx, s.kafka, kafkax.ConsumerOptions{
 		Group: "led-trip", Topics: []string{events.TopicTripLifecycle}, Name: service,
 	}, events.Trip(st))
@@ -160,6 +178,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	srv := grpcx.NewServer(grpcx.ServerOptions{Service: "ledger.rh", Policy: rpcpolicy.For(service),
 		Interceptors: authn.ServerInterceptors(config.FromOS(), "LEDGER", nil, rpcpolicy.SubjectsFor(service)), Reflection: s.env == "local"})
 	ledgerv1.RegisterLedgerServiceServer(srv.Server, &grpcapi.Server{Store: st})
+	paramsv1.RegisterParamsServiceServer(srv.Server, &params.Server{Store: paramStore})
 	srv.Health.SetServingStatus(ledgerv1.LedgerService_ServiceDesc.ServiceName, healthpb.HealthCheckResponse_SERVING)
 	ln, err := net.Listen("tcp", s.grpcAddr)
 	if err != nil {
@@ -179,11 +198,40 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	lc.Go("voucher-consumer", voucherConsumer.Run)
 	relay := &outbox.Relay{Pool: pool, Producer: producer, Source: service}
 	lc.Go("outbox-relay", relay.Run)
+	lc.Go("params", paramStore.Run)
+
+	// Daily close (PAY-BR-22, TSD §5.12): one pod closes each due day, oldest first.
+	meter := otel.Meter("github.com/h2a26/go/services/ledger")
+	closeFailures, _ := meter.Int64Counter("rh_ledger_close_failures_total",
+		metric.WithDescription("Day closes refused or failed; the day stays open"))
+	behind, _ := meter.Int64Gauge("rh_ledger_closed_through_days",
+		metric.WithDescription("Days between the last closed business day and yesterday (MYT); above 1 alerts"))
+	lc.Go("day-close", func(ctx context.Context) error {
+		return pgdb.Periodic(ctx, pool, "ledger:day-close", time.Minute, func(ctx context.Context) error {
+			cfg, _ := settings.Get()
+			now := time.Now()
+			days, err := st.CloseDue(ctx, now, time.Duration(cfg.CloseMarginMinutes)*time.Minute)
+			for _, d := range days {
+				slog.InfoContext(ctx, "ledger day closed", "business_date", d, "params", cfg.Ref)
+			}
+			if err != nil {
+				closeFailures.Add(ctx, 1)
+				slog.ErrorContext(ctx, "ledger day close failed", obs.Err(err))
+			}
+			through, terr := st.ClosedThrough(ctx)
+			if terr == nil && through != "" {
+				last, _ := time.Parse(time.DateOnly, through)
+				yesterday, _ := time.Parse(time.DateOnly, postings.BusinessDate(now.AddDate(0, 0, -1)))
+				behind.Record(ctx, int64(yesterday.Sub(last).Hours()/24))
+			}
+			return nil
+		})
+	})
 	trial, _ := otel.Meter("github.com/h2a26/go/services/ledger").Int64Gauge("rh_ledger_trial_balance_minor",
 		metric.WithDescription("Sum of debits minus credits over every entry; must be 0"))
 	lc.Go("trial-balance", func(ctx context.Context) error {
 		return pgdb.Periodic(ctx, pool, "trial-balance", 5*time.Minute, func(ctx context.Context) error {
-			tb, err := st.TrialBalance(ctx)
+			tb, err := st.NetOfAllEntries(ctx)
 			if err != nil {
 				return err
 			}

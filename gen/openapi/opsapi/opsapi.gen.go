@@ -22,6 +22,69 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AdjustmentLineDirection.
+const (
+	AdjustmentLineDirectionC AdjustmentLineDirection = "C"
+	AdjustmentLineDirectionD AdjustmentLineDirection = "D"
+)
+
+// Valid indicates whether the value is a known member of the AdjustmentLineDirection enum.
+func (e AdjustmentLineDirection) Valid() bool {
+	switch e {
+	case AdjustmentLineDirectionC:
+		return true
+	case AdjustmentLineDirectionD:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdjustmentProposalKind.
+const (
+	MANUAL   AdjustmentProposalKind = "MANUAL"
+	REVERSAL AdjustmentProposalKind = "REVERSAL"
+)
+
+// Valid indicates whether the value is a known member of the AdjustmentProposalKind enum.
+func (e AdjustmentProposalKind) Valid() bool {
+	switch e {
+	case MANUAL:
+		return true
+	case REVERSAL:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdjustmentProposalReasonCode.
+const (
+	CORRECTION       AdjustmentProposalReasonCode = "CORRECTION"
+	DUPLICATEPOSTING AdjustmentProposalReasonCode = "DUPLICATE_POSTING"
+	OPENINGBALANCE   AdjustmentProposalReasonCode = "OPENING_BALANCE"
+	OTHER            AdjustmentProposalReasonCode = "OTHER"
+	RECLASSIFICATION AdjustmentProposalReasonCode = "RECLASSIFICATION"
+)
+
+// Valid indicates whether the value is a known member of the AdjustmentProposalReasonCode enum.
+func (e AdjustmentProposalReasonCode) Valid() bool {
+	switch e {
+	case CORRECTION:
+		return true
+	case DUPLICATEPOSTING:
+		return true
+	case OPENINGBALANCE:
+		return true
+	case OTHER:
+		return true
+	case RECLASSIFICATION:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CancelRequestReasonCode.
 const (
 	DRIVERREQUEST CancelRequestReasonCode = "DRIVER_REQUEST"
@@ -43,6 +106,24 @@ func (e CancelRequestReasonCode) Valid() bool {
 	case SAFETY:
 		return true
 	case SYSTEMERROR:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LedgerEntryDirection.
+const (
+	LedgerEntryDirectionC LedgerEntryDirection = "C"
+	LedgerEntryDirectionD LedgerEntryDirection = "D"
+)
+
+// Valid indicates whether the value is a known member of the LedgerEntryDirection enum.
+func (e LedgerEntryDirection) Valid() bool {
+	switch e {
+	case LedgerEntryDirectionC:
+		return true
+	case LedgerEntryDirectionD:
 		return true
 	default:
 		return false
@@ -186,6 +267,7 @@ const (
 	ParamServiceDispatch     ParamService = "dispatch"
 	ParamServiceDriverSupply ParamService = "driver-supply"
 	ParamServiceIdentity     ParamService = "identity"
+	ParamServiceLedger       ParamService = "ledger"
 	ParamServiceMaps         ParamService = "maps"
 	ParamServicePayments     ParamService = "payments"
 	ParamServicePricing      ParamService = "pricing"
@@ -201,6 +283,8 @@ func (e ParamService) Valid() bool {
 	case ParamServiceDriverSupply:
 		return true
 	case ParamServiceIdentity:
+		return true
+	case ParamServiceLedger:
 		return true
 	case ParamServiceMaps:
 		return true
@@ -243,6 +327,7 @@ const (
 	ListParamSetsParamsServiceDispatch     ListParamSetsParamsService = "dispatch"
 	ListParamSetsParamsServiceDriverSupply ListParamSetsParamsService = "driver-supply"
 	ListParamSetsParamsServiceIdentity     ListParamSetsParamsService = "identity"
+	ListParamSetsParamsServiceLedger       ListParamSetsParamsService = "ledger"
 	ListParamSetsParamsServiceMaps         ListParamSetsParamsService = "maps"
 	ListParamSetsParamsServicePayments     ListParamSetsParamsService = "payments"
 	ListParamSetsParamsServicePricing      ListParamSetsParamsService = "pricing"
@@ -258,6 +343,8 @@ func (e ListParamSetsParamsService) Valid() bool {
 	case ListParamSetsParamsServiceDriverSupply:
 		return true
 	case ListParamSetsParamsServiceIdentity:
+		return true
+	case ListParamSetsParamsServiceLedger:
 		return true
 	case ListParamSetsParamsServiceMaps:
 		return true
@@ -279,6 +366,7 @@ const (
 	ProposeParamSetParamsServiceDispatch     ProposeParamSetParamsService = "dispatch"
 	ProposeParamSetParamsServiceDriverSupply ProposeParamSetParamsService = "driver-supply"
 	ProposeParamSetParamsServiceIdentity     ProposeParamSetParamsService = "identity"
+	ProposeParamSetParamsServiceLedger       ProposeParamSetParamsService = "ledger"
 	ProposeParamSetParamsServiceMaps         ProposeParamSetParamsService = "maps"
 	ProposeParamSetParamsServicePayments     ProposeParamSetParamsService = "payments"
 	ProposeParamSetParamsServicePricing      ProposeParamSetParamsService = "pricing"
@@ -294,6 +382,8 @@ func (e ProposeParamSetParamsService) Valid() bool {
 	case ProposeParamSetParamsServiceDriverSupply:
 		return true
 	case ProposeParamSetParamsServiceIdentity:
+		return true
+	case ProposeParamSetParamsServiceLedger:
 		return true
 	case ProposeParamSetParamsServiceMaps:
 		return true
@@ -315,6 +405,7 @@ const (
 	GetParamSetParamsServiceDispatch     GetParamSetParamsService = "dispatch"
 	GetParamSetParamsServiceDriverSupply GetParamSetParamsService = "driver-supply"
 	GetParamSetParamsServiceIdentity     GetParamSetParamsService = "identity"
+	GetParamSetParamsServiceLedger       GetParamSetParamsService = "ledger"
 	GetParamSetParamsServiceMaps         GetParamSetParamsService = "maps"
 	GetParamSetParamsServicePayments     GetParamSetParamsService = "payments"
 	GetParamSetParamsServicePricing      GetParamSetParamsService = "pricing"
@@ -330,6 +421,8 @@ func (e GetParamSetParamsService) Valid() bool {
 	case GetParamSetParamsServiceDriverSupply:
 		return true
 	case GetParamSetParamsServiceIdentity:
+		return true
+	case GetParamSetParamsServiceLedger:
 		return true
 	case GetParamSetParamsServiceMaps:
 		return true
@@ -351,6 +444,7 @@ const (
 	ApproveParamSetParamsServiceDispatch     ApproveParamSetParamsService = "dispatch"
 	ApproveParamSetParamsServiceDriverSupply ApproveParamSetParamsService = "driver-supply"
 	ApproveParamSetParamsServiceIdentity     ApproveParamSetParamsService = "identity"
+	ApproveParamSetParamsServiceLedger       ApproveParamSetParamsService = "ledger"
 	ApproveParamSetParamsServiceMaps         ApproveParamSetParamsService = "maps"
 	ApproveParamSetParamsServicePayments     ApproveParamSetParamsService = "payments"
 	ApproveParamSetParamsServicePricing      ApproveParamSetParamsService = "pricing"
@@ -366,6 +460,8 @@ func (e ApproveParamSetParamsService) Valid() bool {
 	case ApproveParamSetParamsServiceDriverSupply:
 		return true
 	case ApproveParamSetParamsServiceIdentity:
+		return true
+	case ApproveParamSetParamsServiceLedger:
 		return true
 	case ApproveParamSetParamsServiceMaps:
 		return true
@@ -387,6 +483,7 @@ const (
 	RejectParamSetParamsServiceDispatch     RejectParamSetParamsService = "dispatch"
 	RejectParamSetParamsServiceDriverSupply RejectParamSetParamsService = "driver-supply"
 	RejectParamSetParamsServiceIdentity     RejectParamSetParamsService = "identity"
+	RejectParamSetParamsServiceLedger       RejectParamSetParamsService = "ledger"
 	RejectParamSetParamsServiceMaps         RejectParamSetParamsService = "maps"
 	RejectParamSetParamsServicePayments     RejectParamSetParamsService = "payments"
 	RejectParamSetParamsServicePricing      RejectParamSetParamsService = "pricing"
@@ -402,6 +499,8 @@ func (e RejectParamSetParamsService) Valid() bool {
 	case RejectParamSetParamsServiceDriverSupply:
 		return true
 	case RejectParamSetParamsServiceIdentity:
+		return true
+	case RejectParamSetParamsServiceLedger:
 		return true
 	case RejectParamSetParamsServiceMaps:
 		return true
@@ -436,6 +535,25 @@ func (e ListSafetyCasesParamsState) Valid() bool {
 	}
 }
 
+// AccountHistory defines model for AccountHistory.
+type AccountHistory struct {
+	AccountCode string `json:"account_code"`
+	Entries     []struct {
+		AccountingDate string  `json:"accounting_date"`
+		AmountMinor    int64   `json:"amount_minor"`
+		Direction      string  `json:"direction"`
+		ExternalRef    string  `json:"external_ref"`
+		LineKind       string  `json:"line_kind"`
+		PostedAtMs     int64   `json:"posted_at_ms"`
+		RunningMinor   int64   `json:"running_minor"`
+		SubjectId      *string `json:"subject_id,omitempty"`
+		Type           string  `json:"type"`
+	} `json:"entries"`
+	NextPageToken *string `json:"next_page_token,omitempty"`
+	NormalSide    string  `json:"normal_side"`
+	OpeningMinor  int64   `json:"opening_minor"`
+}
+
 // ActionResult defines model for ActionResult.
 type ActionResult struct {
 	ActionId *string `json:"action_id,omitempty"`
@@ -446,6 +564,65 @@ type ActionResult struct {
 	DriverStatus  *string `json:"driver_status,omitempty"`
 	TripState     *string `json:"trip_state,omitempty"`
 }
+
+// Adjustment defines model for Adjustment.
+type Adjustment struct {
+	AdjustmentId string  `json:"adjustment_id"`
+	DecidedAtMs  *int64  `json:"decided_at_ms,omitempty"`
+	DecidedBy    *string `json:"decided_by,omitempty"`
+	DecisionNote *string `json:"decision_note,omitempty"`
+
+	// ExternalRef POSTED: the journal, adj:{id}
+	ExternalRef  *string          `json:"external_ref,omitempty"`
+	Kind         string           `json:"kind"`
+	Lines        []AdjustmentLine `json:"lines"`
+	Note         string           `json:"note"`
+	ProposedAtMs int64            `json:"proposed_at_ms"`
+	ProposedBy   string           `json:"proposed_by"`
+	ReasonCode   string           `json:"reason_code"`
+	ReversesRef  *string          `json:"reverses_ref,omitempty"`
+
+	// State PENDING, POSTED or REJECTED
+	State string `json:"state"`
+}
+
+// AdjustmentDecision defines model for AdjustmentDecision.
+type AdjustmentDecision struct {
+	Note *string `json:"note,omitempty"`
+}
+
+// AdjustmentLine defines model for AdjustmentLine.
+type AdjustmentLine struct {
+	AccountCode string                  `json:"account_code"`
+	AmountMinor int64                   `json:"amount_minor"`
+	Direction   AdjustmentLineDirection `json:"direction"`
+
+	// SubjectId The trip; required on rider_receivable lines
+	SubjectId *openapi_types.UUID `json:"subject_id,omitempty"`
+}
+
+// AdjustmentLineDirection defines model for AdjustmentLine.Direction.
+type AdjustmentLineDirection string
+
+// AdjustmentList defines model for AdjustmentList.
+type AdjustmentList struct {
+	Adjustments []Adjustment `json:"adjustments"`
+}
+
+// AdjustmentProposal defines model for AdjustmentProposal.
+type AdjustmentProposal struct {
+	Kind        AdjustmentProposalKind       `json:"kind"`
+	Lines       *[]AdjustmentLine            `json:"lines,omitempty"`
+	Note        string                       `json:"note"`
+	ReasonCode  AdjustmentProposalReasonCode `json:"reason_code"`
+	ReversesRef *string                      `json:"reverses_ref,omitempty"`
+}
+
+// AdjustmentProposalKind defines model for AdjustmentProposal.Kind.
+type AdjustmentProposalKind string
+
+// AdjustmentProposalReasonCode defines model for AdjustmentProposal.ReasonCode.
+type AdjustmentProposalReasonCode string
 
 // AgentRefundRequest defines model for AgentRefundRequest.
 type AgentRefundRequest struct {
@@ -466,6 +643,21 @@ type CancelRequest struct {
 
 // CancelRequestReasonCode defines model for CancelRequest.ReasonCode.
 type CancelRequestReasonCode string
+
+// ChartEntry defines model for ChartEntry.
+type ChartEntry struct {
+	// Class ASSET, LIABILITY, EQUITY, REVENUE or EXPENSE
+	Class  string  `json:"class"`
+	GlCode *string `json:"gl_code,omitempty"`
+
+	// Key A family (driver_payable:*) or one account (revenue:commission)
+	Key  string `json:"key"`
+	Name string `json:"name"`
+
+	// NormalSide D or C
+	NormalSide string `json:"normal_side"`
+	ReportLine string `json:"report_line"`
+}
 
 // DataRequest defines model for DataRequest.
 type DataRequest struct {
@@ -537,6 +729,62 @@ type EnforcementRequest struct {
 	EvidenceCategory string              `json:"evidence_category"`
 	Note             string              `json:"note"`
 	ReasonCode       string              `json:"reason_code"`
+}
+
+// Journal defines model for Journal.
+type Journal struct {
+	AccountingDate string        `json:"accounting_date"`
+	Entries        []LedgerEntry `json:"entries"`
+	ExternalRef    string        `json:"external_ref"`
+	LateFor        *string       `json:"late_for,omitempty"`
+	OccurredAtMs   int64         `json:"occurred_at_ms"`
+	PostedAtMs     int64         `json:"posted_at_ms"`
+	ReversesTxnId  *string       `json:"reverses_txn_id,omitempty"`
+	TxnId          string        `json:"txn_id"`
+	Type           string        `json:"type"`
+}
+
+// LedgerDays defines model for LedgerDays.
+type LedgerDays struct {
+	ClosedThrough *string `json:"closed_through,omitempty"`
+	Days          []struct {
+		Closed       bool   `json:"closed"`
+		ClosedAtMs   *int64 `json:"closed_at_ms,omitempty"`
+		CreditsMinor int64  `json:"credits_minor"`
+		Date         string `json:"date"`
+		DebitsMinor  int64  `json:"debits_minor"`
+		Journals     int    `json:"journals"`
+		LateJournals int    `json:"late_journals"`
+	} `json:"days"`
+}
+
+// LedgerEntry defines model for LedgerEntry.
+type LedgerEntry struct {
+	AccountCode string               `json:"account_code"`
+	AmountMinor int64                `json:"amount_minor"`
+	Direction   LedgerEntryDirection `json:"direction"`
+	LineKind    string               `json:"line_kind"`
+	SubjectId   *string              `json:"subject_id,omitempty"`
+}
+
+// LedgerEntryDirection defines model for LedgerEntry.Direction.
+type LedgerEntryDirection string
+
+// LedgerMonth defines model for LedgerMonth.
+type LedgerMonth struct {
+	ApprovedAtMs *int64  `json:"approved_at_ms,omitempty"`
+	ApprovedBy   *string `json:"approved_by,omitempty"`
+	Month        string  `json:"month"`
+	ProposedAtMs int64   `json:"proposed_at_ms"`
+	ProposedBy   string  `json:"proposed_by"`
+
+	// State PROPOSED or CLOSED
+	State string `json:"state"`
+}
+
+// LedgerMonthList defines model for LedgerMonthList.
+type LedgerMonthList struct {
+	Months []LedgerMonth `json:"months"`
 }
 
 // LegalHold defines model for LegalHold.
@@ -850,6 +1098,44 @@ type Staff struct {
 	StaffId     string   `json:"staff_id"`
 }
 
+// StatementLine defines model for StatementLine.
+type StatementLine struct {
+	// AmountMinor On the class's normal side
+	AmountMinor int64  `json:"amount_minor"`
+	Class       string `json:"class"`
+	ReportLine  string `json:"report_line"`
+}
+
+// Statements defines model for Statements.
+type Statements struct {
+	AssetsMinor  int64           `json:"assets_minor"`
+	BalanceSheet []StatementLine `json:"balance_sheet"`
+
+	// EarningsToDateMinor Revenue less expense to date
+	EarningsToDateMinor int64           `json:"earnings_to_date_minor"`
+	EquityMinor         int64           `json:"equity_minor"`
+	ExpenseMinor        int64           `json:"expense_minor"`
+	Final               bool            `json:"final"`
+	LiabilitiesMinor    int64           `json:"liabilities_minor"`
+	ProfitAndLoss       []StatementLine `json:"profit_and_loss"`
+	RevenueMinor        int64           `json:"revenue_minor"`
+}
+
+// TrialBalance defines model for TrialBalance.
+type TrialBalance struct {
+	CreditTotalMinor int64 `json:"credit_total_minor"`
+	DebitTotalMinor  int64 `json:"debit_total_minor"`
+
+	// Final True when the day is closed
+	Final bool `json:"final"`
+	Rows  []struct {
+		Accounts    int        `json:"accounts"`
+		CreditMinor int64      `json:"credit_minor"`
+		DebitMinor  int64      `json:"debit_minor"`
+		Entry       ChartEntry `json:"entry"`
+	} `json:"rows"`
+}
+
 // TripCase defines model for TripCase.
 type TripCase struct {
 	// Dispatch Absent when dispatch could not be reached
@@ -896,6 +1182,9 @@ type TripCase struct {
 	} `json:"trip"`
 }
 
+// AdjustmentId defines model for AdjustmentId.
+type AdjustmentId = openapi_types.UUID
+
 // CSRF defines model for CSRF.
 type CSRF = string
 
@@ -907,6 +1196,9 @@ type DriverId = openapi_types.UUID
 
 // IdempotencyKey defines model for IdempotencyKey.
 type IdempotencyKey = string
+
+// Month defines model for Month.
+type Month = string
 
 // ParamName defines model for ParamName.
 type ParamName = string
@@ -968,6 +1260,78 @@ type SuspendDriverParams struct {
 	// XCSRFToken The session's token from GET /me
 	XCSRFToken     CSRF           `json:"X-CSRF-Token"`
 	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// GetAccountHistoryParams defines parameters for GetAccountHistory.
+type GetAccountHistoryParams struct {
+	Account   string             `form:"account" json:"account"`
+	From      openapi_types.Date `form:"from" json:"from"`
+	To        openapi_types.Date `form:"to" json:"to"`
+	PageToken *string            `form:"page_token,omitempty" json:"page_token,omitempty"`
+	PageSize  *int               `form:"page_size,omitempty" json:"page_size,omitempty"`
+}
+
+// ListAdjustmentsParams defines parameters for ListAdjustments.
+type ListAdjustmentsParams struct {
+	State *string `form:"state,omitempty" json:"state,omitempty"`
+	Limit *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ProposeAdjustmentParams defines parameters for ProposeAdjustment.
+type ProposeAdjustmentParams struct {
+	// XCSRFToken The session's token from GET /me
+	XCSRFToken     CSRF           `json:"X-CSRF-Token"`
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// ApproveAdjustmentParams defines parameters for ApproveAdjustment.
+type ApproveAdjustmentParams struct {
+	// XCSRFToken The session's token from GET /me
+	XCSRFToken     CSRF           `json:"X-CSRF-Token"`
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// RejectAdjustmentParams defines parameters for RejectAdjustment.
+type RejectAdjustmentParams struct {
+	// XCSRFToken The session's token from GET /me
+	XCSRFToken     CSRF           `json:"X-CSRF-Token"`
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// ListLedgerDaysParams defines parameters for ListLedgerDays.
+type ListLedgerDaysParams struct {
+	From openapi_types.Date `form:"from" json:"from"`
+	To   openapi_types.Date `form:"to" json:"to"`
+}
+
+// GetLedgerJournalParams defines parameters for GetLedgerJournal.
+type GetLedgerJournalParams struct {
+	Ref string `form:"ref" json:"ref"`
+}
+
+// ApproveMonthCloseParams defines parameters for ApproveMonthClose.
+type ApproveMonthCloseParams struct {
+	// XCSRFToken The session's token from GET /me
+	XCSRFToken     CSRF           `json:"X-CSRF-Token"`
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// ProposeMonthCloseParams defines parameters for ProposeMonthClose.
+type ProposeMonthCloseParams struct {
+	// XCSRFToken The session's token from GET /me
+	XCSRFToken     CSRF           `json:"X-CSRF-Token"`
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// GetStatementsParams defines parameters for GetStatements.
+type GetStatementsParams struct {
+	From openapi_types.Date `form:"from" json:"from"`
+	To   openapi_types.Date `form:"to" json:"to"`
+}
+
+// GetTrialBalanceParams defines parameters for GetTrialBalance.
+type GetTrialBalanceParams struct {
+	Date openapi_types.Date `form:"date" json:"date"`
 }
 
 // GetOpsMapParams defines parameters for GetOpsMap.
@@ -1165,6 +1529,15 @@ type ReactivateDriverJSONRequestBody = ReactivateRequest
 // SuspendDriverJSONRequestBody defines body for SuspendDriver for application/json ContentType.
 type SuspendDriverJSONRequestBody = EnforcementRequest
 
+// ProposeAdjustmentJSONRequestBody defines body for ProposeAdjustment for application/json ContentType.
+type ProposeAdjustmentJSONRequestBody = AdjustmentProposal
+
+// ApproveAdjustmentJSONRequestBody defines body for ApproveAdjustment for application/json ContentType.
+type ApproveAdjustmentJSONRequestBody = AdjustmentDecision
+
+// RejectAdjustmentJSONRequestBody defines body for RejectAdjustment for application/json ContentType.
+type RejectAdjustmentJSONRequestBody = AdjustmentDecision
+
 // ProposeParamSetJSONRequestBody defines body for ProposeParamSet for application/json ContentType.
 type ProposeParamSetJSONRequestBody = ParamProposal
 
@@ -1236,6 +1609,42 @@ type ServerInterface interface {
 
 	// (POST /drivers/{driverId}/suspend)
 	SuspendDriver(w http.ResponseWriter, r *http.Request, driverId DriverId, params SuspendDriverParams)
+	// GetAccountHistory One account's entries with opening and running balances (debit-positive)
+	// (GET /ledger/account-history)
+	GetAccountHistory(w http.ResponseWriter, r *http.Request, params GetAccountHistoryParams)
+	// ListAdjustments Manual journals and reversals, newest first
+	// (GET /ledger/adjustments)
+	ListAdjustments(w http.ResponseWriter, r *http.Request, params ListAdjustmentsParams)
+	// ProposeAdjustment Propose a manual journal or a reversal; another Finance user approves it (PAY-BR-21)
+	// (POST /ledger/adjustments)
+	ProposeAdjustment(w http.ResponseWriter, r *http.Request, params ProposeAdjustmentParams)
+	// ApproveAdjustment Approve and post; the proposer cannot approve their own
+	// (POST /ledger/adjustments/{adjustmentId}/approve)
+	ApproveAdjustment(w http.ResponseWriter, r *http.Request, adjustmentId AdjustmentId, params ApproveAdjustmentParams)
+	// RejectAdjustment Reject (or withdraw your own) without posting
+	// (POST /ledger/adjustments/{adjustmentId}/reject)
+	RejectAdjustment(w http.ResponseWriter, r *http.Request, adjustmentId AdjustmentId, params RejectAdjustmentParams)
+	// ListLedgerDays Business days, closed or open, with their totals (PAY-BR-22)
+	// (GET /ledger/days)
+	ListLedgerDays(w http.ResponseWriter, r *http.Request, params ListLedgerDaysParams)
+	// GetLedgerJournal One journal by its external reference (e.g. trip:{id}:completion, adj:{id})
+	// (GET /ledger/journal)
+	GetLedgerJournal(w http.ResponseWriter, r *http.Request, params GetLedgerJournalParams)
+	// ListLedgerMonths Month closes, newest first
+	// (GET /ledger/months)
+	ListLedgerMonths(w http.ResponseWriter, r *http.Request)
+	// ApproveMonthClose Close the month; the proposer cannot approve
+	// (POST /ledger/months/{month}/approve-close)
+	ApproveMonthClose(w http.ResponseWriter, r *http.Request, month Month, params ApproveMonthCloseParams)
+	// ProposeMonthClose Propose closing a month whose days are all closed
+	// (POST /ledger/months/{month}/propose-close)
+	ProposeMonthClose(w http.ResponseWriter, r *http.Request, month Month, params ProposeMonthCloseParams)
+	// GetStatements Balance sheet at `to` and profit and loss over from..to (at most 366 days)
+	// (GET /ledger/statements)
+	GetStatements(w http.ResponseWriter, r *http.Request, params GetStatementsParams)
+	// GetTrialBalance Balances by chart entry at the end of a business day (PAY-FR-14); final once the day is closed
+	// (GET /ledger/trial-balance)
+	GetTrialBalance(w http.ResponseWriter, r *http.Request, params GetTrialBalanceParams)
 
 	// (GET /me)
 	GetMe(w http.ResponseWriter, r *http.Request)
@@ -1374,6 +1783,78 @@ func (_ Unimplemented) ReactivateDriver(w http.ResponseWriter, r *http.Request, 
 
 // (POST /drivers/{driverId}/suspend)
 func (_ Unimplemented) SuspendDriver(w http.ResponseWriter, r *http.Request, driverId DriverId, params SuspendDriverParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAccountHistory One account's entries with opening and running balances (debit-positive)
+// (GET /ledger/account-history)
+func (_ Unimplemented) GetAccountHistory(w http.ResponseWriter, r *http.Request, params GetAccountHistoryParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListAdjustments Manual journals and reversals, newest first
+// (GET /ledger/adjustments)
+func (_ Unimplemented) ListAdjustments(w http.ResponseWriter, r *http.Request, params ListAdjustmentsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ProposeAdjustment Propose a manual journal or a reversal; another Finance user approves it (PAY-BR-21)
+// (POST /ledger/adjustments)
+func (_ Unimplemented) ProposeAdjustment(w http.ResponseWriter, r *http.Request, params ProposeAdjustmentParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ApproveAdjustment Approve and post; the proposer cannot approve their own
+// (POST /ledger/adjustments/{adjustmentId}/approve)
+func (_ Unimplemented) ApproveAdjustment(w http.ResponseWriter, r *http.Request, adjustmentId AdjustmentId, params ApproveAdjustmentParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RejectAdjustment Reject (or withdraw your own) without posting
+// (POST /ledger/adjustments/{adjustmentId}/reject)
+func (_ Unimplemented) RejectAdjustment(w http.ResponseWriter, r *http.Request, adjustmentId AdjustmentId, params RejectAdjustmentParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListLedgerDays Business days, closed or open, with their totals (PAY-BR-22)
+// (GET /ledger/days)
+func (_ Unimplemented) ListLedgerDays(w http.ResponseWriter, r *http.Request, params ListLedgerDaysParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetLedgerJournal One journal by its external reference (e.g. trip:{id}:completion, adj:{id})
+// (GET /ledger/journal)
+func (_ Unimplemented) GetLedgerJournal(w http.ResponseWriter, r *http.Request, params GetLedgerJournalParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListLedgerMonths Month closes, newest first
+// (GET /ledger/months)
+func (_ Unimplemented) ListLedgerMonths(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ApproveMonthClose Close the month; the proposer cannot approve
+// (POST /ledger/months/{month}/approve-close)
+func (_ Unimplemented) ApproveMonthClose(w http.ResponseWriter, r *http.Request, month Month, params ApproveMonthCloseParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ProposeMonthClose Propose closing a month whose days are all closed
+// (POST /ledger/months/{month}/propose-close)
+func (_ Unimplemented) ProposeMonthClose(w http.ResponseWriter, r *http.Request, month Month, params ProposeMonthCloseParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetStatements Balance sheet at `to` and profit and loss over from..to (at most 366 days)
+// (GET /ledger/statements)
+func (_ Unimplemented) GetStatements(w http.ResponseWriter, r *http.Request, params GetStatementsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetTrialBalance Balances by chart entry at the end of a business day (PAY-FR-14); final once the day is closed
+// (GET /ledger/trial-balance)
+func (_ Unimplemented) GetTrialBalance(w http.ResponseWriter, r *http.Request, params GetTrialBalanceParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2041,6 +2522,685 @@ func (siw *ServerInterfaceWrapper) SuspendDriver(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SuspendDriver(w, r, driverId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAccountHistory operation middleware
+func (siw *ServerInterfaceWrapper) GetAccountHistory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAccountHistoryParams
+
+	// ------------- Required query parameter "account" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "account", r.URL.Query(), &params.Account, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "account"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "account", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_token" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_token", r.URL.Query(), &params.PageToken, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_token"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_token", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_size", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAccountHistory(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAdjustments operation middleware
+func (siw *ServerInterfaceWrapper) ListAdjustments(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAdjustmentsParams
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAdjustments(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ProposeAdjustment operation middleware
+func (siw *ServerInterfaceWrapper) ProposeAdjustment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ProposeAdjustmentParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-CSRF-Token" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-CSRF-Token")]; found {
+		var XCSRFToken CSRF
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-CSRF-Token", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-CSRF-Token", valueList[0], &XCSRFToken, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-CSRF-Token", Err: err})
+			return
+		}
+
+		params.XCSRFToken = XCSRFToken
+
+	} else {
+		err := fmt.Errorf("Header parameter X-CSRF-Token is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-CSRF-Token", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ProposeAdjustment(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApproveAdjustment operation middleware
+func (siw *ServerInterfaceWrapper) ApproveAdjustment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "adjustmentId" -------------
+	var adjustmentId AdjustmentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "adjustmentId", chi.URLParam(r, "adjustmentId"), &adjustmentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "adjustmentId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ApproveAdjustmentParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-CSRF-Token" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-CSRF-Token")]; found {
+		var XCSRFToken CSRF
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-CSRF-Token", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-CSRF-Token", valueList[0], &XCSRFToken, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-CSRF-Token", Err: err})
+			return
+		}
+
+		params.XCSRFToken = XCSRFToken
+
+	} else {
+		err := fmt.Errorf("Header parameter X-CSRF-Token is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-CSRF-Token", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApproveAdjustment(w, r, adjustmentId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RejectAdjustment operation middleware
+func (siw *ServerInterfaceWrapper) RejectAdjustment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "adjustmentId" -------------
+	var adjustmentId AdjustmentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "adjustmentId", chi.URLParam(r, "adjustmentId"), &adjustmentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "adjustmentId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RejectAdjustmentParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-CSRF-Token" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-CSRF-Token")]; found {
+		var XCSRFToken CSRF
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-CSRF-Token", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-CSRF-Token", valueList[0], &XCSRFToken, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-CSRF-Token", Err: err})
+			return
+		}
+
+		params.XCSRFToken = XCSRFToken
+
+	} else {
+		err := fmt.Errorf("Header parameter X-CSRF-Token is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-CSRF-Token", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RejectAdjustment(w, r, adjustmentId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListLedgerDays operation middleware
+func (siw *ServerInterfaceWrapper) ListLedgerDays(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListLedgerDaysParams
+
+	// ------------- Required query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListLedgerDays(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetLedgerJournal operation middleware
+func (siw *ServerInterfaceWrapper) GetLedgerJournal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetLedgerJournalParams
+
+	// ------------- Required query parameter "ref" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "ref", r.URL.Query(), &params.Ref, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ref"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ref", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetLedgerJournal(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListLedgerMonths operation middleware
+func (siw *ServerInterfaceWrapper) ListLedgerMonths(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListLedgerMonths(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApproveMonthClose operation middleware
+func (siw *ServerInterfaceWrapper) ApproveMonthClose(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "month" -------------
+	var month Month
+
+	err = runtime.BindStyledParameterWithOptions("simple", "month", chi.URLParam(r, "month"), &month, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "month", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ApproveMonthCloseParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-CSRF-Token" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-CSRF-Token")]; found {
+		var XCSRFToken CSRF
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-CSRF-Token", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-CSRF-Token", valueList[0], &XCSRFToken, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-CSRF-Token", Err: err})
+			return
+		}
+
+		params.XCSRFToken = XCSRFToken
+
+	} else {
+		err := fmt.Errorf("Header parameter X-CSRF-Token is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-CSRF-Token", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApproveMonthClose(w, r, month, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ProposeMonthClose operation middleware
+func (siw *ServerInterfaceWrapper) ProposeMonthClose(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "month" -------------
+	var month Month
+
+	err = runtime.BindStyledParameterWithOptions("simple", "month", chi.URLParam(r, "month"), &month, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "month", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ProposeMonthCloseParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "X-CSRF-Token" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-CSRF-Token")]; found {
+		var XCSRFToken CSRF
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-CSRF-Token", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-CSRF-Token", valueList[0], &XCSRFToken, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-CSRF-Token", Err: err})
+			return
+		}
+
+		params.XCSRFToken = XCSRFToken
+
+	} else {
+		err := fmt.Errorf("Header parameter X-CSRF-Token is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "X-CSRF-Token", Err: err})
+		return
+	}
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ProposeMonthClose(w, r, month, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetStatements operation middleware
+func (siw *ServerInterfaceWrapper) GetStatements(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetStatementsParams
+
+	// ------------- Required query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetStatements(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetTrialBalance operation middleware
+func (siw *ServerInterfaceWrapper) GetTrialBalance(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetTrialBalanceParams
+
+	// ------------- Required query parameter "date" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "date", r.URL.Query(), &params.Date, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTrialBalance(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4098,6 +5258,42 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/ops-map", wrapper.GetOpsMap)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/ledger/trial-balance", wrapper.GetTrialBalance)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/ledger/statements", wrapper.GetStatements)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/ledger/account-history", wrapper.GetAccountHistory)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/ledger/journal", wrapper.GetLedgerJournal)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/ledger/days", wrapper.ListLedgerDays)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/ledger/adjustments", wrapper.ListAdjustments)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/ledger/adjustments", wrapper.ProposeAdjustment)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/ledger/adjustments/{adjustmentId}/approve", wrapper.ApproveAdjustment)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/ledger/adjustments/{adjustmentId}/reject", wrapper.RejectAdjustment)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/ledger/months", wrapper.ListLedgerMonths)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/ledger/months/{month}/propose-close", wrapper.ProposeMonthClose)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/ledger/months/{month}/approve-close", wrapper.ApproveMonthClose)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/params/{service}", wrapper.ListParamSets)
 	})
 	r.Group(func(r chi.Router) {
@@ -4437,6 +5633,480 @@ type SuspendDriverdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response SuspendDriverdefaultApplicationProblemPlusJSONResponse) VisitSuspendDriverResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAccountHistoryRequestObject struct {
+	Params GetAccountHistoryParams
+}
+
+type GetAccountHistoryResponseObject interface {
+	VisitGetAccountHistoryResponse(w http.ResponseWriter) error
+}
+
+type GetAccountHistory200JSONResponse AccountHistory
+
+func (response GetAccountHistory200JSONResponse) VisitGetAccountHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAccountHistorydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetAccountHistorydefaultApplicationProblemPlusJSONResponse) VisitGetAccountHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdjustmentsRequestObject struct {
+	Params ListAdjustmentsParams
+}
+
+type ListAdjustmentsResponseObject interface {
+	VisitListAdjustmentsResponse(w http.ResponseWriter) error
+}
+
+type ListAdjustments200JSONResponse AdjustmentList
+
+func (response ListAdjustments200JSONResponse) VisitListAdjustmentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdjustmentsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListAdjustmentsdefaultApplicationProblemPlusJSONResponse) VisitListAdjustmentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ProposeAdjustmentRequestObject struct {
+	Params ProposeAdjustmentParams
+	Body   *ProposeAdjustmentJSONRequestBody
+}
+
+type ProposeAdjustmentResponseObject interface {
+	VisitProposeAdjustmentResponse(w http.ResponseWriter) error
+}
+
+type ProposeAdjustment200JSONResponse Adjustment
+
+func (response ProposeAdjustment200JSONResponse) VisitProposeAdjustmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ProposeAdjustmentdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ProposeAdjustmentdefaultApplicationProblemPlusJSONResponse) VisitProposeAdjustmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveAdjustmentRequestObject struct {
+	AdjustmentId AdjustmentId `json:"adjustmentId"`
+	Params       ApproveAdjustmentParams
+	Body         *ApproveAdjustmentJSONRequestBody
+}
+
+type ApproveAdjustmentResponseObject interface {
+	VisitApproveAdjustmentResponse(w http.ResponseWriter) error
+}
+
+type ApproveAdjustment200JSONResponse Adjustment
+
+func (response ApproveAdjustment200JSONResponse) VisitApproveAdjustmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveAdjustmentdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ApproveAdjustmentdefaultApplicationProblemPlusJSONResponse) VisitApproveAdjustmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectAdjustmentRequestObject struct {
+	AdjustmentId AdjustmentId `json:"adjustmentId"`
+	Params       RejectAdjustmentParams
+	Body         *RejectAdjustmentJSONRequestBody
+}
+
+type RejectAdjustmentResponseObject interface {
+	VisitRejectAdjustmentResponse(w http.ResponseWriter) error
+}
+
+type RejectAdjustment200JSONResponse Adjustment
+
+func (response RejectAdjustment200JSONResponse) VisitRejectAdjustmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectAdjustmentdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RejectAdjustmentdefaultApplicationProblemPlusJSONResponse) VisitRejectAdjustmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLedgerDaysRequestObject struct {
+	Params ListLedgerDaysParams
+}
+
+type ListLedgerDaysResponseObject interface {
+	VisitListLedgerDaysResponse(w http.ResponseWriter) error
+}
+
+type ListLedgerDays200JSONResponse LedgerDays
+
+func (response ListLedgerDays200JSONResponse) VisitListLedgerDaysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLedgerDaysdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListLedgerDaysdefaultApplicationProblemPlusJSONResponse) VisitListLedgerDaysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLedgerJournalRequestObject struct {
+	Params GetLedgerJournalParams
+}
+
+type GetLedgerJournalResponseObject interface {
+	VisitGetLedgerJournalResponse(w http.ResponseWriter) error
+}
+
+type GetLedgerJournal200JSONResponse Journal
+
+func (response GetLedgerJournal200JSONResponse) VisitGetLedgerJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLedgerJournaldefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetLedgerJournaldefaultApplicationProblemPlusJSONResponse) VisitGetLedgerJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLedgerMonthsRequestObject struct {
+}
+
+type ListLedgerMonthsResponseObject interface {
+	VisitListLedgerMonthsResponse(w http.ResponseWriter) error
+}
+
+type ListLedgerMonths200JSONResponse LedgerMonthList
+
+func (response ListLedgerMonths200JSONResponse) VisitListLedgerMonthsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLedgerMonthsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListLedgerMonthsdefaultApplicationProblemPlusJSONResponse) VisitListLedgerMonthsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveMonthCloseRequestObject struct {
+	Month  Month `json:"month"`
+	Params ApproveMonthCloseParams
+}
+
+type ApproveMonthCloseResponseObject interface {
+	VisitApproveMonthCloseResponse(w http.ResponseWriter) error
+}
+
+type ApproveMonthClose200JSONResponse LedgerMonth
+
+func (response ApproveMonthClose200JSONResponse) VisitApproveMonthCloseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveMonthClosedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ApproveMonthClosedefaultApplicationProblemPlusJSONResponse) VisitApproveMonthCloseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ProposeMonthCloseRequestObject struct {
+	Month  Month `json:"month"`
+	Params ProposeMonthCloseParams
+}
+
+type ProposeMonthCloseResponseObject interface {
+	VisitProposeMonthCloseResponse(w http.ResponseWriter) error
+}
+
+type ProposeMonthClose200JSONResponse LedgerMonth
+
+func (response ProposeMonthClose200JSONResponse) VisitProposeMonthCloseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ProposeMonthClosedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ProposeMonthClosedefaultApplicationProblemPlusJSONResponse) VisitProposeMonthCloseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetStatementsRequestObject struct {
+	Params GetStatementsParams
+}
+
+type GetStatementsResponseObject interface {
+	VisitGetStatementsResponse(w http.ResponseWriter) error
+}
+
+type GetStatements200JSONResponse Statements
+
+func (response GetStatements200JSONResponse) VisitGetStatementsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetStatementsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetStatementsdefaultApplicationProblemPlusJSONResponse) VisitGetStatementsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTrialBalanceRequestObject struct {
+	Params GetTrialBalanceParams
+}
+
+type GetTrialBalanceResponseObject interface {
+	VisitGetTrialBalanceResponse(w http.ResponseWriter) error
+}
+
+type GetTrialBalance200JSONResponse TrialBalance
+
+func (response GetTrialBalance200JSONResponse) VisitGetTrialBalanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTrialBalancedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetTrialBalancedefaultApplicationProblemPlusJSONResponse) VisitGetTrialBalanceResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -5720,6 +7390,42 @@ type StrictServerInterface interface {
 
 	// (POST /drivers/{driverId}/suspend)
 	SuspendDriver(ctx context.Context, request SuspendDriverRequestObject) (SuspendDriverResponseObject, error)
+	// GetAccountHistory One account's entries with opening and running balances (debit-positive)
+	// (GET /ledger/account-history)
+	GetAccountHistory(ctx context.Context, request GetAccountHistoryRequestObject) (GetAccountHistoryResponseObject, error)
+	// ListAdjustments Manual journals and reversals, newest first
+	// (GET /ledger/adjustments)
+	ListAdjustments(ctx context.Context, request ListAdjustmentsRequestObject) (ListAdjustmentsResponseObject, error)
+	// ProposeAdjustment Propose a manual journal or a reversal; another Finance user approves it (PAY-BR-21)
+	// (POST /ledger/adjustments)
+	ProposeAdjustment(ctx context.Context, request ProposeAdjustmentRequestObject) (ProposeAdjustmentResponseObject, error)
+	// ApproveAdjustment Approve and post; the proposer cannot approve their own
+	// (POST /ledger/adjustments/{adjustmentId}/approve)
+	ApproveAdjustment(ctx context.Context, request ApproveAdjustmentRequestObject) (ApproveAdjustmentResponseObject, error)
+	// RejectAdjustment Reject (or withdraw your own) without posting
+	// (POST /ledger/adjustments/{adjustmentId}/reject)
+	RejectAdjustment(ctx context.Context, request RejectAdjustmentRequestObject) (RejectAdjustmentResponseObject, error)
+	// ListLedgerDays Business days, closed or open, with their totals (PAY-BR-22)
+	// (GET /ledger/days)
+	ListLedgerDays(ctx context.Context, request ListLedgerDaysRequestObject) (ListLedgerDaysResponseObject, error)
+	// GetLedgerJournal One journal by its external reference (e.g. trip:{id}:completion, adj:{id})
+	// (GET /ledger/journal)
+	GetLedgerJournal(ctx context.Context, request GetLedgerJournalRequestObject) (GetLedgerJournalResponseObject, error)
+	// ListLedgerMonths Month closes, newest first
+	// (GET /ledger/months)
+	ListLedgerMonths(ctx context.Context, request ListLedgerMonthsRequestObject) (ListLedgerMonthsResponseObject, error)
+	// ApproveMonthClose Close the month; the proposer cannot approve
+	// (POST /ledger/months/{month}/approve-close)
+	ApproveMonthClose(ctx context.Context, request ApproveMonthCloseRequestObject) (ApproveMonthCloseResponseObject, error)
+	// ProposeMonthClose Propose closing a month whose days are all closed
+	// (POST /ledger/months/{month}/propose-close)
+	ProposeMonthClose(ctx context.Context, request ProposeMonthCloseRequestObject) (ProposeMonthCloseResponseObject, error)
+	// GetStatements Balance sheet at `to` and profit and loss over from..to (at most 366 days)
+	// (GET /ledger/statements)
+	GetStatements(ctx context.Context, request GetStatementsRequestObject) (GetStatementsResponseObject, error)
+	// GetTrialBalance Balances by chart entry at the end of a business day (PAY-FR-14); final once the day is closed
+	// (GET /ledger/trial-balance)
+	GetTrialBalance(ctx context.Context, request GetTrialBalanceRequestObject) (GetTrialBalanceResponseObject, error)
 
 	// (GET /me)
 	GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error)
@@ -6087,6 +7793,341 @@ func (sh *strictHandler) SuspendDriver(w http.ResponseWriter, r *http.Request, d
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SuspendDriverResponseObject); ok {
 		if err := validResponse.VisitSuspendDriverResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAccountHistory operation middleware
+func (sh *strictHandler) GetAccountHistory(w http.ResponseWriter, r *http.Request, params GetAccountHistoryParams) {
+	var request GetAccountHistoryRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAccountHistory(ctx, request.(GetAccountHistoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAccountHistory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAccountHistoryResponseObject); ok {
+		if err := validResponse.VisitGetAccountHistoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAdjustments operation middleware
+func (sh *strictHandler) ListAdjustments(w http.ResponseWriter, r *http.Request, params ListAdjustmentsParams) {
+	var request ListAdjustmentsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAdjustments(ctx, request.(ListAdjustmentsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAdjustments")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAdjustmentsResponseObject); ok {
+		if err := validResponse.VisitListAdjustmentsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ProposeAdjustment operation middleware
+func (sh *strictHandler) ProposeAdjustment(w http.ResponseWriter, r *http.Request, params ProposeAdjustmentParams) {
+	var request ProposeAdjustmentRequestObject
+
+	request.Params = params
+
+	var body ProposeAdjustmentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ProposeAdjustment(ctx, request.(ProposeAdjustmentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ProposeAdjustment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ProposeAdjustmentResponseObject); ok {
+		if err := validResponse.VisitProposeAdjustmentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ApproveAdjustment operation middleware
+func (sh *strictHandler) ApproveAdjustment(w http.ResponseWriter, r *http.Request, adjustmentId AdjustmentId, params ApproveAdjustmentParams) {
+	var request ApproveAdjustmentRequestObject
+
+	request.AdjustmentId = adjustmentId
+	request.Params = params
+
+	var body ApproveAdjustmentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ApproveAdjustment(ctx, request.(ApproveAdjustmentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApproveAdjustment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApproveAdjustmentResponseObject); ok {
+		if err := validResponse.VisitApproveAdjustmentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RejectAdjustment operation middleware
+func (sh *strictHandler) RejectAdjustment(w http.ResponseWriter, r *http.Request, adjustmentId AdjustmentId, params RejectAdjustmentParams) {
+	var request RejectAdjustmentRequestObject
+
+	request.AdjustmentId = adjustmentId
+	request.Params = params
+
+	var body RejectAdjustmentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RejectAdjustment(ctx, request.(RejectAdjustmentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RejectAdjustment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RejectAdjustmentResponseObject); ok {
+		if err := validResponse.VisitRejectAdjustmentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListLedgerDays operation middleware
+func (sh *strictHandler) ListLedgerDays(w http.ResponseWriter, r *http.Request, params ListLedgerDaysParams) {
+	var request ListLedgerDaysRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListLedgerDays(ctx, request.(ListLedgerDaysRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListLedgerDays")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListLedgerDaysResponseObject); ok {
+		if err := validResponse.VisitListLedgerDaysResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetLedgerJournal operation middleware
+func (sh *strictHandler) GetLedgerJournal(w http.ResponseWriter, r *http.Request, params GetLedgerJournalParams) {
+	var request GetLedgerJournalRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetLedgerJournal(ctx, request.(GetLedgerJournalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetLedgerJournal")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetLedgerJournalResponseObject); ok {
+		if err := validResponse.VisitGetLedgerJournalResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListLedgerMonths operation middleware
+func (sh *strictHandler) ListLedgerMonths(w http.ResponseWriter, r *http.Request) {
+	var request ListLedgerMonthsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListLedgerMonths(ctx, request.(ListLedgerMonthsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListLedgerMonths")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListLedgerMonthsResponseObject); ok {
+		if err := validResponse.VisitListLedgerMonthsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ApproveMonthClose operation middleware
+func (sh *strictHandler) ApproveMonthClose(w http.ResponseWriter, r *http.Request, month Month, params ApproveMonthCloseParams) {
+	var request ApproveMonthCloseRequestObject
+
+	request.Month = month
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ApproveMonthClose(ctx, request.(ApproveMonthCloseRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApproveMonthClose")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApproveMonthCloseResponseObject); ok {
+		if err := validResponse.VisitApproveMonthCloseResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ProposeMonthClose operation middleware
+func (sh *strictHandler) ProposeMonthClose(w http.ResponseWriter, r *http.Request, month Month, params ProposeMonthCloseParams) {
+	var request ProposeMonthCloseRequestObject
+
+	request.Month = month
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ProposeMonthClose(ctx, request.(ProposeMonthCloseRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ProposeMonthClose")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ProposeMonthCloseResponseObject); ok {
+		if err := validResponse.VisitProposeMonthCloseResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetStatements operation middleware
+func (sh *strictHandler) GetStatements(w http.ResponseWriter, r *http.Request, params GetStatementsParams) {
+	var request GetStatementsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetStatements(ctx, request.(GetStatementsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetStatements")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetStatementsResponseObject); ok {
+		if err := validResponse.VisitGetStatementsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetTrialBalance operation middleware
+func (sh *strictHandler) GetTrialBalance(w http.ResponseWriter, r *http.Request, params GetTrialBalanceParams) {
+	var request GetTrialBalanceRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetTrialBalance(ctx, request.(GetTrialBalanceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetTrialBalance")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetTrialBalanceResponseObject); ok {
+		if err := validResponse.VisitGetTrialBalanceResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -7030,107 +9071,137 @@ func (sh *strictHandler) CreateRefund(w http.ResponseWriter, r *http.Request, tr
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"7D3tcts4kq+C4m1V7DrakpPM7I795xRLnmjj2FpJmd25xMvAJCRhTQEMANqjdfl57j3uya7wwQ9RACVa",
-	"csa5zJ+JRwSBRneju9FfvPdCOk8oQURw7/jeSyCDcyQQU/93OhqeyX8jxEOGE4Ep8Y698QwBjjjHlLzg",
-	"QNAbRMCE0Tn4uTcGrTnyfA/LcTMEI8Q83yNwjrxj7x8Hcr6DsXzB8z2GvqSYocg7FixFvsfDGZpDuZxY",
-	"JHI8FwyTqffw4HunkKN+JJ+pmRMoZsW8oX5YN+OEsjkU3rGXpliOXF2hy/AtYs41ouzxdqv0IzRPqEAk",
-	"XLxDi3ytKqZKww7kuLpF5/C3c0SmYuYd//ja9+aYZP/7FxsEA0ngC7WMdaPqn7r1EigEYvLFf36EB/++",
-	"kv9pH/x0eHB1f+S/bj/8yXMuOwppglb56ZP3yQN7YoZAhCYwjcU+mFAG5A93MxpLZmO3OEQ+oAxAEGKx",
-	"ACGNcj77kiK2KHbA1SplkM203rHn+Uvwdw7+++q+7b+qBVov7joG6iEQMygAvSNcQc2RAHuYyGVg3GJJ",
-	"mNAYhwug5uOXdwQxvp9Bv4x+M2EtBRBJ597xR08wnHi+F2GeQBHKSRKGQwm8b/j1gKdJEi/UrhdzdcZ9",
-	"bw4T+Q+OEBFYyIeCpVwccDhBYuFd2TAxRJOURM7TwbLH252OMcOJcw2hH26zwoN8mSeUcKTE24DR6xjN",
-	"5Z8hJQIRIf+ESRLjEEoqtxI94j//xSXJ70tr/YmhiXfs/UerkJ8t/ZS3snnVistMMzw7BT+9/uHPIMnH",
-	"ZDtQIHVCOXCIuOLXey9hNEFMYA0wVE8DHFmkpO/BNMLCPFxlVfUUMBRSFgE6AWKGOdATrqLK9yIappJj",
-	"Ai6gQNb1NI+pASm3jpA0c07wUCblxwL6ggHp9b9QKOREnSkiQjPhEH1JEbchZ05TIoI5JpStoqBdkSma",
-	"ZeF1jIB+0fML/sFE/PjaU8IUz+Vha+cwyWM9RUwCRajeV0kC/9BuW3DJEDT8swxTR4kxrTslZHocCKGA",
-	"MZ2CvUHn14PBwdHrfetpKSPPrGBD3SkkIYpLWINRhCUAMB6U8DeBMUd+BaVSsxqGWnO2rNg4akt0lDTS",
-	"KydyAiXQS8Jt1DnrjX/1fO9s2PnQ9Xxv9Oto3Hsf9IbDy6Hne8N+tzcMhr2/feiNxp7vdYf9X0o/XG2G",
-	"scDoEQW8DXtdKKCb45KE0VsUBdcLx4EUM8qkjLU9LSF39RlDUKAogCKY8yX0Z6y5yo4R5mFMecO3MrJZ",
-	"6DJBDJHQ9VThxAU/zzT9OiLks5SxVV7cz/V5GdtVDK0hXZ8kqY1+ZfosH010OD1UZ1KpbgSkfsBESiEb",
-	"7295Tl63HWKjRAGbQDfQv+DS9ABlnLkJsjpPBAUEkN+gSIpIZSDUQ7YiuOvotoYy59h2sAxfqL+xQJqZ",
-	"6zRu+Zg+5CtCxuDCxXQOpjFqbxWmXCE6WN5oQ8dT9FuCGeKBVgMrj28wiRznTEIWVITkKnmdSvoWzXAY",
-	"OwRNBTPlLZY3ZODLlrHiTQ22WSwhSkQQQj4rrX9NaYwgUTJSWSDLlLYZPXYBW28PNRCDTU4wupW2c4iC",
-	"EAo0pWzhoFwdyapnKN9Itikrlpf5Wg+9RUEtjX0vdGkgeXOI4SIg5jroNAIbHMTs/FigrT8hdWYkYnMe",
-	"3CLGXYwgGMQEk2kQUYJsjFbl9BJvm4Vt+O6RCWUhmivj86kNKCtbLcniJVvq5dPZYE0WrTWrVrdUY2qd",
-	"oymM39I4qlHUgWK9hsbUjMaR61mMJ03tLPOKw+ZLYhg2nNC8cl0nRxyPbjG6C64Xm65VIVaGmAJ9+XJl",
-	"qCqbqqxbS0q7epfrbi5SCr5Yp9n1vLUAXZgTUrU3MhyXeP1oi0tXvp777rCWpXcO1GXC38NkFZQQxXGd",
-	"ApbPrRDO01jgJMZa8efcF9H0Oi5ZoSSdX1u4T027NMkmKk8ySNr0yPKUTVGNAqlAtjzcNwhaWdsGrnLx",
-	"dVGIs5UaKIvHSe8K7E7xqiCTMFAO44aQKTsDClQgveLIMM8BFNqvJPAcAUpCBLJb2wmA1xwRAbK5OKDE",
-	"PIWxzfmynZGWIXMZ0L/PFieAz+R1SVB1vzPwMQBJpH1kKFq+A22kQbUH1olV7alchuWvo8sLMEdsioB6",
-	"G+wNz07Bn1/99OO+RI0CTtl3wHDiCYhSpvySHEAOPnk/tfknD1AGCCSUo5CSiHsrpK8wSOYrrmcUpwey",
-	"5GNcNeGQWOsa1S514Xb/6WmcgI2Qwy+6zJ8bcFP2UjNRci15sCRJyq+8eml/hUaLZqwhr+VFJA7sFXTH",
-	"pEzs/fxUYQJizIWF/HLuEEdNnUnmHYdREhkJF9RYJxOasgAtELdf/JyXjkTJqKY2VPZScyvK5asq3aoz",
-	"p+Sgd9HtX/wcdAaD4eUvnXPP90anb3vdD+e9rud7ndNx/5ee/PHDoDcc9brq12Hvr73Tca9r8UnK63kT",
-	"TjKjM5NhJYyWttuvQolY9Rf6L/2D2qD+pXWrfzIT6R8/eT64m0EBMqpyEyZY63Y2wcLMQ1doTI25ZYDL",
-	"HLFMsBWa151+u0nJUYNLaiGE1hiUalYrMEXkqOIlQgJiu7WEGKOszs6aYBRbgjdKTyRUxRMBJkZvGS+W",
-	"TfXNEedwuoHXQS9YvLCJ/YUJF9DlFV65w5d4V2ARI9flPXRe3vQPVZzMhEj4caulcXqomTqic4gNT7f0",
-	"T8NeZ3R5oX/S4eNrmorj6xiSm7XcrZ5mgNf6CYYoUyaPcxPU+7F+/1t92T21YeBEB+vWR+k2MfseEwxB",
-	"XGACM8/hMvdcDvs/9y8658H73vjtZdcHv1x+OH3bG0oGedO5eBeMh52L0VlveALQPBELkBKB49yUtYZL",
-	"a31bMYbXMQoSyGyxBh268sHgvDM+uxy+l2D8fHnZ/Xv//LzOtLUYoQyucZSZPIBgjsSMWoTNaWf0FphA",
-	"qRkL9Fhgt7Nr3ROSBVw4MQIsV9mVOHm/q+kxGnfOzqwL46jemWgRGyY62Ov6oH8RDHu/9Ht/94HW5vLH",
-	"QafflYvmKtt3xLQdy6ZJ1JBTV27vGcqKhUo+maXDU2jZ9bEwfRpdwRb5bHPtaU72+jCLntYNzlC5kR4h",
-	"IurD8lHp9p0ZbobEuTVmtcUqMiN7tyItPN8z4sLzvSVpYZ20evSzWfWh93wvO/We7+WH/moz3+4P64Nz",
-	"OTLsZJAE+FuKUuSOd+3C9++IM/EaqB6pSLWIdtw4Hq1HbTG4jJBvzj8Mh796vtf7x6A/VDLjfX/0vjM+",
-	"fev5Xv/i9PL94Lw31teC0UDJlUAnNaxNUsi2U6NnRyprq5PHyFyxszyvQsJw0Q1y/ntzfnn6Lhh0+nb+",
-	"dcp3q4lQCKsaWDnHUxus6nfksFsdk51CjmzbvmloL9QsXh9cQDyEcWPzJIv3Lqun0eXIB1LzBadve6fv",
-	"fKCTYIJhb3A5HPvg/HI0Dvrj3nsfKAbywd8+dM77aoRUZVJ1dQaDXufc/GDTXzGawjiYmTjL6imhCSJN",
-	"L98b2B0MOzItjsDe4GgfCAockytnLJwIxBpAJF9qtgmGOI1TZec6w+xqzG1T53MMAxjeNAjT6HfMYs3e",
-	"c+YB8FSdnGBNENaMqjWu3BZQ1cOfR5VM/kDOBYXtssRuVWTZEHFVKwu6+f17NRC7Tn+VJMqD701iON1c",
-	"9+l3z2I4tV2aBZ6jGOvIdIPpJCi92000qtpeaZ0M/Hpk6bltSkMbXltlVHD0xeEIQL+J2qv+muAM+pKt",
-	"5xtQM8Dqd2u3fiXm+CPoshFJakGKEWR1ochHx/n0/D0Te19dIt9pgy1ns/UFmts4vCpwK4oNCR0NktdK",
-	"iRiAOdCvnAAFhfxBzBDRF+5NwkEVfOi9rEeH2oCFCxKRsoaCvZwz3si1LwWoumQzGCIAOcBCpfCpKBS/",
-	"Q6zsYyg2ksyMEKt4Mwa9CznbeNgfBL0L66XVeRj5DL784Ue7LsD/ljJXoI1PPE2ZNVlx2B9oADunvbVe",
-	"N32+zVzZpnNAl8Dyq3QraOJmBCWjmySZhfKgIoe1ZB66wg4Ts5j1gdsz4o5VGP28Rn1vJkkzGCrvLa1i",
-	"tuAX9n2GDjeG7TkWmdhfyS5tkt2gJnGvPNSWwuriNwglAU95gkjFRC3Rcr0FuCKDl1+wAibgZGIROJxN",
-	"AlU6Z79VzJ1RBJNI2ijH2xVqYzSuqASHUi4EPZf72cj6y0dm6/jlXVd3YsPdmOHEfsHLa55WUxF0PPRO",
-	"6pJsFAhpGkeAUAGuVZVFOEORV/Ud/Ite1xS70MkE1UZvHpF7/zjHdiwN+KZv1Vr9am+uhwkOb9IkQAIG",
-	"jshOfWyVoY2Sg6SOgiycBYymS7nQG9xuKoyXb8dfyfPcLMa1DhKbOyJyJECvzbFNYuemVgFl2Ja/pSp8",
-	"ArfZbgZMEGoWd9Gv1ZDXmVnsvEE/iuVrmXeCCYyDCWTNNrcaCHGlV65eBNcKyfrYxKP5XF7wEGt4J39M",
-	"VEK+M2GUiOZ4XZOL7sh32MTCL+IhJvaYuRAUUkpIt0K/PkpiWc4+iqMwZVgsRvKGZNIPpK4b6Zr4vH41",
-	"pPQGo6KCNQjeUi4O2CygSSlRByb4HVroYlFMJtRepUMTDkJKOI3RCw46gz7Ye3N2BsajLvjf/3l5+Gr/",
-	"EChTA3A8JQATIGaMptOZvnLReQLJAvSjAdi77HdPs+IhrqIdugzxDosZGLw77fmfyGdVyi8HtWI6xeTz",
-	"/ompbFZblLc1SMDnt0IklyRefAZ6r4egd4vYAtwxLORFjzGMOPhcLvz/DPZUveNn0yzg877OvCOfyOdK",
-	"2ftnXz3CWToKivS+slrWmE7BNZpQhgAWcpjS/HuXg9HBm+FB+/X+McCTyvgQEm0GfCISSIGIn2fa6X0x",
-	"NEk5ig7BUBotEnWlCk2JQAUuQyCcofAGRSBBDDCaCrl7lY6gnlYLffnhJ5InExx7NOEH15NJKWnm2Ds6",
-	"bB+2MxcsTLB37L06PDps66L1mWI0TZMQxvE1DG/kL1OdECcVgiJmP/KOvdNsgL/U0eHjvbViPjtP7gYM",
-	"9veyA9igk4N9IpXGUQvBVaV0+1X7pcXNgKdEMYkP5OazFE9zbDzf9FlQE5zTMI/01XWeGCFxcKoPcu1I",
-	"Xept+gzYPSr5BkoF4oU08Y4/Xsmr13wO2cIc+n40eCE5MsIMhUJt6gRoOcbL51FNVDquTr44V083YgqG",
-	"RMpIIKjn6DbxUl7eSt0UWh//2bqyXe/t8ytAgxlWFZXWBY5eWsKbGzHCmGan9TFE3zkpRwIyoQTzASY6",
-	"R1oDt0Q2akpUKbcTTj5foZwNuGJISzVwWcHZy/Zr5+GhqTgxp0YyvZSI2Y1/CZVPfC4UZvI4ces++7Mf",
-	"PbRYkTdgxZUOIOfRaDu3V9q75NNv18JiQ4KsH1dpFKNJqCLib0w2saNjRbNOFcux9odlG0ju/mGFddo7",
-	"W3yp14WtV4YCDkXeNiyk7g6SgUwDnwenbPwZCVPF2vSU5b2DLCdtd+gywFkQpaq4zdNdoqoV5XmN7tPW",
-	"zcdsjb1v7vhY6kOf2RkqqLPjY9RiG/DG8DvmjdWc4GcnXp+KNbSjPXLzxUgP+ENgPD+uMKTZjie0q9Ol",
-	"Zd/rO+MTbVAHXBxaUiV5RdIKVx4bMEeZ9/mxW5UX+bmuqnXt19TdbnYVz/qorGv+9u7Dued7g96F53t/",
-	"ffvGmktoXyJzlzXt8Bdc3R/5r+wN/p7S7jHoc1BU4v7R97X8hnaObxFQZb/gegHevgKqOFkRWCe3te5N",
-	"Zz63/XiOucgqi3hjobbUa/BJ8blUSOU6J0hwH1zTCCMO6ByLxyuJMpo7WcPEF7yobzSLrda7GsfgAiSm",
-	"apmDvU53eNBuH/1l306c1r1k8odW/oZbB+lSaJTXgm1HMH+z8arx5qaDdbvMb0/JLVeaf2X9Vq5etjC3",
-	"ofoumNlMBSAg6K6o0ZZ8TO8IJtO8O+gtjHGkfHZYaJ82BBOasgO0QFx1CyUIRRxAQsUMMQCjOVYF6ln+",
-	"dy2vm5V56978VXvF/Sb43eKhKWpLN3DPZBW0dYUiX0XGuuRrtpvtufCSFPKSTgBU7KRCOVhwKcEXJ/nz",
-	"tsmyy+QsJY1Zq1WqsLDL1Y4e8H3y2ZEtivlNyu+8h8nzkt+GuyKwp4vtVYlgVoK/v40h3+AM6IKgOreH",
-	"fP7HCfjjBDzBCdDMtd393NRmtr5kpX8ua0EXauoKwY3urzGeY2Fvvv5DW7XV0Wzy0mR+upnmKdVzqRzW",
-	"oaA1ZrZXz3olDu4gFtIknFAGIAFwiojwAY0jxAWYYMZ1aklOmfuspfrDevI0FjB5N/evgGQXglleRbwt",
-	"Exeo2jAyuDXWvkFfdKne+iuLMzcbbBnfW3IsaLNAWgNaOfvKBjbpQkwnTWk+AUpE6TShwUH7qNV+aZKb",
-	"so4ELMsS0uwkn2Em73TZEZW/HmwgO4vq6v9XsrPY1hMLT+3oB3kawJIU1WSwyVD9IYtWXtnl9NYV1Vx8",
-	"MwplCU+2T4tcal9s3jVA/++wN7o8/6XXbeCf/TbYoFJXZ+EEjdftuUD5I9VqunRMcRe4XoCsmlR7VKZI",
-	"n+mz4UH7z/t+1sQkhkKyR1a5CzRXrPBJ615/RahW3Zaq/xon4uhvFH0lkpgqWMfxDE354tbOXEWO3NeQ",
-	"FZ8qcuikaTeaWyZ70eFDCG92gOsnVtNPTkXr/Te8IfQuRtF0N3qzmK6ozdwbdc5UBm3mZXdRMO/cbqfi",
-	"GN6gpfYUz5SQu7e3lnb9le2tev7pKp/fDvhGZD1KNcuYkL8SBDoRoJ53ih4gdgGgnj9/GfBkrKPx86xY",
-	"R8O0G7GjpiqxT5apDeMYMV28RyjImrIAzMEU3yJSy1OoVPBer8Hz0vjnq8VzEC2EKJ7txLbK8AZCmmCV",
-	"Pp9To6QMjl7tnwCkqjsYgqoqw3RL1kUaJWrmXShqiJW3gHcEZ2MYoqLx+3dz+lf6xn9lCVDqtW+Jnaqv",
-	"AOyA60aCJjm7vDCdIMCeMfJjyV6UxAvV/8jwXh0vEWp6FDh0SRSV6tK/M0Wi9vys1IiEaCc6JIoABJL2",
-	"WZ3PJnKHlToEOFyEasD3a3pkPRSeFdMYoKKdeOTVVCcAgsFRlngBSrLHZGgQQBNEQNE0AsxTrhoImHoY",
-	"QBm4QYkoVOTLZTEVQQEPyp8yczqiSp8v40+ZG1n98JoV0waM3RgX5qOEKUMgplMfEHSXe+sKxB2dgKrw",
-	"V7Fc1xENKYvKn3x7XFnUszl4K18q/Mpnb+nreasscU6nu/E2nNOpPlvGWw/J0kcM1YcIDX7X8YbrmLXu",
-	"zV+qfCX7IqZb3L+H7KabD9ukVCyf/zlXiv0+jDI0Zdo7kdLqO8Xqu9oi+0jlHSIC0FSAPUpCtMwFyuHY",
-	"upf/SNKHeXc1K9lV87VSP6hNCK+n/r7qA8ut6p6VQXBqalK35zQ1E4DKY62kU0oiqvxYJdVfczdpt6p6",
-	"P7/bOvV9fs3im9Ziq04kUeoIPpleyKsfPXQUGeR9OTdn3auvcet0GSUaVTtxW+JbBFQLXKDI5AMxoxyB",
-	"KEUAFjFFBijJr6dq4CoLWIjeupf/SPkT40ldNTeeiBrvhkX46Hm/L+Gz/NG+5+QJOVefgNxJ3clEAKg4",
-	"7MTSHDPrFUDQbwKwlOgmmlGK6liPIVKfA0PQ3R/M9+0ynyLgjowsld+i+U/pvhuEEoAF2DOpL3AKMQGq",
-	"+bZSeIMiKCgYTnjrXv6zJmw+ZjhpfEUbq3mf1pzN+ws6AuWqBdQuAuWq4WseKM/bEs4wF5QtwJ5uLugD",
-	"BsmNylEgkS4YseK6pRuz1Vi36vlWaP/mzqve8zMtqtXAxdsl7VaYoPTZFqedKalpMlCf5QFcn4crd5un",
-	"7j3WBHR6kk5VK6VH5oN+s0elM1Xl5zol9Hc5L+6cUE2RncQHTJZ1kfhJCYBaFO9NKY3ucByrT8Kp9ngx",
-	"xEQAAW8QUbllM0rQ/onUhXdQCu0i5RDE+EZdFnCE2Auud1Fq/VTtBvjxShKSI3abMVbKYu/Ya90eeQ9X",
-	"D/8XAAD//w==",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

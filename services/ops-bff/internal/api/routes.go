@@ -67,11 +67,28 @@ func Routes() bffkit.Routes {
 		"GET /v1/refunds/{refundId}":         read(CSL1, CSL2, Finance),
 		"POST /v1/refunds/{refundId}/review": write(CSL1, CSL2, Finance),
 
-		// Parameter sets (ADR-0018): four-eyes is enforced by the owning service.
+		// The ledger of record (PAY-FR-14, PAY-BR-21..23): Finance's. The ledger enforces
+		// four-eyes between Finance users.
+		"GET /v1/ledger/trial-balance":                       read(Finance),
+		"GET /v1/ledger/statements":                          read(Finance),
+		"GET /v1/ledger/account-history":                     read(Finance),
+		"GET /v1/ledger/journal":                             read(Finance),
+		"GET /v1/ledger/days":                                read(Finance),
+		"GET /v1/ledger/adjustments":                         read(Finance),
+		"POST /v1/ledger/adjustments":                        write(Finance),
+		"POST /v1/ledger/adjustments/{adjustmentId}/approve": write(Finance),
+		"POST /v1/ledger/adjustments/{adjustmentId}/reject":  write(Finance),
+		"GET /v1/ledger/months":                              read(Finance),
+		"POST /v1/ledger/months/{month}/propose-close":       write(Finance),
+		"POST /v1/ledger/months/{month}/approve-close":       write(Finance),
+
+		// Parameter sets (ADR-0018): four-eyes is enforced by the owning service, and so is
+		// who may change which service's sets (internal/rpcpolicy): admin everywhere but the
+		// ledger, whose sets are Finance's (PAY-BR-23).
 		"GET /v1/params/{service}":                                    read(Admin, CityOps, Finance),
 		"GET /v1/params/{service}/{name}/versions/{version}":          read(Admin, CityOps, Finance),
-		"POST /v1/params/{service}/{name}/proposals":                  write(Admin),
-		"POST /v1/params/{service}/{name}/versions/{version}/approve": write(Admin),
-		"POST /v1/params/{service}/{name}/versions/{version}/reject":  write(Admin),
+		"POST /v1/params/{service}/{name}/proposals":                  write(Admin, Finance),
+		"POST /v1/params/{service}/{name}/versions/{version}/approve": write(Admin, Finance),
+		"POST /v1/params/{service}/{name}/versions/{version}/reject":  write(Admin, Finance),
 	}
 }

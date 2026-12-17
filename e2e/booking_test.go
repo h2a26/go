@@ -129,6 +129,7 @@ func TestBookingPath(t *testing.T) {
 	step(t, "a parameter change needs a second admin", r.paramsFourEyes)
 	step(t, "a refund as a voucher comes off the next quote", r.voucherRefund)
 	step(t, "the receipt adds up and shows the refunds", r.receipt)
+	step(t, "Finance adjusts the books four-eyes and the statements balance", r.ledgerOfRecord)
 	step(t, "an SOS holds the driver until the safety lead clears it", r.sosCase)
 	step(t, "the case keeps its evidence and a legal hold stops its purge", r.caseEvidence)
 	step(t, "reports, a lost item and a block reach the safety team and dispatch", r.reportsAndBlocks)
@@ -201,10 +202,10 @@ func (r *run) driverSignsUp(t *testing.T) {
 }
 
 func (r *run) opsApproves(t *testing.T) {
-	cs1 := signInStaff(t, "cs1")
+	cs1 := r.staff(t, "cs1")
 	cs1.do(t, http.MethodGet, "/review-queue", nil).refused(t, http.StatusForbidden, "https://errors.ops-bff.rh/ROLE_REQUIRED")
 
-	rev := signInStaff(t, "reviewer")
+	rev := r.staff(t, "reviewer")
 	rev.do(t, http.MethodGet, "/review-queue?limit=10", nil).expect(t, http.StatusOK, &opsapi.ReviewQueue{})
 	noCSRF := *rev
 	noCSRF.csrf = "wrong"
@@ -625,12 +626,12 @@ func (r *run) refunded(t *testing.T) {
 		refused(t, http.StatusConflict, "https://errors.payments.rh/REFUND_ALREADY_OPEN")
 
 	var queue opsapi.RefundList
-	cs1 := signInStaff(t, "cs1")
+	cs1 := r.staff(t, "cs1")
 	cs1.do(t, http.MethodGet, "/refunds/queue", nil).expect(t, http.StatusOK, &queue)
 	if !slices.ContainsFunc(queue.Refunds, func(x opsapi.Refund) bool { return x.RefundId == f.RefundId }) {
 		t.Fatalf("not queued: %+v", queue)
 	}
-	signInStaff(t, "safety").do(t, http.MethodGet, "/refunds/queue", nil).
+	r.staff(t, "safety").do(t, http.MethodGet, "/refunds/queue", nil).
 		refused(t, http.StatusForbidden, "https://errors.ops-bff.rh/ROLE_REQUIRED")
 	amount := int64(500)
 	var out opsapi.Refund
@@ -665,10 +666,10 @@ func (r *run) refunded(t *testing.T) {
 
 func (r *run) opsEnforces(t *testing.T) {
 	enf := opsapi.EnforcementRequest{ReasonCode: "SAFETY_REPORT", EvidenceCategory: "RIDER_REPORT", Note: "rider safety report"}
-	signInStaff(t, "cs2").do(t, http.MethodPost, "/drivers/"+r.driverID+"/suspend", enf).
+	r.staff(t, "cs2").do(t, http.MethodPost, "/drivers/"+r.driverID+"/suspend", enf).
 		refused(t, http.StatusForbidden, "https://errors.ops-bff.rh/ROLE_REQUIRED")
 
-	safety := signInStaff(t, "safety")
+	safety := r.staff(t, "safety")
 	bad := map[string]any{"reason_code": enf.ReasonCode, "evidence_category": enf.EvidenceCategory, "note": enf.Note, "case_id": "SAF-77"}
 	safety.do(t, http.MethodPost, "/drivers/"+r.driverID+"/suspend", bad).
 		refused(t, http.StatusUnprocessableEntity, "https://errors.ops-bff.rh/VALIDATION_FAILED")
@@ -793,7 +794,7 @@ func (r *run) callersChecked(t *testing.T) {
 // approves it to a voucher, pricing issues it from payments' Refunded, and the rider's next
 // quote takes it off the total.
 func (r *run) voucherRefund(t *testing.T) {
-	admin, admin2 := signInStaff(t, "admin"), signInStaff(t, "admin2")
+	admin, admin2 := r.staff(t, "admin"), r.staff(t, "admin2")
 	var proposed opsapi.ParamResult
 	admin.do(t, http.MethodPost, "/params/payments/payments/proposals", opsapi.ParamProposal{
 		Patch: map[string]any{"Refunds": map[string]any{"Destinations": map[string]any{"Default": map[string]any{
@@ -809,12 +810,12 @@ func (r *run) voucherRefund(t *testing.T) {
 	}
 
 	var f opsapi.Refund // what the earlier refund left
-	signInStaff(t, "cs1").do(t, http.MethodPost, "/trips/"+r.tripID+"/refunds",
+	r.staff(t, "cs1").do(t, http.MethodPost, "/trips/"+r.tripID+"/refunds",
 		opsapi.AgentRefundRequest{Reason: "PRICING_ERROR"}).expect(t, http.StatusOK, &f)
 	amount := f.AmountMinor
 	dest, liable := opsapi.VOUCHER, opsapi.GOODWILL
 	var out opsapi.Refund
-	signInStaff(t, "cs2").do(t, http.MethodPost, "/refunds/"+f.RefundId+"/review", opsapi.RefundReview{
+	r.staff(t, "cs2").do(t, http.MethodPost, "/refunds/"+f.RefundId+"/review", opsapi.RefundReview{
 		Decision: opsapi.APPROVE, Destination: &dest, LiableParty: &liable}).expect(t, http.StatusOK, &out)
 	if out.State != "PAID" || out.Destination == nil || *out.Destination != "VOUCHER" || amount <= 0 {
 		t.Fatalf("review: %+v", out)
@@ -866,7 +867,7 @@ func (r *run) receipt(t *testing.T) {
 // read but not propose, the proposer cannot approve their own four-eyes change, and a
 // second admin's approval activates it in the service.
 func (r *run) paramsFourEyes(t *testing.T) {
-	cityops, admin, admin2 := signInStaff(t, "cityops"), signInStaff(t, "admin"), signInStaff(t, "admin2")
+	cityops, admin, admin2 := r.staff(t, "cityops"), r.staff(t, "admin"), r.staff(t, "admin2")
 	var list opsapi.ParamSetList
 	cityops.do(t, http.MethodGet, "/params/dispatch", nil).expect(t, http.StatusOK, &list)
 	if len(list.Sets) == 0 || list.Sets[0].Name != "dispatch" {
@@ -1214,7 +1215,7 @@ func (r *run) rideCheck(t *testing.T) {
 	r.rider.do(t, http.MethodPost, "/ride-checks/"+uuid.NewString()+"/answer", riderapi.RideCheckAnswer{Answer: riderapi.OK}).
 		refused(t, http.StatusNotFound, "https://errors.trust-safety.rh/RIDE_CHECK_NOT_FOUND")
 
-	agent, lead := signInStaff(t, "safety"), signInStaff(t, "safetylead")
+	agent, lead := r.staff(t, "safety"), r.staff(t, "safetylead")
 	var d opsapi.SafetyCaseDetail
 	agent.do(t, http.MethodGet, "/safety/cases/"+*help.CaseId, nil).expect(t, http.StatusOK, &d)
 	if d.Case.Kind != "RIDE_CHECK" || d.Case.Priority != 1 || len(d.Flags) != 0 {
@@ -1256,7 +1257,7 @@ func (r *run) sosCase(t *testing.T) {
 	driverStatus("SUSPENDED")
 	r.sosCaseID = sos.CaseId
 
-	agent := signInStaff(t, "safety")
+	agent := r.staff(t, "safety")
 	var q opsapi.SafetyCaseList
 	agent.do(t, http.MethodGet, "/safety/cases", nil).expect(t, http.StatusOK, &q)
 	if len(q.Cases) == 0 || q.Cases[0].CaseId != sos.CaseId || q.Cases[0].Priority != 1 {
@@ -1278,7 +1279,7 @@ func (r *run) sosCase(t *testing.T) {
 	agent.do(t, http.MethodPost, "/safety/flags/"+d.Flags[0].FlagId+"/clear", opsapi.SafetyClear{Reason: "CALLED_BOTH"}).
 		refused(t, http.StatusForbidden, "https://errors.ops-bff.rh/ROLE_REQUIRED")
 
-	lead := signInStaff(t, "safetylead")
+	lead := r.staff(t, "safetylead")
 	lead.do(t, http.MethodPost, "/safety/flags/"+d.Flags[0].FlagId+"/clear", opsapi.SafetyClear{Reason: "CALLED_BOTH"}).
 		expect(t, http.StatusOK, &c)
 	driverStatus("ACTIVE")
@@ -1293,7 +1294,7 @@ func (r *run) sosCase(t *testing.T) {
 // in the timeline, and only the safety lead places and lifts a legal hold.
 func (r *run) caseEvidence(t *testing.T) {
 	ctx := context.Background()
-	agent, lead := signInStaff(t, "safety"), signInStaff(t, "safetylead")
+	agent, lead := r.staff(t, "safety"), r.staff(t, "safetylead")
 	var ev opsapi.SafetyEvidence
 	if err := eventually(ctx, 15*time.Second, func() error {
 		agent.do(t, http.MethodGet, "/safety/cases/"+r.sosCaseID+"/evidence", nil).expect(t, http.StatusOK, &ev)

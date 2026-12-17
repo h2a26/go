@@ -15,7 +15,7 @@
 | Onboarding reviewer | Driver document review, approve/reject with reasons, view driver P0 documents | Refunds, pricing |
 | Safety agent (first line; outsourced partner, SAF-BR-12) | Safety case queue, live P1 view, suspend drivers/riders pending review, call 999, reveal contact details on a case assigned to them | Pricing, payouts, export or bulk search, close a P1, permanent deactivation, legal holds, police disclosures |
 | Safety lead (in-house, on call 24/7) | Safety agent + close P1 cases, clear suspensions after allegations, permanent deactivation, legal holds, approve police disclosures (SAF-BR-11..13) | Pricing, payouts |
-| Finance | Refunds above `OPS-P-02`, payout holds/releases, reconciliation breaks, chargebacks | Pricing changes alone |
+| Finance | Refunds above `OPS-P-02`, payout holds/releases, reconciliation breaks, chargebacks; the books: manual journals and reversals, day and month close, the chart of accounts (PAY-BR-21..23), all four-eyes between two Finance users | Pricing changes alone |
 | City ops manager | Fare rules, surge caps, zones, pickup points, promos, driver broadcasts — with approval | Refunds above L2 limit |
 | Admin | Role assignment (with second approver), break-glass | Act without audit |
 

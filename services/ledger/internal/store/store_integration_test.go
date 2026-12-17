@@ -98,7 +98,7 @@ func TestPostingIsIdempotentBalancedAndOrderFree(t *testing.T) {
 	if err != nil || len(j.Entries) != len(done.Lines) || j.TemplateVersion != postings.TemplateVersion {
 		t.Fatalf("journal %v %v", j, err)
 	}
-	if tb, err := s.TrialBalance(ctx); err != nil || tb != 0 {
+	if tb, err := s.NetOfAllEntries(ctx); err != nil || tb != 0 {
 		t.Fatalf("trial balance %d %v", tb, err)
 	}
 	var n int

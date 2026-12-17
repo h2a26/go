@@ -15,6 +15,7 @@ import (
 	"github.com/h2a26/go/gen/openapi/opsapi"
 	dispatchv1 "github.com/h2a26/go/gen/rh/dispatch/v1"
 	supplyv1 "github.com/h2a26/go/gen/rh/driversupply/v1"
+	ledgerv1 "github.com/h2a26/go/gen/rh/ledger/v1"
 	opsv1 "github.com/h2a26/go/gen/rh/ops/v1"
 	paramsv1 "github.com/h2a26/go/gen/rh/params/v1"
 	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
@@ -39,6 +40,7 @@ type Clients struct {
 	Payments paymentsv1.PaymentsServiceClient
 	Safety   safetyv1.SafetyServiceClient
 	// Params are the parameter stores, by owning service (ADR-0018).
+	Ledger ledgerv1.LedgerServiceClient
 	Params map[string]paramsv1.ParamsServiceClient
 }
 
