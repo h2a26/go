@@ -771,8 +771,11 @@ func (x *TripUpdated) GetVersion() uint64 {
 }
 
 type GetTripRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	TripId        string                 `protobuf:"bytes,1,opt,name=trip_id,json=tripId,proto3" json:"trip_id,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	TripId string                 `protobuf:"bytes,1,opt,name=trip_id,json=tripId,proto3" json:"trip_id,omitempty"`
+	// Fill Trip.planned_polyline (trust-safety's ride check); left out otherwise to keep the
+	// response small.
+	IncludeRoute  bool `protobuf:"varint,2,opt,name=include_route,json=includeRoute,proto3" json:"include_route,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -812,6 +815,13 @@ func (x *GetTripRequest) GetTripId() string {
 		return x.TripId
 	}
 	return ""
+}
+
+func (x *GetTripRequest) GetIncludeRoute() bool {
+	if x != nil {
+		return x.IncludeRoute
+	}
+	return false
 }
 
 type GetTripResponse struct {
@@ -1029,8 +1039,11 @@ type Trip struct {
 	CompletedAtMs int64 `protobuf:"varint,22,opt,name=completed_at_ms,json=completedAtMs,proto3" json:"completed_at_ms,omitempty"`
 	// The final fare's lines (pricing.FinalizeFare, or the fallback); set once priced.
 	FinalBreakdown *v11.FareBreakdown `protobuf:"bytes,23,opt,name=final_breakdown,json=finalBreakdown,proto3" json:"final_breakdown,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// The quote's planned route, encoded polyline precision 6; only with include_route, and
+	// empty when the quote had none.
+	PlannedPolyline string `protobuf:"bytes,24,opt,name=planned_polyline,json=plannedPolyline,proto3" json:"planned_polyline,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Trip) Reset() {
@@ -1222,6 +1235,13 @@ func (x *Trip) GetFinalBreakdown() *v11.FareBreakdown {
 		return x.FinalBreakdown
 	}
 	return nil
+}
+
+func (x *Trip) GetPlannedPolyline() string {
+	if x != nil {
+		return x.PlannedPolyline
+	}
+	return ""
 }
 
 type AssignDriverRequest struct {
@@ -1575,9 +1595,10 @@ const file_rh_trip_v1_trip_proto_rawDesc = "" +
 	"\atrip_id\x18\x01 \x01(\tR\x06tripId\x12\x14\n" +
 	"\x05state\x18\x02 \x01(\tR\x05state\x12\x1b\n" +
 	"\tdriver_id\x18\x03 \x01(\tR\bdriverId\x12\x18\n" +
-	"\aversion\x18\x04 \x01(\x04R\aversion\")\n" +
+	"\aversion\x18\x04 \x01(\x04R\aversion\"N\n" +
 	"\x0eGetTripRequest\x12\x17\n" +
-	"\atrip_id\x18\x01 \x01(\tR\x06tripId\"7\n" +
+	"\atrip_id\x18\x01 \x01(\tR\x06tripId\x12#\n" +
+	"\rinclude_route\x18\x02 \x01(\bR\fincludeRoute\"7\n" +
 	"\x0fGetTripResponse\x12$\n" +
 	"\x04trip\x18\x01 \x01(\v2\x10.rh.trip.v1.TripR\x04trip\"/\n" +
 	"\x14GetFareInputsRequest\x12\x17\n" +
@@ -1589,7 +1610,7 @@ const file_rh_trip_v1_trip_proto_rawDesc = "" +
 	"\x0eparams_version\x18\x04 \x01(\tR\rparamsVersion\x12\x16\n" +
 	"\x06source\x18\x05 \x01(\tR\x06source\x12$\n" +
 	"\x0efinal_fare_sen\x18\x06 \x01(\x03R\ffinalFareSen\x12)\n" +
-	"\x10arrival_verified\x18\a \x01(\bR\x0farrivalVerified\"\xa2\x06\n" +
+	"\x10arrival_verified\x18\a \x01(\bR\x0farrivalVerified\"\xcd\x06\n" +
 	"\x04Trip\x12\x17\n" +
 	"\atrip_id\x18\x01 \x01(\tR\x06tripId\x12\x12\n" +
 	"\x04code\x18\x02 \x01(\tR\x04code\x12\x19\n" +
@@ -1615,7 +1636,8 @@ const file_rh_trip_v1_trip_proto_rawDesc = "" +
 	"\rcreated_at_ms\x18\x14 \x01(\x03R\vcreatedAtMs\x12\"\n" +
 	"\rupdated_at_ms\x18\x15 \x01(\x03R\vupdatedAtMs\x12&\n" +
 	"\x0fcompleted_at_ms\x18\x16 \x01(\x03R\rcompletedAtMs\x12E\n" +
-	"\x0ffinal_breakdown\x18\x17 \x01(\v2\x1c.rh.pricing.v1.FareBreakdownR\x0efinalBreakdown\"\xa8\x01\n" +
+	"\x0ffinal_breakdown\x18\x17 \x01(\v2\x1c.rh.pricing.v1.FareBreakdownR\x0efinalBreakdown\x12)\n" +
+	"\x10planned_polyline\x18\x18 \x01(\tR\x0fplannedPolyline\"\xa8\x01\n" +
 	"\x13AssignDriverRequest\x12\x17\n" +
 	"\atrip_id\x18\x01 \x01(\tR\x06tripId\x12!\n" +
 	"\fsearch_round\x18\x02 \x01(\x05R\vsearchRound\x12\x19\n" +

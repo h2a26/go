@@ -44,6 +44,14 @@ func (s *Server) RaiseSos(ctx context.Context, r *safetyv1.RaiseSosRequest) (*sa
 	return &safetyv1.RaiseSosResponse{CaseId: c.ID, ShareLink: link(l)}, nil
 }
 
+func (s *Server) RespondRideCheck(ctx context.Context, r *safetyv1.RespondRideCheckRequest) (*safetyv1.RespondRideCheckResponse, error) {
+	id, err := s.App.RespondRideCheck(ctx, r.GetCheckId(), r.GetUserId(), r.GetAnswer())
+	if err != nil {
+		return nil, err
+	}
+	return &safetyv1.RespondRideCheckResponse{CaseId: id}, nil
+}
+
 func (s *Server) CreateShareLink(ctx context.Context, r *safetyv1.CreateShareLinkRequest) (*safetyv1.CreateShareLinkResponse, error) {
 	l, err := s.App.CreateShareLink(ctx, r.GetTripId(), r.GetUserId())
 	if err != nil {

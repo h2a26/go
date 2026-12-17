@@ -477,6 +477,312 @@ func (x *SosFallback) GetAtMs() int64 {
 	return 0
 }
 
+// Payload of the RideCheckPrompted envelope on device.outbound.v1, to the rider and the
+// driver (SAF-FR-05, TSD §13.6).
+type RideCheckPrompted struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	CheckId string                 `protobuf:"bytes,1,opt,name=check_id,json=checkId,proto3" json:"check_id,omitempty"`
+	TripId  string                 `protobuf:"bytes,2,opt,name=trip_id,json=tripId,proto3" json:"trip_id,omitempty"`
+	// LONG_STOP or ROUTE_DEVIATION.
+	Kind string `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
+	// Answer by then, or the safety team is alerted.
+	AnswerByMs    int64 `protobuf:"varint,4,opt,name=answer_by_ms,json=answerByMs,proto3" json:"answer_by_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RideCheckPrompted) Reset() {
+	*x = RideCheckPrompted{}
+	mi := &file_rh_safety_v1_events_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RideCheckPrompted) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RideCheckPrompted) ProtoMessage() {}
+
+func (x *RideCheckPrompted) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_safety_v1_events_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RideCheckPrompted.ProtoReflect.Descriptor instead.
+func (*RideCheckPrompted) Descriptor() ([]byte, []int) {
+	return file_rh_safety_v1_events_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *RideCheckPrompted) GetCheckId() string {
+	if x != nil {
+		return x.CheckId
+	}
+	return ""
+}
+
+func (x *RideCheckPrompted) GetTripId() string {
+	if x != nil {
+		return x.TripId
+	}
+	return ""
+}
+
+func (x *RideCheckPrompted) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *RideCheckPrompted) GetAnswerByMs() int64 {
+	if x != nil {
+		return x.AnswerByMs
+	}
+	return 0
+}
+
+// On safety.case.lifecycle.v1 when a ride check becomes a case.
+type RideCheckEscalated struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	CheckId  string                 `protobuf:"bytes,1,opt,name=check_id,json=checkId,proto3" json:"check_id,omitempty"`
+	CaseId   string                 `protobuf:"bytes,2,opt,name=case_id,json=caseId,proto3" json:"case_id,omitempty"`
+	TripId   string                 `protobuf:"bytes,3,opt,name=trip_id,json=tripId,proto3" json:"trip_id,omitempty"`
+	Kind     string                 `protobuf:"bytes,4,opt,name=kind,proto3" json:"kind,omitempty"`
+	Priority int32                  `protobuf:"varint,5,opt,name=priority,proto3" json:"priority,omitempty"`
+	// NEED_HELP or NO_ANSWER.
+	Reason        string `protobuf:"bytes,6,opt,name=reason,proto3" json:"reason,omitempty"`
+	AtMs          int64  `protobuf:"varint,7,opt,name=at_ms,json=atMs,proto3" json:"at_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RideCheckEscalated) Reset() {
+	*x = RideCheckEscalated{}
+	mi := &file_rh_safety_v1_events_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RideCheckEscalated) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RideCheckEscalated) ProtoMessage() {}
+
+func (x *RideCheckEscalated) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_safety_v1_events_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RideCheckEscalated.ProtoReflect.Descriptor instead.
+func (*RideCheckEscalated) Descriptor() ([]byte, []int) {
+	return file_rh_safety_v1_events_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *RideCheckEscalated) GetCheckId() string {
+	if x != nil {
+		return x.CheckId
+	}
+	return ""
+}
+
+func (x *RideCheckEscalated) GetCaseId() string {
+	if x != nil {
+		return x.CaseId
+	}
+	return ""
+}
+
+func (x *RideCheckEscalated) GetTripId() string {
+	if x != nil {
+		return x.TripId
+	}
+	return ""
+}
+
+func (x *RideCheckEscalated) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *RideCheckEscalated) GetPriority() int32 {
+	if x != nil {
+		return x.Priority
+	}
+	return 0
+}
+
+func (x *RideCheckEscalated) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *RideCheckEscalated) GetAtMs() int64 {
+	if x != nil {
+		return x.AtMs
+	}
+	return 0
+}
+
+// safety.ridecheck.trips.v1 (internal to trust-safety, key driver_id, co-partitioned with
+// location.driver.ping.v1): a trip under ride check started.
+type RideTripStarted struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	DriverId string                 `protobuf:"bytes,1,opt,name=driver_id,json=driverId,proto3" json:"driver_id,omitempty"`
+	TripId   string                 `protobuf:"bytes,2,opt,name=trip_id,json=tripId,proto3" json:"trip_id,omitempty"`
+	RiderId  string                 `protobuf:"bytes,3,opt,name=rider_id,json=riderId,proto3" json:"rider_id,omitempty"`
+	// The planned route from the quote, encoded polyline precision 6; empty when unknown.
+	Polyline      string `protobuf:"bytes,4,opt,name=polyline,proto3" json:"polyline,omitempty"`
+	AtMs          int64  `protobuf:"varint,5,opt,name=at_ms,json=atMs,proto3" json:"at_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RideTripStarted) Reset() {
+	*x = RideTripStarted{}
+	mi := &file_rh_safety_v1_events_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RideTripStarted) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RideTripStarted) ProtoMessage() {}
+
+func (x *RideTripStarted) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_safety_v1_events_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RideTripStarted.ProtoReflect.Descriptor instead.
+func (*RideTripStarted) Descriptor() ([]byte, []int) {
+	return file_rh_safety_v1_events_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *RideTripStarted) GetDriverId() string {
+	if x != nil {
+		return x.DriverId
+	}
+	return ""
+}
+
+func (x *RideTripStarted) GetTripId() string {
+	if x != nil {
+		return x.TripId
+	}
+	return ""
+}
+
+func (x *RideTripStarted) GetRiderId() string {
+	if x != nil {
+		return x.RiderId
+	}
+	return ""
+}
+
+func (x *RideTripStarted) GetPolyline() string {
+	if x != nil {
+		return x.Polyline
+	}
+	return ""
+}
+
+func (x *RideTripStarted) GetAtMs() int64 {
+	if x != nil {
+		return x.AtMs
+	}
+	return 0
+}
+
+// safety.ridecheck.trips.v1: the trip ended or was cancelled.
+type RideTripEnded struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DriverId      string                 `protobuf:"bytes,1,opt,name=driver_id,json=driverId,proto3" json:"driver_id,omitempty"`
+	TripId        string                 `protobuf:"bytes,2,opt,name=trip_id,json=tripId,proto3" json:"trip_id,omitempty"`
+	AtMs          int64                  `protobuf:"varint,3,opt,name=at_ms,json=atMs,proto3" json:"at_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RideTripEnded) Reset() {
+	*x = RideTripEnded{}
+	mi := &file_rh_safety_v1_events_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RideTripEnded) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RideTripEnded) ProtoMessage() {}
+
+func (x *RideTripEnded) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_safety_v1_events_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RideTripEnded.ProtoReflect.Descriptor instead.
+func (*RideTripEnded) Descriptor() ([]byte, []int) {
+	return file_rh_safety_v1_events_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *RideTripEnded) GetDriverId() string {
+	if x != nil {
+		return x.DriverId
+	}
+	return ""
+}
+
+func (x *RideTripEnded) GetTripId() string {
+	if x != nil {
+		return x.TripId
+	}
+	return ""
+}
+
+func (x *RideTripEnded) GetAtMs() int64 {
+	if x != nil {
+		return x.AtMs
+	}
+	return 0
+}
+
 var File_rh_safety_v1_events_proto protoreflect.FileDescriptor
 
 const file_rh_safety_v1_events_proto_rawDesc = "" +
@@ -523,7 +829,31 @@ const file_rh_safety_v1_events_proto_rawDesc = "" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x12\n" +
 	"\x04role\x18\x03 \x01(\tR\x04role\x12*\n" +
 	"\x05point\x18\x04 \x01(\v2\x14.rh.common.v1.LatLngR\x05point\x12\x13\n" +
-	"\x05at_ms\x18\x05 \x01(\x03R\x04atMsB\xa0\x01\n" +
+	"\x05at_ms\x18\x05 \x01(\x03R\x04atMs\"}\n" +
+	"\x11RideCheckPrompted\x12\x19\n" +
+	"\bcheck_id\x18\x01 \x01(\tR\acheckId\x12\x17\n" +
+	"\atrip_id\x18\x02 \x01(\tR\x06tripId\x12\x12\n" +
+	"\x04kind\x18\x03 \x01(\tR\x04kind\x12 \n" +
+	"\fanswer_by_ms\x18\x04 \x01(\x03R\n" +
+	"answerByMs\"\xbe\x01\n" +
+	"\x12RideCheckEscalated\x12\x19\n" +
+	"\bcheck_id\x18\x01 \x01(\tR\acheckId\x12\x17\n" +
+	"\acase_id\x18\x02 \x01(\tR\x06caseId\x12\x17\n" +
+	"\atrip_id\x18\x03 \x01(\tR\x06tripId\x12\x12\n" +
+	"\x04kind\x18\x04 \x01(\tR\x04kind\x12\x1a\n" +
+	"\bpriority\x18\x05 \x01(\x05R\bpriority\x12\x16\n" +
+	"\x06reason\x18\x06 \x01(\tR\x06reason\x12\x13\n" +
+	"\x05at_ms\x18\a \x01(\x03R\x04atMs\"\x93\x01\n" +
+	"\x0fRideTripStarted\x12\x1b\n" +
+	"\tdriver_id\x18\x01 \x01(\tR\bdriverId\x12\x17\n" +
+	"\atrip_id\x18\x02 \x01(\tR\x06tripId\x12\x19\n" +
+	"\brider_id\x18\x03 \x01(\tR\ariderId\x12\x1a\n" +
+	"\bpolyline\x18\x04 \x01(\tR\bpolyline\x12\x13\n" +
+	"\x05at_ms\x18\x05 \x01(\x03R\x04atMs\"Z\n" +
+	"\rRideTripEnded\x12\x1b\n" +
+	"\tdriver_id\x18\x01 \x01(\tR\bdriverId\x12\x17\n" +
+	"\atrip_id\x18\x02 \x01(\tR\x06tripId\x12\x13\n" +
+	"\x05at_ms\x18\x03 \x01(\x03R\x04atMsB\xa0\x01\n" +
 	"\x10com.rh.safety.v1B\vEventsProtoP\x01Z-github.com/h2a26/go/gen/rh/safety/v1;safetyv1\xa2\x02\x03RSX\xaa\x02\fRh.Safety.V1\xca\x02\fRh\\Safety\\V1\xe2\x02\x18Rh\\Safety\\V1\\GPBMetadata\xea\x02\x0eRh::Safety::V1b\x06proto3"
 
 var (
@@ -538,18 +868,22 @@ func file_rh_safety_v1_events_proto_rawDescGZIP() []byte {
 	return file_rh_safety_v1_events_proto_rawDescData
 }
 
-var file_rh_safety_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_rh_safety_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
 var file_rh_safety_v1_events_proto_goTypes = []any{
-	(*SosRaised)(nil),    // 0: rh.safety.v1.SosRaised
-	(*CaseOpened)(nil),   // 1: rh.safety.v1.CaseOpened
-	(*CaseResolved)(nil), // 2: rh.safety.v1.CaseResolved
-	(*RiskFlagged)(nil),  // 3: rh.safety.v1.RiskFlagged
-	(*SosFallback)(nil),  // 4: rh.safety.v1.SosFallback
-	(*v1.LatLng)(nil),    // 5: rh.common.v1.LatLng
+	(*SosRaised)(nil),          // 0: rh.safety.v1.SosRaised
+	(*CaseOpened)(nil),         // 1: rh.safety.v1.CaseOpened
+	(*CaseResolved)(nil),       // 2: rh.safety.v1.CaseResolved
+	(*RiskFlagged)(nil),        // 3: rh.safety.v1.RiskFlagged
+	(*SosFallback)(nil),        // 4: rh.safety.v1.SosFallback
+	(*RideCheckPrompted)(nil),  // 5: rh.safety.v1.RideCheckPrompted
+	(*RideCheckEscalated)(nil), // 6: rh.safety.v1.RideCheckEscalated
+	(*RideTripStarted)(nil),    // 7: rh.safety.v1.RideTripStarted
+	(*RideTripEnded)(nil),      // 8: rh.safety.v1.RideTripEnded
+	(*v1.LatLng)(nil),          // 9: rh.common.v1.LatLng
 }
 var file_rh_safety_v1_events_proto_depIdxs = []int32{
-	5, // 0: rh.safety.v1.SosRaised.point:type_name -> rh.common.v1.LatLng
-	5, // 1: rh.safety.v1.SosFallback.point:type_name -> rh.common.v1.LatLng
+	9, // 0: rh.safety.v1.SosRaised.point:type_name -> rh.common.v1.LatLng
+	9, // 1: rh.safety.v1.SosFallback.point:type_name -> rh.common.v1.LatLng
 	2, // [2:2] is the sub-list for method output_type
 	2, // [2:2] is the sub-list for method input_type
 	2, // [2:2] is the sub-list for extension type_name
@@ -568,7 +902,7 @@ func file_rh_safety_v1_events_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_rh_safety_v1_events_proto_rawDesc), len(file_rh_safety_v1_events_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   5,
+			NumMessages:   9,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

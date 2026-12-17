@@ -17,7 +17,7 @@ cancellation and fee decisions; fare finalisation orchestration; ratings.
 | RPC | Caller | Notes |
 |---|---|---|
 | `CreateTrip(request_id, rider_id, quote_id, payment_method_id, note, signed_quote?)` | rider-bff | Idempotent by `request_id`; verifies the quote and reserves its promo via `pricing.ClaimQuote(quote_id, request_id)`, or verifies `signed_quote` (the app's copy from `CreateQuotes`) locally if pricing is down; single use via `trip_quotes` (`QUOTE_ALREADY_CLAIMED`) |
-| `GetTrip(trip_id)` / `GetActiveTrip(user_id)` | BFFs, device-gateway `Sync()`, trust-safety (ride-check polyline), payments (refunds: rider, driver, method, `completed_at_ms`, `final_breakdown`) | Reads from writer for active trips, reader for history |
+| `GetTrip(trip_id, include_route?)` / `GetActiveTrip(user_id)` | BFFs, device-gateway `Sync()`, trust-safety (ride-check polyline), payments (refunds: rider, driver, method, `completed_at_ms`, `final_breakdown`) | Reads from writer for active trips, reader for history; `include_route` fills `planned_polyline` from the stored quote (trust-safety TSD §13.6) |
 | `GetFareInputs(trip_id)` | payments (refund fare review, PAY-BR-14) | What the fare was computed from: the quote snapshot, the actuals and billable waiting sent to `pricing.FinalizeFare`, the parameter version and source of the final fare (`PRICED`, `FALLBACK`), the final total, and whether the arrival was geofence-verified. Service callers only; `NOT_FOUND` before the fare is final |
 | `AssignDriver(trip_id, search_round, offer_id, driver_id, vehicle_id)` | dispatch | Authoritative assignment (§5.1); a retry for the same driver and round succeeds again |
 | `MarkArrived(trip_id, driver_id)` | driver-bff | Geofence check via `location.GetPosition` |

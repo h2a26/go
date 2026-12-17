@@ -33,13 +33,16 @@ import (
 	"github.com/h2a26/go/internal/pgdb"
 	"github.com/h2a26/go/internal/rpcpolicy"
 	"github.com/h2a26/go/internal/run"
+	"github.com/h2a26/go/internal/valkeyx"
 	"github.com/h2a26/go/services/trust-safety/internal/app"
+	"github.com/h2a26/go/services/trust-safety/internal/cellspeed"
 	"github.com/h2a26/go/services/trust-safety/internal/domain"
 	"github.com/h2a26/go/services/trust-safety/internal/events"
 	"github.com/h2a26/go/services/trust-safety/internal/evidencesrc"
 	"github.com/h2a26/go/services/trust-safety/internal/grpcapi"
 	"github.com/h2a26/go/services/trust-safety/internal/objects"
 	"github.com/h2a26/go/services/trust-safety/internal/pager"
+	"github.com/h2a26/go/services/trust-safety/internal/ridecheck"
 	"github.com/h2a26/go/services/trust-safety/internal/store"
 	"github.com/h2a26/go/services/trust-safety/internal/tripclient"
 	"github.com/h2a26/go/services/trust-safety/migrations"
@@ -85,6 +88,8 @@ type settings struct {
 	slaEvery       time.Duration
 	evidenceEvery  time.Duration
 	retentionEvery time.Duration
+	valkey         valkeyx.Config
+	sweepEvery     time.Duration
 }
 
 func load() (settings, error) {
@@ -102,6 +107,9 @@ func load() (settings, error) {
 		locationAddr:   e.String("TRUST_SAFETY_LOCATION_ADDR", "localhost:9400"),
 		evidenceEvery:  e.Duration("TRUST_SAFETY_EVIDENCE_EVERY", 10*time.Second),
 		retentionEvery: e.Duration("TRUST_SAFETY_RETENTION_EVERY", 24*time.Hour),
+		// Ride check (TSD §5.3, §13.6): cell speeds, and the sweep of unanswered checks.
+		valkey:     valkeyx.ConfigFromEnv(e),
+		sweepEvery: e.Duration("TRUST_SAFETY_RIDECHECK_SWEEP_EVERY", 5*time.Second),
 	}
 	s.migrateOnStart = e.Bool("TRUST_SAFETY_MIGRATE_ON_START", s.env == "local")
 	return s, e.Err()
@@ -130,8 +138,8 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		return err
 	}
 	if s.env != "local" {
-		// The pager and the evidence object store are local stand-ins, and ride check,
-		// blocks and fraud rules are not built (TSD §13.1).
+		// The pager and the evidence object store are local stand-ins, and blocks and fraud
+		// rules are not built (TSD §13.1).
 		return errors.New("trust-safety: only ENV=local is supported")
 	}
 	pool, err := pgdb.Open(ctx, s.databaseURL, pgdb.Options{})
@@ -167,7 +175,27 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		producer.Close()
 		return err
 	}
-	svc := &app.Service{Store: store.Store{Pool: pool}, Trips: tripclient.New(tripConn), Pager: pager.Log{},
+	vk, err := valkeyx.Open(ctx, s.valkey)
+	if err != nil {
+		producer.Close()
+		return err
+	}
+	defer vk.Close()
+	// ts-ridecheck joins two topics by partition number (TSD §13.6).
+	parts, err := kafkax.PartitionCount(ctx, producer, events.TopicPings)
+	if err == nil {
+		var n int
+		if n, err = kafkax.PartitionCount(ctx, producer, events.TopicRideTrips); err == nil && n != parts {
+			err = fmt.Errorf("trust-safety: %s has %d partitions, %s %d; ride check needs them equal",
+				events.TopicRideTrips, n, events.TopicPings, parts)
+		}
+	}
+	if err != nil {
+		producer.Close()
+		return err
+	}
+	trips := tripclient.New(tripConn)
+	svc := &app.Service{Store: store.Store{Pool: pool}, Trips: trips, Routes: trips, Pager: pager.Log{},
 		Sources: evidencesrc.New(evidencesrc.Sources{Trip: tripv1.NewTripServiceClient(tripConn),
 			Location: locationv1.NewLocationServiceClient(locationConn)}),
 		Objects: objects.Postgres{Pool: pool}, Clock: clock.System{}, ParamSet: paramSet}
@@ -180,6 +208,22 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	}
 	importConsumer, err := kafkax.NewConsumer(ctx, s.kafka, kafkax.ConsumerOptions{
 		Group: "ts-sos-import", Topics: []string{events.TopicSosFallback}, Name: service}, events.Fallback(svc))
+	if err != nil {
+		producer.Close()
+		return err
+	}
+
+	routerConsumer, err := kafkax.NewConsumer(ctx, s.kafka, kafkax.ConsumerOptions{
+		Group: "ts-trip-router", Topics: []string{events.TopicTripLifecycle}, Name: service + "-router"}, events.Router(svc))
+	if err != nil {
+		producer.Close()
+		return err
+	}
+	cells := cellspeed.New(vk)
+	rc := &events.RideCheck{Svc: svc, Mon: ridecheck.NewMonitor(), Cells: cells, Partitions: parts, Now: time.Now}
+	rideConsumer, err := kafkax.NewConsumer(ctx, s.kafka, kafkax.ConsumerOptions{
+		Group: "ts-ridecheck", Topics: []string{events.TopicPings, events.TopicRideTrips}, Name: service + "-ridecheck",
+		Quiet: true, CoPartitioned: true, OnAssigned: rc.Assigned}, rc.Handle)
 	if err != nil {
 		producer.Close()
 		return err
@@ -209,6 +253,28 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	lc.Go("admin", func(context.Context) error { return admin.Serve(adminLn) })
 	lc.Go("share-consumer", shareConsumer.Run)
 	lc.Go("sos-import", importConsumer.Run)
+	lc.Go("trip-router", routerConsumer.Run)
+	lc.Go("ridecheck", rideConsumer.Run)
+	lc.Go("cell-speeds", func(ctx context.Context) error {
+		t := time.NewTicker(10 * time.Second)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return nil
+			case <-t.C:
+				if err := cells.Flush(ctx); err != nil {
+					slog.WarnContext(ctx, "cell speeds not written", obs.Err(err))
+				}
+			}
+		}
+	})
+	lc.Go("ridecheck-sweep", func(ctx context.Context) error {
+		return pgdb.Periodic(ctx, pool, "ts-ridecheck-sweep", s.sweepEvery, func(ctx context.Context) error {
+			_, err := svc.SweepRideChecks(ctx)
+			return err
+		})
+	})
 	relay := &outbox.Relay{Pool: pool, Producer: producer, Source: service}
 	lc.Go("outbox-relay", relay.Run)
 	lc.Go("sla", func(ctx context.Context) error {
@@ -234,6 +300,8 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 
 	lc.OnStop("stop share consumer", shareConsumer.Stop)
 	lc.OnStop("stop sos import", importConsumer.Stop)
+	lc.OnStop("stop trip router", routerConsumer.Stop)
+	lc.OnStop("stop ride check", rideConsumer.Stop)
 	lc.OnStop("drain rpcs", srv.Drain)
 	lc.OnStop("publish outbox", relay.Stop)
 	lc.OnStop("flush producer", func(ctx context.Context) error { defer producer.Close(); return producer.Flush(ctx) })

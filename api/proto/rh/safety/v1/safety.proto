@@ -37,6 +37,22 @@ service SafetyService {
   rpc RenewLegalHold(RenewLegalHoldRequest) returns (RenewLegalHoldResponse);
   rpc LiftLegalHold(LiftLegalHoldRequest) returns (LiftLegalHoldResponse);
   rpc ListLegalHolds(ListLegalHoldsRequest) returns (ListLegalHoldsResponse);
+
+  // SAF-FR-05: a party's answer to "Are you OK?"; NEED_HELP escalates at once (TSD §13.6).
+  rpc RespondRideCheck(RespondRideCheckRequest) returns (RespondRideCheckResponse);
+}
+
+message RespondRideCheckRequest {
+  string check_id = 1;
+  // The rider or the driver of the check's trip.
+  string user_id = 2;
+  // OK or NEED_HELP.
+  string answer = 3;
+}
+
+message RespondRideCheckResponse {
+  // Set when the answer opened (or the check had already opened) a safety case.
+  string case_id = 1;
 }
 
 message GetCaseEvidenceRequest {

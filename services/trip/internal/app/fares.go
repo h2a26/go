@@ -207,3 +207,14 @@ func (s *Service) RiderOutstanding(ctx context.Context, riderID string, blocked 
 	}
 	return s.Store.Tx(ctx, func(tx Tx) error { return tx.SetRiderBlock(ctx, riderID, blockingSen) })
 }
+
+// PlannedRoute is the polyline of the stored signed quote's route, "" when it has none or
+// cannot be read (trust-safety's ride check then skips the deviation check).
+func PlannedRoute(snapshot []byte) string {
+	var sq pricingv1.SignedQuote
+	var q pricingv1.Quote
+	if proto.Unmarshal(snapshot, &sq) != nil || proto.Unmarshal(sq.GetQuote(), &q) != nil {
+		return ""
+	}
+	return q.GetRoute().GetPolyline()
+}

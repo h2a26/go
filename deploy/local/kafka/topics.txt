@@ -18,7 +18,7 @@ payment.payout.lifecycle.v1      3
 ledger.journal.posted.v1         6
 notify.delivery.v1               3
 safety.case.lifecycle.v1         3
-safety.ridecheck.trips.v1        3
+safety.ridecheck.trips.v1        12
 safety.sos.fallback.v1           3
 platform.params.activated.v1     1
 ops.audit.v1                     3
@@ -44,3 +44,8 @@ trip.trip.lifecycle.v1.dlq.ledger 1
 payment.charge.lifecycle.v1.dlq.ledger 1
 trip.trip.lifecycle.v1.dlq.payments 1
 ledger.journal.posted.v1.dlq.payments 1
+trip.trip.lifecycle.v1.dlq.trust-safety 1
+safety.sos.fallback.v1.dlq.trust-safety 1
+trip.trip.lifecycle.v1.dlq.trust-safety-router 1
+location.driver.ping.v1.dlq.trust-safety-ridecheck 1
+safety.ridecheck.trips.v1.dlq.trust-safety-ridecheck 1

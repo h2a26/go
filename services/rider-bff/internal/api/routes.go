@@ -28,9 +28,10 @@ func Routes() bffkit.Routes {
 		"GET /v1/trips/{tripId}/receipt":        {},
 		// Safety routes skip the version gate, rate limits and idempotency (SAF-FR-03); the SOS
 		// has time for its retries and the fallback (trust-safety TSD §6).
-		"POST /v1/trips/{tripId}/sos":          {Safety: true, Deadline: 8 * time.Second},
-		"POST /v1/trips/{tripId}/share-link":   {Safety: true},
-		"DELETE /v1/trips/{tripId}/share-link": {Safety: true},
+		"POST /v1/trips/{tripId}/sos":           {Safety: true, Deadline: 8 * time.Second},
+		"POST /v1/ride-checks/{checkId}/answer": {Safety: true, Deadline: 3 * time.Second},
+		"POST /v1/trips/{tripId}/share-link":    {Safety: true},
+		"DELETE /v1/trips/{tripId}/share-link":  {Safety: true},
 		// The public share page (TSD §5.2), limited per IP.
 		"GET /v1/s/{token}":                       {Public: true, Browser: true, Class: "share"},
 		"GET /v1/payment-methods":                 {},

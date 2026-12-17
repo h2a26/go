@@ -67,6 +67,7 @@ type Service struct {
 	Trips Trips
 	Pager Pager
 	// Sources and Objects hold the evidence copied into cases (§5.7, slice T2).
+	Routes   Routes
 	Sources  Sources
 	Objects  Objects
 	Clock    clock.Clock

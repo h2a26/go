@@ -43,6 +43,13 @@ type ConsumerOptions struct {
 	// Quiet logs handled records at DEBUG instead of INFO, for high-rate topics such as
 	// driver pings (17.5k/s at peak); failures are logged at ERROR either way.
 	Quiet bool
+	// CoPartitioned assigns partitions with the range balancer, so with topics of equal
+	// partition counts an instance owns partition p of every topic (a join of two topics
+	// keyed alike, e.g. trust-safety's ride check, TSD §13.6).
+	CoPartitioned bool
+	// OnAssigned runs when the group hands this instance partitions, before their records,
+	// e.g. to load state for them.
+	OnAssigned func(ctx context.Context, assigned map[string][]int32)
 }
 
 // Consumer runs a consumer-group loop: poll, handle each partition's records in order
@@ -81,6 +88,14 @@ func NewConsumer(ctx context.Context, c Config, o ConsumerOptions, h Handler, ex
 		kgo.BlockRebalanceOnPoll(),
 		kgo.FetchMaxWait(500*time.Millisecond),
 	)
+	if o.CoPartitioned {
+		opts = append(opts, kgo.Balancers(kgo.RangeBalancer()))
+	}
+	if o.OnAssigned != nil {
+		opts = append(opts, kgo.OnPartitionsAssigned(func(ctx context.Context, _ *kgo.Client, m map[string][]int32) {
+			o.OnAssigned(ctx, m)
+		}))
+	}
 	cl, err := kgo.NewClient(append(opts, extra...)...)
 	if err != nil {
 		return nil, err

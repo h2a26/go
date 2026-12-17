@@ -263,3 +263,14 @@ func TestGetTripAsASecondUser(t *testing.T) {
 		t.Fatalf("service call: %v", err)
 	}
 }
+
+func TestPlannedRoute(t *testing.T) {
+	q, _ := proto.Marshal(&pricingv1.Quote{QuoteId: "q1", Route: &pricingv1.RouteSummary{Polyline: "abc"}})
+	sq, _ := proto.Marshal(&pricingv1.SignedQuote{Quote: q})
+	if got := PlannedRoute(sq); got != "abc" {
+		t.Fatalf("route %q", got)
+	}
+	if got := PlannedRoute([]byte("not a quote")); got != "" {
+		t.Fatalf("garbage gave %q", got)
+	}
+}

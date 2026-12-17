@@ -96,3 +96,17 @@ func (a *API) GetSharedTrip(ctx context.Context, r riderapi.GetSharedTripRequest
 	}
 	return riderapi.GetSharedTrip200JSONResponse{Body: out, Headers: riderapi.GetSharedTrip200ResponseHeaders{CacheControl: &noStore}}, nil
 }
+
+// AnswerRideCheck is the rider's answer to "Are you OK?" (SAF-FR-05, trust-safety TSD §13.6).
+func (a *API) AnswerRideCheck(ctx context.Context, r riderapi.AnswerRideCheckRequestObject) (riderapi.AnswerRideCheckResponseObject, error) {
+	res, err := a.Safety.RespondRideCheck(ctx, &safetyv1.RespondRideCheckRequest{CheckId: r.CheckId.String(),
+		UserId: who(ctx).UserID, Answer: string(r.Body.Answer)})
+	if err != nil {
+		return nil, err
+	}
+	out := riderapi.AnswerRideCheck200JSONResponse{}
+	if id := res.GetCaseId(); id != "" {
+		out.CaseId = &id
+	}
+	return out, nil
+}

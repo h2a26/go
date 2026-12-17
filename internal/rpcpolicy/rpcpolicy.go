@@ -75,7 +75,7 @@ var tables = map[string]grpcx.Policy{
 		tripv1.TripService_CancelPreview_FullMethodName:       callers(RiderBFF),
 		tripv1.TripService_GetTrip_FullMethodName:             {Callers: []string{RiderBFF, DriverBFF, DeviceGateway, Dispatch, Location, Payments, TrustSafety}, Staff: tripReaders},
 		tripv1.TripService_GetActiveTrip_FullMethodName:       callers(RiderBFF, DriverBFF, DeviceGateway),
-		tripv1.TripService_GetFareInputs_FullMethodName:       callers(Payments),
+		tripv1.TripService_GetFareInputs_FullMethodName:       callers(Payments, TrustSafety), // trust-safety: the planned route for ride check
 		tripv1.TripService_GetActiveAssignment_FullMethodName: callers(Location),
 		tripv1.TripService_CancelTrip_FullMethodName:          {Callers: []string{RiderBFF, DriverBFF}, Staff: []string{CSL2, Safety}},
 		tripv1.TripService_AssignDriver_FullMethodName:        callers(Dispatch),
@@ -179,6 +179,7 @@ var tables = map[string]grpcx.Policy{
 func init() {
 	tables[TrustSafety] = grpcx.Policy{
 		safetyv1.SafetyService_RaiseSos_FullMethodName:         callers(RiderBFF, DriverBFF),
+		safetyv1.SafetyService_RespondRideCheck_FullMethodName: callers(RiderBFF, DriverBFF),
 		safetyv1.SafetyService_CreateShareLink_FullMethodName:  callers(RiderBFF),
 		safetyv1.SafetyService_RevokeShareLink_FullMethodName:  callers(RiderBFF),
 		safetyv1.SafetyService_ResolveShareLink_FullMethodName: callers(RiderBFF),
@@ -199,9 +200,10 @@ func init() {
 		safetyv1.SafetyService_ClearFlag_FullMethodName: {Staff: []string{SafetyLead}},
 	}
 	subjects[TrustSafety] = authn.Subjects{
-		safetyv1.SafetyService_RaiseSos_FullMethodName:        {Field: "user_id", NotFound: "TRIP_NOT_FOUND"},
-		safetyv1.SafetyService_CreateShareLink_FullMethodName: rider("user_id", "TRIP_NOT_FOUND"),
-		safetyv1.SafetyService_RevokeShareLink_FullMethodName: rider("user_id", "TRIP_NOT_FOUND"),
+		safetyv1.SafetyService_RaiseSos_FullMethodName:         {Field: "user_id", NotFound: "TRIP_NOT_FOUND"},
+		safetyv1.SafetyService_RespondRideCheck_FullMethodName: {Field: "user_id", NotFound: "RIDE_CHECK_NOT_FOUND"},
+		safetyv1.SafetyService_CreateShareLink_FullMethodName:  rider("user_id", "TRIP_NOT_FOUND"),
+		safetyv1.SafetyService_RevokeShareLink_FullMethodName:  rider("user_id", "TRIP_NOT_FOUND"),
 	}
 }
 

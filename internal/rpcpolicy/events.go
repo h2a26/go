@@ -6,7 +6,7 @@ package rpcpolicy
 // broker (AWS deployment phase). Topics nobody consumes yet are absent.
 var EventProducers = map[string][]string{
 	"location.driver.ping.v1":       {DeviceGateway}, // tools/pingsend and fleetsim stand in for the gateway
-	"device.outbound.v1":            {Trip, Dispatch, Location, Payments},
+	"device.outbound.v1":            {Trip, Dispatch, Location, Payments, TrustSafety},
 	"device.delivery.acked.v1":      {DeviceGateway},
 	"dispatch.job.requested.v1":     {Trip, Dispatch}, // dispatch's own region mailbox
 	"dispatch.offer.lifecycle.v1":   {Dispatch},
@@ -23,6 +23,7 @@ var EventProducers = map[string][]string{
 	"ledger.journal.posted.v1":      {Ledger},
 	"ops.audit.v1":                  {OpsBFF},
 	"safety.case.lifecycle.v1":      {TrustSafety},
+	"safety.ridecheck.trips.v1":     {TrustSafety},                                                            // internal: ride check's trips, co-partitioned with the pings
 	"safety.sos.fallback.v1":        {RiderBFF, DriverBFF},                                                    // only when trust-safety cannot take an SOS
 	"platform.params.activated.v1":  {Trip, DriverSupply, Pricing, Dispatch, Payments, Identity, TrustSafety}, // maps has no outbox: NOTIFY only
 }

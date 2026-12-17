@@ -61,3 +61,44 @@ message SosFallback {
   rh.common.v1.LatLng point = 4;
   int64 at_ms = 5;
 }
+
+// Payload of the RideCheckPrompted envelope on device.outbound.v1, to the rider and the
+// driver (SAF-FR-05, TSD §13.6).
+message RideCheckPrompted {
+  string check_id = 1;
+  string trip_id = 2;
+  // LONG_STOP or ROUTE_DEVIATION.
+  string kind = 3;
+  // Answer by then, or the safety team is alerted.
+  int64 answer_by_ms = 4;
+}
+
+// On safety.case.lifecycle.v1 when a ride check becomes a case.
+message RideCheckEscalated {
+  string check_id = 1;
+  string case_id = 2;
+  string trip_id = 3;
+  string kind = 4;
+  int32 priority = 5;
+  // NEED_HELP or NO_ANSWER.
+  string reason = 6;
+  int64 at_ms = 7;
+}
+
+// safety.ridecheck.trips.v1 (internal to trust-safety, key driver_id, co-partitioned with
+// location.driver.ping.v1): a trip under ride check started.
+message RideTripStarted {
+  string driver_id = 1;
+  string trip_id = 2;
+  string rider_id = 3;
+  // The planned route from the quote, encoded polyline precision 6; empty when unknown.
+  string polyline = 4;
+  int64 at_ms = 5;
+}
+
+// safety.ridecheck.trips.v1: the trip ended or was cancelled.
+message RideTripEnded {
+  string driver_id = 1;
+  string trip_id = 2;
+  int64 at_ms = 3;
+}

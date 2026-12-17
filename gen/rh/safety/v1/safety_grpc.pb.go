@@ -40,6 +40,7 @@ const (
 	SafetyService_RenewLegalHold_FullMethodName   = "/rh.safety.v1.SafetyService/RenewLegalHold"
 	SafetyService_LiftLegalHold_FullMethodName    = "/rh.safety.v1.SafetyService/LiftLegalHold"
 	SafetyService_ListLegalHolds_FullMethodName   = "/rh.safety.v1.SafetyService/ListLegalHolds"
+	SafetyService_RespondRideCheck_FullMethodName = "/rh.safety.v1.SafetyService/RespondRideCheck"
 )
 
 // SafetyServiceClient is the client API for SafetyService service.
@@ -74,6 +75,8 @@ type SafetyServiceClient interface {
 	RenewLegalHold(ctx context.Context, in *RenewLegalHoldRequest, opts ...grpc.CallOption) (*RenewLegalHoldResponse, error)
 	LiftLegalHold(ctx context.Context, in *LiftLegalHoldRequest, opts ...grpc.CallOption) (*LiftLegalHoldResponse, error)
 	ListLegalHolds(ctx context.Context, in *ListLegalHoldsRequest, opts ...grpc.CallOption) (*ListLegalHoldsResponse, error)
+	// SAF-FR-05: a party's answer to "Are you OK?"; NEED_HELP escalates at once (TSD §13.6).
+	RespondRideCheck(ctx context.Context, in *RespondRideCheckRequest, opts ...grpc.CallOption) (*RespondRideCheckResponse, error)
 }
 
 type safetyServiceClient struct {
@@ -264,6 +267,16 @@ func (c *safetyServiceClient) ListLegalHolds(ctx context.Context, in *ListLegalH
 	return out, nil
 }
 
+func (c *safetyServiceClient) RespondRideCheck(ctx context.Context, in *RespondRideCheckRequest, opts ...grpc.CallOption) (*RespondRideCheckResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RespondRideCheckResponse)
+	err := c.cc.Invoke(ctx, SafetyService_RespondRideCheck_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // SafetyServiceServer is the server API for SafetyService service.
 // All implementations must embed UnimplementedSafetyServiceServer
 // for forward compatibility.
@@ -296,6 +309,8 @@ type SafetyServiceServer interface {
 	RenewLegalHold(context.Context, *RenewLegalHoldRequest) (*RenewLegalHoldResponse, error)
 	LiftLegalHold(context.Context, *LiftLegalHoldRequest) (*LiftLegalHoldResponse, error)
 	ListLegalHolds(context.Context, *ListLegalHoldsRequest) (*ListLegalHoldsResponse, error)
+	// SAF-FR-05: a party's answer to "Are you OK?"; NEED_HELP escalates at once (TSD §13.6).
+	RespondRideCheck(context.Context, *RespondRideCheckRequest) (*RespondRideCheckResponse, error)
 	mustEmbedUnimplementedSafetyServiceServer()
 }
 
@@ -359,6 +374,9 @@ func (UnimplementedSafetyServiceServer) LiftLegalHold(context.Context, *LiftLega
 }
 func (UnimplementedSafetyServiceServer) ListLegalHolds(context.Context, *ListLegalHoldsRequest) (*ListLegalHoldsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListLegalHolds not implemented")
+}
+func (UnimplementedSafetyServiceServer) RespondRideCheck(context.Context, *RespondRideCheckRequest) (*RespondRideCheckResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RespondRideCheck not implemented")
 }
 func (UnimplementedSafetyServiceServer) mustEmbedUnimplementedSafetyServiceServer() {}
 func (UnimplementedSafetyServiceServer) testEmbeddedByValue()                       {}
@@ -705,6 +723,24 @@ func _SafetyService_ListLegalHolds_Handler(srv interface{}, ctx context.Context,
 	return interceptor(ctx, in, info, handler)
 }
 
+func _SafetyService_RespondRideCheck_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RespondRideCheckRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SafetyServiceServer).RespondRideCheck(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SafetyService_RespondRideCheck_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SafetyServiceServer).RespondRideCheck(ctx, req.(*RespondRideCheckRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // SafetyService_ServiceDesc is the grpc.ServiceDesc for SafetyService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -783,6 +819,10 @@ var SafetyService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListLegalHolds",
 			Handler:    _SafetyService_ListLegalHolds_Handler,
+		},
+		{
+			MethodName: "RespondRideCheck",
+			Handler:    _SafetyService_RespondRideCheck_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

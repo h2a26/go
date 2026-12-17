@@ -36,3 +36,12 @@ func (c Client) Get(ctx context.Context, id string) (app.Trip, error) {
 	t := r.GetTrip()
 	return app.Trip{RiderID: t.GetRiderId(), DriverID: t.GetDriverId(), State: t.GetState()}, nil
 }
+
+// Planned implements app.Routes: the planned route trip keeps from the quote.
+func (c Client) Planned(ctx context.Context, id string) (string, error) {
+	r, err := c.C.GetTrip(ctx, &tripv1.GetTripRequest{TripId: id, IncludeRoute: true})
+	if err != nil {
+		return "", grpcx.FromStatus(err)
+	}
+	return r.GetTrip().GetPlannedPolyline(), nil
+}

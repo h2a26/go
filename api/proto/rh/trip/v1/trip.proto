@@ -114,6 +114,9 @@ message TripUpdated {
 
 message GetTripRequest {
   string trip_id = 1;
+  // Fill Trip.planned_polyline (trust-safety's ride check); left out otherwise to keep the
+  // response small.
+  bool include_route = 2;
 }
 
 message GetTripResponse {
@@ -168,6 +171,9 @@ message Trip {
   int64 completed_at_ms = 22;
   // The final fare's lines (pricing.FinalizeFare, or the fallback); set once priced.
   rh.pricing.v1.FareBreakdown final_breakdown = 23;
+  // The quote's planned route, encoded polyline precision 6; only with include_route, and
+  // empty when the quote had none.
+  string planned_polyline = 24;
 }
 
 message AssignDriverRequest {

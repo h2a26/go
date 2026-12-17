@@ -14,4 +14,7 @@ paths = [
   '''_test\.go$''',
   '''(^|/)e2e/''',
   '''(^|/)docs/''',
+  # Generated BFF servers embed their spec gzipped and base64-encoded, which reads as random
+  # key material; the spec itself (api/openapi/*.yaml) is still scanned.
+  '''^gen/openapi/[a-z]+/[a-z]+\.gen\.go$''',
 ]

@@ -83,6 +83,9 @@ const (
 	// SafetyServiceListLegalHoldsProcedure is the fully-qualified name of the SafetyService's
 	// ListLegalHolds RPC.
 	SafetyServiceListLegalHoldsProcedure = "/rh.safety.v1.SafetyService/ListLegalHolds"
+	// SafetyServiceRespondRideCheckProcedure is the fully-qualified name of the SafetyService's
+	// RespondRideCheck RPC.
+	SafetyServiceRespondRideCheckProcedure = "/rh.safety.v1.SafetyService/RespondRideCheck"
 )
 
 // SafetyServiceClient is a client for the rh.safety.v1.SafetyService service.
@@ -115,6 +118,8 @@ type SafetyServiceClient interface {
 	RenewLegalHold(context.Context, *connect.Request[v1.RenewLegalHoldRequest]) (*connect.Response[v1.RenewLegalHoldResponse], error)
 	LiftLegalHold(context.Context, *connect.Request[v1.LiftLegalHoldRequest]) (*connect.Response[v1.LiftLegalHoldResponse], error)
 	ListLegalHolds(context.Context, *connect.Request[v1.ListLegalHoldsRequest]) (*connect.Response[v1.ListLegalHoldsResponse], error)
+	// SAF-FR-05: a party's answer to "Are you OK?"; NEED_HELP escalates at once (TSD §13.6).
+	RespondRideCheck(context.Context, *connect.Request[v1.RespondRideCheckRequest]) (*connect.Response[v1.RespondRideCheckResponse], error)
 }
 
 // NewSafetyServiceClient constructs a client for the rh.safety.v1.SafetyService service. By
@@ -236,6 +241,12 @@ func NewSafetyServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(safetyServiceMethods.ByName("ListLegalHolds")),
 			connect.WithClientOptions(opts...),
 		),
+		respondRideCheck: connect.NewClient[v1.RespondRideCheckRequest, v1.RespondRideCheckResponse](
+			httpClient,
+			baseURL+SafetyServiceRespondRideCheckProcedure,
+			connect.WithSchema(safetyServiceMethods.ByName("RespondRideCheck")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -259,6 +270,7 @@ type safetyServiceClient struct {
 	renewLegalHold   *connect.Client[v1.RenewLegalHoldRequest, v1.RenewLegalHoldResponse]
 	liftLegalHold    *connect.Client[v1.LiftLegalHoldRequest, v1.LiftLegalHoldResponse]
 	listLegalHolds   *connect.Client[v1.ListLegalHoldsRequest, v1.ListLegalHoldsResponse]
+	respondRideCheck *connect.Client[v1.RespondRideCheckRequest, v1.RespondRideCheckResponse]
 }
 
 // RaiseSos calls rh.safety.v1.SafetyService.RaiseSos.
@@ -351,6 +363,11 @@ func (c *safetyServiceClient) ListLegalHolds(ctx context.Context, req *connect.R
 	return c.listLegalHolds.CallUnary(ctx, req)
 }
 
+// RespondRideCheck calls rh.safety.v1.SafetyService.RespondRideCheck.
+func (c *safetyServiceClient) RespondRideCheck(ctx context.Context, req *connect.Request[v1.RespondRideCheckRequest]) (*connect.Response[v1.RespondRideCheckResponse], error) {
+	return c.respondRideCheck.CallUnary(ctx, req)
+}
+
 // SafetyServiceHandler is an implementation of the rh.safety.v1.SafetyService service.
 type SafetyServiceHandler interface {
 	// SAF-FR-03: a P1 case at once; never rate-limited; a second SOS on the trip returns the
@@ -381,6 +398,8 @@ type SafetyServiceHandler interface {
 	RenewLegalHold(context.Context, *connect.Request[v1.RenewLegalHoldRequest]) (*connect.Response[v1.RenewLegalHoldResponse], error)
 	LiftLegalHold(context.Context, *connect.Request[v1.LiftLegalHoldRequest]) (*connect.Response[v1.LiftLegalHoldResponse], error)
 	ListLegalHolds(context.Context, *connect.Request[v1.ListLegalHoldsRequest]) (*connect.Response[v1.ListLegalHoldsResponse], error)
+	// SAF-FR-05: a party's answer to "Are you OK?"; NEED_HELP escalates at once (TSD §13.6).
+	RespondRideCheck(context.Context, *connect.Request[v1.RespondRideCheckRequest]) (*connect.Response[v1.RespondRideCheckResponse], error)
 }
 
 // NewSafetyServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -498,6 +517,12 @@ func NewSafetyServiceHandler(svc SafetyServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(safetyServiceMethods.ByName("ListLegalHolds")),
 		connect.WithHandlerOptions(opts...),
 	)
+	safetyServiceRespondRideCheckHandler := connect.NewUnaryHandler(
+		SafetyServiceRespondRideCheckProcedure,
+		svc.RespondRideCheck,
+		connect.WithSchema(safetyServiceMethods.ByName("RespondRideCheck")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/rh.safety.v1.SafetyService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case SafetyServiceRaiseSosProcedure:
@@ -536,6 +561,8 @@ func NewSafetyServiceHandler(svc SafetyServiceHandler, opts ...connect.HandlerOp
 			safetyServiceLiftLegalHoldHandler.ServeHTTP(w, r)
 		case SafetyServiceListLegalHoldsProcedure:
 			safetyServiceListLegalHoldsHandler.ServeHTTP(w, r)
+		case SafetyServiceRespondRideCheckProcedure:
+			safetyServiceRespondRideCheckHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -615,4 +642,8 @@ func (UnimplementedSafetyServiceHandler) LiftLegalHold(context.Context, *connect
 
 func (UnimplementedSafetyServiceHandler) ListLegalHolds(context.Context, *connect.Request[v1.ListLegalHoldsRequest]) (*connect.Response[v1.ListLegalHoldsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.safety.v1.SafetyService.ListLegalHolds is not implemented"))
+}
+
+func (UnimplementedSafetyServiceHandler) RespondRideCheck(context.Context, *connect.Request[v1.RespondRideCheckRequest]) (*connect.Response[v1.RespondRideCheckResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.safety.v1.SafetyService.RespondRideCheck is not implemented"))
 }

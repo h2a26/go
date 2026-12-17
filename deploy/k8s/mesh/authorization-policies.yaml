@@ -789,6 +789,7 @@ spec:
       to:
         - operation:
             paths:
+              - "/rh.trip.v1.TripService/GetFareInputs"
               - "/rh.trip.v1.TripService/GetTrip"
 ---
 apiVersion: security.istio.io/v1
@@ -838,6 +839,7 @@ spec:
         - operation:
             paths:
               - "/rh.safety.v1.SafetyService/RaiseSos"
+              - "/rh.safety.v1.SafetyService/RespondRideCheck"
     - from:
         - source:
             principals: ["cluster.local/ns/rh/sa/driver-supply"]
@@ -878,6 +880,7 @@ spec:
               - "/rh.safety.v1.SafetyService/CreateShareLink"
               - "/rh.safety.v1.SafetyService/RaiseSos"
               - "/rh.safety.v1.SafetyService/ResolveShareLink"
+              - "/rh.safety.v1.SafetyService/RespondRideCheck"
               - "/rh.safety.v1.SafetyService/RevokeShareLink"
 ---
 apiVersion: security.istio.io/v1

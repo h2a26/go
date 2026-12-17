@@ -87,6 +87,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		Dispatch: dispatchv1.NewDispatchServiceClient(s.Conns["DISPATCH"]),
 		Supply:   supplyv1.NewDriverSupplyServiceClient(s.Conns["SUPPLY"]),
 		Ledger:   ledgerv1.NewLedgerServiceClient(s.Conns["LEDGER"]),
+		Safety:   safetyv1.NewSafetyServiceClient(s.Conns["SAFETY"]),
 		SOS: sos.Raiser{Safety: safetyv1.NewSafetyServiceClient(s.Conns["SAFETY"]), Producer: producer,
 			Source: "/" + service},
 	}, s.Attestor)

@@ -17,6 +17,7 @@ import (
 	identityv1 "github.com/h2a26/go/gen/rh/identity/v1"
 	ledgerv1 "github.com/h2a26/go/gen/rh/ledger/v1"
 	pricingv1 "github.com/h2a26/go/gen/rh/pricing/v1"
+	safetyv1 "github.com/h2a26/go/gen/rh/safety/v1"
 	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
 	"github.com/h2a26/go/internal/bffkit"
 	"github.com/h2a26/go/internal/bffkit/sos"
@@ -35,6 +36,8 @@ type Clients struct {
 	Ledger   ledgerv1.LedgerServiceClient
 	// SOS raises an SOS with its fallback (trust-safety TSD §6).
 	SOS sos.Raiser
+	// Safety takes the driver's ride-check answers (trust-safety TSD §13.6).
+	Safety safetyv1.SafetyServiceClient
 }
 
 // API implements driverapi.StrictServerInterface.
@@ -477,6 +480,20 @@ func (a *API) RaiseSos(ctx context.Context, r driverapi.RaiseSosRequestObject) (
 	out := driverapi.RaiseSos200JSONResponse{CaseId: res.GetCaseId()}
 	if l := res.GetShareLink(); l != nil {
 		out.ShareLink = &driverapi.ShareLink{Token: l.GetToken()}
+	}
+	return out, nil
+}
+
+// AnswerRideCheck is the driver's answer to "Are you OK?" (SAF-FR-05, trust-safety TSD §13.6).
+func (a *API) AnswerRideCheck(ctx context.Context, r driverapi.AnswerRideCheckRequestObject) (driverapi.AnswerRideCheckResponseObject, error) {
+	res, err := a.Safety.RespondRideCheck(ctx, &safetyv1.RespondRideCheckRequest{CheckId: r.CheckId.String(),
+		UserId: me(ctx).UserID, Answer: string(r.Body.Answer)})
+	if err != nil {
+		return nil, err
+	}
+	out := driverapi.AnswerRideCheck200JSONResponse{}
+	if id := res.GetCaseId(); id != "" {
+		out.CaseId = &id
 	}
 	return out, nil
 }

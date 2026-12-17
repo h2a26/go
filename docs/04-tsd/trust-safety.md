@@ -95,8 +95,8 @@ CREATE TABLE data_requests (id uuid PRIMARY KEY, authority text NOT NULL, refere
 |---|---|---|
 | `SosRaised`, `CaseOpened`, `CaseResolved`, `RideCheckEscalated` | `safety.case.lifecycle.v1` | notification (SOS contacts), lake |
 | `RiskFlagged{subject, flag, action}` with `action ∈ SUSPEND_DRIVER, LOCK_RIDER, HOLD_PAYOUT, BLOCK_PROMO, NONE` | `safety.case.lifecycle.v1` | driver-supply (suspend), payments (payout hold), pricing (promo block), lake |
-| `RideCheckPrompted` as `Notice` to both parties | `device.outbound.v1` | push-router |
-| `RideTripStarted{driver_id, trip_id, polyline}`, `RideTripEnded{driver_id, trip_id}` | `safety.ridecheck.trips.v1` (internal, key `driver_id`, same partition count as the ping topic) | `ts-ridecheck` only (§5.3) |
+| `RideCheckPrompted` to both parties (typed envelope, §13.6) | `device.outbound.v1` | push-router |
+| `RideTripStarted{driver_id, trip_id, rider_id, polyline}`, `RideTripEnded{driver_id, trip_id}` | `safety.ridecheck.trips.v1` (internal, key `driver_id`, same partition count as the ping topic) | `ts-ridecheck` only (§5.3) |
 
 | Consumes | Group | Use |
 |---|---|---|
@@ -305,7 +305,7 @@ integration, an e2e step) and committed before the next.
 |---|---|---|
 | **T1 Cases and SOS** | `services/trust-safety` and `rh.safety.v1`; the `trust-safety` parameter set (`SAF-P-01..08`); cases with SLA timers from `SAF-P-05/06`, the case queue and actions for `safety_agent` and the new `safety_lead` (§5.6, lead-only actions); `RaiseSos` with its P1 case, share link and `RiskFlagged{SUSPEND_DRIVER}` for a rider's SOS (§5.1, SAF-BR-10); share links (§5.2); paging through a stand-in pager port (log and metric locally); the BFF fallback topic and `ts-sos-import`; driver-supply applying `RiskFlagged` (suspend, reactivate on clear) into `risk_flags_local`, and a real `CheckRisk` from open flags in place of the allow-everyone stand-in; routes in rider-bff, driver-bff (SOS, share link) and ops-bff (queue, case, actions) | SMS to emergency contacts and dial-out (notification is not built): the app's Call 999 stays the user's first step |
 | **T2 Evidence and retention** | `case_evidence` capture of the trip and trace (`location.GetTrace`) at case open and trip end; `ts-retention` purge; legal holds and their review (§5.7) | Chat and call evidence until notification has `ListChat`/`ListCalls` |
-| **T3 Ride check** | `ts-trip-router`, `ts-ridecheck` (co-partitioned), cell speeds, `RideCheckPrompted` as `Notice` through push-router, `RespondRideCheck`, escalation to P1/P2 (§5.3) | — |
+| **T3 Ride check** | `ts-trip-router`, `ts-ridecheck` (co-partitioned), cell speeds, `RideCheckPrompted` through push-router, `RespondRideCheck`, escalation to P1/P2 (§5.3) | Built (§13.7) |
 | **T4 Reports and blocks** | `ReportIssue`, `ReportLostItem`, `Block`/`GetBlocks` with the `blk:` cache, dispatch calling `GetBlocks` with its fallback copy (§5.5), rider block from trip history | The 1-star block (DSP-BR-06) until trip ratings exist; lost-item masked calls (notification) |
 | **T5 Fraud and integrity** | `ts-integrity` (mock location, impossible speed), `CheckRisk` rules for `GO_ONLINE`, `ADD_CARD`, `REFUND`, `ts-pay`, `ts-identity` counters, the four-eyes risk rule set (§5.4) | The nightly lake jobs (SAF-BR-03 pairs, SAF-BR-05 nightly part): no lake locally |
 
@@ -373,6 +373,47 @@ integration, an e2e step) and committed before the next.
 - **Not in T2:** `RecordDataRequest` (SAF-BR-11 disclosure log) moves to T4 with reports; reopening a case (which
   would clear `purge_after`) has no RPC yet.
 
+### 13.6 T3 contract decisions (2026-12-17)
+- **Trip router:** `ts-trip-router` on `trip.trip.lifecycle.v1`: on `TripStarted` it reads the trip and its planned
+  route with `GetTrip(trip_id, include_route=true)`: `Trip.planned_polyline` is the stored signed quote's
+  `route.polyline` (precision 6), filled only on request (`GetFareInputs` was not used: it answers only once the fare
+  is final). In one transaction it upserts `ride_trips(driver_id, trip_id, rider_id,
+  polyline, started_at)` and writes `RideTripStarted{driver_id, trip_id, rider_id, polyline, at_ms}` to
+  `safety.ridecheck.trips.v1` through the outbox, key `driver_id`. On `TripCompleted`/`TripCancelled` it deletes the
+  row and writes `RideTripEnded`. An empty polyline (maps' straight-line fallback) skips the deviation check only.
+- **Co-partitioning:** `safety.ridecheck.trips.v1` has the ping topic's partition count (12 locally); both are keyed
+  by `driver_id` with the same murmur2 partitioner. `ts-ridecheck` consumes both topics with range assignment, so an
+  instance owns partition *p* of both. It refuses to start if the counts differ. On assignment it loads the
+  `ride_trips` rows whose driver hashes to its partitions, so a restart or rebalance keeps the drivers already on a
+  trip; the topic then delivers starts and ends live, applied idempotently.
+- **Detection** (per ping, in memory, drivers on a trip only): *route deviation* when the distance to the planned
+  route stays above `SAF-P-04` for 2 minutes; *long stop* when speed stays below 3 km/h for longer than `SAF-P-03`,
+  unless the cell is jammed. Speed is the device's; a ping without one (0) uses the distance from the previous ping
+  over the time between, so a phone with no speed reading never looks stopped while it moves. At most one prompt per
+  trip and kind in 10 minutes (also checked in `ride_checks`). A jammed cell snoozes the stop for another `SAF-P-03`;
+  mock-location pings are left to integrity (T5).
+- **Cell speeds:** each instance sums the speeds of moving pings (speed above 0) per H3 res-9 cell and every 10 s
+  adds sum and count to `cellspd:{cell}:{minute}` in Valkey (`HINCRBYFLOAT`/`HINCRBY`, 3 min expiry). A cell is
+  jammed when the current and previous minute hold at least 10 moving samples averaging under 10 km/h. Stopped pings
+  are left out, so one stopped car never makes its own cell look jammed.
+- **Prompt:** a `ride_checks` row (`answer_by = detected_at + 60 s`, rider, driver, kind) and, through the outbox,
+  an `OutboundMessage` to each party on `device.outbound.v1` (trust-safety added as a producer) with envelope type
+  `RideCheckPrompted` and payload `rh.safety.v1.RideCheckPrompted{check_id, trip_id, kind, answer_by_ms}`, must-see,
+  expiring at `answer_by`. A typed envelope replaces the generic `Notice`, which has no contract yet.
+- **Answers:** `RespondRideCheck(check_id, user_id, answer)` from rider-bff and driver-bff (`OK` or `NEED_HELP`; the
+  caller must be the check's rider or driver, otherwise not found); the first answer per party stands. `NEED_HELP`
+  escalates at once.
+- **Escalation:** the leader-only job `ts-ridecheck-sweep` (every 5 s) escalates checks past `answer_by` with no
+  answer from either party. Escalation opens a `RIDE_CHECK` case (P1 for `NEED_HELP` or silence at night, P2
+  otherwise), schedules its evidence, writes `CaseOpened` and `RideCheckEscalated{check_id, case_id, trip_id, kind,
+  priority, reason}`, and pages as an SOS does by priority. Night is `SAF-P-01`'s hours in Malaysia time. A ride check
+  raises no risk flag: it is not an allegation.
+- **Parameters:** `SAF-P-03` and `SAF-P-04` as built in T1, now bounded (1–15 min; 200 m–10 km); the 60 s answer
+  window and the 10 min repeat limit are fixed by SAF-FR-05 and §5.3.
+- **Open question 3** (maps' matched route instead of the planned polyline) stays open: T3 uses the planned route.
+  trip does not yet replace the quote on a destination change (TRP-FR-06 not built), so until it does the route is
+  the original quote's.
+
 ### 13.3 Implementation status (T1, 2026-12-16)
 Built in `services/trust-safety` (gRPC `:9930`, admin `:9931`; `trust-safety serve` or `migrate`) as §13.2 says, with
 `make run-trust-safety` / `migrate-trust-safety` and its settings in `deploy/local/.env.example`:
@@ -425,3 +466,25 @@ Built as §13.4 says:
 
 Not built in T2: chat and call evidence (notification), the S3 adapter and the purge's own database role (AWS),
 `RecordDataRequest` (T4), reopening a case.
+
+### 13.7 Implementation status (T3, 2026-12-17)
+Built as §13.6 says:
+- **Contracts:** `RespondRideCheck`; events `RideCheckPrompted`, `RideCheckEscalated`, `RideTripStarted`,
+  `RideTripEnded`; trip's `GetTripRequest.include_route` and `Trip.planned_polyline`; trust-safety may produce to
+  `device.outbound.v1` and `safety.ridecheck.trips.v1`. `safety.ridecheck.trips.v1` has 12 partitions locally, like the
+  ping topic, and every trust-safety consumer now has its DLQ topic.
+- **Store:** migration `0004_ride_check` (`ride_trips`, `ride_checks`); the retention purge also deletes a purged
+  case's ride checks.
+- **Consumers and jobs:** `ts-trip-router`; `ts-ridecheck` on both topics with `kafkax.ConsumerOptions.CoPartitioned`
+  (range balancer) and `OnAssigned` (loads `ride_trips` for the owned partitions, `kafkax.PartitionFor`); the service
+  refuses to start when the two topics' partition counts differ (`kafkax.PartitionCount`). Cell speeds are flushed every
+  10 s by every instance; `ts-ridecheck-sweep` (`TRUST_SAFETY_RIDECHECK_SWEEP_EVERY`, 5 s) is leader-only. Counters
+  `rh_safety_ridecheck_prompts_total`, `rh_safety_ridecheck_escalations_total`.
+- **BFFs:** `POST /v1/ride-checks/{checkId}/answer` on rider-bff and driver-bff, safety routes like SOS.
+- **Tests:** monitor unit tests (long stop, snooze, retry, speed from positions, deviation); `TestJammed` (Valkey);
+  `TestNight`; `TestRideTrips`, `TestRideCheckAnswers`, `TestRideCheckSilence` (Postgres); `TestPartitionForMatchesTheProducer`;
+  trip `TestPlannedRoute`; e2e step "a long stop asks both parties and NEED_HELP reaches the safety team" inside the
+  first ride (SAF-P-03 lowered to 1 min through the ops parameter API, then set back).
+
+Not built in T3: the apps' "Are you OK?" screens (they wait for their Figma flow); SMS to emergency contacts on a ride
+check (notification); maps' live traffic in place of cell speeds (traffic-builder stage 2).

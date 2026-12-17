@@ -30,6 +30,7 @@ import (
 	"github.com/h2a26/go/gen/openapi/opsapi"
 	"github.com/h2a26/go/gen/openapi/riderapi"
 	devicev1 "github.com/h2a26/go/gen/rh/device/v1"
+	safetyv1 "github.com/h2a26/go/gen/rh/safety/v1"
 	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
 	"github.com/h2a26/go/internal/geo"
 	"github.com/h2a26/go/internal/grpcx"
@@ -395,7 +396,9 @@ func (r *run) otherRiderRefused(t *testing.T) {
 }
 
 func (r *run) driverCompletes(t *testing.T) {
-	r.fare = r.drive(t, r.tripID, r.dropoff, true)
+	r.fare = r.drive(t, r.tripID, r.dropoff, true, func() {
+		t.Run("a long stop asks both parties and NEED_HELP reaches the safety team", r.rideCheck)
+	})
 	var v riderapi.TripView
 	r.rider.do(t, http.MethodGet, "/trips/"+r.tripID, nil).expect(t, http.StatusOK, &v)
 	if v.State != "COMPLETED" || v.FinalFareMinor == nil || *v.FinalFareMinor != r.fare {
@@ -406,11 +409,15 @@ func (r *run) driverCompletes(t *testing.T) {
 // drive takes an assigned trip through arrival and start to the drop-off and completes it
 // there with the last point the gateway took; it returns the final fare. onRoad follows the
 // road route from maps, so the trace map-matches and the fare is from the matched distance;
-// otherwise it drives a straight line.
-func (r *run) drive(t *testing.T, tripID string, to [2]float64, onRoad bool) int64 {
+// otherwise it drives a straight line. started, when set, runs once the ride has started,
+// with the driver standing at the pickup.
+func (r *run) drive(t *testing.T, tripID string, to [2]float64, onRoad bool, started func()) int64 {
 	t.Helper()
 	r.driver.do(t, http.MethodPost, "/trips/"+tripID+"/arrived", nil).expect(t, http.StatusNoContent, nil)
 	r.driver.do(t, http.MethodPost, "/trips/"+tripID+"/start", driverapi.StartRequest{}).expect(t, http.StatusNoContent, nil)
+	if started != nil {
+		started()
+	}
 	cur := *r.driverApp.pos.Load()
 	path := []geo.Point{{Lat: cur[0], Lng: cur[1]}}
 	if onRoad {
@@ -459,7 +466,7 @@ func (r *run) unpaidBlocks(t *testing.T) {
 	var b riderapi.Booking
 	r.book(t, r.dropoff, r.dropoff2, broke).expect(t, http.StatusCreated, &b)
 	r.acceptOffer(t, b.TripId)
-	fare := r.drive(t, b.TripId, r.dropoff2, false)
+	fare := r.drive(t, b.TripId, r.dropoff2, false, nil)
 
 	var p riderapi.TripPayment
 	if err := eventually(context.Background(), 30*time.Second, func() error {
@@ -937,6 +944,65 @@ func (r *run) riderShares(t *testing.T) {
 // sosCase is SAF-FR-03, SAF-BR-10 and SAF-BR-12 across the services: a rider's SOS opens a P1
 // case and holds the driver; an agent acknowledges it but cannot close it; the safety lead
 // clears the hold and resolves it. The share link has expired with the trip meanwhile.
+// setLongStop activates SAF-P-03 (an admin proposes and approves; not a four-eyes set).
+func setLongStop(t *testing.T, d string) {
+	t.Helper()
+	admin := signInStaff(t, "admin")
+	var p, a opsapi.ParamResult
+	admin.do(t, http.MethodPost, "/params/trust-safety/trust-safety/proposals", opsapi.ParamProposal{
+		Patch: map[string]any{"LongStop": d}, Note: "e2e: ride check long stop " + d}).expect(t, http.StatusOK, &p)
+	admin.do(t, http.MethodPost, fmt.Sprintf("/params/trust-safety/trust-safety/versions/%d/approve", p.Set.Version),
+		opsapi.ParamDecision{Note: "e2e"}).expect(t, http.StatusOK, &a)
+	if a.Set.State != opsapi.ACTIVE {
+		t.Fatalf("SAF-P-03 %s: %+v", d, a.Set)
+	}
+}
+
+// rideCheck is SAF-FR-05 across the services: with SAF-P-03 at its 1-minute floor, the driver
+// standing still on a started ride makes trust-safety ask both apps "Are you OK?"; the driver
+// answers OK, the rider NEED_HELP, which opens a P1 RIDE_CHECK case for the safety team at once.
+func (r *run) rideCheck(t *testing.T) {
+	setLongStop(t, "1m")
+	defer setLongStop(t, "4m")
+	check := &safetyv1.RideCheckPrompted{}
+	prompted := func(e *devicev1.DeviceEnvelope) bool {
+		p := &safetyv1.RideCheckPrompted{}
+		if proto.Unmarshal(e.GetPayload(), p) != nil || p.GetTripId() != r.tripID || p.GetKind() != "LONG_STOP" {
+			return false
+		}
+		check = p
+		return true
+	}
+	r.driverApp.await(t, "RideCheckPrompted", prompted, 100*time.Second)
+	r.riderApp.await(t, "RideCheckPrompted", prompted, 15*time.Second)
+
+	var ok driverapi.RideCheckAnswered
+	r.driver.do(t, http.MethodPost, "/ride-checks/"+check.GetCheckId()+"/answer", driverapi.RideCheckAnswer{Answer: driverapi.OK}).
+		expect(t, http.StatusOK, &ok)
+	if ok.CaseId != nil {
+		t.Fatalf("OK opened case %s", *ok.CaseId)
+	}
+	var help riderapi.RideCheckAnswered
+	r.rider.do(t, http.MethodPost, "/ride-checks/"+check.GetCheckId()+"/answer", riderapi.RideCheckAnswer{Answer: riderapi.NEEDHELP}).
+		expect(t, http.StatusOK, &help)
+	if help.CaseId == nil {
+		t.Fatal("NEED_HELP opened no case")
+	}
+	r.rider.do(t, http.MethodPost, "/ride-checks/"+uuid.NewString()+"/answer", riderapi.RideCheckAnswer{Answer: riderapi.OK}).
+		refused(t, http.StatusNotFound, "https://errors.trust-safety.rh/RIDE_CHECK_NOT_FOUND")
+
+	agent, lead := signInStaff(t, "safety"), signInStaff(t, "safetylead")
+	var d opsapi.SafetyCaseDetail
+	agent.do(t, http.MethodGet, "/safety/cases/"+*help.CaseId, nil).expect(t, http.StatusOK, &d)
+	if d.Case.Kind != "RIDE_CHECK" || d.Case.Priority != 1 || len(d.Flags) != 0 {
+		t.Fatalf("case %+v, flags %+v", d.Case, d.Flags)
+	}
+	var c opsapi.SafetyCase
+	agent.do(t, http.MethodPost, "/safety/cases/"+*help.CaseId+"/ack", nil).expect(t, http.StatusOK, &c)
+	lead.do(t, http.MethodPost, "/safety/cases/"+*help.CaseId+"/resolve", opsapi.SafetyResolve{ResolutionCode: "NO_ISSUE"}).
+		expect(t, http.StatusOK, &c)
+}
+
 func (r *run) sosCase(t *testing.T) {
 	ctx := context.Background()
 	if err := eventually(ctx, 15*time.Second, func() error {

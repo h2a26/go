@@ -126,7 +126,11 @@ func (s *Server) GetTrip(ctx context.Context, r *tripv1.GetTripRequest) (*tripv1
 	if err != nil {
 		return nil, err
 	}
-	return &tripv1.GetTripResponse{Trip: View(t)}, nil
+	v := View(t)
+	if r.GetIncludeRoute() {
+		v.PlannedPolyline = app.PlannedRoute(t.Quote.Snapshot)
+	}
+	return &tripv1.GetTripResponse{Trip: v}, nil
 }
 
 func (s *Server) GetActiveAssignment(ctx context.Context, r *tripv1.GetActiveAssignmentRequest) (*tripv1.GetActiveAssignmentResponse, error) {

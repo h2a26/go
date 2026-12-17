@@ -39,3 +39,12 @@ func TestTraceContextRoundTripsThroughHeaders(t *testing.T) {
 		t.Fatalf("extracted %v", got)
 	}
 }
+
+func TestPartitionForMatchesTheProducer(t *testing.T) {
+	p := partitioner{keyed: kgo.StickyKeyPartitioner(nil)}.ForTopic("t")
+	for _, k := range []string{"driver-1", "driver-2", "6f1c2a9e-0000-4000-8000-000000000000"} {
+		if got, want := PartitionFor([]byte(k), 12), p.Partition(&kgo.Record{Partition: AutoPartition, Key: []byte(k)}, 12); got != want {
+			t.Fatalf("%s: %d, producer %d", k, got, want)
+		}
+	}
+}

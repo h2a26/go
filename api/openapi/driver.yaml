@@ -242,6 +242,25 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/SosQueued' }
         default: { $ref: '#/components/responses/Problem' }
+  /ride-checks/{checkId}/answer:
+    post:
+      operationId: answerRideCheck
+      summary: Answer "Are you OK?" (SAF-FR-05)
+      description: Never rate-limited, like SOS. NEED_HELP alerts the safety team at once; the first answer stands.
+      parameters:
+        - { name: checkId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RideCheckAnswer' }
+      responses:
+        '200':
+          description: Answer recorded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RideCheckAnswered' }
+        default: { $ref: '#/components/responses/Problem' }
   /trips/{tripId}/arrived:
     post:
       operationId: markArrived
@@ -745,6 +764,15 @@ components:
         payable_minor: { type: integer, format: int64, description: Earnings not yet paid out }
         owed_minor: { type: integer, format: int64, description: Commission owed on cash trips }
         net_minor: { type: integer, format: int64, description: payable minus owed; negative is debt }
+    RideCheckAnswer:
+      type: object
+      required: [answer]
+      properties:
+        answer: { type: string, enum: [OK, NEED_HELP] }
+    RideCheckAnswered:
+      type: object
+      properties:
+        case_id: { type: string, description: Set when the safety team has a case for the check }
     SosRequest:
       type: object
       required: [point]

@@ -96,6 +96,10 @@ func (p Params) Validate() error {
 		return errors.New("EvidenceRetention (SAF-P-07) must be at least a year")
 	case p.HoldReview <= 0:
 		return errors.New("HoldReview (SAF-P-08) must be positive")
+	case p.LongStop < time.Minute || p.LongStop > 15*time.Minute:
+		return errors.New("LongStop (SAF-P-03) must be between 1 and 15 minutes")
+	case p.DeviationM < 200 || p.DeviationM > 10000:
+		return errors.New("DeviationM (SAF-P-04) must be between 200 m and 10 km")
 	}
 	for i := 1; i < 4; i++ {
 		if p.Targets[i].Ack <= 0 || p.Targets[i].Resolve < p.Targets[i].Ack {
@@ -132,3 +136,31 @@ const (
 	SourceTrip   = "TRIP"
 	SourceTrace  = "TRACE"
 )
+
+// Ride check (SAF-FR-05, TSD §5.3, §13.6).
+const (
+	CheckLongStop       = "LONG_STOP"
+	CheckRouteDeviation = "ROUTE_DEVIATION"
+	AnswerOK            = "OK"
+	AnswerNeedHelp      = "NEED_HELP"
+	ReasonCheckNotFound = "RIDE_CHECK_NOT_FOUND"
+	// RideCheckAnswer is the time each party has to answer (SAF-FR-05).
+	RideCheckAnswer = 60 * time.Second
+	// RideCheckRepeat is the least time between two prompts of one kind on a trip (§5.3).
+	RideCheckRepeat = 10 * time.Minute
+)
+
+// Night says whether t's clock time is in [from, to) given as HH:MM, across midnight when
+// from is after to (SAF-P-01's hours, also ride check's night).
+func Night(t time.Time, from, to string) bool {
+	f, err1 := time.Parse("15:04", from)
+	e, err2 := time.Parse("15:04", to)
+	if err1 != nil || err2 != nil {
+		return false
+	}
+	m, fm, em := t.Hour()*60+t.Minute(), f.Hour()*60+f.Minute(), e.Hour()*60+e.Minute()
+	if fm <= em {
+		return m >= fm && m < em
+	}
+	return m >= fm || m < em
+}
