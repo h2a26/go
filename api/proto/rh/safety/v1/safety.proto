@@ -40,6 +40,99 @@ service SafetyService {
 
   // SAF-FR-05: a party's answer to "Are you OK?"; NEED_HELP escalates at once (TSD §13.6).
   rpc RespondRideCheck(RespondRideCheckRequest) returns (RespondRideCheckResponse);
+
+  // Reports and blocks (SAF-FR-07..09, SAF-BR-14/15, TSD §13.8).
+  rpc ReportIssue(ReportIssueRequest) returns (ReportIssueResponse);
+  rpc ReportLostItem(ReportLostItemRequest) returns (ReportLostItemResponse);
+  // The trip's rider blocks its driver; mutual and permanent.
+  rpc BlockDriver(BlockDriverRequest) returns (BlockDriverResponse);
+  // Dispatch, every matching round (DSP-BR-06, §5.5).
+  rpc GetBlocks(GetBlocksRequest) returns (GetBlocksResponse);
+
+  // Police and authority data requests (SAF-BR-11), safety lead only.
+  rpc RecordDataRequest(RecordDataRequestRequest) returns (RecordDataRequestResponse);
+  rpc MarkDisclosed(MarkDisclosedRequest) returns (MarkDisclosedResponse);
+  rpc ListDataRequests(ListDataRequestsRequest) returns (ListDataRequestsResponse);
+}
+
+message ReportIssueRequest {
+  string trip_id = 1;
+  // The trip's rider or driver.
+  string user_id = 2;
+  // SAF-BR-14: PHYSICAL_ASSAULT, SEXUAL_MISCONDUCT, IMPAIRED_DRIVING, WRONG_DRIVER_OR_CAR,
+  // DANGEROUS_DRIVING, HARASSMENT, DISCRIMINATION or OTHER.
+  string category = 3;
+  string text = 4;
+}
+
+message ReportIssueResponse {
+  string case_id = 1;
+}
+
+message ReportLostItemRequest {
+  string trip_id = 1;
+  string rider_id = 2;
+  string description = 3;
+}
+
+message ReportLostItemResponse {
+  string case_id = 1;
+}
+
+message BlockDriverRequest {
+  string trip_id = 1;
+  string rider_id = 2;
+}
+
+message BlockDriverResponse {}
+
+message GetBlocksRequest {
+  string rider_id = 1;
+}
+
+message GetBlocksResponse {
+  repeated string driver_ids = 1;
+}
+
+message DataRequest {
+  string request_id = 1;
+  string authority = 2;
+  string reference = 3;
+  string scope = 4;
+  string case_id = 5;
+  string note = 6;
+  string approved_by = 7;
+  int64 created_at_ms = 8;
+  int64 disclosed_at_ms = 9;
+}
+
+message RecordDataRequestRequest {
+  string authority = 1;
+  // The authority's own reference, e.g. a police report number.
+  string reference = 2;
+  // The data asked for, in words.
+  string scope = 3;
+  // Optional: the case the request is about.
+  string case_id = 4;
+  string note = 5;
+}
+
+message RecordDataRequestResponse {
+  DataRequest request = 1;
+}
+
+message MarkDisclosedRequest {
+  string request_id = 1;
+}
+
+message MarkDisclosedResponse {
+  DataRequest request = 1;
+}
+
+message ListDataRequestsRequest {}
+
+message ListDataRequestsResponse {
+  repeated DataRequest requests = 1;
 }
 
 message RespondRideCheckRequest {
@@ -239,7 +332,7 @@ message ResolveCaseRequest {
 
 message TakeActionRequest {
   string case_id = 1;
-  // SUSPEND_DRIVER.
+  // SUSPEND_DRIVER, or BLOCK_PAIR (the case's rider and driver never matched again).
   string action = 2;
   string reason = 3;
 }

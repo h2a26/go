@@ -41,6 +41,7 @@ import (
 	"github.com/h2a26/go/services/dispatch/internal/adapters/locationclient"
 	"github.com/h2a26/go/services/dispatch/internal/adapters/mapsclient"
 	"github.com/h2a26/go/services/dispatch/internal/adapters/postgres"
+	"github.com/h2a26/go/services/dispatch/internal/adapters/safetyclient"
 	"github.com/h2a26/go/services/dispatch/internal/adapters/supplyclient"
 	"github.com/h2a26/go/services/dispatch/internal/adapters/tripclient"
 	"github.com/h2a26/go/services/dispatch/internal/adapters/valkey"
@@ -87,6 +88,7 @@ type settings struct {
 	tripAddr       string
 	supplyAddr     string
 	mapsAddr       string
+	safetyAddr     string
 	searchTimeout  time.Duration
 	purgeEvery     time.Duration
 	migrateOnStart bool
@@ -97,14 +99,16 @@ type settings struct {
 func load() (settings, error) {
 	e := config.FromOS()
 	s := settings{
-		env:           e.String("ENV", "local"),
-		databaseURL:   e.Required("DISPATCH_DATABASE_URL"),
-		grpcAddr:      e.String("DISPATCH_GRPC_ADDR", ":9600"),
-		adminAddr:     e.String("DISPATCH_ADMIN_ADDR", ":9601"),
-		locationAddr:  e.String("DISPATCH_LOCATION_ADDR", "localhost:9400"),
-		tripAddr:      e.String("DISPATCH_TRIP_ADDR", "localhost:9100"),
-		supplyAddr:    e.String("DISPATCH_SUPPLY_ADDR", "localhost:9300"),
-		mapsAddr:      e.String("DISPATCH_MAPS_ADDR", ""),
+		env:          e.String("ENV", "local"),
+		databaseURL:  e.Required("DISPATCH_DATABASE_URL"),
+		grpcAddr:     e.String("DISPATCH_GRPC_ADDR", ":9600"),
+		adminAddr:    e.String("DISPATCH_ADMIN_ADDR", ":9601"),
+		locationAddr: e.String("DISPATCH_LOCATION_ADDR", "localhost:9400"),
+		tripAddr:     e.String("DISPATCH_TRIP_ADDR", "localhost:9100"),
+		supplyAddr:   e.String("DISPATCH_SUPPLY_ADDR", "localhost:9300"),
+		mapsAddr:     e.String("DISPATCH_MAPS_ADDR", ""),
+		// Mutual blocks (DSP-BR-06); empty matches without them.
+		safetyAddr:    e.String("DISPATCH_SAFETY_ADDR", "localhost:9930"),
 		searchTimeout: e.Duration("DISPATCH_SEARCH_TIMEOUT", domain.DefaultParams().SearchTimeout),
 		purgeEvery:    e.Duration("DISPATCH_PURGE_EVERY", time.Hour),
 		kafka:         kafkax.ConfigFromEnv(e, service),
@@ -190,6 +194,14 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		}
 		mapsPort = mapsclient.New(conn)
 	}
+	var blocks app.Blocks
+	if s.safetyAddr != "" {
+		conn, err := dial(s.safetyAddr)
+		if err != nil {
+			return fail(err)
+		}
+		blocks = safetyclient.New(conn)
+	}
 	producer, err := kafkax.NewProducer(ctx, s.kafka)
 	if err != nil {
 		return fail(err)
@@ -211,7 +223,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	svc := app.New(app.Deps{
 		Store: store, Supply: locationclient.New(locConn), Locks: valkey.Locks{States: driverstate.Store{Client: vk}},
 		Timeouts: valkey.Timeouts{Client: vk}, Trips: tripclient.New(tripConn), Drivers: supplyclient.New(supplyConn),
-		Decisions: events.Decisions{Producer: producer, Source: service}, Maps: mapsPort, Clock: clock.System{}, ParamSet: paramSet,
+		Decisions: events.Decisions{Producer: producer, Source: service}, Maps: mapsPort, Blocks: blocks, Clock: clock.System{}, ParamSet: paramSet,
 	})
 	regions := svc.NewRegions()
 

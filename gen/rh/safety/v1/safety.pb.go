@@ -25,6 +25,800 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type ReportIssueRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	TripId string                 `protobuf:"bytes,1,opt,name=trip_id,json=tripId,proto3" json:"trip_id,omitempty"`
+	// The trip's rider or driver.
+	UserId string `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	// SAF-BR-14: PHYSICAL_ASSAULT, SEXUAL_MISCONDUCT, IMPAIRED_DRIVING, WRONG_DRIVER_OR_CAR,
+	// DANGEROUS_DRIVING, HARASSMENT, DISCRIMINATION or OTHER.
+	Category      string `protobuf:"bytes,3,opt,name=category,proto3" json:"category,omitempty"`
+	Text          string `protobuf:"bytes,4,opt,name=text,proto3" json:"text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReportIssueRequest) Reset() {
+	*x = ReportIssueRequest{}
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReportIssueRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReportIssueRequest) ProtoMessage() {}
+
+func (x *ReportIssueRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReportIssueRequest.ProtoReflect.Descriptor instead.
+func (*ReportIssueRequest) Descriptor() ([]byte, []int) {
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *ReportIssueRequest) GetTripId() string {
+	if x != nil {
+		return x.TripId
+	}
+	return ""
+}
+
+func (x *ReportIssueRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *ReportIssueRequest) GetCategory() string {
+	if x != nil {
+		return x.Category
+	}
+	return ""
+}
+
+func (x *ReportIssueRequest) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+type ReportIssueResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CaseId        string                 `protobuf:"bytes,1,opt,name=case_id,json=caseId,proto3" json:"case_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReportIssueResponse) Reset() {
+	*x = ReportIssueResponse{}
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReportIssueResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReportIssueResponse) ProtoMessage() {}
+
+func (x *ReportIssueResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReportIssueResponse.ProtoReflect.Descriptor instead.
+func (*ReportIssueResponse) Descriptor() ([]byte, []int) {
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ReportIssueResponse) GetCaseId() string {
+	if x != nil {
+		return x.CaseId
+	}
+	return ""
+}
+
+type ReportLostItemRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TripId        string                 `protobuf:"bytes,1,opt,name=trip_id,json=tripId,proto3" json:"trip_id,omitempty"`
+	RiderId       string                 `protobuf:"bytes,2,opt,name=rider_id,json=riderId,proto3" json:"rider_id,omitempty"`
+	Description   string                 `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReportLostItemRequest) Reset() {
+	*x = ReportLostItemRequest{}
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReportLostItemRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReportLostItemRequest) ProtoMessage() {}
+
+func (x *ReportLostItemRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReportLostItemRequest.ProtoReflect.Descriptor instead.
+func (*ReportLostItemRequest) Descriptor() ([]byte, []int) {
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ReportLostItemRequest) GetTripId() string {
+	if x != nil {
+		return x.TripId
+	}
+	return ""
+}
+
+func (x *ReportLostItemRequest) GetRiderId() string {
+	if x != nil {
+		return x.RiderId
+	}
+	return ""
+}
+
+func (x *ReportLostItemRequest) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+type ReportLostItemResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CaseId        string                 `protobuf:"bytes,1,opt,name=case_id,json=caseId,proto3" json:"case_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReportLostItemResponse) Reset() {
+	*x = ReportLostItemResponse{}
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReportLostItemResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReportLostItemResponse) ProtoMessage() {}
+
+func (x *ReportLostItemResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReportLostItemResponse.ProtoReflect.Descriptor instead.
+func (*ReportLostItemResponse) Descriptor() ([]byte, []int) {
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *ReportLostItemResponse) GetCaseId() string {
+	if x != nil {
+		return x.CaseId
+	}
+	return ""
+}
+
+type BlockDriverRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TripId        string                 `protobuf:"bytes,1,opt,name=trip_id,json=tripId,proto3" json:"trip_id,omitempty"`
+	RiderId       string                 `protobuf:"bytes,2,opt,name=rider_id,json=riderId,proto3" json:"rider_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BlockDriverRequest) Reset() {
+	*x = BlockDriverRequest{}
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BlockDriverRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BlockDriverRequest) ProtoMessage() {}
+
+func (x *BlockDriverRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BlockDriverRequest.ProtoReflect.Descriptor instead.
+func (*BlockDriverRequest) Descriptor() ([]byte, []int) {
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *BlockDriverRequest) GetTripId() string {
+	if x != nil {
+		return x.TripId
+	}
+	return ""
+}
+
+func (x *BlockDriverRequest) GetRiderId() string {
+	if x != nil {
+		return x.RiderId
+	}
+	return ""
+}
+
+type BlockDriverResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BlockDriverResponse) Reset() {
+	*x = BlockDriverResponse{}
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BlockDriverResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BlockDriverResponse) ProtoMessage() {}
+
+func (x *BlockDriverResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BlockDriverResponse.ProtoReflect.Descriptor instead.
+func (*BlockDriverResponse) Descriptor() ([]byte, []int) {
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{5}
+}
+
+type GetBlocksRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RiderId       string                 `protobuf:"bytes,1,opt,name=rider_id,json=riderId,proto3" json:"rider_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetBlocksRequest) Reset() {
+	*x = GetBlocksRequest{}
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetBlocksRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetBlocksRequest) ProtoMessage() {}
+
+func (x *GetBlocksRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetBlocksRequest.ProtoReflect.Descriptor instead.
+func (*GetBlocksRequest) Descriptor() ([]byte, []int) {
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *GetBlocksRequest) GetRiderId() string {
+	if x != nil {
+		return x.RiderId
+	}
+	return ""
+}
+
+type GetBlocksResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DriverIds     []string               `protobuf:"bytes,1,rep,name=driver_ids,json=driverIds,proto3" json:"driver_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetBlocksResponse) Reset() {
+	*x = GetBlocksResponse{}
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetBlocksResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetBlocksResponse) ProtoMessage() {}
+
+func (x *GetBlocksResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetBlocksResponse.ProtoReflect.Descriptor instead.
+func (*GetBlocksResponse) Descriptor() ([]byte, []int) {
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *GetBlocksResponse) GetDriverIds() []string {
+	if x != nil {
+		return x.DriverIds
+	}
+	return nil
+}
+
+type DataRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RequestId     string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	Authority     string                 `protobuf:"bytes,2,opt,name=authority,proto3" json:"authority,omitempty"`
+	Reference     string                 `protobuf:"bytes,3,opt,name=reference,proto3" json:"reference,omitempty"`
+	Scope         string                 `protobuf:"bytes,4,opt,name=scope,proto3" json:"scope,omitempty"`
+	CaseId        string                 `protobuf:"bytes,5,opt,name=case_id,json=caseId,proto3" json:"case_id,omitempty"`
+	Note          string                 `protobuf:"bytes,6,opt,name=note,proto3" json:"note,omitempty"`
+	ApprovedBy    string                 `protobuf:"bytes,7,opt,name=approved_by,json=approvedBy,proto3" json:"approved_by,omitempty"`
+	CreatedAtMs   int64                  `protobuf:"varint,8,opt,name=created_at_ms,json=createdAtMs,proto3" json:"created_at_ms,omitempty"`
+	DisclosedAtMs int64                  `protobuf:"varint,9,opt,name=disclosed_at_ms,json=disclosedAtMs,proto3" json:"disclosed_at_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DataRequest) Reset() {
+	*x = DataRequest{}
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DataRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DataRequest) ProtoMessage() {}
+
+func (x *DataRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DataRequest.ProtoReflect.Descriptor instead.
+func (*DataRequest) Descriptor() ([]byte, []int) {
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *DataRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *DataRequest) GetAuthority() string {
+	if x != nil {
+		return x.Authority
+	}
+	return ""
+}
+
+func (x *DataRequest) GetReference() string {
+	if x != nil {
+		return x.Reference
+	}
+	return ""
+}
+
+func (x *DataRequest) GetScope() string {
+	if x != nil {
+		return x.Scope
+	}
+	return ""
+}
+
+func (x *DataRequest) GetCaseId() string {
+	if x != nil {
+		return x.CaseId
+	}
+	return ""
+}
+
+func (x *DataRequest) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
+func (x *DataRequest) GetApprovedBy() string {
+	if x != nil {
+		return x.ApprovedBy
+	}
+	return ""
+}
+
+func (x *DataRequest) GetCreatedAtMs() int64 {
+	if x != nil {
+		return x.CreatedAtMs
+	}
+	return 0
+}
+
+func (x *DataRequest) GetDisclosedAtMs() int64 {
+	if x != nil {
+		return x.DisclosedAtMs
+	}
+	return 0
+}
+
+type RecordDataRequestRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Authority string                 `protobuf:"bytes,1,opt,name=authority,proto3" json:"authority,omitempty"`
+	// The authority's own reference, e.g. a police report number.
+	Reference string `protobuf:"bytes,2,opt,name=reference,proto3" json:"reference,omitempty"`
+	// The data asked for, in words.
+	Scope string `protobuf:"bytes,3,opt,name=scope,proto3" json:"scope,omitempty"`
+	// Optional: the case the request is about.
+	CaseId        string `protobuf:"bytes,4,opt,name=case_id,json=caseId,proto3" json:"case_id,omitempty"`
+	Note          string `protobuf:"bytes,5,opt,name=note,proto3" json:"note,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecordDataRequestRequest) Reset() {
+	*x = RecordDataRequestRequest{}
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecordDataRequestRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecordDataRequestRequest) ProtoMessage() {}
+
+func (x *RecordDataRequestRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecordDataRequestRequest.ProtoReflect.Descriptor instead.
+func (*RecordDataRequestRequest) Descriptor() ([]byte, []int) {
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *RecordDataRequestRequest) GetAuthority() string {
+	if x != nil {
+		return x.Authority
+	}
+	return ""
+}
+
+func (x *RecordDataRequestRequest) GetReference() string {
+	if x != nil {
+		return x.Reference
+	}
+	return ""
+}
+
+func (x *RecordDataRequestRequest) GetScope() string {
+	if x != nil {
+		return x.Scope
+	}
+	return ""
+}
+
+func (x *RecordDataRequestRequest) GetCaseId() string {
+	if x != nil {
+		return x.CaseId
+	}
+	return ""
+}
+
+func (x *RecordDataRequestRequest) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
+type RecordDataRequestResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Request       *DataRequest           `protobuf:"bytes,1,opt,name=request,proto3" json:"request,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecordDataRequestResponse) Reset() {
+	*x = RecordDataRequestResponse{}
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecordDataRequestResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecordDataRequestResponse) ProtoMessage() {}
+
+func (x *RecordDataRequestResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecordDataRequestResponse.ProtoReflect.Descriptor instead.
+func (*RecordDataRequestResponse) Descriptor() ([]byte, []int) {
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *RecordDataRequestResponse) GetRequest() *DataRequest {
+	if x != nil {
+		return x.Request
+	}
+	return nil
+}
+
+type MarkDisclosedRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RequestId     string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MarkDisclosedRequest) Reset() {
+	*x = MarkDisclosedRequest{}
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MarkDisclosedRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MarkDisclosedRequest) ProtoMessage() {}
+
+func (x *MarkDisclosedRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MarkDisclosedRequest.ProtoReflect.Descriptor instead.
+func (*MarkDisclosedRequest) Descriptor() ([]byte, []int) {
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *MarkDisclosedRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+type MarkDisclosedResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Request       *DataRequest           `protobuf:"bytes,1,opt,name=request,proto3" json:"request,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MarkDisclosedResponse) Reset() {
+	*x = MarkDisclosedResponse{}
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MarkDisclosedResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MarkDisclosedResponse) ProtoMessage() {}
+
+func (x *MarkDisclosedResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MarkDisclosedResponse.ProtoReflect.Descriptor instead.
+func (*MarkDisclosedResponse) Descriptor() ([]byte, []int) {
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *MarkDisclosedResponse) GetRequest() *DataRequest {
+	if x != nil {
+		return x.Request
+	}
+	return nil
+}
+
+type ListDataRequestsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListDataRequestsRequest) Reset() {
+	*x = ListDataRequestsRequest{}
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListDataRequestsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListDataRequestsRequest) ProtoMessage() {}
+
+func (x *ListDataRequestsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListDataRequestsRequest.ProtoReflect.Descriptor instead.
+func (*ListDataRequestsRequest) Descriptor() ([]byte, []int) {
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{13}
+}
+
+type ListDataRequestsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Requests      []*DataRequest         `protobuf:"bytes,1,rep,name=requests,proto3" json:"requests,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListDataRequestsResponse) Reset() {
+	*x = ListDataRequestsResponse{}
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListDataRequestsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListDataRequestsResponse) ProtoMessage() {}
+
+func (x *ListDataRequestsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListDataRequestsResponse.ProtoReflect.Descriptor instead.
+func (*ListDataRequestsResponse) Descriptor() ([]byte, []int) {
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ListDataRequestsResponse) GetRequests() []*DataRequest {
+	if x != nil {
+		return x.Requests
+	}
+	return nil
+}
+
 type RespondRideCheckRequest struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	CheckId string                 `protobuf:"bytes,1,opt,name=check_id,json=checkId,proto3" json:"check_id,omitempty"`
@@ -38,7 +832,7 @@ type RespondRideCheckRequest struct {
 
 func (x *RespondRideCheckRequest) Reset() {
 	*x = RespondRideCheckRequest{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[0]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -50,7 +844,7 @@ func (x *RespondRideCheckRequest) String() string {
 func (*RespondRideCheckRequest) ProtoMessage() {}
 
 func (x *RespondRideCheckRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[0]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -63,7 +857,7 @@ func (x *RespondRideCheckRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RespondRideCheckRequest.ProtoReflect.Descriptor instead.
 func (*RespondRideCheckRequest) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{0}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *RespondRideCheckRequest) GetCheckId() string {
@@ -97,7 +891,7 @@ type RespondRideCheckResponse struct {
 
 func (x *RespondRideCheckResponse) Reset() {
 	*x = RespondRideCheckResponse{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[1]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -109,7 +903,7 @@ func (x *RespondRideCheckResponse) String() string {
 func (*RespondRideCheckResponse) ProtoMessage() {}
 
 func (x *RespondRideCheckResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[1]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -122,7 +916,7 @@ func (x *RespondRideCheckResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RespondRideCheckResponse.ProtoReflect.Descriptor instead.
 func (*RespondRideCheckResponse) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{1}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *RespondRideCheckResponse) GetCaseId() string {
@@ -141,7 +935,7 @@ type GetCaseEvidenceRequest struct {
 
 func (x *GetCaseEvidenceRequest) Reset() {
 	*x = GetCaseEvidenceRequest{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[2]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -153,7 +947,7 @@ func (x *GetCaseEvidenceRequest) String() string {
 func (*GetCaseEvidenceRequest) ProtoMessage() {}
 
 func (x *GetCaseEvidenceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[2]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -166,7 +960,7 @@ func (x *GetCaseEvidenceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCaseEvidenceRequest.ProtoReflect.Descriptor instead.
 func (*GetCaseEvidenceRequest) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{2}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *GetCaseEvidenceRequest) GetCaseId() string {
@@ -195,7 +989,7 @@ type Evidence struct {
 
 func (x *Evidence) Reset() {
 	*x = Evidence{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[3]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -207,7 +1001,7 @@ func (x *Evidence) String() string {
 func (*Evidence) ProtoMessage() {}
 
 func (x *Evidence) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[3]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -220,7 +1014,7 @@ func (x *Evidence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Evidence.ProtoReflect.Descriptor instead.
 func (*Evidence) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{3}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *Evidence) GetSeq() int32 {
@@ -283,7 +1077,7 @@ type GetCaseEvidenceResponse struct {
 
 func (x *GetCaseEvidenceResponse) Reset() {
 	*x = GetCaseEvidenceResponse{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[4]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -295,7 +1089,7 @@ func (x *GetCaseEvidenceResponse) String() string {
 func (*GetCaseEvidenceResponse) ProtoMessage() {}
 
 func (x *GetCaseEvidenceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[4]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -308,7 +1102,7 @@ func (x *GetCaseEvidenceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCaseEvidenceResponse.ProtoReflect.Descriptor instead.
 func (*GetCaseEvidenceResponse) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{4}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *GetCaseEvidenceResponse) GetItems() []*Evidence {
@@ -342,7 +1136,7 @@ type LegalHold struct {
 
 func (x *LegalHold) Reset() {
 	*x = LegalHold{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[5]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -354,7 +1148,7 @@ func (x *LegalHold) String() string {
 func (*LegalHold) ProtoMessage() {}
 
 func (x *LegalHold) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[5]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -367,7 +1161,7 @@ func (x *LegalHold) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LegalHold.ProtoReflect.Descriptor instead.
 func (*LegalHold) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{5}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *LegalHold) GetHoldId() string {
@@ -445,7 +1239,7 @@ type PlaceLegalHoldRequest struct {
 
 func (x *PlaceLegalHoldRequest) Reset() {
 	*x = PlaceLegalHoldRequest{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[6]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -457,7 +1251,7 @@ func (x *PlaceLegalHoldRequest) String() string {
 func (*PlaceLegalHoldRequest) ProtoMessage() {}
 
 func (x *PlaceLegalHoldRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[6]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -470,7 +1264,7 @@ func (x *PlaceLegalHoldRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlaceLegalHoldRequest.ProtoReflect.Descriptor instead.
 func (*PlaceLegalHoldRequest) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{6}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *PlaceLegalHoldRequest) GetCaseId() string {
@@ -503,7 +1297,7 @@ type PlaceLegalHoldResponse struct {
 
 func (x *PlaceLegalHoldResponse) Reset() {
 	*x = PlaceLegalHoldResponse{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[7]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -515,7 +1309,7 @@ func (x *PlaceLegalHoldResponse) String() string {
 func (*PlaceLegalHoldResponse) ProtoMessage() {}
 
 func (x *PlaceLegalHoldResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[7]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -528,7 +1322,7 @@ func (x *PlaceLegalHoldResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlaceLegalHoldResponse.ProtoReflect.Descriptor instead.
 func (*PlaceLegalHoldResponse) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{7}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *PlaceLegalHoldResponse) GetHold() *LegalHold {
@@ -548,7 +1342,7 @@ type RenewLegalHoldRequest struct {
 
 func (x *RenewLegalHoldRequest) Reset() {
 	*x = RenewLegalHoldRequest{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[8]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -560,7 +1354,7 @@ func (x *RenewLegalHoldRequest) String() string {
 func (*RenewLegalHoldRequest) ProtoMessage() {}
 
 func (x *RenewLegalHoldRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[8]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -573,7 +1367,7 @@ func (x *RenewLegalHoldRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenewLegalHoldRequest.ProtoReflect.Descriptor instead.
 func (*RenewLegalHoldRequest) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{8}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *RenewLegalHoldRequest) GetHoldId() string {
@@ -599,7 +1393,7 @@ type RenewLegalHoldResponse struct {
 
 func (x *RenewLegalHoldResponse) Reset() {
 	*x = RenewLegalHoldResponse{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[9]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -611,7 +1405,7 @@ func (x *RenewLegalHoldResponse) String() string {
 func (*RenewLegalHoldResponse) ProtoMessage() {}
 
 func (x *RenewLegalHoldResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[9]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -624,7 +1418,7 @@ func (x *RenewLegalHoldResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenewLegalHoldResponse.ProtoReflect.Descriptor instead.
 func (*RenewLegalHoldResponse) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{9}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *RenewLegalHoldResponse) GetHold() *LegalHold {
@@ -644,7 +1438,7 @@ type LiftLegalHoldRequest struct {
 
 func (x *LiftLegalHoldRequest) Reset() {
 	*x = LiftLegalHoldRequest{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[10]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -656,7 +1450,7 @@ func (x *LiftLegalHoldRequest) String() string {
 func (*LiftLegalHoldRequest) ProtoMessage() {}
 
 func (x *LiftLegalHoldRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[10]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -669,7 +1463,7 @@ func (x *LiftLegalHoldRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LiftLegalHoldRequest.ProtoReflect.Descriptor instead.
 func (*LiftLegalHoldRequest) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{10}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *LiftLegalHoldRequest) GetHoldId() string {
@@ -695,7 +1489,7 @@ type LiftLegalHoldResponse struct {
 
 func (x *LiftLegalHoldResponse) Reset() {
 	*x = LiftLegalHoldResponse{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[11]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -707,7 +1501,7 @@ func (x *LiftLegalHoldResponse) String() string {
 func (*LiftLegalHoldResponse) ProtoMessage() {}
 
 func (x *LiftLegalHoldResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[11]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -720,7 +1514,7 @@ func (x *LiftLegalHoldResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LiftLegalHoldResponse.ProtoReflect.Descriptor instead.
 func (*LiftLegalHoldResponse) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{11}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *LiftLegalHoldResponse) GetHold() *LegalHold {
@@ -742,7 +1536,7 @@ type ListLegalHoldsRequest struct {
 
 func (x *ListLegalHoldsRequest) Reset() {
 	*x = ListLegalHoldsRequest{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[12]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -754,7 +1548,7 @@ func (x *ListLegalHoldsRequest) String() string {
 func (*ListLegalHoldsRequest) ProtoMessage() {}
 
 func (x *ListLegalHoldsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[12]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -767,7 +1561,7 @@ func (x *ListLegalHoldsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListLegalHoldsRequest.ProtoReflect.Descriptor instead.
 func (*ListLegalHoldsRequest) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{12}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ListLegalHoldsRequest) GetReviewDue() bool {
@@ -793,7 +1587,7 @@ type ListLegalHoldsResponse struct {
 
 func (x *ListLegalHoldsResponse) Reset() {
 	*x = ListLegalHoldsResponse{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[13]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -805,7 +1599,7 @@ func (x *ListLegalHoldsResponse) String() string {
 func (*ListLegalHoldsResponse) ProtoMessage() {}
 
 func (x *ListLegalHoldsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[13]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -818,7 +1612,7 @@ func (x *ListLegalHoldsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListLegalHoldsResponse.ProtoReflect.Descriptor instead.
 func (*ListLegalHoldsResponse) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{13}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ListLegalHoldsResponse) GetHolds() []*LegalHold {
@@ -841,7 +1635,7 @@ type RaiseSosRequest struct {
 
 func (x *RaiseSosRequest) Reset() {
 	*x = RaiseSosRequest{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[14]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -853,7 +1647,7 @@ func (x *RaiseSosRequest) String() string {
 func (*RaiseSosRequest) ProtoMessage() {}
 
 func (x *RaiseSosRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[14]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -866,7 +1660,7 @@ func (x *RaiseSosRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RaiseSosRequest.ProtoReflect.Descriptor instead.
 func (*RaiseSosRequest) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{14}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *RaiseSosRequest) GetTripId() string {
@@ -907,7 +1701,7 @@ type RaiseSosResponse struct {
 
 func (x *RaiseSosResponse) Reset() {
 	*x = RaiseSosResponse{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[15]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -919,7 +1713,7 @@ func (x *RaiseSosResponse) String() string {
 func (*RaiseSosResponse) ProtoMessage() {}
 
 func (x *RaiseSosResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[15]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -932,7 +1726,7 @@ func (x *RaiseSosResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RaiseSosResponse.ProtoReflect.Descriptor instead.
 func (*RaiseSosResponse) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{15}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *RaiseSosResponse) GetCaseId() string {
@@ -960,7 +1754,7 @@ type ShareLink struct {
 
 func (x *ShareLink) Reset() {
 	*x = ShareLink{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[16]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -972,7 +1766,7 @@ func (x *ShareLink) String() string {
 func (*ShareLink) ProtoMessage() {}
 
 func (x *ShareLink) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[16]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -985,7 +1779,7 @@ func (x *ShareLink) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShareLink.ProtoReflect.Descriptor instead.
 func (*ShareLink) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{16}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ShareLink) GetToken() string {
@@ -1012,7 +1806,7 @@ type CreateShareLinkRequest struct {
 
 func (x *CreateShareLinkRequest) Reset() {
 	*x = CreateShareLinkRequest{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[17]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1024,7 +1818,7 @@ func (x *CreateShareLinkRequest) String() string {
 func (*CreateShareLinkRequest) ProtoMessage() {}
 
 func (x *CreateShareLinkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[17]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1037,7 +1831,7 @@ func (x *CreateShareLinkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateShareLinkRequest.ProtoReflect.Descriptor instead.
 func (*CreateShareLinkRequest) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{17}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *CreateShareLinkRequest) GetTripId() string {
@@ -1063,7 +1857,7 @@ type CreateShareLinkResponse struct {
 
 func (x *CreateShareLinkResponse) Reset() {
 	*x = CreateShareLinkResponse{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[18]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1075,7 +1869,7 @@ func (x *CreateShareLinkResponse) String() string {
 func (*CreateShareLinkResponse) ProtoMessage() {}
 
 func (x *CreateShareLinkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[18]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1088,7 +1882,7 @@ func (x *CreateShareLinkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateShareLinkResponse.ProtoReflect.Descriptor instead.
 func (*CreateShareLinkResponse) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{18}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *CreateShareLinkResponse) GetShareLink() *ShareLink {
@@ -1108,7 +1902,7 @@ type RevokeShareLinkRequest struct {
 
 func (x *RevokeShareLinkRequest) Reset() {
 	*x = RevokeShareLinkRequest{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[19]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1120,7 +1914,7 @@ func (x *RevokeShareLinkRequest) String() string {
 func (*RevokeShareLinkRequest) ProtoMessage() {}
 
 func (x *RevokeShareLinkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[19]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1133,7 +1927,7 @@ func (x *RevokeShareLinkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeShareLinkRequest.ProtoReflect.Descriptor instead.
 func (*RevokeShareLinkRequest) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{19}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *RevokeShareLinkRequest) GetTripId() string {
@@ -1158,7 +1952,7 @@ type RevokeShareLinkResponse struct {
 
 func (x *RevokeShareLinkResponse) Reset() {
 	*x = RevokeShareLinkResponse{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[20]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1170,7 +1964,7 @@ func (x *RevokeShareLinkResponse) String() string {
 func (*RevokeShareLinkResponse) ProtoMessage() {}
 
 func (x *RevokeShareLinkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[20]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1183,7 +1977,7 @@ func (x *RevokeShareLinkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeShareLinkResponse.ProtoReflect.Descriptor instead.
 func (*RevokeShareLinkResponse) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{20}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{35}
 }
 
 type ResolveShareLinkRequest struct {
@@ -1195,7 +1989,7 @@ type ResolveShareLinkRequest struct {
 
 func (x *ResolveShareLinkRequest) Reset() {
 	*x = ResolveShareLinkRequest{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[21]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1207,7 +2001,7 @@ func (x *ResolveShareLinkRequest) String() string {
 func (*ResolveShareLinkRequest) ProtoMessage() {}
 
 func (x *ResolveShareLinkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[21]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1220,7 +2014,7 @@ func (x *ResolveShareLinkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveShareLinkRequest.ProtoReflect.Descriptor instead.
 func (*ResolveShareLinkRequest) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{21}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *ResolveShareLinkRequest) GetToken() string {
@@ -1245,7 +2039,7 @@ type ResolveShareLinkResponse struct {
 
 func (x *ResolveShareLinkResponse) Reset() {
 	*x = ResolveShareLinkResponse{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[22]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1257,7 +2051,7 @@ func (x *ResolveShareLinkResponse) String() string {
 func (*ResolveShareLinkResponse) ProtoMessage() {}
 
 func (x *ResolveShareLinkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[22]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1270,7 +2064,7 @@ func (x *ResolveShareLinkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveShareLinkResponse.ProtoReflect.Descriptor instead.
 func (*ResolveShareLinkResponse) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{22}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *ResolveShareLinkResponse) GetTripId() string {
@@ -1315,7 +2109,7 @@ type CheckRiskRequest struct {
 
 func (x *CheckRiskRequest) Reset() {
 	*x = CheckRiskRequest{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[23]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1327,7 +2121,7 @@ func (x *CheckRiskRequest) String() string {
 func (*CheckRiskRequest) ProtoMessage() {}
 
 func (x *CheckRiskRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[23]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1340,7 +2134,7 @@ func (x *CheckRiskRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckRiskRequest.ProtoReflect.Descriptor instead.
 func (*CheckRiskRequest) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{23}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *CheckRiskRequest) GetSubjectType() string {
@@ -1382,7 +2176,7 @@ type CheckRiskResponse struct {
 
 func (x *CheckRiskResponse) Reset() {
 	*x = CheckRiskResponse{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[24]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1394,7 +2188,7 @@ func (x *CheckRiskResponse) String() string {
 func (*CheckRiskResponse) ProtoMessage() {}
 
 func (x *CheckRiskResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[24]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1407,7 +2201,7 @@ func (x *CheckRiskResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckRiskResponse.ProtoReflect.Descriptor instead.
 func (*CheckRiskResponse) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{24}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *CheckRiskResponse) GetDecision() string {
@@ -1435,7 +2229,7 @@ type ListCasesRequest struct {
 
 func (x *ListCasesRequest) Reset() {
 	*x = ListCasesRequest{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[25]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1447,7 +2241,7 @@ func (x *ListCasesRequest) String() string {
 func (*ListCasesRequest) ProtoMessage() {}
 
 func (x *ListCasesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[25]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1460,7 +2254,7 @@ func (x *ListCasesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCasesRequest.ProtoReflect.Descriptor instead.
 func (*ListCasesRequest) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{25}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *ListCasesRequest) GetState() string {
@@ -1486,7 +2280,7 @@ type ListCasesResponse struct {
 
 func (x *ListCasesResponse) Reset() {
 	*x = ListCasesResponse{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[26]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1498,7 +2292,7 @@ func (x *ListCasesResponse) String() string {
 func (*ListCasesResponse) ProtoMessage() {}
 
 func (x *ListCasesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[26]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1511,7 +2305,7 @@ func (x *ListCasesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCasesResponse.ProtoReflect.Descriptor instead.
 func (*ListCasesResponse) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{26}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *ListCasesResponse) GetCases() []*Case {
@@ -1530,7 +2324,7 @@ type GetCaseRequest struct {
 
 func (x *GetCaseRequest) Reset() {
 	*x = GetCaseRequest{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[27]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1542,7 +2336,7 @@ func (x *GetCaseRequest) String() string {
 func (*GetCaseRequest) ProtoMessage() {}
 
 func (x *GetCaseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[27]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1555,7 +2349,7 @@ func (x *GetCaseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCaseRequest.ProtoReflect.Descriptor instead.
 func (*GetCaseRequest) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{27}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *GetCaseRequest) GetCaseId() string {
@@ -1576,7 +2370,7 @@ type GetCaseResponse struct {
 
 func (x *GetCaseResponse) Reset() {
 	*x = GetCaseResponse{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[28]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1588,7 +2382,7 @@ func (x *GetCaseResponse) String() string {
 func (*GetCaseResponse) ProtoMessage() {}
 
 func (x *GetCaseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[28]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1601,7 +2395,7 @@ func (x *GetCaseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCaseResponse.ProtoReflect.Descriptor instead.
 func (*GetCaseResponse) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{28}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *GetCaseResponse) GetCase() *Case {
@@ -1636,7 +2430,7 @@ type AssignCaseRequest struct {
 
 func (x *AssignCaseRequest) Reset() {
 	*x = AssignCaseRequest{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[29]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1648,7 +2442,7 @@ func (x *AssignCaseRequest) String() string {
 func (*AssignCaseRequest) ProtoMessage() {}
 
 func (x *AssignCaseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[29]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1661,7 +2455,7 @@ func (x *AssignCaseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssignCaseRequest.ProtoReflect.Descriptor instead.
 func (*AssignCaseRequest) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{29}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *AssignCaseRequest) GetCaseId() string {
@@ -1687,7 +2481,7 @@ type AckCaseRequest struct {
 
 func (x *AckCaseRequest) Reset() {
 	*x = AckCaseRequest{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[30]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1699,7 +2493,7 @@ func (x *AckCaseRequest) String() string {
 func (*AckCaseRequest) ProtoMessage() {}
 
 func (x *AckCaseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[30]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1712,7 +2506,7 @@ func (x *AckCaseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AckCaseRequest.ProtoReflect.Descriptor instead.
 func (*AckCaseRequest) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{30}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *AckCaseRequest) GetCaseId() string {
@@ -1732,7 +2526,7 @@ type AddNoteRequest struct {
 
 func (x *AddNoteRequest) Reset() {
 	*x = AddNoteRequest{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[31]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1744,7 +2538,7 @@ func (x *AddNoteRequest) String() string {
 func (*AddNoteRequest) ProtoMessage() {}
 
 func (x *AddNoteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[31]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1757,7 +2551,7 @@ func (x *AddNoteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddNoteRequest.ProtoReflect.Descriptor instead.
 func (*AddNoteRequest) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{31}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *AddNoteRequest) GetCaseId() string {
@@ -1786,7 +2580,7 @@ type ResolveCaseRequest struct {
 
 func (x *ResolveCaseRequest) Reset() {
 	*x = ResolveCaseRequest{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[32]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1798,7 +2592,7 @@ func (x *ResolveCaseRequest) String() string {
 func (*ResolveCaseRequest) ProtoMessage() {}
 
 func (x *ResolveCaseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[32]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1811,7 +2605,7 @@ func (x *ResolveCaseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveCaseRequest.ProtoReflect.Descriptor instead.
 func (*ResolveCaseRequest) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{32}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *ResolveCaseRequest) GetCaseId() string {
@@ -1838,7 +2632,7 @@ func (x *ResolveCaseRequest) GetKeepSuspension() bool {
 type TakeActionRequest struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	CaseId string                 `protobuf:"bytes,1,opt,name=case_id,json=caseId,proto3" json:"case_id,omitempty"`
-	// SUSPEND_DRIVER.
+	// SUSPEND_DRIVER, or BLOCK_PAIR (the case's rider and driver never matched again).
 	Action        string `protobuf:"bytes,2,opt,name=action,proto3" json:"action,omitempty"`
 	Reason        string `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -1847,7 +2641,7 @@ type TakeActionRequest struct {
 
 func (x *TakeActionRequest) Reset() {
 	*x = TakeActionRequest{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[33]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1859,7 +2653,7 @@ func (x *TakeActionRequest) String() string {
 func (*TakeActionRequest) ProtoMessage() {}
 
 func (x *TakeActionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[33]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1872,7 +2666,7 @@ func (x *TakeActionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TakeActionRequest.ProtoReflect.Descriptor instead.
 func (*TakeActionRequest) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{33}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *TakeActionRequest) GetCaseId() string {
@@ -1906,7 +2700,7 @@ type ClearFlagRequest struct {
 
 func (x *ClearFlagRequest) Reset() {
 	*x = ClearFlagRequest{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[34]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1918,7 +2712,7 @@ func (x *ClearFlagRequest) String() string {
 func (*ClearFlagRequest) ProtoMessage() {}
 
 func (x *ClearFlagRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[34]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1931,7 +2725,7 @@ func (x *ClearFlagRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClearFlagRequest.ProtoReflect.Descriptor instead.
 func (*ClearFlagRequest) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{34}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *ClearFlagRequest) GetFlagId() string {
@@ -1957,7 +2751,7 @@ type AssignCaseResponse struct {
 
 func (x *AssignCaseResponse) Reset() {
 	*x = AssignCaseResponse{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[35]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1969,7 +2763,7 @@ func (x *AssignCaseResponse) String() string {
 func (*AssignCaseResponse) ProtoMessage() {}
 
 func (x *AssignCaseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[35]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1982,7 +2776,7 @@ func (x *AssignCaseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssignCaseResponse.ProtoReflect.Descriptor instead.
 func (*AssignCaseResponse) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{35}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *AssignCaseResponse) GetCase() *Case {
@@ -2001,7 +2795,7 @@ type AckCaseResponse struct {
 
 func (x *AckCaseResponse) Reset() {
 	*x = AckCaseResponse{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[36]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2013,7 +2807,7 @@ func (x *AckCaseResponse) String() string {
 func (*AckCaseResponse) ProtoMessage() {}
 
 func (x *AckCaseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[36]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2026,7 +2820,7 @@ func (x *AckCaseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AckCaseResponse.ProtoReflect.Descriptor instead.
 func (*AckCaseResponse) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{36}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *AckCaseResponse) GetCase() *Case {
@@ -2045,7 +2839,7 @@ type AddNoteResponse struct {
 
 func (x *AddNoteResponse) Reset() {
 	*x = AddNoteResponse{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[37]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2057,7 +2851,7 @@ func (x *AddNoteResponse) String() string {
 func (*AddNoteResponse) ProtoMessage() {}
 
 func (x *AddNoteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[37]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2070,7 +2864,7 @@ func (x *AddNoteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddNoteResponse.ProtoReflect.Descriptor instead.
 func (*AddNoteResponse) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{37}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *AddNoteResponse) GetCase() *Case {
@@ -2089,7 +2883,7 @@ type ResolveCaseResponse struct {
 
 func (x *ResolveCaseResponse) Reset() {
 	*x = ResolveCaseResponse{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[38]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2101,7 +2895,7 @@ func (x *ResolveCaseResponse) String() string {
 func (*ResolveCaseResponse) ProtoMessage() {}
 
 func (x *ResolveCaseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[38]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2114,7 +2908,7 @@ func (x *ResolveCaseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveCaseResponse.ProtoReflect.Descriptor instead.
 func (*ResolveCaseResponse) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{38}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *ResolveCaseResponse) GetCase() *Case {
@@ -2133,7 +2927,7 @@ type TakeActionResponse struct {
 
 func (x *TakeActionResponse) Reset() {
 	*x = TakeActionResponse{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[39]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2145,7 +2939,7 @@ func (x *TakeActionResponse) String() string {
 func (*TakeActionResponse) ProtoMessage() {}
 
 func (x *TakeActionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[39]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2158,7 +2952,7 @@ func (x *TakeActionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TakeActionResponse.ProtoReflect.Descriptor instead.
 func (*TakeActionResponse) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{39}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *TakeActionResponse) GetCase() *Case {
@@ -2177,7 +2971,7 @@ type ClearFlagResponse struct {
 
 func (x *ClearFlagResponse) Reset() {
 	*x = ClearFlagResponse{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[40]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2189,7 +2983,7 @@ func (x *ClearFlagResponse) String() string {
 func (*ClearFlagResponse) ProtoMessage() {}
 
 func (x *ClearFlagResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[40]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2202,7 +2996,7 @@ func (x *ClearFlagResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClearFlagResponse.ProtoReflect.Descriptor instead.
 func (*ClearFlagResponse) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{40}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *ClearFlagResponse) GetCase() *Case {
@@ -2243,7 +3037,7 @@ type Case struct {
 
 func (x *Case) Reset() {
 	*x = Case{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[41]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2255,7 +3049,7 @@ func (x *Case) String() string {
 func (*Case) ProtoMessage() {}
 
 func (x *Case) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[41]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2268,7 +3062,7 @@ func (x *Case) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Case.ProtoReflect.Descriptor instead.
 func (*Case) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{41}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *Case) GetCaseId() string {
@@ -2418,7 +3212,7 @@ type CaseEvent struct {
 
 func (x *CaseEvent) Reset() {
 	*x = CaseEvent{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[42]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2430,7 +3224,7 @@ func (x *CaseEvent) String() string {
 func (*CaseEvent) ProtoMessage() {}
 
 func (x *CaseEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[42]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2443,7 +3237,7 @@ func (x *CaseEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaseEvent.ProtoReflect.Descriptor instead.
 func (*CaseEvent) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{42}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *CaseEvent) GetSeq() int32 {
@@ -2498,7 +3292,7 @@ type Flag struct {
 
 func (x *Flag) Reset() {
 	*x = Flag{}
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[43]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2510,7 +3304,7 @@ func (x *Flag) String() string {
 func (*Flag) ProtoMessage() {}
 
 func (x *Flag) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_safety_v1_safety_proto_msgTypes[43]
+	mi := &file_rh_safety_v1_safety_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2523,7 +3317,7 @@ func (x *Flag) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Flag.ProtoReflect.Descriptor instead.
 func (*Flag) Descriptor() ([]byte, []int) {
-	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{43}
+	return file_rh_safety_v1_safety_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *Flag) GetFlagId() string {
@@ -2593,7 +3387,57 @@ var File_rh_safety_v1_safety_proto protoreflect.FileDescriptor
 
 const file_rh_safety_v1_safety_proto_rawDesc = "" +
 	"\n" +
-	"\x19rh/safety/v1/safety.proto\x12\frh.safety.v1\x1a\x16rh/common/v1/geo.proto\"e\n" +
+	"\x19rh/safety/v1/safety.proto\x12\frh.safety.v1\x1a\x16rh/common/v1/geo.proto\"v\n" +
+	"\x12ReportIssueRequest\x12\x17\n" +
+	"\atrip_id\x18\x01 \x01(\tR\x06tripId\x12\x17\n" +
+	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x1a\n" +
+	"\bcategory\x18\x03 \x01(\tR\bcategory\x12\x12\n" +
+	"\x04text\x18\x04 \x01(\tR\x04text\".\n" +
+	"\x13ReportIssueResponse\x12\x17\n" +
+	"\acase_id\x18\x01 \x01(\tR\x06caseId\"m\n" +
+	"\x15ReportLostItemRequest\x12\x17\n" +
+	"\atrip_id\x18\x01 \x01(\tR\x06tripId\x12\x19\n" +
+	"\brider_id\x18\x02 \x01(\tR\ariderId\x12 \n" +
+	"\vdescription\x18\x03 \x01(\tR\vdescription\"1\n" +
+	"\x16ReportLostItemResponse\x12\x17\n" +
+	"\acase_id\x18\x01 \x01(\tR\x06caseId\"H\n" +
+	"\x12BlockDriverRequest\x12\x17\n" +
+	"\atrip_id\x18\x01 \x01(\tR\x06tripId\x12\x19\n" +
+	"\brider_id\x18\x02 \x01(\tR\ariderId\"\x15\n" +
+	"\x13BlockDriverResponse\"-\n" +
+	"\x10GetBlocksRequest\x12\x19\n" +
+	"\brider_id\x18\x01 \x01(\tR\ariderId\"2\n" +
+	"\x11GetBlocksResponse\x12\x1d\n" +
+	"\n" +
+	"driver_ids\x18\x01 \x03(\tR\tdriverIds\"\x98\x02\n" +
+	"\vDataRequest\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x01 \x01(\tR\trequestId\x12\x1c\n" +
+	"\tauthority\x18\x02 \x01(\tR\tauthority\x12\x1c\n" +
+	"\treference\x18\x03 \x01(\tR\treference\x12\x14\n" +
+	"\x05scope\x18\x04 \x01(\tR\x05scope\x12\x17\n" +
+	"\acase_id\x18\x05 \x01(\tR\x06caseId\x12\x12\n" +
+	"\x04note\x18\x06 \x01(\tR\x04note\x12\x1f\n" +
+	"\vapproved_by\x18\a \x01(\tR\n" +
+	"approvedBy\x12\"\n" +
+	"\rcreated_at_ms\x18\b \x01(\x03R\vcreatedAtMs\x12&\n" +
+	"\x0fdisclosed_at_ms\x18\t \x01(\x03R\rdisclosedAtMs\"\x99\x01\n" +
+	"\x18RecordDataRequestRequest\x12\x1c\n" +
+	"\tauthority\x18\x01 \x01(\tR\tauthority\x12\x1c\n" +
+	"\treference\x18\x02 \x01(\tR\treference\x12\x14\n" +
+	"\x05scope\x18\x03 \x01(\tR\x05scope\x12\x17\n" +
+	"\acase_id\x18\x04 \x01(\tR\x06caseId\x12\x12\n" +
+	"\x04note\x18\x05 \x01(\tR\x04note\"P\n" +
+	"\x19RecordDataRequestResponse\x123\n" +
+	"\arequest\x18\x01 \x01(\v2\x19.rh.safety.v1.DataRequestR\arequest\"5\n" +
+	"\x14MarkDisclosedRequest\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x01 \x01(\tR\trequestId\"L\n" +
+	"\x15MarkDisclosedResponse\x123\n" +
+	"\arequest\x18\x01 \x01(\v2\x19.rh.safety.v1.DataRequestR\arequest\"\x19\n" +
+	"\x17ListDataRequestsRequest\"Q\n" +
+	"\x18ListDataRequestsResponse\x125\n" +
+	"\brequests\x18\x01 \x03(\v2\x19.rh.safety.v1.DataRequestR\brequests\"e\n" +
 	"\x17RespondRideCheckRequest\x12\x19\n" +
 	"\bcheck_id\x18\x01 \x01(\tR\acheckId\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x16\n" +
@@ -2772,7 +3616,7 @@ const file_rh_safety_v1_safety_proto_rawDesc = "" +
 	"\acleared\x18\a \x01(\bR\acleared\x12\x1d\n" +
 	"\n" +
 	"cleared_by\x18\b \x01(\tR\tclearedBy\x12\"\n" +
-	"\rcreated_at_ms\x18\t \x01(\x03R\vcreatedAtMs2\xe9\f\n" +
+	"\rcreated_at_ms\x18\t \x01(\x03R\vcreatedAtMs2\xdf\x11\n" +
 	"\rSafetyService\x12I\n" +
 	"\bRaiseSos\x12\x1d.rh.safety.v1.RaiseSosRequest\x1a\x1e.rh.safety.v1.RaiseSosResponse\x12^\n" +
 	"\x0fCreateShareLink\x12$.rh.safety.v1.CreateShareLinkRequest\x1a%.rh.safety.v1.CreateShareLinkResponse\x12^\n" +
@@ -2794,7 +3638,14 @@ const file_rh_safety_v1_safety_proto_rawDesc = "" +
 	"\x0eRenewLegalHold\x12#.rh.safety.v1.RenewLegalHoldRequest\x1a$.rh.safety.v1.RenewLegalHoldResponse\x12X\n" +
 	"\rLiftLegalHold\x12\".rh.safety.v1.LiftLegalHoldRequest\x1a#.rh.safety.v1.LiftLegalHoldResponse\x12[\n" +
 	"\x0eListLegalHolds\x12#.rh.safety.v1.ListLegalHoldsRequest\x1a$.rh.safety.v1.ListLegalHoldsResponse\x12a\n" +
-	"\x10RespondRideCheck\x12%.rh.safety.v1.RespondRideCheckRequest\x1a&.rh.safety.v1.RespondRideCheckResponseB\xa0\x01\n" +
+	"\x10RespondRideCheck\x12%.rh.safety.v1.RespondRideCheckRequest\x1a&.rh.safety.v1.RespondRideCheckResponse\x12R\n" +
+	"\vReportIssue\x12 .rh.safety.v1.ReportIssueRequest\x1a!.rh.safety.v1.ReportIssueResponse\x12[\n" +
+	"\x0eReportLostItem\x12#.rh.safety.v1.ReportLostItemRequest\x1a$.rh.safety.v1.ReportLostItemResponse\x12R\n" +
+	"\vBlockDriver\x12 .rh.safety.v1.BlockDriverRequest\x1a!.rh.safety.v1.BlockDriverResponse\x12L\n" +
+	"\tGetBlocks\x12\x1e.rh.safety.v1.GetBlocksRequest\x1a\x1f.rh.safety.v1.GetBlocksResponse\x12d\n" +
+	"\x11RecordDataRequest\x12&.rh.safety.v1.RecordDataRequestRequest\x1a'.rh.safety.v1.RecordDataRequestResponse\x12X\n" +
+	"\rMarkDisclosed\x12\".rh.safety.v1.MarkDisclosedRequest\x1a#.rh.safety.v1.MarkDisclosedResponse\x12a\n" +
+	"\x10ListDataRequests\x12%.rh.safety.v1.ListDataRequestsRequest\x1a&.rh.safety.v1.ListDataRequestsResponseB\xa0\x01\n" +
 	"\x10com.rh.safety.v1B\vSafetyProtoP\x01Z-github.com/h2a26/go/gen/rh/safety/v1;safetyv1\xa2\x02\x03RSX\xaa\x02\fRh.Safety.V1\xca\x02\fRh\\Safety\\V1\xe2\x02\x18Rh\\Safety\\V1\\GPBMetadata\xea\x02\x0eRh::Safety::V1b\x06proto3"
 
 var (
@@ -2809,116 +3660,148 @@ func file_rh_safety_v1_safety_proto_rawDescGZIP() []byte {
 	return file_rh_safety_v1_safety_proto_rawDescData
 }
 
-var file_rh_safety_v1_safety_proto_msgTypes = make([]protoimpl.MessageInfo, 44)
+var file_rh_safety_v1_safety_proto_msgTypes = make([]protoimpl.MessageInfo, 59)
 var file_rh_safety_v1_safety_proto_goTypes = []any{
-	(*RespondRideCheckRequest)(nil),  // 0: rh.safety.v1.RespondRideCheckRequest
-	(*RespondRideCheckResponse)(nil), // 1: rh.safety.v1.RespondRideCheckResponse
-	(*GetCaseEvidenceRequest)(nil),   // 2: rh.safety.v1.GetCaseEvidenceRequest
-	(*Evidence)(nil),                 // 3: rh.safety.v1.Evidence
-	(*GetCaseEvidenceResponse)(nil),  // 4: rh.safety.v1.GetCaseEvidenceResponse
-	(*LegalHold)(nil),                // 5: rh.safety.v1.LegalHold
-	(*PlaceLegalHoldRequest)(nil),    // 6: rh.safety.v1.PlaceLegalHoldRequest
-	(*PlaceLegalHoldResponse)(nil),   // 7: rh.safety.v1.PlaceLegalHoldResponse
-	(*RenewLegalHoldRequest)(nil),    // 8: rh.safety.v1.RenewLegalHoldRequest
-	(*RenewLegalHoldResponse)(nil),   // 9: rh.safety.v1.RenewLegalHoldResponse
-	(*LiftLegalHoldRequest)(nil),     // 10: rh.safety.v1.LiftLegalHoldRequest
-	(*LiftLegalHoldResponse)(nil),    // 11: rh.safety.v1.LiftLegalHoldResponse
-	(*ListLegalHoldsRequest)(nil),    // 12: rh.safety.v1.ListLegalHoldsRequest
-	(*ListLegalHoldsResponse)(nil),   // 13: rh.safety.v1.ListLegalHoldsResponse
-	(*RaiseSosRequest)(nil),          // 14: rh.safety.v1.RaiseSosRequest
-	(*RaiseSosResponse)(nil),         // 15: rh.safety.v1.RaiseSosResponse
-	(*ShareLink)(nil),                // 16: rh.safety.v1.ShareLink
-	(*CreateShareLinkRequest)(nil),   // 17: rh.safety.v1.CreateShareLinkRequest
-	(*CreateShareLinkResponse)(nil),  // 18: rh.safety.v1.CreateShareLinkResponse
-	(*RevokeShareLinkRequest)(nil),   // 19: rh.safety.v1.RevokeShareLinkRequest
-	(*RevokeShareLinkResponse)(nil),  // 20: rh.safety.v1.RevokeShareLinkResponse
-	(*ResolveShareLinkRequest)(nil),  // 21: rh.safety.v1.ResolveShareLinkRequest
-	(*ResolveShareLinkResponse)(nil), // 22: rh.safety.v1.ResolveShareLinkResponse
-	(*CheckRiskRequest)(nil),         // 23: rh.safety.v1.CheckRiskRequest
-	(*CheckRiskResponse)(nil),        // 24: rh.safety.v1.CheckRiskResponse
-	(*ListCasesRequest)(nil),         // 25: rh.safety.v1.ListCasesRequest
-	(*ListCasesResponse)(nil),        // 26: rh.safety.v1.ListCasesResponse
-	(*GetCaseRequest)(nil),           // 27: rh.safety.v1.GetCaseRequest
-	(*GetCaseResponse)(nil),          // 28: rh.safety.v1.GetCaseResponse
-	(*AssignCaseRequest)(nil),        // 29: rh.safety.v1.AssignCaseRequest
-	(*AckCaseRequest)(nil),           // 30: rh.safety.v1.AckCaseRequest
-	(*AddNoteRequest)(nil),           // 31: rh.safety.v1.AddNoteRequest
-	(*ResolveCaseRequest)(nil),       // 32: rh.safety.v1.ResolveCaseRequest
-	(*TakeActionRequest)(nil),        // 33: rh.safety.v1.TakeActionRequest
-	(*ClearFlagRequest)(nil),         // 34: rh.safety.v1.ClearFlagRequest
-	(*AssignCaseResponse)(nil),       // 35: rh.safety.v1.AssignCaseResponse
-	(*AckCaseResponse)(nil),          // 36: rh.safety.v1.AckCaseResponse
-	(*AddNoteResponse)(nil),          // 37: rh.safety.v1.AddNoteResponse
-	(*ResolveCaseResponse)(nil),      // 38: rh.safety.v1.ResolveCaseResponse
-	(*TakeActionResponse)(nil),       // 39: rh.safety.v1.TakeActionResponse
-	(*ClearFlagResponse)(nil),        // 40: rh.safety.v1.ClearFlagResponse
-	(*Case)(nil),                     // 41: rh.safety.v1.Case
-	(*CaseEvent)(nil),                // 42: rh.safety.v1.CaseEvent
-	(*Flag)(nil),                     // 43: rh.safety.v1.Flag
-	(*v1.LatLng)(nil),                // 44: rh.common.v1.LatLng
+	(*ReportIssueRequest)(nil),        // 0: rh.safety.v1.ReportIssueRequest
+	(*ReportIssueResponse)(nil),       // 1: rh.safety.v1.ReportIssueResponse
+	(*ReportLostItemRequest)(nil),     // 2: rh.safety.v1.ReportLostItemRequest
+	(*ReportLostItemResponse)(nil),    // 3: rh.safety.v1.ReportLostItemResponse
+	(*BlockDriverRequest)(nil),        // 4: rh.safety.v1.BlockDriverRequest
+	(*BlockDriverResponse)(nil),       // 5: rh.safety.v1.BlockDriverResponse
+	(*GetBlocksRequest)(nil),          // 6: rh.safety.v1.GetBlocksRequest
+	(*GetBlocksResponse)(nil),         // 7: rh.safety.v1.GetBlocksResponse
+	(*DataRequest)(nil),               // 8: rh.safety.v1.DataRequest
+	(*RecordDataRequestRequest)(nil),  // 9: rh.safety.v1.RecordDataRequestRequest
+	(*RecordDataRequestResponse)(nil), // 10: rh.safety.v1.RecordDataRequestResponse
+	(*MarkDisclosedRequest)(nil),      // 11: rh.safety.v1.MarkDisclosedRequest
+	(*MarkDisclosedResponse)(nil),     // 12: rh.safety.v1.MarkDisclosedResponse
+	(*ListDataRequestsRequest)(nil),   // 13: rh.safety.v1.ListDataRequestsRequest
+	(*ListDataRequestsResponse)(nil),  // 14: rh.safety.v1.ListDataRequestsResponse
+	(*RespondRideCheckRequest)(nil),   // 15: rh.safety.v1.RespondRideCheckRequest
+	(*RespondRideCheckResponse)(nil),  // 16: rh.safety.v1.RespondRideCheckResponse
+	(*GetCaseEvidenceRequest)(nil),    // 17: rh.safety.v1.GetCaseEvidenceRequest
+	(*Evidence)(nil),                  // 18: rh.safety.v1.Evidence
+	(*GetCaseEvidenceResponse)(nil),   // 19: rh.safety.v1.GetCaseEvidenceResponse
+	(*LegalHold)(nil),                 // 20: rh.safety.v1.LegalHold
+	(*PlaceLegalHoldRequest)(nil),     // 21: rh.safety.v1.PlaceLegalHoldRequest
+	(*PlaceLegalHoldResponse)(nil),    // 22: rh.safety.v1.PlaceLegalHoldResponse
+	(*RenewLegalHoldRequest)(nil),     // 23: rh.safety.v1.RenewLegalHoldRequest
+	(*RenewLegalHoldResponse)(nil),    // 24: rh.safety.v1.RenewLegalHoldResponse
+	(*LiftLegalHoldRequest)(nil),      // 25: rh.safety.v1.LiftLegalHoldRequest
+	(*LiftLegalHoldResponse)(nil),     // 26: rh.safety.v1.LiftLegalHoldResponse
+	(*ListLegalHoldsRequest)(nil),     // 27: rh.safety.v1.ListLegalHoldsRequest
+	(*ListLegalHoldsResponse)(nil),    // 28: rh.safety.v1.ListLegalHoldsResponse
+	(*RaiseSosRequest)(nil),           // 29: rh.safety.v1.RaiseSosRequest
+	(*RaiseSosResponse)(nil),          // 30: rh.safety.v1.RaiseSosResponse
+	(*ShareLink)(nil),                 // 31: rh.safety.v1.ShareLink
+	(*CreateShareLinkRequest)(nil),    // 32: rh.safety.v1.CreateShareLinkRequest
+	(*CreateShareLinkResponse)(nil),   // 33: rh.safety.v1.CreateShareLinkResponse
+	(*RevokeShareLinkRequest)(nil),    // 34: rh.safety.v1.RevokeShareLinkRequest
+	(*RevokeShareLinkResponse)(nil),   // 35: rh.safety.v1.RevokeShareLinkResponse
+	(*ResolveShareLinkRequest)(nil),   // 36: rh.safety.v1.ResolveShareLinkRequest
+	(*ResolveShareLinkResponse)(nil),  // 37: rh.safety.v1.ResolveShareLinkResponse
+	(*CheckRiskRequest)(nil),          // 38: rh.safety.v1.CheckRiskRequest
+	(*CheckRiskResponse)(nil),         // 39: rh.safety.v1.CheckRiskResponse
+	(*ListCasesRequest)(nil),          // 40: rh.safety.v1.ListCasesRequest
+	(*ListCasesResponse)(nil),         // 41: rh.safety.v1.ListCasesResponse
+	(*GetCaseRequest)(nil),            // 42: rh.safety.v1.GetCaseRequest
+	(*GetCaseResponse)(nil),           // 43: rh.safety.v1.GetCaseResponse
+	(*AssignCaseRequest)(nil),         // 44: rh.safety.v1.AssignCaseRequest
+	(*AckCaseRequest)(nil),            // 45: rh.safety.v1.AckCaseRequest
+	(*AddNoteRequest)(nil),            // 46: rh.safety.v1.AddNoteRequest
+	(*ResolveCaseRequest)(nil),        // 47: rh.safety.v1.ResolveCaseRequest
+	(*TakeActionRequest)(nil),         // 48: rh.safety.v1.TakeActionRequest
+	(*ClearFlagRequest)(nil),          // 49: rh.safety.v1.ClearFlagRequest
+	(*AssignCaseResponse)(nil),        // 50: rh.safety.v1.AssignCaseResponse
+	(*AckCaseResponse)(nil),           // 51: rh.safety.v1.AckCaseResponse
+	(*AddNoteResponse)(nil),           // 52: rh.safety.v1.AddNoteResponse
+	(*ResolveCaseResponse)(nil),       // 53: rh.safety.v1.ResolveCaseResponse
+	(*TakeActionResponse)(nil),        // 54: rh.safety.v1.TakeActionResponse
+	(*ClearFlagResponse)(nil),         // 55: rh.safety.v1.ClearFlagResponse
+	(*Case)(nil),                      // 56: rh.safety.v1.Case
+	(*CaseEvent)(nil),                 // 57: rh.safety.v1.CaseEvent
+	(*Flag)(nil),                      // 58: rh.safety.v1.Flag
+	(*v1.LatLng)(nil),                 // 59: rh.common.v1.LatLng
 }
 var file_rh_safety_v1_safety_proto_depIdxs = []int32{
-	3,  // 0: rh.safety.v1.GetCaseEvidenceResponse.items:type_name -> rh.safety.v1.Evidence
-	5,  // 1: rh.safety.v1.PlaceLegalHoldResponse.hold:type_name -> rh.safety.v1.LegalHold
-	5,  // 2: rh.safety.v1.RenewLegalHoldResponse.hold:type_name -> rh.safety.v1.LegalHold
-	5,  // 3: rh.safety.v1.LiftLegalHoldResponse.hold:type_name -> rh.safety.v1.LegalHold
-	5,  // 4: rh.safety.v1.ListLegalHoldsResponse.holds:type_name -> rh.safety.v1.LegalHold
-	44, // 5: rh.safety.v1.RaiseSosRequest.point:type_name -> rh.common.v1.LatLng
-	16, // 6: rh.safety.v1.RaiseSosResponse.share_link:type_name -> rh.safety.v1.ShareLink
-	16, // 7: rh.safety.v1.CreateShareLinkResponse.share_link:type_name -> rh.safety.v1.ShareLink
-	41, // 8: rh.safety.v1.ListCasesResponse.cases:type_name -> rh.safety.v1.Case
-	41, // 9: rh.safety.v1.GetCaseResponse.case:type_name -> rh.safety.v1.Case
-	42, // 10: rh.safety.v1.GetCaseResponse.timeline:type_name -> rh.safety.v1.CaseEvent
-	43, // 11: rh.safety.v1.GetCaseResponse.flags:type_name -> rh.safety.v1.Flag
-	41, // 12: rh.safety.v1.AssignCaseResponse.case:type_name -> rh.safety.v1.Case
-	41, // 13: rh.safety.v1.AckCaseResponse.case:type_name -> rh.safety.v1.Case
-	41, // 14: rh.safety.v1.AddNoteResponse.case:type_name -> rh.safety.v1.Case
-	41, // 15: rh.safety.v1.ResolveCaseResponse.case:type_name -> rh.safety.v1.Case
-	41, // 16: rh.safety.v1.TakeActionResponse.case:type_name -> rh.safety.v1.Case
-	41, // 17: rh.safety.v1.ClearFlagResponse.case:type_name -> rh.safety.v1.Case
-	14, // 18: rh.safety.v1.SafetyService.RaiseSos:input_type -> rh.safety.v1.RaiseSosRequest
-	17, // 19: rh.safety.v1.SafetyService.CreateShareLink:input_type -> rh.safety.v1.CreateShareLinkRequest
-	19, // 20: rh.safety.v1.SafetyService.RevokeShareLink:input_type -> rh.safety.v1.RevokeShareLinkRequest
-	21, // 21: rh.safety.v1.SafetyService.ResolveShareLink:input_type -> rh.safety.v1.ResolveShareLinkRequest
-	23, // 22: rh.safety.v1.SafetyService.CheckRisk:input_type -> rh.safety.v1.CheckRiskRequest
-	25, // 23: rh.safety.v1.SafetyService.ListCases:input_type -> rh.safety.v1.ListCasesRequest
-	27, // 24: rh.safety.v1.SafetyService.GetCase:input_type -> rh.safety.v1.GetCaseRequest
-	29, // 25: rh.safety.v1.SafetyService.AssignCase:input_type -> rh.safety.v1.AssignCaseRequest
-	30, // 26: rh.safety.v1.SafetyService.AckCase:input_type -> rh.safety.v1.AckCaseRequest
-	31, // 27: rh.safety.v1.SafetyService.AddNote:input_type -> rh.safety.v1.AddNoteRequest
-	32, // 28: rh.safety.v1.SafetyService.ResolveCase:input_type -> rh.safety.v1.ResolveCaseRequest
-	33, // 29: rh.safety.v1.SafetyService.TakeAction:input_type -> rh.safety.v1.TakeActionRequest
-	34, // 30: rh.safety.v1.SafetyService.ClearFlag:input_type -> rh.safety.v1.ClearFlagRequest
-	2,  // 31: rh.safety.v1.SafetyService.GetCaseEvidence:input_type -> rh.safety.v1.GetCaseEvidenceRequest
-	6,  // 32: rh.safety.v1.SafetyService.PlaceLegalHold:input_type -> rh.safety.v1.PlaceLegalHoldRequest
-	8,  // 33: rh.safety.v1.SafetyService.RenewLegalHold:input_type -> rh.safety.v1.RenewLegalHoldRequest
-	10, // 34: rh.safety.v1.SafetyService.LiftLegalHold:input_type -> rh.safety.v1.LiftLegalHoldRequest
-	12, // 35: rh.safety.v1.SafetyService.ListLegalHolds:input_type -> rh.safety.v1.ListLegalHoldsRequest
-	0,  // 36: rh.safety.v1.SafetyService.RespondRideCheck:input_type -> rh.safety.v1.RespondRideCheckRequest
-	15, // 37: rh.safety.v1.SafetyService.RaiseSos:output_type -> rh.safety.v1.RaiseSosResponse
-	18, // 38: rh.safety.v1.SafetyService.CreateShareLink:output_type -> rh.safety.v1.CreateShareLinkResponse
-	20, // 39: rh.safety.v1.SafetyService.RevokeShareLink:output_type -> rh.safety.v1.RevokeShareLinkResponse
-	22, // 40: rh.safety.v1.SafetyService.ResolveShareLink:output_type -> rh.safety.v1.ResolveShareLinkResponse
-	24, // 41: rh.safety.v1.SafetyService.CheckRisk:output_type -> rh.safety.v1.CheckRiskResponse
-	26, // 42: rh.safety.v1.SafetyService.ListCases:output_type -> rh.safety.v1.ListCasesResponse
-	28, // 43: rh.safety.v1.SafetyService.GetCase:output_type -> rh.safety.v1.GetCaseResponse
-	35, // 44: rh.safety.v1.SafetyService.AssignCase:output_type -> rh.safety.v1.AssignCaseResponse
-	36, // 45: rh.safety.v1.SafetyService.AckCase:output_type -> rh.safety.v1.AckCaseResponse
-	37, // 46: rh.safety.v1.SafetyService.AddNote:output_type -> rh.safety.v1.AddNoteResponse
-	38, // 47: rh.safety.v1.SafetyService.ResolveCase:output_type -> rh.safety.v1.ResolveCaseResponse
-	39, // 48: rh.safety.v1.SafetyService.TakeAction:output_type -> rh.safety.v1.TakeActionResponse
-	40, // 49: rh.safety.v1.SafetyService.ClearFlag:output_type -> rh.safety.v1.ClearFlagResponse
-	4,  // 50: rh.safety.v1.SafetyService.GetCaseEvidence:output_type -> rh.safety.v1.GetCaseEvidenceResponse
-	7,  // 51: rh.safety.v1.SafetyService.PlaceLegalHold:output_type -> rh.safety.v1.PlaceLegalHoldResponse
-	9,  // 52: rh.safety.v1.SafetyService.RenewLegalHold:output_type -> rh.safety.v1.RenewLegalHoldResponse
-	11, // 53: rh.safety.v1.SafetyService.LiftLegalHold:output_type -> rh.safety.v1.LiftLegalHoldResponse
-	13, // 54: rh.safety.v1.SafetyService.ListLegalHolds:output_type -> rh.safety.v1.ListLegalHoldsResponse
-	1,  // 55: rh.safety.v1.SafetyService.RespondRideCheck:output_type -> rh.safety.v1.RespondRideCheckResponse
-	37, // [37:56] is the sub-list for method output_type
-	18, // [18:37] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	8,  // 0: rh.safety.v1.RecordDataRequestResponse.request:type_name -> rh.safety.v1.DataRequest
+	8,  // 1: rh.safety.v1.MarkDisclosedResponse.request:type_name -> rh.safety.v1.DataRequest
+	8,  // 2: rh.safety.v1.ListDataRequestsResponse.requests:type_name -> rh.safety.v1.DataRequest
+	18, // 3: rh.safety.v1.GetCaseEvidenceResponse.items:type_name -> rh.safety.v1.Evidence
+	20, // 4: rh.safety.v1.PlaceLegalHoldResponse.hold:type_name -> rh.safety.v1.LegalHold
+	20, // 5: rh.safety.v1.RenewLegalHoldResponse.hold:type_name -> rh.safety.v1.LegalHold
+	20, // 6: rh.safety.v1.LiftLegalHoldResponse.hold:type_name -> rh.safety.v1.LegalHold
+	20, // 7: rh.safety.v1.ListLegalHoldsResponse.holds:type_name -> rh.safety.v1.LegalHold
+	59, // 8: rh.safety.v1.RaiseSosRequest.point:type_name -> rh.common.v1.LatLng
+	31, // 9: rh.safety.v1.RaiseSosResponse.share_link:type_name -> rh.safety.v1.ShareLink
+	31, // 10: rh.safety.v1.CreateShareLinkResponse.share_link:type_name -> rh.safety.v1.ShareLink
+	56, // 11: rh.safety.v1.ListCasesResponse.cases:type_name -> rh.safety.v1.Case
+	56, // 12: rh.safety.v1.GetCaseResponse.case:type_name -> rh.safety.v1.Case
+	57, // 13: rh.safety.v1.GetCaseResponse.timeline:type_name -> rh.safety.v1.CaseEvent
+	58, // 14: rh.safety.v1.GetCaseResponse.flags:type_name -> rh.safety.v1.Flag
+	56, // 15: rh.safety.v1.AssignCaseResponse.case:type_name -> rh.safety.v1.Case
+	56, // 16: rh.safety.v1.AckCaseResponse.case:type_name -> rh.safety.v1.Case
+	56, // 17: rh.safety.v1.AddNoteResponse.case:type_name -> rh.safety.v1.Case
+	56, // 18: rh.safety.v1.ResolveCaseResponse.case:type_name -> rh.safety.v1.Case
+	56, // 19: rh.safety.v1.TakeActionResponse.case:type_name -> rh.safety.v1.Case
+	56, // 20: rh.safety.v1.ClearFlagResponse.case:type_name -> rh.safety.v1.Case
+	29, // 21: rh.safety.v1.SafetyService.RaiseSos:input_type -> rh.safety.v1.RaiseSosRequest
+	32, // 22: rh.safety.v1.SafetyService.CreateShareLink:input_type -> rh.safety.v1.CreateShareLinkRequest
+	34, // 23: rh.safety.v1.SafetyService.RevokeShareLink:input_type -> rh.safety.v1.RevokeShareLinkRequest
+	36, // 24: rh.safety.v1.SafetyService.ResolveShareLink:input_type -> rh.safety.v1.ResolveShareLinkRequest
+	38, // 25: rh.safety.v1.SafetyService.CheckRisk:input_type -> rh.safety.v1.CheckRiskRequest
+	40, // 26: rh.safety.v1.SafetyService.ListCases:input_type -> rh.safety.v1.ListCasesRequest
+	42, // 27: rh.safety.v1.SafetyService.GetCase:input_type -> rh.safety.v1.GetCaseRequest
+	44, // 28: rh.safety.v1.SafetyService.AssignCase:input_type -> rh.safety.v1.AssignCaseRequest
+	45, // 29: rh.safety.v1.SafetyService.AckCase:input_type -> rh.safety.v1.AckCaseRequest
+	46, // 30: rh.safety.v1.SafetyService.AddNote:input_type -> rh.safety.v1.AddNoteRequest
+	47, // 31: rh.safety.v1.SafetyService.ResolveCase:input_type -> rh.safety.v1.ResolveCaseRequest
+	48, // 32: rh.safety.v1.SafetyService.TakeAction:input_type -> rh.safety.v1.TakeActionRequest
+	49, // 33: rh.safety.v1.SafetyService.ClearFlag:input_type -> rh.safety.v1.ClearFlagRequest
+	17, // 34: rh.safety.v1.SafetyService.GetCaseEvidence:input_type -> rh.safety.v1.GetCaseEvidenceRequest
+	21, // 35: rh.safety.v1.SafetyService.PlaceLegalHold:input_type -> rh.safety.v1.PlaceLegalHoldRequest
+	23, // 36: rh.safety.v1.SafetyService.RenewLegalHold:input_type -> rh.safety.v1.RenewLegalHoldRequest
+	25, // 37: rh.safety.v1.SafetyService.LiftLegalHold:input_type -> rh.safety.v1.LiftLegalHoldRequest
+	27, // 38: rh.safety.v1.SafetyService.ListLegalHolds:input_type -> rh.safety.v1.ListLegalHoldsRequest
+	15, // 39: rh.safety.v1.SafetyService.RespondRideCheck:input_type -> rh.safety.v1.RespondRideCheckRequest
+	0,  // 40: rh.safety.v1.SafetyService.ReportIssue:input_type -> rh.safety.v1.ReportIssueRequest
+	2,  // 41: rh.safety.v1.SafetyService.ReportLostItem:input_type -> rh.safety.v1.ReportLostItemRequest
+	4,  // 42: rh.safety.v1.SafetyService.BlockDriver:input_type -> rh.safety.v1.BlockDriverRequest
+	6,  // 43: rh.safety.v1.SafetyService.GetBlocks:input_type -> rh.safety.v1.GetBlocksRequest
+	9,  // 44: rh.safety.v1.SafetyService.RecordDataRequest:input_type -> rh.safety.v1.RecordDataRequestRequest
+	11, // 45: rh.safety.v1.SafetyService.MarkDisclosed:input_type -> rh.safety.v1.MarkDisclosedRequest
+	13, // 46: rh.safety.v1.SafetyService.ListDataRequests:input_type -> rh.safety.v1.ListDataRequestsRequest
+	30, // 47: rh.safety.v1.SafetyService.RaiseSos:output_type -> rh.safety.v1.RaiseSosResponse
+	33, // 48: rh.safety.v1.SafetyService.CreateShareLink:output_type -> rh.safety.v1.CreateShareLinkResponse
+	35, // 49: rh.safety.v1.SafetyService.RevokeShareLink:output_type -> rh.safety.v1.RevokeShareLinkResponse
+	37, // 50: rh.safety.v1.SafetyService.ResolveShareLink:output_type -> rh.safety.v1.ResolveShareLinkResponse
+	39, // 51: rh.safety.v1.SafetyService.CheckRisk:output_type -> rh.safety.v1.CheckRiskResponse
+	41, // 52: rh.safety.v1.SafetyService.ListCases:output_type -> rh.safety.v1.ListCasesResponse
+	43, // 53: rh.safety.v1.SafetyService.GetCase:output_type -> rh.safety.v1.GetCaseResponse
+	50, // 54: rh.safety.v1.SafetyService.AssignCase:output_type -> rh.safety.v1.AssignCaseResponse
+	51, // 55: rh.safety.v1.SafetyService.AckCase:output_type -> rh.safety.v1.AckCaseResponse
+	52, // 56: rh.safety.v1.SafetyService.AddNote:output_type -> rh.safety.v1.AddNoteResponse
+	53, // 57: rh.safety.v1.SafetyService.ResolveCase:output_type -> rh.safety.v1.ResolveCaseResponse
+	54, // 58: rh.safety.v1.SafetyService.TakeAction:output_type -> rh.safety.v1.TakeActionResponse
+	55, // 59: rh.safety.v1.SafetyService.ClearFlag:output_type -> rh.safety.v1.ClearFlagResponse
+	19, // 60: rh.safety.v1.SafetyService.GetCaseEvidence:output_type -> rh.safety.v1.GetCaseEvidenceResponse
+	22, // 61: rh.safety.v1.SafetyService.PlaceLegalHold:output_type -> rh.safety.v1.PlaceLegalHoldResponse
+	24, // 62: rh.safety.v1.SafetyService.RenewLegalHold:output_type -> rh.safety.v1.RenewLegalHoldResponse
+	26, // 63: rh.safety.v1.SafetyService.LiftLegalHold:output_type -> rh.safety.v1.LiftLegalHoldResponse
+	28, // 64: rh.safety.v1.SafetyService.ListLegalHolds:output_type -> rh.safety.v1.ListLegalHoldsResponse
+	16, // 65: rh.safety.v1.SafetyService.RespondRideCheck:output_type -> rh.safety.v1.RespondRideCheckResponse
+	1,  // 66: rh.safety.v1.SafetyService.ReportIssue:output_type -> rh.safety.v1.ReportIssueResponse
+	3,  // 67: rh.safety.v1.SafetyService.ReportLostItem:output_type -> rh.safety.v1.ReportLostItemResponse
+	5,  // 68: rh.safety.v1.SafetyService.BlockDriver:output_type -> rh.safety.v1.BlockDriverResponse
+	7,  // 69: rh.safety.v1.SafetyService.GetBlocks:output_type -> rh.safety.v1.GetBlocksResponse
+	10, // 70: rh.safety.v1.SafetyService.RecordDataRequest:output_type -> rh.safety.v1.RecordDataRequestResponse
+	12, // 71: rh.safety.v1.SafetyService.MarkDisclosed:output_type -> rh.safety.v1.MarkDisclosedResponse
+	14, // 72: rh.safety.v1.SafetyService.ListDataRequests:output_type -> rh.safety.v1.ListDataRequestsResponse
+	47, // [47:73] is the sub-list for method output_type
+	21, // [21:47] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_rh_safety_v1_safety_proto_init() }
@@ -2932,7 +3815,7 @@ func file_rh_safety_v1_safety_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_rh_safety_v1_safety_proto_rawDesc), len(file_rh_safety_v1_safety_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   44,
+			NumMessages:   59,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

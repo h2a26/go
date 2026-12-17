@@ -38,6 +38,8 @@ const TopicCases = "safety.case.lifecycle.v1"
 // Trip is what trust-safety needs of a trip.
 type Trip struct {
 	RiderID, DriverID, State string
+	// Ended is when it completed or was cancelled; zero while it is live.
+	Ended time.Time
 }
 
 // ErrTripUnavailable is trip not answering (RaiseSos still opens the case, TSD §13.2).
@@ -67,7 +69,9 @@ type Service struct {
 	Trips Trips
 	Pager Pager
 	// Sources and Objects hold the evidence copied into cases (§5.7, slice T2).
-	Routes   Routes
+	Routes Routes
+	// Blocks caches GetBlocks per rider (blk:, §13.8); nil reads the table every time.
+	Blocks   BlockCache
 	Sources  Sources
 	Objects  Objects
 	Clock    clock.Clock
@@ -508,6 +512,9 @@ func (s *Service) Resolve(ctx context.Context, caseID, code string, keepSuspensi
 					"clear the driver's suspension first, or keep it on purpose")
 			}
 		}
+		if c.Kind == domain.KindLostItem && code != domain.ResolutionReturned && code != domain.ResolutionNotReturn {
+			return store.Event{}, apperr.New(apperr.Invalid, "", "a lost item closes RETURNED or NOT_RETURNED (SAF-BR-15)")
+		}
 		purge := now.Add(s.params().EvidenceRetention) // SAF-BR-13, SAF-P-07
 		c.State, c.ResolvedAt, c.Resolution, c.PurgeAfter = domain.Resolved, &now, code, &purge
 		if c.Acked == nil {
@@ -521,27 +528,43 @@ func (s *Service) Resolve(ctx context.Context, caseID, code string, keepSuspensi
 		if keepSuspension {
 			text += " (suspension kept)"
 		}
+		if c.Kind == domain.KindLostItem && code == domain.ResolutionNotReturn && c.DriverID != "" {
+			if err := store.SaveCase(ctx, tx, *c); err != nil { // counted below
+				return store.Event{}, err
+			}
+			if err := s.reviewNonReturns(ctx, tx, c.DriverID, now); err != nil {
+				return store.Event{}, err
+			}
+		}
 		return store.Event{Type: "RESOLVED", Text: text}, nil
 	})
 }
 
 // TakeAction applies an action from a case: T1 suspends the case's driver.
 func (s *Service) TakeAction(ctx context.Context, caseID, action, reason string) (store.Case, error) {
-	if action != domain.ActionSuspendDriver || reason == "" {
-		return store.Case{}, apperr.New(apperr.Invalid, "", "action SUSPEND_DRIVER and a reason are required")
+	if (action != domain.ActionSuspendDriver && action != domain.ActionBlockPair) || reason == "" {
+		return store.Case{}, apperr.New(apperr.Invalid, "", "action SUSPEND_DRIVER or BLOCK_PAIR and a reason are required")
 	}
-	return s.change(ctx, caseID, func(tx pgx.Tx, c *store.Case, st staff, now time.Time) (store.Event, error) {
+	c, err := s.change(ctx, caseID, func(tx pgx.Tx, c *store.Case, st staff, now time.Time) (store.Event, error) {
 		if err := open(c); err != nil {
 			return store.Event{}, err
 		}
-		if c.DriverID == "" {
-			return store.Event{}, apperr.New(apperr.FailedPrecondition, "", "the case has no driver")
+		if c.DriverID == "" || (action == domain.ActionBlockPair && c.RiderID == "") {
+			return store.Event{}, apperr.New(apperr.FailedPrecondition, "", "the case has no driver, or no rider to block")
 		}
-		if err := s.raiseFlag(ctx, tx, *c, domain.FlagSafetyAction, reason, st.id, now); err != nil {
+		if action == domain.ActionBlockPair {
+			if _, err := store.AddBlock(ctx, tx, c.RiderID, c.DriverID, domain.BlockSafety, c.ID, now); err != nil {
+				return store.Event{}, err
+			}
+		} else if err := s.raiseFlag(ctx, tx, *c, domain.FlagSafetyAction, reason, st.id, now); err != nil {
 			return store.Event{}, err
 		}
 		return store.Event{Type: "ACTION", Text: action + ": " + reason}, nil
 	})
+	if err == nil && action == domain.ActionBlockPair {
+		s.dropBlocks(ctx, c.RiderID)
+	}
+	return c, err
 }
 
 // ClearFlag clears a flag and undoes its action through the owner (SAF-BR-10); lead-only.

@@ -834,11 +834,19 @@ spec:
             paths: ["/grpc.health.v1.Health/*"]
     - from:
         - source:
+            principals: ["cluster.local/ns/rh/sa/dispatch"]
+      to:
+        - operation:
+            paths:
+              - "/rh.safety.v1.SafetyService/GetBlocks"
+    - from:
+        - source:
             principals: ["cluster.local/ns/rh/sa/driver-bff"]
       to:
         - operation:
             paths:
               - "/rh.safety.v1.SafetyService/RaiseSos"
+              - "/rh.safety.v1.SafetyService/ReportIssue"
               - "/rh.safety.v1.SafetyService/RespondRideCheck"
     - from:
         - source:
@@ -866,8 +874,11 @@ spec:
               - "/rh.safety.v1.SafetyService/GetCaseEvidence"
               - "/rh.safety.v1.SafetyService/LiftLegalHold"
               - "/rh.safety.v1.SafetyService/ListCases"
+              - "/rh.safety.v1.SafetyService/ListDataRequests"
               - "/rh.safety.v1.SafetyService/ListLegalHolds"
+              - "/rh.safety.v1.SafetyService/MarkDisclosed"
               - "/rh.safety.v1.SafetyService/PlaceLegalHold"
+              - "/rh.safety.v1.SafetyService/RecordDataRequest"
               - "/rh.safety.v1.SafetyService/RenewLegalHold"
               - "/rh.safety.v1.SafetyService/ResolveCase"
               - "/rh.safety.v1.SafetyService/TakeAction"
@@ -877,8 +888,11 @@ spec:
       to:
         - operation:
             paths:
+              - "/rh.safety.v1.SafetyService/BlockDriver"
               - "/rh.safety.v1.SafetyService/CreateShareLink"
               - "/rh.safety.v1.SafetyService/RaiseSos"
+              - "/rh.safety.v1.SafetyService/ReportIssue"
+              - "/rh.safety.v1.SafetyService/ReportLostItem"
               - "/rh.safety.v1.SafetyService/ResolveShareLink"
               - "/rh.safety.v1.SafetyService/RespondRideCheck"
               - "/rh.safety.v1.SafetyService/RevokeShareLink"

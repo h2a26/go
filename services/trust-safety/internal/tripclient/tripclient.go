@@ -6,6 +6,7 @@ package tripclient
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"google.golang.org/grpc"
 
@@ -34,7 +35,16 @@ func (c Client) Get(ctx context.Context, id string) (app.Trip, error) {
 		return app.Trip{}, fmt.Errorf("%w: %w", app.ErrTripUnavailable, err)
 	}
 	t := r.GetTrip()
-	return app.Trip{RiderID: t.GetRiderId(), DriverID: t.GetDriverId(), State: t.GetState()}, nil
+	out := app.Trip{RiderID: t.GetRiderId(), DriverID: t.GetDriverId(), State: t.GetState()}
+	switch t.GetState() {
+	case "SEARCHING", "DRIVER_ASSIGNED", "DRIVER_ARRIVED", "ON_TRIP":
+		// live
+	case "COMPLETED":
+		out.Ended = time.UnixMilli(t.GetCompletedAtMs())
+	default: // the ride is over (fare pending) or the trip was cancelled
+		out.Ended = time.UnixMilli(t.GetUpdatedAtMs())
+	}
+	return out, nil
 }
 
 // Planned implements app.Routes: the planned route trip keeps from the quote.

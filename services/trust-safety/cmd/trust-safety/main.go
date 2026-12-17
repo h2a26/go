@@ -35,6 +35,7 @@ import (
 	"github.com/h2a26/go/internal/run"
 	"github.com/h2a26/go/internal/valkeyx"
 	"github.com/h2a26/go/services/trust-safety/internal/app"
+	"github.com/h2a26/go/services/trust-safety/internal/blockcache"
 	"github.com/h2a26/go/services/trust-safety/internal/cellspeed"
 	"github.com/h2a26/go/services/trust-safety/internal/domain"
 	"github.com/h2a26/go/services/trust-safety/internal/events"
@@ -196,6 +197,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	}
 	trips := tripclient.New(tripConn)
 	svc := &app.Service{Store: store.Store{Pool: pool}, Trips: trips, Routes: trips, Pager: pager.Log{},
+		Blocks: blockcache.Cache{VK: vk},
 		Sources: evidencesrc.New(evidencesrc.Sources{Trip: tripv1.NewTripServiceClient(tripConn),
 			Location: locationv1.NewLocationServiceClient(locationConn)}),
 		Objects: objects.Postgres{Pool: pool}, Clock: clock.System{}, ParamSet: paramSet}

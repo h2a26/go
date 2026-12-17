@@ -24,25 +24,25 @@ import (
 
 // Defines values for CancelRequestReason.
 const (
-	CHANGEDMIND  CancelRequestReason = "CHANGED_MIND"
-	DRIVERASKED  CancelRequestReason = "DRIVER_ASKED"
-	DRIVERTOOFAR CancelRequestReason = "DRIVER_TOO_FAR"
-	OTHER        CancelRequestReason = "OTHER"
-	WRONGPICKUP  CancelRequestReason = "WRONG_PICKUP"
+	CancelRequestReasonCHANGEDMIND  CancelRequestReason = "CHANGED_MIND"
+	CancelRequestReasonDRIVERASKED  CancelRequestReason = "DRIVER_ASKED"
+	CancelRequestReasonDRIVERTOOFAR CancelRequestReason = "DRIVER_TOO_FAR"
+	CancelRequestReasonOTHER        CancelRequestReason = "OTHER"
+	CancelRequestReasonWRONGPICKUP  CancelRequestReason = "WRONG_PICKUP"
 )
 
 // Valid indicates whether the value is a known member of the CancelRequestReason enum.
 func (e CancelRequestReason) Valid() bool {
 	switch e {
-	case CHANGEDMIND:
+	case CancelRequestReasonCHANGEDMIND:
 		return true
-	case DRIVERASKED:
+	case CancelRequestReasonDRIVERASKED:
 		return true
-	case DRIVERTOOFAR:
+	case CancelRequestReasonDRIVERTOOFAR:
 		return true
-	case OTHER:
+	case CancelRequestReasonOTHER:
 		return true
-	case WRONGPICKUP:
+	case CancelRequestReasonWRONGPICKUP:
 		return true
 	default:
 		return false
@@ -61,6 +61,42 @@ func (e RideCheckAnswerAnswer) Valid() bool {
 	case NEEDHELP:
 		return true
 	case OK:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SafetyReportCategory.
+const (
+	SafetyReportCategoryDANGEROUSDRIVING SafetyReportCategory = "DANGEROUS_DRIVING"
+	SafetyReportCategoryDISCRIMINATION   SafetyReportCategory = "DISCRIMINATION"
+	SafetyReportCategoryHARASSMENT       SafetyReportCategory = "HARASSMENT"
+	SafetyReportCategoryIMPAIREDDRIVING  SafetyReportCategory = "IMPAIRED_DRIVING"
+	SafetyReportCategoryOTHER            SafetyReportCategory = "OTHER"
+	SafetyReportCategoryPHYSICALASSAULT  SafetyReportCategory = "PHYSICAL_ASSAULT"
+	SafetyReportCategorySEXUALMISCONDUCT SafetyReportCategory = "SEXUAL_MISCONDUCT"
+	SafetyReportCategoryWRONGDRIVERORCAR SafetyReportCategory = "WRONG_DRIVER_OR_CAR"
+)
+
+// Valid indicates whether the value is a known member of the SafetyReportCategory enum.
+func (e SafetyReportCategory) Valid() bool {
+	switch e {
+	case SafetyReportCategoryDANGEROUSDRIVING:
+		return true
+	case SafetyReportCategoryDISCRIMINATION:
+		return true
+	case SafetyReportCategoryHARASSMENT:
+		return true
+	case SafetyReportCategoryIMPAIREDDRIVING:
+		return true
+	case SafetyReportCategoryOTHER:
+		return true
+	case SafetyReportCategoryPHYSICALASSAULT:
+		return true
+	case SafetyReportCategorySEXUALMISCONDUCT:
+		return true
+	case SafetyReportCategoryWRONGDRIVERORCAR:
 		return true
 	default:
 		return false
@@ -194,6 +230,11 @@ type CardSetup struct {
 	SessionId   string `json:"session_id"`
 }
 
+// CaseRef defines model for CaseRef.
+type CaseRef struct {
+	CaseId string `json:"case_id"`
+}
+
 // Charge defines model for Charge.
 type Charge struct {
 	Attempts        int    `json:"attempts"`
@@ -231,6 +272,11 @@ type DriverCard struct {
 type LatLng struct {
 	Lat float64 `json:"lat"`
 	Lng float64 `json:"lng"`
+}
+
+// LostItem defines model for LostItem.
+type LostItem struct {
+	Description string `json:"description"`
 }
 
 // NearbyVehicles defines model for NearbyVehicles.
@@ -460,6 +506,15 @@ type RideCheckAnswered struct {
 	// CaseId Set when the safety team has a case for the check
 	CaseId *string `json:"case_id,omitempty"`
 }
+
+// SafetyReport defines model for SafetyReport.
+type SafetyReport struct {
+	Category SafetyReportCategory `json:"category"`
+	Text     string               `json:"text"`
+}
+
+// SafetyReportCategory defines model for SafetyReport.Category.
+type SafetyReportCategory string
 
 // ServiceType defines model for ServiceType.
 type ServiceType struct {
@@ -704,14 +759,32 @@ type BookTripParams struct {
 	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
 }
 
+// BlockDriverParams defines parameters for BlockDriver.
+type BlockDriverParams struct {
+	// IdempotencyKey One per user action; the same key on a retry returns the first answer.
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
 // CancelTripParams defines parameters for CancelTrip.
 type CancelTripParams struct {
 	// IdempotencyKey One per user action; the same key on a retry returns the first answer.
 	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
 }
 
+// ReportLostItemParams defines parameters for ReportLostItem.
+type ReportLostItemParams struct {
+	// IdempotencyKey One per user action; the same key on a retry returns the first answer.
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
 // RequestRefundParams defines parameters for RequestRefund.
 type RequestRefundParams struct {
+	// IdempotencyKey One per user action; the same key on a retry returns the first answer.
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// ReportSafetyIssueParams defines parameters for ReportSafetyIssue.
+type ReportSafetyIssueParams struct {
 	// IdempotencyKey One per user action; the same key on a retry returns the first answer.
 	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
 }
@@ -743,8 +816,14 @@ type BookTripJSONRequestBody = BookRequest
 // CancelTripJSONRequestBody defines body for CancelTrip for application/json ContentType.
 type CancelTripJSONRequestBody = CancelRequest
 
+// ReportLostItemJSONRequestBody defines body for ReportLostItem for application/json ContentType.
+type ReportLostItemJSONRequestBody = LostItem
+
 // RequestRefundJSONRequestBody defines body for RequestRefund for application/json ContentType.
 type RequestRefundJSONRequestBody = RefundRequest
+
+// ReportSafetyIssueJSONRequestBody defines body for ReportSafetyIssue for application/json ContentType.
+type ReportSafetyIssueJSONRequestBody = SafetyReport
 
 // RaiseSosJSONRequestBody defines body for RaiseSos for application/json ContentType.
 type RaiseSosJSONRequestBody = SosRequest
@@ -814,12 +893,18 @@ type ServerInterface interface {
 	// GetTrip One of the rider's trips
 	// (GET /trips/{tripId})
 	GetTrip(w http.ResponseWriter, r *http.Request, tripId TripId)
+	// BlockDriver Never be matched with this trip's driver again (SAF-FR-08); mutual and permanent
+	// (POST /trips/{tripId}/block-driver)
+	BlockDriver(w http.ResponseWriter, r *http.Request, tripId TripId, params BlockDriverParams)
 	// CancelTrip Cancel the trip
 	// (POST /trips/{tripId}/cancel)
 	CancelTrip(w http.ResponseWriter, r *http.Request, tripId TripId, params CancelTripParams)
 	// PreviewCancel The fee the rider would pay to cancel now
 	// (GET /trips/{tripId}/cancel-preview)
 	PreviewCancel(w http.ResponseWriter, r *http.Request, tripId TripId)
+	// ReportLostItem Report an item left in the car (SAF-FR-09)
+	// (POST /trips/{tripId}/lost-item)
+	ReportLostItem(w http.ResponseWriter, r *http.Request, tripId TripId, params ReportLostItemParams)
 	// GetTripPayment How the trip's payment stands
 	// (GET /trips/{tripId}/payment)
 	GetTripPayment(w http.ResponseWriter, r *http.Request, tripId TripId)
@@ -829,6 +914,9 @@ type ServerInterface interface {
 	// RequestRefund Ask for a refund on a completed trip (PAY-BR-14); one open request per trip
 	// (POST /trips/{tripId}/refund-requests)
 	RequestRefund(w http.ResponseWriter, r *http.Request, tripId TripId, params RequestRefundParams)
+	// ReportSafetyIssue Report a safety issue after the trip (SAF-FR-07, SAF-BR-14)
+	// (POST /trips/{tripId}/safety-report)
+	ReportSafetyIssue(w http.ResponseWriter, r *http.Request, tripId TripId, params ReportSafetyIssueParams)
 	// RevokeShareLink Stop sharing the trip
 	// (DELETE /trips/{tripId}/share-link)
 	RevokeShareLink(w http.ResponseWriter, r *http.Request, tripId TripId)
@@ -970,6 +1058,12 @@ func (_ Unimplemented) GetTrip(w http.ResponseWriter, r *http.Request, tripId Tr
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// BlockDriver Never be matched with this trip's driver again (SAF-FR-08); mutual and permanent
+// (POST /trips/{tripId}/block-driver)
+func (_ Unimplemented) BlockDriver(w http.ResponseWriter, r *http.Request, tripId TripId, params BlockDriverParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // CancelTrip Cancel the trip
 // (POST /trips/{tripId}/cancel)
 func (_ Unimplemented) CancelTrip(w http.ResponseWriter, r *http.Request, tripId TripId, params CancelTripParams) {
@@ -979,6 +1073,12 @@ func (_ Unimplemented) CancelTrip(w http.ResponseWriter, r *http.Request, tripId
 // PreviewCancel The fee the rider would pay to cancel now
 // (GET /trips/{tripId}/cancel-preview)
 func (_ Unimplemented) PreviewCancel(w http.ResponseWriter, r *http.Request, tripId TripId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReportLostItem Report an item left in the car (SAF-FR-09)
+// (POST /trips/{tripId}/lost-item)
+func (_ Unimplemented) ReportLostItem(w http.ResponseWriter, r *http.Request, tripId TripId, params ReportLostItemParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -997,6 +1097,12 @@ func (_ Unimplemented) GetTripReceipt(w http.ResponseWriter, r *http.Request, tr
 // RequestRefund Ask for a refund on a completed trip (PAY-BR-14); one open request per trip
 // (POST /trips/{tripId}/refund-requests)
 func (_ Unimplemented) RequestRefund(w http.ResponseWriter, r *http.Request, tripId TripId, params RequestRefundParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReportSafetyIssue Report a safety issue after the trip (SAF-FR-07, SAF-BR-14)
+// (POST /trips/{tripId}/safety-report)
+func (_ Unimplemented) ReportSafetyIssue(w http.ResponseWriter, r *http.Request, tripId TripId, params ReportSafetyIssueParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1778,6 +1884,60 @@ func (siw *ServerInterfaceWrapper) GetTrip(w http.ResponseWriter, r *http.Reques
 	handler.ServeHTTP(w, r)
 }
 
+// BlockDriver operation middleware
+func (siw *ServerInterfaceWrapper) BlockDriver(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tripId" -------------
+	var tripId TripId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tripId", chi.URLParam(r, "tripId"), &tripId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tripId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params BlockDriverParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BlockDriver(w, r, tripId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CancelTrip operation middleware
 func (siw *ServerInterfaceWrapper) CancelTrip(w http.ResponseWriter, r *http.Request) {
 
@@ -1849,6 +2009,60 @@ func (siw *ServerInterfaceWrapper) PreviewCancel(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PreviewCancel(w, r, tripId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReportLostItem operation middleware
+func (siw *ServerInterfaceWrapper) ReportLostItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tripId" -------------
+	var tripId TripId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tripId", chi.URLParam(r, "tripId"), &tripId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tripId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ReportLostItemParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReportLostItem(w, r, tripId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1955,6 +2169,60 @@ func (siw *ServerInterfaceWrapper) RequestRefund(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RequestRefund(w, r, tripId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReportSafetyIssue operation middleware
+func (siw *ServerInterfaceWrapper) ReportSafetyIssue(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tripId" -------------
+	var tripId TripId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tripId", chi.URLParam(r, "tripId"), &tripId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tripId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ReportSafetyIssueParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReportSafetyIssue(w, r, tripId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2196,6 +2464,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/ride-checks/{checkId}/answer", wrapper.AnswerRideCheck)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/trips/{tripId}/safety-report", wrapper.ReportSafetyIssue)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/trips/{tripId}/lost-item", wrapper.ReportLostItem)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/trips/{tripId}/block-driver", wrapper.BlockDriver)
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/trips/{tripId}/share-link", wrapper.RevokeShareLink)
@@ -3079,6 +3356,40 @@ func (response GetTripdefaultApplicationProblemPlusJSONResponse) VisitGetTripRes
 	return err
 }
 
+type BlockDriverRequestObject struct {
+	TripId TripId `json:"tripId"`
+	Params BlockDriverParams
+}
+
+type BlockDriverResponseObject interface {
+	VisitBlockDriverResponse(w http.ResponseWriter) error
+}
+
+type BlockDriver204Response struct {
+}
+
+func (response BlockDriver204Response) VisitBlockDriverResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type BlockDriverdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response BlockDriverdefaultApplicationProblemPlusJSONResponse) VisitBlockDriverResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CancelTripRequestObject struct {
 	TripId TripId `json:"tripId"`
 	Params CancelTripParams
@@ -3148,6 +3459,47 @@ type PreviewCanceldefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response PreviewCanceldefaultApplicationProblemPlusJSONResponse) VisitPreviewCancelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReportLostItemRequestObject struct {
+	TripId TripId `json:"tripId"`
+	Params ReportLostItemParams
+	Body   *ReportLostItemJSONRequestBody
+}
+
+type ReportLostItemResponseObject interface {
+	VisitReportLostItemResponse(w http.ResponseWriter) error
+}
+
+type ReportLostItem200JSONResponse CaseRef
+
+func (response ReportLostItem200JSONResponse) VisitReportLostItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReportLostItemdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ReportLostItemdefaultApplicationProblemPlusJSONResponse) VisitReportLostItemResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -3267,6 +3619,47 @@ type RequestRefunddefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response RequestRefunddefaultApplicationProblemPlusJSONResponse) VisitRequestRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReportSafetyIssueRequestObject struct {
+	TripId TripId `json:"tripId"`
+	Params ReportSafetyIssueParams
+	Body   *ReportSafetyIssueJSONRequestBody
+}
+
+type ReportSafetyIssueResponseObject interface {
+	VisitReportSafetyIssueResponse(w http.ResponseWriter) error
+}
+
+type ReportSafetyIssue200JSONResponse CaseRef
+
+func (response ReportSafetyIssue200JSONResponse) VisitReportSafetyIssueResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReportSafetyIssuedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ReportSafetyIssuedefaultApplicationProblemPlusJSONResponse) VisitReportSafetyIssueResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -3469,12 +3862,18 @@ type StrictServerInterface interface {
 	// GetTrip One of the rider's trips
 	// (GET /trips/{tripId})
 	GetTrip(ctx context.Context, request GetTripRequestObject) (GetTripResponseObject, error)
+	// BlockDriver Never be matched with this trip's driver again (SAF-FR-08); mutual and permanent
+	// (POST /trips/{tripId}/block-driver)
+	BlockDriver(ctx context.Context, request BlockDriverRequestObject) (BlockDriverResponseObject, error)
 	// CancelTrip Cancel the trip
 	// (POST /trips/{tripId}/cancel)
 	CancelTrip(ctx context.Context, request CancelTripRequestObject) (CancelTripResponseObject, error)
 	// PreviewCancel The fee the rider would pay to cancel now
 	// (GET /trips/{tripId}/cancel-preview)
 	PreviewCancel(ctx context.Context, request PreviewCancelRequestObject) (PreviewCancelResponseObject, error)
+	// ReportLostItem Report an item left in the car (SAF-FR-09)
+	// (POST /trips/{tripId}/lost-item)
+	ReportLostItem(ctx context.Context, request ReportLostItemRequestObject) (ReportLostItemResponseObject, error)
 	// GetTripPayment How the trip's payment stands
 	// (GET /trips/{tripId}/payment)
 	GetTripPayment(ctx context.Context, request GetTripPaymentRequestObject) (GetTripPaymentResponseObject, error)
@@ -3484,6 +3883,9 @@ type StrictServerInterface interface {
 	// RequestRefund Ask for a refund on a completed trip (PAY-BR-14); one open request per trip
 	// (POST /trips/{tripId}/refund-requests)
 	RequestRefund(ctx context.Context, request RequestRefundRequestObject) (RequestRefundResponseObject, error)
+	// ReportSafetyIssue Report a safety issue after the trip (SAF-FR-07, SAF-BR-14)
+	// (POST /trips/{tripId}/safety-report)
+	ReportSafetyIssue(ctx context.Context, request ReportSafetyIssueRequestObject) (ReportSafetyIssueResponseObject, error)
 	// RevokeShareLink Stop sharing the trip
 	// (DELETE /trips/{tripId}/share-link)
 	RevokeShareLink(ctx context.Context, request RevokeShareLinkRequestObject) (RevokeShareLinkResponseObject, error)
@@ -4127,6 +4529,33 @@ func (sh *strictHandler) GetTrip(w http.ResponseWriter, r *http.Request, tripId 
 	}
 }
 
+// BlockDriver operation middleware
+func (sh *strictHandler) BlockDriver(w http.ResponseWriter, r *http.Request, tripId TripId, params BlockDriverParams) {
+	var request BlockDriverRequestObject
+
+	request.TripId = tripId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.BlockDriver(ctx, request.(BlockDriverRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "BlockDriver")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(BlockDriverResponseObject); ok {
+		if err := validResponse.VisitBlockDriverResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // CancelTrip operation middleware
 func (sh *strictHandler) CancelTrip(w http.ResponseWriter, r *http.Request, tripId TripId, params CancelTripParams) {
 	var request CancelTripRequestObject
@@ -4180,6 +4609,40 @@ func (sh *strictHandler) PreviewCancel(w http.ResponseWriter, r *http.Request, t
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(PreviewCancelResponseObject); ok {
 		if err := validResponse.VisitPreviewCancelResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReportLostItem operation middleware
+func (sh *strictHandler) ReportLostItem(w http.ResponseWriter, r *http.Request, tripId TripId, params ReportLostItemParams) {
+	var request ReportLostItemRequestObject
+
+	request.TripId = tripId
+	request.Params = params
+
+	var body ReportLostItemJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ReportLostItem(ctx, request.(ReportLostItemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReportLostItem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReportLostItemResponseObject); ok {
+		if err := validResponse.VisitReportLostItemResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -4266,6 +4729,40 @@ func (sh *strictHandler) RequestRefund(w http.ResponseWriter, r *http.Request, t
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RequestRefundResponseObject); ok {
 		if err := validResponse.VisitRequestRefundResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReportSafetyIssue operation middleware
+func (sh *strictHandler) ReportSafetyIssue(w http.ResponseWriter, r *http.Request, tripId TripId, params ReportSafetyIssueParams) {
+	var request ReportSafetyIssueRequestObject
+
+	request.TripId = tripId
+	request.Params = params
+
+	var body ReportSafetyIssueJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ReportSafetyIssue(ctx, request.(ReportSafetyIssueRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReportSafetyIssue")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReportSafetyIssueResponseObject); ok {
+		if err := validResponse.VisitReportSafetyIssueResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -4363,109 +4860,116 @@ func (sh *strictHandler) RaiseSos(w http.ResponseWriter, r *http.Request, tripId
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"1H3rcts40uirdPFsVexaypckMztxfpxSbDnRjGN5JTvZ3YmPDJMtC2MS4ACgPVqXn+e8x3myUwBI8Qbq",
-	"YsupfH8SmReg0fduNJoPXsDjhDNkSnoHD15CBIlRoTB/9UOME66QBbPfcKavhCgDQRNFOfMOvAFDSFBA",
-	"KlEACfTV96CmCJLECLc4A86AgEAlZvrfVDBp7k+okAoIk/codjzfo3q0KZIQhed7jMToHZRn7+jpfU/g",
-	"nykVGHoHSqToezKYYkw0XDH56wTZjZp6Bz+/9b2YsvzPX3xPzRI9nlSCshvv8dH3zgVN+qF+0cycEDUt",
-	"5lX25qLpJlzERHkHXppS/WR9hkf9skw4k2gQeSb4dYSx/hlwppAp/ZMkSUQDotG2m9gn/v6H1Jh9KM31",
-	"N4ET78D7X7sFpXbtXbmbj2tmrNJmeHwI797+9A9I5s/kKzAgdQNF71AjwtBd8ASFohZclV1dNLV+8wvF",
-	"ezNutn5+/QcGynv0vQ+c3w7xzxSlXWkYUg0Xic5KE01IJNGvzc24whpFX+/tNVDsewmZxcjUOEY15eGY",
-	"hk3+POyOPgEXQECSOwwhICJ8JcFFMt/7M+UKs2EaNyW9YRiOzTMVBrieKfRcLFYwz+/F0LWBXIu4bMGm",
-	"HrdBqICH2Fz2aMqFAn3PCJugIQoQSEIJiptLoaB3RtSaC1XErrBxRzOFGz211eYP5oP5FkzXwg4JCzA6",
-	"RmwubYI4jinjooJuytTPbwu4KVN4g0IPNRGI45QpGo1j2cTJ1ykyq3oEIgRm3siIHtxTFvJ7QBZK2EoE",
-	"3lG8B86i2fZ7INcSmYJ7/TZVEHKUwLgCLbpaIy0FrIabYlXt6Hia3AgkmepAlsZ6rsNP3dOPvaPx5/7p",
-	"ked7R8P+l95wfD4YjI+7w+JCd/RbT9//Ohycfhyf9Q9/uzjzfG9w/qk3LEHZQuxsWvdqRDhClToUDP6V",
-	"UIFyTFRGrBUILDCkAgM1TkXkllGUknK2Eo+Wnq2N7NeAc65sSsSNg2eJUhgn1pI2F0BSNeWCSgzXYuyA",
-	"JCoV675kIGzTZhPKSLTWeEkqEi4duuZ82D/zQf87PuofH/tw2D097J2Mj3s9rXmH/aPecDzqnZ+f9D73",
-	"Ts/XUTk1khVLKsApVEwDuQ3EVZftF8RyUpizCRWxZuGniWOVGZf5C63M6YLtyChvDZrLIEQ8FU6i21tj",
-	"t8n4+ql/3vNh1D/50hv6sLOzo6lndYCDZCGVSURmY+sxOSaLyW3LDR6iW3wTGmhyjW9dnuYhEZA9oP3K",
-	"uWKOkTAJcsrvgfH5E1ujL4ed42Fn75dtF/RJtBLDVRaZv+UiyAlRJ9Y6r8EgEVEVzgh5eh3peWLyF421",
-	"Bn+3ZxxZ+0fnXeEDsTS+tmIZ2WkXDLL/S2UU82dtmNqyNWB2ZNdaT5GI69kXnNIgsgupLus6pZFaS6/f",
-	"lcaiCmPHoDoyoOxmHOKNW7UmXFLLKYud1oxS9SXPX/crU7nWn10gQpBZY5z5UvwKHlzjDFRyOCVRhMxl",
-	"SIL8VpsGD6aEsRZBeppxlcjCMZkoFKu+1dTPBcwFhHV4mnM50ZMqqQgLnV7vdcSDWywj5przCAnTb5qb",
-	"moLrmLc5381/LOKiEnB9pSOrJWxhB/XncDeAXIIBM0nT2Yh5qiOHNZZ5S5kjSjru9k96R+PDT93hR2O0",
-	"D7vDYb93pG24S33yBHUIsw57bTSqMKvwq+svHIEKdEsQe2ajL6f8LXKfCI20pcpNqSM0peu5a3P81OPX",
-	"s/OLYe9IE+Wod3jSPzWe+up+Uo6UEkAulJyRWQkrT3N4KmH4ev7O4uA3I9Jn85BDGQjCwjY9OI45U1O3",
-	"zdC3Z0iE+y6V4xAnJI2UW83kotSYNSJSvXW7PmUMrYqRObvbdebjl1dXWkoF7qXIdFjauLixkiqsEmeZ",
-	"IsxHd0JWpMiqIIWoCG2xdEJwschxmFCMHBrv19HgFBKuyS2AsiwpIjK+912kk5LcrOAz2gmLF5a7EL5H",
-	"mZa8wK1KtASnLQGloipq06okaFVf9kIdJ1OlEnmwu2txuvMt3dt7E4Q8JpSZ37hrLw173dHg1F7yTXLt",
-	"mqfq4Doi7HappJu7OeDzxbmQ9M+UKxxMJigc2pkIQcsBcXUlPSIiigICIqfVTM8EUULAowgDhSFwBmpK",
-	"JWjTAltn3X93Pgw7+2+23wNlQZSGGAJloLgqRY0rKPOQWnqOYzfZwlQYcMayVTGt7b9RORaEVTi0pKwY",
-	"H8vUZKyctxMa3KbJGBVpAykRPObjkMpgbZ9jrbRqLY+JLIRrEtxCyrQ7eYOhzcRdZ/lQf1ke1vdkqo1h",
-	"nEaKJpor3OFSI7BS2aNN4THcMKU307WwYF+L+P0T3lrnjTueBlPtVrtF44zQEK5nZk9mkrIQsucL7v9l",
-	"+32Z44FKIJFAEs6AoQI+AaqekPcsZcANaqtrK/Gvg2LNCKLCNq3a42l+TCh4wieTVSPJXHrWfX5szE+b",
-	"XFh5y/3L0lbIm9f+ssRnLT83xVxcQAYCkb2SkL3gw4QLmKQ6ToMYlaCBtLmD8l5aUwQoitU9hHNqOTMm",
-	"f/Xt8z8t8RIyhPpzUrRS2GHxuTYZq0NXMjMOy2zJIPAPYy/GRYp9sZXLYHCBPcQAaeKKOHicRKjWjKsi",
-	"ytCx2dFnwEWI4sDueBCBvv41V5zaEPqgeBRJH2QqbMggfbgnVFF244NZuQ+CpyYk8CGzudaEkkJzvAcC",
-	"uV3QyoLhDVH0TgvySgTIEHJCGTopUNkfa9/hO+wOj7wFm4SFG1V9vyvhY+8cdrULIHcf7Nbv4272mmtE",
-	"qzjbvY+huS9Bh1wgucb+am6DHXh11s0wZ+dz4a5mPer7YUSVdgcNtFob6EsaCzWK5w7Rakt5QlBf5/8G",
-	"6XNmr1uOGoULPDZItUAeDfttIsPizq4fd4c9H0YXw489Hz4MBr/1Tz+Oj3s9H84HJycjc8umX0Y+fO32",
-	"z/unH304Gw4+D3wYDi5Oj8yFUl5mpJn+y+Di8FNvaEsuSJIAIzGaAot4eZZAA1pLoixAUMZlm0BRiFJR",
-	"RvJ0ba2iZNj/2D/tnow/984/DY78fI16uR+6p7+Nz4fd09Fxb+gDZ4FZteB3GLZLaqvrudquUzFIaa9p",
-	"OdImAuX0aQ4IUQr1TNRpajT+7mh7cCfs1GPFb5GttLzS4+XBW9a1KS4IBJJ1rd1mOOc9YJyoGZhagYUM",
-	"FFFyHeE4IUI5tqTs9rkPZyfd8+PB8LOe6ONgcPS1f3LiGi0vbFlSyNJu47SUZ8+CfbalkqXVT1lZJmom",
-	"rffPi97ovHfkQ/90POx96fe++tA9OxsOvuiLZ92+SVEOe7/2Ds97TkPcbhJ8L03CNXlhgZAWJiVDQ2um",
-	"uMqC7fw+NOM4fE1R3GjJP7VmiLVPNralJm6fXT/QyWpRAi4Emuq6LE+lp4VUao+NCzgdnPZW0/drb2jl",
-	"K1yEnLmOW1rH9ZOzjqvg1pprZiuYJoLH1kezVO7kMD2jMmVIQzycYnDbNRWIDoU2v54X0wx+83zvtNc7",
-	"Gn/qnZwtr4vJRlhhdnRt4xOJznBuhFkxkq2ynKCagUISw5RIIKDfm7txgZ7DiaYGSCMUWu+fZ5nBWhKV",
-	"xDRyKECzX0BEaIqmYprGEBGFwrnlHiEJx+vs8MNWQITcvdvP0o63OKukIbVg2Asde8GWN9hLOwm72S7c",
-	"ouuUhZF1jGxlajaPdKrptpKG7KVwgbgvezdf+WLWKT+cwbNKGlmHbFS2ZJGRqNYksmX05TF83XenRbGu",
-	"nzNJAUY+qYP2JVxeLmbGQ6JIxF2Fj/bG+A6FbHOUAqpmLR6U2SAZr750C+XqsVlZnpbpWANmDah8Pr+x",
-	"UDfCZI6EmhoLApRy/JSEcvZqmxvpewzvx6msZElLKeXcr3xaLcJiF3ZJpZ/vabBWCj/zB/1qPWBl7b4b",
-	"i37DdXYv2UmvKRF4QtntCoWRTfVv4p48TDdVqysG5Tk6G8XC98wMmpXua+C03wsJuUGgErQSlrsP5v3H",
-	"5Vs8ZprWZYfuinNbkDw25wLaq8qewk1txV7rFw0Vb2yo9iErF3LYQmPLfIjJLZpkm62aW1o3qNoq1EZc",
-	"/jPF1OVq/Dm/XpfiRgrfPNgy/JBQucSTaYqxZohxlAnCQn06l5iG9szGbwOrzT016fcnl4vpd50zKiLU",
-	"QCUbifxrWzcRmUFfs5Wgaqb9/m6SQNe8AncoQho485WlSrHcl5VGf91PiZIkSRy+bC3JUHLh91//Ujld",
-	"s+/y9Ygt2sqnM9rRTPnfqYaQOGdMpjzLwWk0CL3k//Pt299/3++8u/x9r/Pu8uEf/v7bx78tlQI70LJU",
-	"xnlm++sxh7SWG/QLryTcU4HQP4Kt7tGws7f3em/bB9y52YGACNj6NZUKPvJtkywdJ1Eq7a+/oh045QoI",
-	"A40EHyQHAgzvzbDAEEMJjBvnVGCEROJ7G+Nk03eM+YeISmXceqpmr6R5We6YnOccRb+Tzn8v9T97nXfj",
-	"y4d9/82eC0f2yNOSeqfV/ZusAN7hhbYl2nWQqn16OTUxK+NqStkN2InDbR+6F+efBsP+f0ymM/+jd2R/",
-	"j22NmsmJHvZGI5sf7faPfLg4tf/bGvMjmxftH62bhVh4hsXklXMcObkpPwzl0H8swGi87mmWrGwBw/H1",
-	"bD3ntjXl8KSMmz0ntIQbSgXpj/76G6i2LN9kRNY6ktBIm7nCrrW2ZheUKbbWA2w0r6XfmQjO1LroWLCv",
-	"EpaPSWTRRWOL1TmxYw+mykT1JbpE4wsKOpk92SYur4TO+L2sE425+NmtB61ZWNcyJ0k51Fy2IT8/5LBs",
-	"K107p5q2ZXNJuUYsYaHgFdvVZu7yIVzIf7oZX1LcbbmqGH6OVycL2K3ijewbPCUEaElr90ejC21Thr1R",
-	"b2gS2YeD09HFZ2tEev866w+XWpFm4tZEZWpKFKQSQ1st44pQwyfV9axiu0rPtua+lwepGdFOqMt7zqZY",
-	"3WHIWWDpCYp84CZIJu4PUu39jvSoWfkvEmFZy/46znH569dzLzvwbKIa+9x81KlSiT02TdmEu0lpt8ZJ",
-	"kryS0D3rw9aH42M4Hx3B//u/r3f2t3egd4fmYLtRbNmGuYSrf3W6SdL5YvXFlQngrv7VOcsE9Qq2riiX",
-	"Vz5cZUJ+tf3+G7vGiN/bPZ7swVcSsoM7kOkem9E0WWMdmF+9ff3zFdxTNdWeZprcCBIi6HhqB0amRKpD",
-	"WQ6eNPDNvrGrrj0q918TaBzAB4MZsFlUm+sAE8TbXOoc/iMj4J1+eOXD/ZQGU4i1+xsTFUxtPkK/9EqC",
-	"1QQ5duJURzTs5hur44kwuKqd8b+CLQIXF/2jelsBHwQaeeLMtBOgKDX+Ta0qEIEwP+6e1RF/Y0embli+",
-	"1wSUIO+phpMzuNIccOUDwzsU5oKtML7agUPORUgZUWgHDTGgMYkgxBuBKGHr68cR/PJ226CEJAkSYQ4K",
-	"A2Xf2DUPKcp8XMrgYngid+AzZzjT1KIMJDLY+vzvIdjaupRRJbd3vrF5SeyBZ3iuc21M8tziePs7ezt7",
-	"+dkLklDvwHuzs7+zZ2OBqZGEXZKq6W7Eb3hqJZZbydVya0jdD70D78Te9yudHn53C2/xyG6tE8TjZa3B",
-	"weu9t47UkuFB0PMVWdc2TTEfrtTUwPdkGsdEzLwDr8dCW62bperMbbtmrpL2Bech+WaWbDj4Aw9nC1o5",
-	"rNfCoZ4yeKyqRCVSfGwge29j01fOoTnaSBzyEDXfPoOEmdL2Dn6/LBPUVPcS4Aw7isaY9SvQgbKJ4KF0",
-	"PNGSOUuwtpM6K7vI0+E/KMFrxSHfmd6jufQ0SH2K91aHy43Tesi135HtXpvl25nMXqXNjJQtT4nodyZ8",
-	"aKf5PLz4UcndiH9+HIJn+pmyjdO795et17f70GYb37ZhKevuGHfLfuQNuswVlepL/tALYqns7TowdSHN",
-	"jojZnvDhegbGf55twKzN/cxXslaTL6tF+abYXdrGIwatWkeaOCPz5S10FrXMnNLulI9WO9H7EVXtQHdD",
-	"iqqI+PQGBEoepfrvzi8QYBT5MMW/8iZOf6YoZkUvJX1/YSelWthOOpPLh/2f3GneB+cUWUqjfYoVdrYv",
-	"X5C1agh22VgijHtovEpTcm3lxuLOtsUyYB2SYIqdQ86U4FEVgkYHqk2LdJdxNot5Kn34g2qa2X5KMoeY",
-	"MPj0xsAMW4GGM4SswhjDGyv/b0BuW/7k1ePdbbxZPgX+kj5QaRoHebSIar8bbKT7fJmv1V7ze9RRCmTH",
-	"w7OrAWGMK1Oxn5UqUlNgnxAaNpC4m5AFNrJ6vPdHNZTuQ8jf2x1uHg53cMQZoaHZxggxiKi2oSYIN8G7",
-	"4HdzdW4K0J7PL2dkBjqonNk9E36fT1jua2Z5IkvYdkrneFvtau0s8AtitTZTi4zpVcgNm9QCP9K3nc/s",
-	"2GVjWcPZbmB7/7TLU6k50I8qTI7+RStJ0v7L0LyN5GX2fTbdR+QucziJCAGZtVFZ1qwklwkxoa6D8nLe",
-	"rSyjexNikiTGGGjxLrqGvS/mtWEr3HCcd9vL585zQ4pDKnfgPGsqF5AokpBx3Y5tYVFPYBS91Dafudkc",
-	"zQsoW+jdoMKziT5IsmLYvDK+NIWhRzu1H+yPfvhoSR2h3SWoJxVifodVbm7QwNFFNB/8WX1E/ZdJzNk1",
-	"bULm7EgOQ/RncT7TrUPNRmJ2ivMHVaKVU8Tf2RHJMOOQowFDGwyaHLmi+dmY57kYggaajNpuGl8dSTDN",
-	"BtfkrNXeL/DZq2cmXhBD1YlaFA4xXW4hh3tDzoUdLUOXcdXhRk9jkxxZGG+i97PO/tvtMgrl7oP9kamd",
-	"xWhcSdPk4z1L01y+OKXaSCTmB1ifawoYAp8UgdU8oyIzAtAQO+ZQhNx9MP/3w8fd4qiH2+ifGpMtiMJO",
-	"RGOqMPQhorcIo8FoB+YnQoBEKJRsnMsgqlRbW257DSbOkE17b0+FzA+JrMQC2WqezwEvkO6unbX5znq0",
-	"edjGwYb2HggMuAg3YhezEb95XYEw4ykMfvvf3zzYGnWPTWPKnzKlUNRVL9AFpcLpVZihKEhfJenW7fwn",
-	"qx7sXD68fu3MvL2kcigtrkVBmIoKIm1lergkI1Z9nfGOVFyg53/PVJnxdNPriAYWZuODvpIQEkUKFni7",
-	"/d70LC1tdklfX7FGxW5KZ6qrUhZaYpXqaj/SPACiaubPj4yaWi/b7qo4O6YfMf0auIJbxu8ZzFDtwKHN",
-	"3F3PoHbwpKmnNGMWx1xkC2vW88H2sEsrK14+vFkn92t7lTp03BO6qbbOYVJmK82xUrPVtpXUpnFWT19+",
-	"Z9lsnsRqzd1ktzfiYJWLsPP6Z7BdVXygWXMT3+bAbM8DwkzwMT/ZV7QA3s80renw0R6PfOD81q1hf4xY",
-	"pPxBhe+cycm/PuAgvb6F4fvsewK2aOYaTa8hJEKrkg1whJ5kHpoIHgOx8U+JrrvWz19kREvfu3hBiSnN",
-	"sjgisT1WdLzAsn4E5arNjeU/je2kDBLBbwRKLT4TIGxWxl3e9WYR9p4kGtlXVl5URZU+Q9LqPLxMbGEV",
-	"igOPu7Z4f0Huw9x/Fkr9HybRXPlkxXd27ovPhzh3VbMjFBsgvx1rfupyAdU7SdHVwSlMZ/a+HfGHFKmF",
-	"WDW9KRA3pKYmWP5EzT1PoxASMgPFs8adwPi9E9tJcZRpkc46mzfy+jFV14JNxvNSUtseQjJeDlUS8qNI",
-	"zyfCp6zmWKPVJOXn883TJjXEi6KD3SLE543ufkTE57A5kH6sPRjTaMyHKb8HquCe2E1336B/nlHaCP9T",
-	"1rFnAA1ANmWondZ329raEJh3RWtXO/PMrK3yXlQdaZ5oSyz+TzM81fYz3zurtCSjaQvdc3G1hy42kFSS",
-	"t9UUs/m6XpVHiqKxt9vvTY2YKV3JQTJbBm2sZJIVnfw8dvuG2B2/xeJE9uYk3LFTdcoh0u6yAWoDW8SK",
-	"JyYno0MUVXIPF21SvcRSN5w/y47GNxObprR2U8gzuSyNtSiPYKrZLIFJRAITjc8Asy7cUX5qv8FtXK6T",
-	"dd+Bgdl2J3C2n2fYA3Nw2ua0RCpVZ37d1k6ZrRqT0NJQjwYjoBJsHwMjnK/3XoMkMwmSN/NbpqPBiMvn",
-	"Uf0FDgwUXQ2+dynxvM1DazlHtSGVLYqQRve93nu9SUCydhYOQOydeResMkxbFS5JmeEOch3h9ibEYzAq",
-	"xOFNqf2Uac2V9dCWptvKIYkiePfunQW/lEYuzrP9fqn5R6K4y7nOfPbO273b9x4vH/9/AAAA//8=",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

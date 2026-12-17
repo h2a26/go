@@ -30,6 +30,7 @@ import (
 	"github.com/h2a26/go/gen/openapi/opsapi"
 	"github.com/h2a26/go/gen/openapi/riderapi"
 	devicev1 "github.com/h2a26/go/gen/rh/device/v1"
+	dispatchv1 "github.com/h2a26/go/gen/rh/dispatch/v1"
 	safetyv1 "github.com/h2a26/go/gen/rh/safety/v1"
 	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
 	"github.com/h2a26/go/internal/geo"
@@ -127,6 +128,7 @@ func TestBookingPath(t *testing.T) {
 	step(t, "the receipt adds up and shows the refunds", r.receipt)
 	step(t, "an SOS holds the driver until the safety lead clears it", r.sosCase)
 	step(t, "the case keeps its evidence and a legal hold stops its purge", r.caseEvidence)
+	step(t, "reports, a lost item and a block reach the safety team and dispatch", r.reportsAndBlocks)
 	step(t, "ops writes are audited before and after", r.auditRecorded)
 	step(t, "services refuse callers not on their allowlist", r.callersChecked)
 	step(t, "the booking is one trace", r.oneTrace)
@@ -944,6 +946,124 @@ func (r *run) riderShares(t *testing.T) {
 // sosCase is SAF-FR-03, SAF-BR-10 and SAF-BR-12 across the services: a rider's SOS opens a P1
 // case and holds the driver; an agent acknowledges it but cannot close it; the safety lead
 // clears the hold and resolves it. The share link has expired with the trip meanwhile.
+// reportsAndBlocks is SAF-FR-07..09 and SAF-BR-11/14/15 across the services: the rider's report
+// becomes a P3 case, a more serious second report raises it to P2 and holds the driver until
+// the lead clears it; the driver can report too; a lost item closes only RETURNED or
+// NOT_RETURNED; the lead logs a police request; and once the rider blocks the driver, dispatch
+// filters them out of the rider's next search.
+func (r *run) reportsAndBlocks(t *testing.T) {
+	ctx := context.Background()
+	agent, lead := signInStaff(t, "safety"), signInStaff(t, "safetylead")
+	driverIs := func(want string) {
+		t.Helper()
+		if err := eventually(ctx, 15*time.Second, func() error {
+			var me driverapi.Driver
+			r.driver.do(t, http.MethodGet, "/me", nil).expect(t, http.StatusOK, &me)
+			if me.Status != want {
+				return fmt.Errorf("driver is %s, want %s", me.Status, want)
+			}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var first, second riderapi.CaseRef
+	r.rider.do(t, http.MethodPost, "/trips/"+r.tripID+"/safety-report", riderapi.SafetyReport{
+		Category: riderapi.SafetyReportCategoryDANGEROUSDRIVING, Text: "e2e: ran a red light"}, withKey(uuid.NewString())).expect(t, http.StatusOK, &first)
+	var d opsapi.SafetyCaseDetail
+	agent.do(t, http.MethodGet, "/safety/cases/"+first.CaseId, nil).expect(t, http.StatusOK, &d)
+	if d.Case.Kind != "SAFETY_REPORT" || d.Case.Priority != 3 || len(d.Flags) != 0 {
+		t.Fatalf("P3 report: %+v %+v", d.Case, d.Flags)
+	}
+	r.rider.do(t, http.MethodPost, "/trips/"+r.tripID+"/safety-report", riderapi.SafetyReport{
+		Category: riderapi.SafetyReportCategorySEXUALMISCONDUCT, Text: "e2e: and more"}, withKey(uuid.NewString())).expect(t, http.StatusOK, &second)
+	agent.do(t, http.MethodGet, "/safety/cases/"+first.CaseId, nil).expect(t, http.StatusOK, &d)
+	if second.CaseId != first.CaseId || d.Case.Priority != 2 || len(d.Flags) != 1 {
+		t.Fatalf("raised report: %s %+v %+v", second.CaseId, d.Case, d.Flags)
+	}
+	driverIs("SUSPENDED")
+	var c opsapi.SafetyCase
+	lead.do(t, http.MethodPost, "/safety/flags/"+d.Flags[0].FlagId+"/clear", opsapi.SafetyClear{Reason: "CALLED_BOTH"}).
+		expect(t, http.StatusOK, &c)
+	driverIs("ACTIVE")
+
+	var dr driverapi.CaseRef
+	r.driver.do(t, http.MethodPost, "/trips/"+r.tripID+"/safety-report", driverapi.SafetyReport{
+		Category: driverapi.SafetyReportCategoryOTHER, Text: "e2e: the rider was rude"}, withKey(uuid.NewString())).expect(t, http.StatusOK, &dr)
+	if dr.CaseId == first.CaseId {
+		t.Fatal("the driver's report joined the rider's case")
+	}
+
+	var lost riderapi.CaseRef
+	r.rider.do(t, http.MethodPost, "/trips/"+r.tripID+"/lost-item", riderapi.LostItem{Description: "e2e: black umbrella"},
+		withKey(uuid.NewString())).expect(t, http.StatusOK, &lost)
+	agent.do(t, http.MethodPost, "/safety/cases/"+lost.CaseId+"/resolve", opsapi.SafetyResolve{ResolutionCode: "NO_ISSUE"}).
+		refused(t, http.StatusUnprocessableEntity, "https://errors.ops-bff.rh/INVALID_REQUEST")
+	agent.do(t, http.MethodPost, "/safety/cases/"+lost.CaseId+"/resolve", opsapi.SafetyResolve{ResolutionCode: "RETURNED"}).
+		expect(t, http.StatusOK, &c)
+
+	caseID, err := uuid.Parse(first.CaseId)
+	if err != nil {
+		t.Fatal(err)
+	}
+	agent.do(t, http.MethodPost, "/safety/data-requests", opsapi.DataRequestInput{Authority: "PDRM", Reference: "e2e-1",
+		Scope: "trip trace"}).refused(t, http.StatusForbidden, "https://errors.ops-bff.rh/ROLE_REQUIRED")
+	var req opsapi.DataRequest
+	lead.do(t, http.MethodPost, "/safety/data-requests", opsapi.DataRequestInput{Authority: "PDRM", Reference: "e2e-1",
+		Scope: "trip trace and the report", CaseId: &caseID}).expect(t, http.StatusOK, &req)
+	lead.do(t, http.MethodPost, "/safety/data-requests/"+req.RequestId+"/disclosed", nil).expect(t, http.StatusOK, &req)
+	if req.DisclosedAtMs == nil || req.ApprovedBy == "" {
+		t.Fatalf("disclosure: %+v", req)
+	}
+
+	// The rider blocks the driver; dispatch's next search for the rider filters them.
+	r.rider.do(t, http.MethodPost, "/trips/"+r.tripID+"/block-driver", nil, withKey(uuid.NewString())).
+		expect(t, http.StatusNoContent, nil)
+	r.driver.do(t, http.MethodPost, "/online", driverapi.OnlineRequest{VehicleId: r.vehicleID}).expect(t, http.StatusOK, nil)
+	at := *r.driverApp.pos.Load()
+	var b riderapi.Booking
+	r.book(t, at, r.dropoff, r.cardID).expect(t, http.StatusCreated, &b)
+	defer r.rider.do(t, http.MethodPost, "/trips/"+b.TripId+"/cancel", riderapi.CancelRequest{Reason: "CHANGED_MIND"},
+		withKey(uuid.NewString())).expect(t, http.StatusOK, nil)
+	if err := eventually(ctx, 20*time.Second, func() error { return r.searchFiltered(t, b.TripId, "BLOCKED") }); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// searchFiltered checks dispatch's decision log for the job (as ops-bff, for a safety agent):
+// the driver was a candidate and filtered with the reason.
+func (r *run) searchFiltered(t *testing.T, jobID, reason string) error {
+	t.Helper()
+	m, err := grpcx.NewMesh(filepath.Join(st.root, st.env["MESH_CERT_DIR"]), rpcpolicy.OpsBFF, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	grpcx.UseMesh(m)
+	defer grpcx.UseMesh(nil)
+	cc, err := grpcx.Dial("localhost"+st.env["DISPATCH_GRPC_ADDR"], grpcx.ClientOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cc.Close()
+	ctx := metadata.AppendToOutgoingContext(context.Background(), "x-staff-id", "e2e-safety", "x-staff-roles", "safety_agent")
+	res, err := dispatchv1.NewDispatchServiceClient(cc).ExplainJob(ctx, &dispatchv1.ExplainJobRequest{JobId: jobID})
+	if err != nil {
+		return err
+	}
+	for _, d := range res.GetDecisions() {
+		for _, c := range d.GetCandidates() {
+			if c.GetDriverId() == r.driverID {
+				if c.GetFiltered() != reason {
+					t.Fatalf("driver ranked %q, want %s", c.GetFiltered(), reason)
+				}
+				return nil
+			}
+		}
+	}
+	return fmt.Errorf("the driver was not a candidate in %d searches", len(res.GetDecisions()))
+}
+
 // setLongStop activates SAF-P-03 (an admin proposes and approves; not a four-eyes set).
 func setLongStop(t *testing.T, d string) {
 	t.Helper()

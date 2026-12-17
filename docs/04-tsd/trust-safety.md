@@ -24,12 +24,12 @@ apps is the in-app ride-check `Notice` on `device.outbound.v1`.
 | `CreateShareLink(trip_id, user_id)` / `ResolveShareLink(token)` | rider-bff | The link's trip, its state and driver; rider-bff adds first name, plate, vehicle and live point for the public page (SAF-FR-04, §13.2) |
 | `RespondRideCheck(check_id, user_id, answer)` | BFFs | `OK` / `NEED_HELP` (SAF-FR-05) |
 | `ReportIssue(trip_id, reporter, category, text)` | BFFs | Serious categories → priority case (SAF-FR-07) |
-| `ReportLostItem(trip_id, rider_id, description)` | rider-bff | SAF-FR-09 |
-| `Block(rider_id, driver_id, source)` / `GetBlocks(rider_id)` | rider-bff / dispatch | Mutual block list (DSP-BR-06, SAF-FR-08); dispatch calls it on every matching round (p99 < 10 ms from `blk:`) and keeps its copy only as a fallback (§5.5) |
+| `ReportLostItem(trip_id, rider_id, description)` | rider-bff | SAF-FR-09, SAF-BR-15 |
+| `BlockDriver(trip_id, rider_id)` / `GetBlocks(rider_id)` | rider-bff / dispatch | Mutual block list (DSP-BR-06, SAF-FR-08); dispatch calls it on every matching round (p99 < 10 ms from `blk:`) and keeps its copy only as a fallback (§5.5) |
 | `CheckRisk(subject, context)` | driver-supply (`GO_ONLINE`), payments (`ADD_CARD`, `REFUND`) | `ALLOW` / `STEP_UP` / `DENY` + reasons; p99 < 30 ms, local data only. Pricing does not call it: promo blocks reach pricing as `RiskFlagged{BLOCK_PROMO}` |
 | Case management: `ListCases`, `GetCase`, `AssignCase`, `AckCase`, `AddNote`, `ResolveCase`, `TakeAction`, `GetCaseEvidence` | ops-bff | `safety_agent` (first line) or `safety_lead`; the lead-only actions of SAF-BR-12 are refused to agents here as well as in ops-bff; every action and every evidence read audited |
 | `PlaceLegalHold(case_id, reason, authority_ref)` / `RenewLegalHold(hold_id, note)` / `LiftLegalHold(hold_id, reason)` / `ListLegalHolds(review_due, case_id)` | ops-bff | `safety_lead` only (SAF-BR-13); a hold stops the case's purge |
-| `RecordDataRequest(authority, reference, scope, approver)` | ops-bff | SAF-BR-11 disclosure log |
+| `RecordDataRequest(authority, reference, scope, case_id?, note)` / `MarkDisclosed(request_id)` / `ListDataRequests()` | ops-bff | SAF-BR-11 disclosure log; `safety_lead` only, the recording lead is the approver (§13.8) |
 
 ## 3. Data model
 
@@ -207,7 +207,7 @@ Two staff roles: `safety_agent` (the outsourced first line) and `safety_lead` (i
   `SAF-P-05`, or a P2 not acknowledged in its target, pages the safety lead and the incident pager. Other breaches go
   to the partner's supervisor queue and `rh_safety_sla_breaches_total{priority}`.
 - **Lead-only actions:** resolving a P1, permanent deactivation, clearing an allegation's suspension (SAF-BR-10),
-  legal holds and approving a data request (`RecordDataRequest.approver` must hold `safety_lead`).
+  legal holds and approving a data request (`RecordDataRequest` is `safety_lead` only; the caller is the approver).
 - **Agents' access:** contact details and evidence only on cases assigned to them, with a reason code; no export and
   no search beyond the case queue.
 
@@ -306,7 +306,7 @@ integration, an e2e step) and committed before the next.
 | **T1 Cases and SOS** | `services/trust-safety` and `rh.safety.v1`; the `trust-safety` parameter set (`SAF-P-01..08`); cases with SLA timers from `SAF-P-05/06`, the case queue and actions for `safety_agent` and the new `safety_lead` (§5.6, lead-only actions); `RaiseSos` with its P1 case, share link and `RiskFlagged{SUSPEND_DRIVER}` for a rider's SOS (§5.1, SAF-BR-10); share links (§5.2); paging through a stand-in pager port (log and metric locally); the BFF fallback topic and `ts-sos-import`; driver-supply applying `RiskFlagged` (suspend, reactivate on clear) into `risk_flags_local`, and a real `CheckRisk` from open flags in place of the allow-everyone stand-in; routes in rider-bff, driver-bff (SOS, share link) and ops-bff (queue, case, actions) | SMS to emergency contacts and dial-out (notification is not built): the app's Call 999 stays the user's first step |
 | **T2 Evidence and retention** | `case_evidence` capture of the trip and trace (`location.GetTrace`) at case open and trip end; `ts-retention` purge; legal holds and their review (§5.7) | Chat and call evidence until notification has `ListChat`/`ListCalls` |
 | **T3 Ride check** | `ts-trip-router`, `ts-ridecheck` (co-partitioned), cell speeds, `RideCheckPrompted` through push-router, `RespondRideCheck`, escalation to P1/P2 (§5.3) | Built (§13.7) |
-| **T4 Reports and blocks** | `ReportIssue`, `ReportLostItem`, `Block`/`GetBlocks` with the `blk:` cache, dispatch calling `GetBlocks` with its fallback copy (§5.5), rider block from trip history | The 1-star block (DSP-BR-06) until trip ratings exist; lost-item masked calls (notification) |
+| **T4 Reports and blocks** | `ReportIssue`, `ReportLostItem`, `BlockDriver`/`GetBlocks` with the `blk:` cache, dispatch calling `GetBlocks` with its fallback copy (§5.5), rider block from trip history; `RecordDataRequest` | Built (§13.9). The 1-star block (DSP-BR-06) until trip ratings exist; lost-item masked calls (notification) |
 | **T5 Fraud and integrity** | `ts-integrity` (mock location, impossible speed), `CheckRisk` rules for `GO_ONLINE`, `ADD_CARD`, `REFUND`, `ts-pay`, `ts-identity` counters, the four-eyes risk rule set (§5.4) | The nightly lake jobs (SAF-BR-03 pairs, SAF-BR-05 nightly part): no lake locally |
 
 ### 13.2 T1 contract decisions (2026-12-16)
@@ -414,6 +414,42 @@ integration, an e2e step) and committed before the next.
   trip does not yet replace the quote on a destination change (TRP-FR-06 not built), so until it does the route is
   the original quote's.
 
+### 13.8 T4 contract decisions (2026-12-17)
+The owner decided the report categories, the driver hold for P2 reports and the lost-item threshold on 2026-12-17
+(SAF-BR-14, SAF-BR-15, `SAF-P-09`, `SAF-P-10`).
+- **Reports:** `ReportIssue(trip_id, user_id, category, text)` from rider-bff and driver-bff. The caller must be the
+  trip's rider or driver (otherwise `TRIP_NOT_FOUND`), the trip must have ended (completed or cancelled,
+  `REPORT_TOO_EARLY` otherwise; a live trip has SOS) and ended within `SAF-P-09` (`REPORT_WINDOW_CLOSED`). Text is
+  1–4000 characters. A `SAFETY_REPORT` case at the category's priority (SAF-BR-14), its evidence task and
+  `CaseOpened`; P2 pages like a ride check. `reports(trip_id, reporter_id, role, category, case_id, created_at,
+  UNIQUE(trip_id, reporter_id))`: a second report by the same person adds `REPORT_TEXT` to the case's timeline and,
+  if its category is more serious, raises the case's priority (and its SLA) to it. A P2 report by the rider raises
+  `RiskFlagged{SUSPEND_DRIVER, flag=REPORT_PENDING_REVIEW}` exactly as a rider's SOS does (SAF-BR-10); only a safety
+  lead clears it. The report text lives in the case timeline, so it is purged with the case (SAF-BR-13).
+- **Lost items:** `ReportLostItem(trip_id, rider_id, description)` from rider-bff: the trip's rider, an ended trip;
+  a P4 `LOST_ITEM` case (one open per trip, `one_open_lost_item_per_trip`; a repeat adds the text). Closing a
+  `LOST_ITEM` case needs `RETURNED` or `NOT_RETURNED`. On `NOT_RETURNED`, if the driver now has `SAF-P-10`'s count of
+  `NOT_RETURNED` cases resolved within its window and no open `QUALITY_REVIEW` case, a P3 `QUALITY_REVIEW` case about
+  the driver opens. The masked call to the driver waits for notification.
+- **Blocks:** `BlockDriver(trip_id, rider_id)` from rider-bff (the trip's rider blocks its driver, "from trip
+  history", source `RIDER`); the case action `BLOCK_PAIR` (agent or lead) blocks the case's rider and driver, source
+  `SAFETY`. Blocks are mutual and permanent (no unblock in the FSD). `GetBlocks(rider_id)` (dispatch only) reads
+  `blk:{rider_id}` in Valkey (a set with a sentinel member so an empty list is cached too, 10 min expiry) and
+  otherwise `blocks`; adding a block deletes the key after the commit. The 1-star block (DSP-BR-06) waits for trip
+  ratings (`TripRated`), which trip does not have yet.
+- **Dispatch:** each search round calls `GetBlocks` with a 50 ms deadline and marks blocked candidates `BLOCKED` in
+  `Rank` (they stay in the decision log). Answers are kept per rider in memory; when trust-safety is slow or down the
+  copy is used if it is at most 1 h old (§5.5), otherwise the round goes ahead unfiltered and
+  `rh_dispatch_blocks_unavailable_total` counts it, because stopping all matching is worse for riders than a rare
+  missed block, and the copy covers a rider who searched in the last hour.
+- **Disclosures (SAF-BR-11):** `RecordDataRequest(authority, reference, scope, note)`, `MarkDisclosed(request_id)`,
+  `ListDataRequests()` from ops-bff, safety lead only (SAF-BR-12): the lead who records the request is its approver.
+  `scope` is the requested data in words plus an optional case ID; a request naming a case appends
+  `DATA_REQUEST`/`DATA_DISCLOSED` to its timeline. The `data_requests` table keeps no personal data beyond the
+  scope text; rows are kept as the disclosure log, not purged with cases.
+- **Parameters:** `SAF-P-09` `ReportWindow` (30 days, 1–365 days) and `SAF-P-10` `LostNotReturned` (3) within
+  `LostWindow` (90 days) join the `trust-safety` set.
+
 ### 13.3 Implementation status (T1, 2026-12-16)
 Built in `services/trust-safety` (gRPC `:9930`, admin `:9931`; `trust-safety serve` or `migrate`) as §13.2 says, with
 `make run-trust-safety` / `migrate-trust-safety` and its settings in `deploy/local/.env.example`:
@@ -488,3 +524,29 @@ Built as §13.6 says:
 
 Not built in T3: the apps' "Are you OK?" screens (they wait for their Figma flow); SMS to emergency contacts on a ride
 check (notification); maps' live traffic in place of cell speeds (traffic-builder stage 2).
+
+### 13.9 Implementation status (T4, 2026-12-17)
+Built as §13.8 says:
+- **Contracts:** `ReportIssue`, `ReportLostItem`, `BlockDriver`, `GetBlocks`, `RecordDataRequest`, `MarkDisclosed`,
+  `ListDataRequests`; `TakeAction` accepts `BLOCK_PAIR`. Parameters `ReportWindow` (`SAF-P-09`), `LostNotReturned`
+  and `LostWindow` (`SAF-P-10`).
+- **Store:** migration `0005_reports_blocks` (`reports`, `blocks`, `data_requests`; one open lost item per trip, one
+  open quality review per driver). `InsertCase` now returns the open case for any kind that may be open once. The
+  purge also deletes a purged case's reports; the disclosure log and blocks are kept.
+- **Cache:** `internal/blockcache`, `blk:{rider_id}` in Valkey with a sentinel member, 10 min expiry, dropped after a
+  block commits.
+- **dispatch:** `Blocks` port (`internal/adapters/safetyclient`, `DISPATCH_SAFETY_ADDR`); `Rank` filters `BLOCKED`
+  (kept in the decision log); answers kept per rider and used up to 1 h old when trust-safety does not answer in
+  50 ms; `rh_dispatch_blocks_unavailable_total{used=copy|none}`.
+- **BFFs:** rider-bff `POST /v1/trips/{id}/safety-report`, `/lost-item`, `/block-driver`; driver-bff
+  `POST /v1/trips/{id}/safety-report`; ops-bff `GET`/`POST /v1/safety/data-requests` and
+  `POST /v1/safety/data-requests/{id}/disclosed` (safety lead, audited), and `BLOCK_PAIR` as a case action.
+- **Tests:** `TestReports`, `TestLostItems`, `TestBlocks`, `TestDataRequests` (Postgres), blockcache `TestCache`
+  (Valkey), dispatch `TestBlockedFallsBackToItsCopy` and `TestRank` with a block; e2e step "reports, a lost item and a
+  block reach the safety team and dispatch" (the blocked driver appears in the rider's next search as `BLOCKED`, read
+  from `ExplainJob`).
+- **Fixed on the way:** the public share page counted `IN_PROGRESS` as live, but trip's state is `ON_TRIP`, so the
+  driver's position was hidden during the ride itself (T1).
+
+Not built in T4: the 1-star mutual block (trip has no ratings yet); the masked call for lost items (notification);
+an unblock (not in the FSD).

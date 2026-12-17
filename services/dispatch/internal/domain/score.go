@@ -23,6 +23,7 @@ type Candidate struct {
 // Filter reasons (DSP-FR-06).
 const (
 	FilterExcluded       = "EXCLUDED"        // the job excludes them (e.g. the driver who cancelled)
+	FilterBlocked        = "BLOCKED"         // rider and driver blocked each other (DSP-BR-06)
 	FilterAlreadyOffered = "ALREADY_OFFERED" // offered this job in this round already
 	FilterETATooLong     = "ETA_TOO_LONG"    // DSP-P-02
 )
@@ -65,8 +66,9 @@ func (p Params) IdleBonus(availableSince, now time.Time) float64 {
 // lowest first (DSP-BR-02). etas[i] is candidate i's pickup ETA in seconds. Filtered
 // candidates follow the eligible ones, so the decision log keeps them. Ties break on
 // driver ID, so a decision replays the same way. Only the inputs here count: no rider or
-// driver attributes beyond position, heading and idle time (REG-12).
-func (p Params) Rank(j Job, cs []Candidate, etas []int, offered map[string]bool, now time.Time) []Scored {
+// driver attributes beyond position, heading and idle time (REG-12). blocked are the drivers
+// the rider is blocked with (DSP-BR-06).
+func (p Params) Rank(j Job, cs []Candidate, etas []int, offered, blocked map[string]bool, now time.Time) []Scored {
 	excluded := make(map[string]bool, len(j.Excluded))
 	for _, id := range j.Excluded {
 		excluded[id] = true
@@ -78,6 +80,8 @@ func (p Params) Rank(j Job, cs []Candidate, etas []int, offered map[string]bool,
 		switch {
 		case excluded[c.DriverID]:
 			s.Filtered = FilterExcluded
+		case blocked[c.DriverID]:
+			s.Filtered = FilterBlocked
 		case offered[c.DriverID]:
 			s.Filtered = FilterAlreadyOffered
 		case s.ETAS > maxETA:

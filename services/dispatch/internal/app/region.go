@@ -239,7 +239,7 @@ func (r *Region) search(ctx context.Context, j *run) error {
 	}
 	j.attempt = int32(len(j.offered))
 	etas, estimated := r.etas(ctx, j.job.Pickup, cs)
-	ranked := p.Rank(j.job, cs, etas, j.offered, now)
+	ranked := p.Rank(j.job, cs, etas, j.offered, r.s.blocked(ctx, j.job.RiderID), now)
 	j.cands, j.searchedAt, j.sinceRefresh = domain.Eligible(ranked), now, 0
 	j.searches++
 	r.s.m.candidates.Record(ctx, float64(len(cs)), metric.WithAttributes(attribute.String("tier", j.job.Tier)))

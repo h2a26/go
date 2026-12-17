@@ -236,6 +236,29 @@ paths:
       responses:
         '200': { description: Holds, content: { application/json: { schema: { $ref: '#/components/schemas/LegalHoldList' } } } }
         default: { $ref: '#/components/responses/Problem' }
+  /safety/data-requests:
+    get:
+      operationId: listDataRequests
+      summary: The disclosure log, newest first (SAF-BR-11; safety lead only)
+      responses:
+        '200': { description: Requests, content: { application/json: { schema: { $ref: '#/components/schemas/DataRequestList' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: recordDataRequest
+      summary: Log and approve an authority's data request (SAF-BR-11; safety lead only)
+      parameters: [{ $ref: '#/components/parameters/CSRF' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DataRequestInput' } } } }
+      responses:
+        '200': { description: Logged, content: { application/json: { schema: { $ref: '#/components/schemas/DataRequest' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /safety/data-requests/{requestId}/disclosed:
+    post:
+      operationId: markDisclosed
+      summary: Record that the data went out (once)
+      parameters: [{ name: requestId, in: path, required: true, schema: { type: string, format: uuid } }, { $ref: '#/components/parameters/CSRF' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      responses:
+        '200': { description: Recorded, content: { application/json: { schema: { $ref: '#/components/schemas/DataRequest' } } } }
+        default: { $ref: '#/components/responses/Problem' }
   /safety/holds/{holdId}/renew:
     post:
       operationId: renewLegalHold
@@ -728,7 +751,7 @@ components:
       type: object
       required: [action, reason]
       properties:
-        action: { type: string, enum: [SUSPEND_DRIVER] }
+        action: { type: string, enum: [SUSPEND_DRIVER, BLOCK_PAIR] }
         reason: { type: string }
     SafetyClear:
       type: object
@@ -752,6 +775,33 @@ components:
         size_bytes: { type: integer, format: int64 }
         captured_at_ms: { type: integer, format: int64 }
         content: { type: object, additionalProperties: true, description: The trip or trace as its owner answered }
+    DataRequestInput:
+      type: object
+      required: [authority, reference, scope]
+      properties:
+        authority: { type: string, description: e.g. the police contingent }
+        reference: { type: string, description: The authority's own reference }
+        scope: { type: string, maxLength: 4000, description: The data asked for }
+        case_id: { type: string, format: uuid }
+        note: { type: string, maxLength: 4000 }
+    DataRequest:
+      type: object
+      required: [request_id, authority, reference, scope, approved_by, created_at_ms]
+      properties:
+        request_id: { type: string }
+        authority: { type: string }
+        reference: { type: string }
+        scope: { type: string }
+        case_id: { type: string }
+        note: { type: string }
+        approved_by: { type: string }
+        created_at_ms: { type: integer, format: int64 }
+        disclosed_at_ms: { type: integer, format: int64 }
+    DataRequestList:
+      type: object
+      required: [requests]
+      properties:
+        requests: { type: array, items: { $ref: '#/components/schemas/DataRequest' } }
     LegalHold:
       type: object
       required: [hold_id, case_id, reason, placed_by, placed_at_ms, review_by_ms]

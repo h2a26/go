@@ -77,7 +77,7 @@ func TestRank(t *testing.T) {
 		{DriverID: "tie", Position: geo.FromDeg(3.1380, 101.6869)},
 	}
 	etas := []int{300, 60, 200, 0, 0, 13 * 60, 60}
-	ranked := p.Rank(j, cs, etas, map[string]bool{"offered": true}, t0)
+	ranked := p.Rank(j, cs, etas, map[string]bool{"offered": true}, nil, t0)
 	var order []string
 	for _, s := range ranked {
 		order = append(order, s.DriverID+":"+s.Filtered)
@@ -92,6 +92,12 @@ func TestRank(t *testing.T) {
 	}
 	if e := Eligible(ranked); len(e) != 4 {
 		t.Fatalf("eligible = %d", len(e))
+	}
+	// DSP-BR-06: a blocked driver is filtered and stays in the log.
+	for _, s := range p.Rank(j, cs, etas, nil, map[string]bool{"near": true}, t0) {
+		if s.DriverID == "near" && s.Filtered != FilterBlocked {
+			t.Fatalf("blocked driver ranked: %+v", s)
+		}
 	}
 	if p.MaxETA("car_xl") != 15*time.Minute || p.MaxETA("car") != 12*time.Minute {
 		t.Fatal("DSP-P-02")

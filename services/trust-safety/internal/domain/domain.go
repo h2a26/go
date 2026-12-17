@@ -73,7 +73,11 @@ type Params struct {
 	Targets           [4]Target
 	EvidenceRetention time.Duration // SAF-P-07
 	HoldReview        time.Duration // SAF-P-08
-	Ref               string        `json:"-"`
+	ReportWindow      time.Duration // SAF-P-09
+	// SAF-P-10: this many lost items not returned within LostWindow open a driver review.
+	LostNotReturned int
+	LostWindow      time.Duration
+	Ref             string `json:"-"`
 }
 
 // DefaultParams are the FSD's values; SAF-P-06 are placeholders for Ops to confirm.
@@ -82,7 +86,8 @@ func DefaultParams() Params {
 		DeviationM: 1000, SOSAck: 60 * time.Second,
 		Targets: [4]Target{{Resolve: 24 * time.Hour}, {Ack: 15 * time.Minute, Resolve: 24 * time.Hour},
 			{Ack: 4 * time.Hour, Resolve: 72 * time.Hour}, {Ack: 24 * time.Hour, Resolve: 7 * 24 * time.Hour}},
-		EvidenceRetention: 2 * 365 * 24 * time.Hour, HoldReview: 90 * 24 * time.Hour}
+		EvidenceRetention: 2 * 365 * 24 * time.Hour, HoldReview: 90 * 24 * time.Hour,
+		ReportWindow: 30 * 24 * time.Hour, LostNotReturned: 3, LostWindow: 90 * 24 * time.Hour}
 }
 
 // Validate checks a set before it is activated.
@@ -100,6 +105,10 @@ func (p Params) Validate() error {
 		return errors.New("LongStop (SAF-P-03) must be between 1 and 15 minutes")
 	case p.DeviationM < 200 || p.DeviationM > 10000:
 		return errors.New("DeviationM (SAF-P-04) must be between 200 m and 10 km")
+	case p.ReportWindow < 24*time.Hour || p.ReportWindow > 365*24*time.Hour:
+		return errors.New("ReportWindow (SAF-P-09) must be between 1 and 365 days")
+	case p.LostNotReturned < 1 || p.LostWindow < 24*time.Hour:
+		return errors.New("LostNotReturned (SAF-P-10) needs a count of at least 1 and a window of at least a day")
 	}
 	for i := 1; i < 4; i++ {
 		if p.Targets[i].Ack <= 0 || p.Targets[i].Resolve < p.Targets[i].Ack {
@@ -163,4 +172,31 @@ func Night(t time.Time, from, to string) bool {
 		return m >= fm && m < em
 	}
 	return m >= fm || m < em
+}
+
+// Reports, lost items, blocks and disclosures (SAF-BR-11/14/15, TSD §13.8).
+const (
+	FlagReportPending    = "REPORT_PENDING_REVIEW"
+	ActionBlockPair      = "BLOCK_PAIR"
+	ResolutionReturned   = "RETURNED"
+	ResolutionNotReturn  = "NOT_RETURNED"
+	BlockRider           = "RIDER"
+	BlockSafety          = "SAFETY"
+	ReasonReportTooEarly = "REPORT_TOO_EARLY"
+	ReasonReportClosed   = "REPORT_WINDOW_CLOSED"
+	ReasonDataReqMissing = "DATA_REQUEST_NOT_FOUND"
+)
+
+// ReportPriority is a report category's case priority (SAF-BR-14); ok false for an unknown
+// category.
+func ReportPriority(category string) (int, bool) {
+	switch category {
+	case "PHYSICAL_ASSAULT", "SEXUAL_MISCONDUCT", "IMPAIRED_DRIVING", "WRONG_DRIVER_OR_CAR":
+		return 2, true
+	case "DANGEROUS_DRIVING", "HARASSMENT", "DISCRIMINATION":
+		return 3, true
+	case "OTHER":
+		return 4, true
+	}
+	return 0, false
 }

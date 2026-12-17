@@ -86,6 +86,26 @@ const (
 	// SafetyServiceRespondRideCheckProcedure is the fully-qualified name of the SafetyService's
 	// RespondRideCheck RPC.
 	SafetyServiceRespondRideCheckProcedure = "/rh.safety.v1.SafetyService/RespondRideCheck"
+	// SafetyServiceReportIssueProcedure is the fully-qualified name of the SafetyService's ReportIssue
+	// RPC.
+	SafetyServiceReportIssueProcedure = "/rh.safety.v1.SafetyService/ReportIssue"
+	// SafetyServiceReportLostItemProcedure is the fully-qualified name of the SafetyService's
+	// ReportLostItem RPC.
+	SafetyServiceReportLostItemProcedure = "/rh.safety.v1.SafetyService/ReportLostItem"
+	// SafetyServiceBlockDriverProcedure is the fully-qualified name of the SafetyService's BlockDriver
+	// RPC.
+	SafetyServiceBlockDriverProcedure = "/rh.safety.v1.SafetyService/BlockDriver"
+	// SafetyServiceGetBlocksProcedure is the fully-qualified name of the SafetyService's GetBlocks RPC.
+	SafetyServiceGetBlocksProcedure = "/rh.safety.v1.SafetyService/GetBlocks"
+	// SafetyServiceRecordDataRequestProcedure is the fully-qualified name of the SafetyService's
+	// RecordDataRequest RPC.
+	SafetyServiceRecordDataRequestProcedure = "/rh.safety.v1.SafetyService/RecordDataRequest"
+	// SafetyServiceMarkDisclosedProcedure is the fully-qualified name of the SafetyService's
+	// MarkDisclosed RPC.
+	SafetyServiceMarkDisclosedProcedure = "/rh.safety.v1.SafetyService/MarkDisclosed"
+	// SafetyServiceListDataRequestsProcedure is the fully-qualified name of the SafetyService's
+	// ListDataRequests RPC.
+	SafetyServiceListDataRequestsProcedure = "/rh.safety.v1.SafetyService/ListDataRequests"
 )
 
 // SafetyServiceClient is a client for the rh.safety.v1.SafetyService service.
@@ -120,6 +140,17 @@ type SafetyServiceClient interface {
 	ListLegalHolds(context.Context, *connect.Request[v1.ListLegalHoldsRequest]) (*connect.Response[v1.ListLegalHoldsResponse], error)
 	// SAF-FR-05: a party's answer to "Are you OK?"; NEED_HELP escalates at once (TSD §13.6).
 	RespondRideCheck(context.Context, *connect.Request[v1.RespondRideCheckRequest]) (*connect.Response[v1.RespondRideCheckResponse], error)
+	// Reports and blocks (SAF-FR-07..09, SAF-BR-14/15, TSD §13.8).
+	ReportIssue(context.Context, *connect.Request[v1.ReportIssueRequest]) (*connect.Response[v1.ReportIssueResponse], error)
+	ReportLostItem(context.Context, *connect.Request[v1.ReportLostItemRequest]) (*connect.Response[v1.ReportLostItemResponse], error)
+	// The trip's rider blocks its driver; mutual and permanent.
+	BlockDriver(context.Context, *connect.Request[v1.BlockDriverRequest]) (*connect.Response[v1.BlockDriverResponse], error)
+	// Dispatch, every matching round (DSP-BR-06, §5.5).
+	GetBlocks(context.Context, *connect.Request[v1.GetBlocksRequest]) (*connect.Response[v1.GetBlocksResponse], error)
+	// Police and authority data requests (SAF-BR-11), safety lead only.
+	RecordDataRequest(context.Context, *connect.Request[v1.RecordDataRequestRequest]) (*connect.Response[v1.RecordDataRequestResponse], error)
+	MarkDisclosed(context.Context, *connect.Request[v1.MarkDisclosedRequest]) (*connect.Response[v1.MarkDisclosedResponse], error)
+	ListDataRequests(context.Context, *connect.Request[v1.ListDataRequestsRequest]) (*connect.Response[v1.ListDataRequestsResponse], error)
 }
 
 // NewSafetyServiceClient constructs a client for the rh.safety.v1.SafetyService service. By
@@ -247,30 +278,79 @@ func NewSafetyServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(safetyServiceMethods.ByName("RespondRideCheck")),
 			connect.WithClientOptions(opts...),
 		),
+		reportIssue: connect.NewClient[v1.ReportIssueRequest, v1.ReportIssueResponse](
+			httpClient,
+			baseURL+SafetyServiceReportIssueProcedure,
+			connect.WithSchema(safetyServiceMethods.ByName("ReportIssue")),
+			connect.WithClientOptions(opts...),
+		),
+		reportLostItem: connect.NewClient[v1.ReportLostItemRequest, v1.ReportLostItemResponse](
+			httpClient,
+			baseURL+SafetyServiceReportLostItemProcedure,
+			connect.WithSchema(safetyServiceMethods.ByName("ReportLostItem")),
+			connect.WithClientOptions(opts...),
+		),
+		blockDriver: connect.NewClient[v1.BlockDriverRequest, v1.BlockDriverResponse](
+			httpClient,
+			baseURL+SafetyServiceBlockDriverProcedure,
+			connect.WithSchema(safetyServiceMethods.ByName("BlockDriver")),
+			connect.WithClientOptions(opts...),
+		),
+		getBlocks: connect.NewClient[v1.GetBlocksRequest, v1.GetBlocksResponse](
+			httpClient,
+			baseURL+SafetyServiceGetBlocksProcedure,
+			connect.WithSchema(safetyServiceMethods.ByName("GetBlocks")),
+			connect.WithClientOptions(opts...),
+		),
+		recordDataRequest: connect.NewClient[v1.RecordDataRequestRequest, v1.RecordDataRequestResponse](
+			httpClient,
+			baseURL+SafetyServiceRecordDataRequestProcedure,
+			connect.WithSchema(safetyServiceMethods.ByName("RecordDataRequest")),
+			connect.WithClientOptions(opts...),
+		),
+		markDisclosed: connect.NewClient[v1.MarkDisclosedRequest, v1.MarkDisclosedResponse](
+			httpClient,
+			baseURL+SafetyServiceMarkDisclosedProcedure,
+			connect.WithSchema(safetyServiceMethods.ByName("MarkDisclosed")),
+			connect.WithClientOptions(opts...),
+		),
+		listDataRequests: connect.NewClient[v1.ListDataRequestsRequest, v1.ListDataRequestsResponse](
+			httpClient,
+			baseURL+SafetyServiceListDataRequestsProcedure,
+			connect.WithSchema(safetyServiceMethods.ByName("ListDataRequests")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // safetyServiceClient implements SafetyServiceClient.
 type safetyServiceClient struct {
-	raiseSos         *connect.Client[v1.RaiseSosRequest, v1.RaiseSosResponse]
-	createShareLink  *connect.Client[v1.CreateShareLinkRequest, v1.CreateShareLinkResponse]
-	revokeShareLink  *connect.Client[v1.RevokeShareLinkRequest, v1.RevokeShareLinkResponse]
-	resolveShareLink *connect.Client[v1.ResolveShareLinkRequest, v1.ResolveShareLinkResponse]
-	checkRisk        *connect.Client[v1.CheckRiskRequest, v1.CheckRiskResponse]
-	listCases        *connect.Client[v1.ListCasesRequest, v1.ListCasesResponse]
-	getCase          *connect.Client[v1.GetCaseRequest, v1.GetCaseResponse]
-	assignCase       *connect.Client[v1.AssignCaseRequest, v1.AssignCaseResponse]
-	ackCase          *connect.Client[v1.AckCaseRequest, v1.AckCaseResponse]
-	addNote          *connect.Client[v1.AddNoteRequest, v1.AddNoteResponse]
-	resolveCase      *connect.Client[v1.ResolveCaseRequest, v1.ResolveCaseResponse]
-	takeAction       *connect.Client[v1.TakeActionRequest, v1.TakeActionResponse]
-	clearFlag        *connect.Client[v1.ClearFlagRequest, v1.ClearFlagResponse]
-	getCaseEvidence  *connect.Client[v1.GetCaseEvidenceRequest, v1.GetCaseEvidenceResponse]
-	placeLegalHold   *connect.Client[v1.PlaceLegalHoldRequest, v1.PlaceLegalHoldResponse]
-	renewLegalHold   *connect.Client[v1.RenewLegalHoldRequest, v1.RenewLegalHoldResponse]
-	liftLegalHold    *connect.Client[v1.LiftLegalHoldRequest, v1.LiftLegalHoldResponse]
-	listLegalHolds   *connect.Client[v1.ListLegalHoldsRequest, v1.ListLegalHoldsResponse]
-	respondRideCheck *connect.Client[v1.RespondRideCheckRequest, v1.RespondRideCheckResponse]
+	raiseSos          *connect.Client[v1.RaiseSosRequest, v1.RaiseSosResponse]
+	createShareLink   *connect.Client[v1.CreateShareLinkRequest, v1.CreateShareLinkResponse]
+	revokeShareLink   *connect.Client[v1.RevokeShareLinkRequest, v1.RevokeShareLinkResponse]
+	resolveShareLink  *connect.Client[v1.ResolveShareLinkRequest, v1.ResolveShareLinkResponse]
+	checkRisk         *connect.Client[v1.CheckRiskRequest, v1.CheckRiskResponse]
+	listCases         *connect.Client[v1.ListCasesRequest, v1.ListCasesResponse]
+	getCase           *connect.Client[v1.GetCaseRequest, v1.GetCaseResponse]
+	assignCase        *connect.Client[v1.AssignCaseRequest, v1.AssignCaseResponse]
+	ackCase           *connect.Client[v1.AckCaseRequest, v1.AckCaseResponse]
+	addNote           *connect.Client[v1.AddNoteRequest, v1.AddNoteResponse]
+	resolveCase       *connect.Client[v1.ResolveCaseRequest, v1.ResolveCaseResponse]
+	takeAction        *connect.Client[v1.TakeActionRequest, v1.TakeActionResponse]
+	clearFlag         *connect.Client[v1.ClearFlagRequest, v1.ClearFlagResponse]
+	getCaseEvidence   *connect.Client[v1.GetCaseEvidenceRequest, v1.GetCaseEvidenceResponse]
+	placeLegalHold    *connect.Client[v1.PlaceLegalHoldRequest, v1.PlaceLegalHoldResponse]
+	renewLegalHold    *connect.Client[v1.RenewLegalHoldRequest, v1.RenewLegalHoldResponse]
+	liftLegalHold     *connect.Client[v1.LiftLegalHoldRequest, v1.LiftLegalHoldResponse]
+	listLegalHolds    *connect.Client[v1.ListLegalHoldsRequest, v1.ListLegalHoldsResponse]
+	respondRideCheck  *connect.Client[v1.RespondRideCheckRequest, v1.RespondRideCheckResponse]
+	reportIssue       *connect.Client[v1.ReportIssueRequest, v1.ReportIssueResponse]
+	reportLostItem    *connect.Client[v1.ReportLostItemRequest, v1.ReportLostItemResponse]
+	blockDriver       *connect.Client[v1.BlockDriverRequest, v1.BlockDriverResponse]
+	getBlocks         *connect.Client[v1.GetBlocksRequest, v1.GetBlocksResponse]
+	recordDataRequest *connect.Client[v1.RecordDataRequestRequest, v1.RecordDataRequestResponse]
+	markDisclosed     *connect.Client[v1.MarkDisclosedRequest, v1.MarkDisclosedResponse]
+	listDataRequests  *connect.Client[v1.ListDataRequestsRequest, v1.ListDataRequestsResponse]
 }
 
 // RaiseSos calls rh.safety.v1.SafetyService.RaiseSos.
@@ -368,6 +448,41 @@ func (c *safetyServiceClient) RespondRideCheck(ctx context.Context, req *connect
 	return c.respondRideCheck.CallUnary(ctx, req)
 }
 
+// ReportIssue calls rh.safety.v1.SafetyService.ReportIssue.
+func (c *safetyServiceClient) ReportIssue(ctx context.Context, req *connect.Request[v1.ReportIssueRequest]) (*connect.Response[v1.ReportIssueResponse], error) {
+	return c.reportIssue.CallUnary(ctx, req)
+}
+
+// ReportLostItem calls rh.safety.v1.SafetyService.ReportLostItem.
+func (c *safetyServiceClient) ReportLostItem(ctx context.Context, req *connect.Request[v1.ReportLostItemRequest]) (*connect.Response[v1.ReportLostItemResponse], error) {
+	return c.reportLostItem.CallUnary(ctx, req)
+}
+
+// BlockDriver calls rh.safety.v1.SafetyService.BlockDriver.
+func (c *safetyServiceClient) BlockDriver(ctx context.Context, req *connect.Request[v1.BlockDriverRequest]) (*connect.Response[v1.BlockDriverResponse], error) {
+	return c.blockDriver.CallUnary(ctx, req)
+}
+
+// GetBlocks calls rh.safety.v1.SafetyService.GetBlocks.
+func (c *safetyServiceClient) GetBlocks(ctx context.Context, req *connect.Request[v1.GetBlocksRequest]) (*connect.Response[v1.GetBlocksResponse], error) {
+	return c.getBlocks.CallUnary(ctx, req)
+}
+
+// RecordDataRequest calls rh.safety.v1.SafetyService.RecordDataRequest.
+func (c *safetyServiceClient) RecordDataRequest(ctx context.Context, req *connect.Request[v1.RecordDataRequestRequest]) (*connect.Response[v1.RecordDataRequestResponse], error) {
+	return c.recordDataRequest.CallUnary(ctx, req)
+}
+
+// MarkDisclosed calls rh.safety.v1.SafetyService.MarkDisclosed.
+func (c *safetyServiceClient) MarkDisclosed(ctx context.Context, req *connect.Request[v1.MarkDisclosedRequest]) (*connect.Response[v1.MarkDisclosedResponse], error) {
+	return c.markDisclosed.CallUnary(ctx, req)
+}
+
+// ListDataRequests calls rh.safety.v1.SafetyService.ListDataRequests.
+func (c *safetyServiceClient) ListDataRequests(ctx context.Context, req *connect.Request[v1.ListDataRequestsRequest]) (*connect.Response[v1.ListDataRequestsResponse], error) {
+	return c.listDataRequests.CallUnary(ctx, req)
+}
+
 // SafetyServiceHandler is an implementation of the rh.safety.v1.SafetyService service.
 type SafetyServiceHandler interface {
 	// SAF-FR-03: a P1 case at once; never rate-limited; a second SOS on the trip returns the
@@ -400,6 +515,17 @@ type SafetyServiceHandler interface {
 	ListLegalHolds(context.Context, *connect.Request[v1.ListLegalHoldsRequest]) (*connect.Response[v1.ListLegalHoldsResponse], error)
 	// SAF-FR-05: a party's answer to "Are you OK?"; NEED_HELP escalates at once (TSD §13.6).
 	RespondRideCheck(context.Context, *connect.Request[v1.RespondRideCheckRequest]) (*connect.Response[v1.RespondRideCheckResponse], error)
+	// Reports and blocks (SAF-FR-07..09, SAF-BR-14/15, TSD §13.8).
+	ReportIssue(context.Context, *connect.Request[v1.ReportIssueRequest]) (*connect.Response[v1.ReportIssueResponse], error)
+	ReportLostItem(context.Context, *connect.Request[v1.ReportLostItemRequest]) (*connect.Response[v1.ReportLostItemResponse], error)
+	// The trip's rider blocks its driver; mutual and permanent.
+	BlockDriver(context.Context, *connect.Request[v1.BlockDriverRequest]) (*connect.Response[v1.BlockDriverResponse], error)
+	// Dispatch, every matching round (DSP-BR-06, §5.5).
+	GetBlocks(context.Context, *connect.Request[v1.GetBlocksRequest]) (*connect.Response[v1.GetBlocksResponse], error)
+	// Police and authority data requests (SAF-BR-11), safety lead only.
+	RecordDataRequest(context.Context, *connect.Request[v1.RecordDataRequestRequest]) (*connect.Response[v1.RecordDataRequestResponse], error)
+	MarkDisclosed(context.Context, *connect.Request[v1.MarkDisclosedRequest]) (*connect.Response[v1.MarkDisclosedResponse], error)
+	ListDataRequests(context.Context, *connect.Request[v1.ListDataRequestsRequest]) (*connect.Response[v1.ListDataRequestsResponse], error)
 }
 
 // NewSafetyServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -523,6 +649,48 @@ func NewSafetyServiceHandler(svc SafetyServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(safetyServiceMethods.ByName("RespondRideCheck")),
 		connect.WithHandlerOptions(opts...),
 	)
+	safetyServiceReportIssueHandler := connect.NewUnaryHandler(
+		SafetyServiceReportIssueProcedure,
+		svc.ReportIssue,
+		connect.WithSchema(safetyServiceMethods.ByName("ReportIssue")),
+		connect.WithHandlerOptions(opts...),
+	)
+	safetyServiceReportLostItemHandler := connect.NewUnaryHandler(
+		SafetyServiceReportLostItemProcedure,
+		svc.ReportLostItem,
+		connect.WithSchema(safetyServiceMethods.ByName("ReportLostItem")),
+		connect.WithHandlerOptions(opts...),
+	)
+	safetyServiceBlockDriverHandler := connect.NewUnaryHandler(
+		SafetyServiceBlockDriverProcedure,
+		svc.BlockDriver,
+		connect.WithSchema(safetyServiceMethods.ByName("BlockDriver")),
+		connect.WithHandlerOptions(opts...),
+	)
+	safetyServiceGetBlocksHandler := connect.NewUnaryHandler(
+		SafetyServiceGetBlocksProcedure,
+		svc.GetBlocks,
+		connect.WithSchema(safetyServiceMethods.ByName("GetBlocks")),
+		connect.WithHandlerOptions(opts...),
+	)
+	safetyServiceRecordDataRequestHandler := connect.NewUnaryHandler(
+		SafetyServiceRecordDataRequestProcedure,
+		svc.RecordDataRequest,
+		connect.WithSchema(safetyServiceMethods.ByName("RecordDataRequest")),
+		connect.WithHandlerOptions(opts...),
+	)
+	safetyServiceMarkDisclosedHandler := connect.NewUnaryHandler(
+		SafetyServiceMarkDisclosedProcedure,
+		svc.MarkDisclosed,
+		connect.WithSchema(safetyServiceMethods.ByName("MarkDisclosed")),
+		connect.WithHandlerOptions(opts...),
+	)
+	safetyServiceListDataRequestsHandler := connect.NewUnaryHandler(
+		SafetyServiceListDataRequestsProcedure,
+		svc.ListDataRequests,
+		connect.WithSchema(safetyServiceMethods.ByName("ListDataRequests")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/rh.safety.v1.SafetyService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case SafetyServiceRaiseSosProcedure:
@@ -563,6 +731,20 @@ func NewSafetyServiceHandler(svc SafetyServiceHandler, opts ...connect.HandlerOp
 			safetyServiceListLegalHoldsHandler.ServeHTTP(w, r)
 		case SafetyServiceRespondRideCheckProcedure:
 			safetyServiceRespondRideCheckHandler.ServeHTTP(w, r)
+		case SafetyServiceReportIssueProcedure:
+			safetyServiceReportIssueHandler.ServeHTTP(w, r)
+		case SafetyServiceReportLostItemProcedure:
+			safetyServiceReportLostItemHandler.ServeHTTP(w, r)
+		case SafetyServiceBlockDriverProcedure:
+			safetyServiceBlockDriverHandler.ServeHTTP(w, r)
+		case SafetyServiceGetBlocksProcedure:
+			safetyServiceGetBlocksHandler.ServeHTTP(w, r)
+		case SafetyServiceRecordDataRequestProcedure:
+			safetyServiceRecordDataRequestHandler.ServeHTTP(w, r)
+		case SafetyServiceMarkDisclosedProcedure:
+			safetyServiceMarkDisclosedHandler.ServeHTTP(w, r)
+		case SafetyServiceListDataRequestsProcedure:
+			safetyServiceListDataRequestsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -646,4 +828,32 @@ func (UnimplementedSafetyServiceHandler) ListLegalHolds(context.Context, *connec
 
 func (UnimplementedSafetyServiceHandler) RespondRideCheck(context.Context, *connect.Request[v1.RespondRideCheckRequest]) (*connect.Response[v1.RespondRideCheckResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.safety.v1.SafetyService.RespondRideCheck is not implemented"))
+}
+
+func (UnimplementedSafetyServiceHandler) ReportIssue(context.Context, *connect.Request[v1.ReportIssueRequest]) (*connect.Response[v1.ReportIssueResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.safety.v1.SafetyService.ReportIssue is not implemented"))
+}
+
+func (UnimplementedSafetyServiceHandler) ReportLostItem(context.Context, *connect.Request[v1.ReportLostItemRequest]) (*connect.Response[v1.ReportLostItemResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.safety.v1.SafetyService.ReportLostItem is not implemented"))
+}
+
+func (UnimplementedSafetyServiceHandler) BlockDriver(context.Context, *connect.Request[v1.BlockDriverRequest]) (*connect.Response[v1.BlockDriverResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.safety.v1.SafetyService.BlockDriver is not implemented"))
+}
+
+func (UnimplementedSafetyServiceHandler) GetBlocks(context.Context, *connect.Request[v1.GetBlocksRequest]) (*connect.Response[v1.GetBlocksResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.safety.v1.SafetyService.GetBlocks is not implemented"))
+}
+
+func (UnimplementedSafetyServiceHandler) RecordDataRequest(context.Context, *connect.Request[v1.RecordDataRequestRequest]) (*connect.Response[v1.RecordDataRequestResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.safety.v1.SafetyService.RecordDataRequest is not implemented"))
+}
+
+func (UnimplementedSafetyServiceHandler) MarkDisclosed(context.Context, *connect.Request[v1.MarkDisclosedRequest]) (*connect.Response[v1.MarkDisclosedResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.safety.v1.SafetyService.MarkDisclosed is not implemented"))
+}
+
+func (UnimplementedSafetyServiceHandler) ListDataRequests(context.Context, *connect.Request[v1.ListDataRequestsRequest]) (*connect.Response[v1.ListDataRequestsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.safety.v1.SafetyService.ListDataRequests is not implemented"))
 }

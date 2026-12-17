@@ -60,7 +60,7 @@ func (a *API) RevokeShareLink(ctx context.Context, r riderapi.RevokeShareLinkReq
 var noStore = "no-store"
 
 // liveStates show the driver's position on the share page.
-var liveStates = map[string]bool{"DRIVER_ASSIGNED": true, "DRIVER_ARRIVED": true, "IN_PROGRESS": true}
+var liveStates = map[string]bool{"DRIVER_ASSIGNED": true, "DRIVER_ARRIVED": true, "ON_TRIP": true}
 
 // GetSharedTrip is the public page's data: the driver's first name, plate, vehicle and live
 // position; never a phone number or anything about the rider (SAF-FR-04).
@@ -109,4 +109,31 @@ func (a *API) AnswerRideCheck(ctx context.Context, r riderapi.AnswerRideCheckReq
 		out.CaseId = &id
 	}
 	return out, nil
+}
+
+// Reports, lost items and blocks after a trip (SAF-FR-07..09, trust-safety TSD §13.8).
+
+func (a *API) ReportSafetyIssue(ctx context.Context, r riderapi.ReportSafetyIssueRequestObject) (riderapi.ReportSafetyIssueResponseObject, error) {
+	res, err := a.Safety.ReportIssue(ctx, &safetyv1.ReportIssueRequest{TripId: r.TripId.String(), UserId: who(ctx).UserID,
+		Category: string(r.Body.Category), Text: r.Body.Text})
+	if err != nil {
+		return nil, err
+	}
+	return riderapi.ReportSafetyIssue200JSONResponse{CaseId: res.GetCaseId()}, nil
+}
+
+func (a *API) ReportLostItem(ctx context.Context, r riderapi.ReportLostItemRequestObject) (riderapi.ReportLostItemResponseObject, error) {
+	res, err := a.Safety.ReportLostItem(ctx, &safetyv1.ReportLostItemRequest{TripId: r.TripId.String(), RiderId: who(ctx).UserID,
+		Description: r.Body.Description})
+	if err != nil {
+		return nil, err
+	}
+	return riderapi.ReportLostItem200JSONResponse{CaseId: res.GetCaseId()}, nil
+}
+
+func (a *API) BlockDriver(ctx context.Context, r riderapi.BlockDriverRequestObject) (riderapi.BlockDriverResponseObject, error) {
+	if _, err := a.Safety.BlockDriver(ctx, &safetyv1.BlockDriverRequest{TripId: r.TripId.String(), RiderId: who(ctx).UserID}); err != nil {
+		return nil, err
+	}
+	return riderapi.BlockDriver204Response{}, nil
 }

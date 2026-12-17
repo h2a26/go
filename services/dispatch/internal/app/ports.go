@@ -118,6 +118,11 @@ type Drivers interface {
 	SetOffline(ctx context.Context, driverID, reason string) error
 }
 
+// Blocks is trust-safety's GetBlocks: the drivers a rider is blocked with (DSP-BR-06).
+type Blocks interface {
+	Blocked(ctx context.Context, riderID string) ([]string, error)
+}
+
 // Decisions publishes decision logs to the lake, best-effort.
 type Decisions interface {
 	Log(ctx context.Context, d *dispatchv1.DecisionLogged)

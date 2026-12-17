@@ -39,8 +39,10 @@ type Deps struct {
 	Trips     Trips
 	Drivers   Drivers
 	Decisions Decisions
-	Clock     clock.Clock
-	Params    domain.Params
+	// Blocks may be nil: no block filtering (tests).
+	Blocks Blocks
+	Clock  clock.Clock
+	Params domain.Params
 	// ParamSet, when set, is the parameter store (ADR-0018); Params is then unused.
 	ParamSet *params.Set[domain.Params]
 }
@@ -48,13 +50,15 @@ type Deps struct {
 // Service is dispatch.
 type Service struct {
 	Deps
-	m metrics
+	m      metrics
+	blocks blockCopies
 }
 
 type metrics struct {
 	firstOffer, candidates      metric.Float64Histogram
 	offers, fallback, repairs   metric.Int64Counter
 	autoOffline, staleOwnership metric.Int64Counter
+	blocksDown                  metric.Int64Counter
 }
 
 // New wires a service.
@@ -72,6 +76,9 @@ func New(d Deps) *Service {
 	s.m.autoOffline, _ = m.Int64Counter("rh_dispatch_auto_offline_total", metric.WithDescription("Drivers set offline after consecutive timeouts"))
 	s.m.staleOwnership, _ = m.Int64Counter("rh_dispatch_job_changed_under_actor_total",
 		metric.WithDescription("Offers abandoned because the job changed between search and offer"))
+	s.m.blocksDown, _ = m.Int64Counter("rh_dispatch_blocks_unavailable_total",
+		metric.WithDescription("Searches by source of blocks when trust-safety did not answer in time: copy or none"))
+	s.blocks.m = map[string]blockCopy{}
 	return s
 }
 

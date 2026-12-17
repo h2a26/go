@@ -115,6 +115,7 @@ func Purge(ctx context.Context, tx pgx.Tx, caseID string, now time.Time) error {
 		`DELETE FROM evidence_tasks WHERE case_id = $1`,
 		`DELETE FROM case_events WHERE case_id = $1`,
 		`DELETE FROM ride_checks WHERE escalated_case_id = $1`,
+		`DELETE FROM reports WHERE case_id = $1`,
 	} {
 		if _, err := tx.Exec(ctx, sql, caseID); err != nil {
 			return err

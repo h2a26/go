@@ -170,7 +170,9 @@ Built in `services/dispatch` (`dispatch serve | migrate`; gRPC `:9600`, admin `:
   its jobs priority-first, then oldest-first (DSP-BR-07), sleeps until the next due offer expiry, retry, repair or
   deadline (at most 1 s), and reloads a job from the database whenever something changes it. A new owner loads
   `SEARCHING` jobs and jobs with an open offer.
-- **Matching:** §5.2 without step 2's trust-safety blocks and zone rules. Candidates come from `location.Nearby`
+- **Matching:** §5.2 without step 2's zone rules. Mutual blocks come from `trust-safety.GetBlocks` each search
+  (50 ms deadline, `DISPATCH_SAFETY_ADDR`) and are filtered as `BLOCKED`; when trust-safety does not answer, the
+  rider's last answer up to 1 h old is used, otherwise the search goes ahead unfiltered (trust-safety TSD §13.8). Candidates come from `location.Nearby`
   (cash rule passed as `cash_only`); the idle bonus uses `NearbyDriver.state_since_ms`. Pickup ETAs come from
   `maps.Matrix` (`DISPATCH_MAPS_ADDR`; split into 50-driver calls; a driver with no road gets an ETA past every max
   so ranking filters them). Without maps, or when it fails, every ETA is the straight-line fallback (×1.3 at
@@ -207,7 +209,7 @@ Built in hardening round 1 (`docs/06-delivery/hardening.md`): caller allowlists 
 only for the offered driver's own token, and the DSP-P parameters as the `dispatch` set in `internal/params`
 (four-eyes; offers record the set's version number in `params_version`).
 
-Not built yet: trust-safety blocks, zone rules and the airport queue, the `SYNTHETIC` tier, batched matching,
+Not built yet: zone rules and the airport queue, the `SYNTHETIC` tier, batched matching,
 per-region queue depth metric, and the device gateway (locally, offers expire at the 20 s hard cap unless something
 produces `DeliveryAcked`). The SLOs (§7) are not measured under load; locally, booking to offer sent takes ~10 ms and
 `AcceptOffer` with trip's `AssignDriver` ~4 ms.

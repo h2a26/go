@@ -50,10 +50,14 @@ func Routes() bffkit.Routes {
 		// Evidence reads are audited (SAF-BR-13); legal holds are the lead's.
 		"GET /v1/safety/cases/{caseId}/evidence": read(Safety, SafetyLead),
 		"POST /v1/safety/cases/{caseId}/holds":   write(SafetyLead),
-		"GET /v1/safety/holds":                   read(SafetyLead),
-		"POST /v1/safety/holds/{holdId}/renew":   write(SafetyLead),
-		"POST /v1/safety/holds/{holdId}/lift":    write(SafetyLead),
-		"POST /v1/safety/flags/{flagId}/clear":   write(SafetyLead),
+		// The disclosure log (SAF-BR-11): the safety lead approves every disclosure.
+		"GET /v1/safety/data-requests":                        read(SafetyLead),
+		"POST /v1/safety/data-requests":                       write(SafetyLead),
+		"POST /v1/safety/data-requests/{requestId}/disclosed": write(SafetyLead),
+		"GET /v1/safety/holds":                                read(SafetyLead),
+		"POST /v1/safety/holds/{holdId}/renew":                write(SafetyLead),
+		"POST /v1/safety/holds/{holdId}/lift":                 write(SafetyLead),
+		"POST /v1/safety/flags/{flagId}/clear":                write(SafetyLead),
 
 		// Refunds (OPS-FR-04): payments enforces each role's limit (OPS-P-01/02) and that
 		// the requester does not review their own.

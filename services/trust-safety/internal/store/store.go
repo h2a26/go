@@ -66,12 +66,12 @@ func null(s string) any {
 	return s
 }
 
-// InsertCase adds a case; for an SOS on a trip that already has one open it returns the open
-// case and false.
+// InsertCase adds a case; when one of its kind may be open only once (an SOS or a lost item per
+// trip, a quality review per driver) and already is, it returns the open case and false.
 func InsertCase(ctx context.Context, tx pgx.Tx, c Case) (Case, bool, error) {
 	tag, err := tx.Exec(ctx, `INSERT INTO cases (id, kind, priority, state, trip_id, subject_rider_id, subject_driver_id,
 		sla_ack_by, sla_resolve_by, opened_at, params_version) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
-		ON CONFLICT (trip_id) WHERE kind = 'SOS' AND state <> 'RESOLVED' DO NOTHING`,
+		ON CONFLICT DO NOTHING`,
 		c.ID, c.Kind, c.Priority, c.State, null(c.TripID), null(c.RiderID), null(c.DriverID), c.AckBy, c.ResolveBy, c.Opened,
 		c.ParamsVersion)
 	if err != nil {
@@ -80,8 +80,14 @@ func InsertCase(ctx context.Context, tx pgx.Tx, c Case) (Case, bool, error) {
 	if tag.RowsAffected() == 1 {
 		return c, true, nil
 	}
-	open, err := scanCase(tx.QueryRow(ctx, `SELECT `+caseCols+` FROM cases WHERE trip_id = $1 AND kind = 'SOS'
-		AND state <> 'RESOLVED'`, c.TripID))
+	// An open case of the kind already exists (one_open_sos_per_trip, one_open_lost_item_per_trip,
+	// one_open_quality_review_per_driver).
+	q := `SELECT ` + caseCols + ` FROM cases WHERE trip_id = $1 AND kind = $2 AND state <> 'RESOLVED'`
+	arg := c.TripID
+	if c.Kind == "QUALITY_REVIEW" {
+		q, arg = `SELECT `+caseCols+` FROM cases WHERE subject_driver_id = $1 AND kind = $2 AND state <> 'RESOLVED'`, c.DriverID
+	}
+	open, err := scanCase(tx.QueryRow(ctx, q, arg, c.Kind))
 	return open, false, err
 }
 

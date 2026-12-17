@@ -32,6 +32,10 @@ func Routes() bffkit.Routes {
 		"POST /v1/ride-checks/{checkId}/answer": {Safety: true, Deadline: 3 * time.Second},
 		"POST /v1/trips/{tripId}/share-link":    {Safety: true},
 		"DELETE /v1/trips/{tripId}/share-link":  {Safety: true},
+		// After the trip (SAF-FR-07..09): ordinary writes; during a trip the SOS is the route.
+		"POST /v1/trips/{tripId}/safety-report": {Mutating: true},
+		"POST /v1/trips/{tripId}/lost-item":     {Mutating: true},
+		"POST /v1/trips/{tripId}/block-driver":  {Mutating: true},
 		// The public share page (TSD §5.2), limited per IP.
 		"GET /v1/s/{token}":                       {Public: true, Browser: true, Class: "share"},
 		"GET /v1/payment-methods":                 {},

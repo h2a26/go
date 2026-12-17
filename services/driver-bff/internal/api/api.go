@@ -497,3 +497,13 @@ func (a *API) AnswerRideCheck(ctx context.Context, r driverapi.AnswerRideCheckRe
 	}
 	return out, nil
 }
+
+// ReportSafetyIssue is the driver's report after a trip (SAF-FR-07, trust-safety TSD §13.8).
+func (a *API) ReportSafetyIssue(ctx context.Context, r driverapi.ReportSafetyIssueRequestObject) (driverapi.ReportSafetyIssueResponseObject, error) {
+	res, err := a.Safety.ReportIssue(ctx, &safetyv1.ReportIssueRequest{TripId: r.TripId.String(), UserId: me(ctx).UserID,
+		Category: string(r.Body.Category), Text: r.Body.Text})
+	if err != nil {
+		return nil, err
+	}
+	return driverapi.ReportSafetyIssue200JSONResponse{CaseId: res.GetCaseId()}, nil
+}

@@ -22,25 +22,32 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	SafetyService_RaiseSos_FullMethodName         = "/rh.safety.v1.SafetyService/RaiseSos"
-	SafetyService_CreateShareLink_FullMethodName  = "/rh.safety.v1.SafetyService/CreateShareLink"
-	SafetyService_RevokeShareLink_FullMethodName  = "/rh.safety.v1.SafetyService/RevokeShareLink"
-	SafetyService_ResolveShareLink_FullMethodName = "/rh.safety.v1.SafetyService/ResolveShareLink"
-	SafetyService_CheckRisk_FullMethodName        = "/rh.safety.v1.SafetyService/CheckRisk"
-	SafetyService_ListCases_FullMethodName        = "/rh.safety.v1.SafetyService/ListCases"
-	SafetyService_GetCase_FullMethodName          = "/rh.safety.v1.SafetyService/GetCase"
-	SafetyService_AssignCase_FullMethodName       = "/rh.safety.v1.SafetyService/AssignCase"
-	SafetyService_AckCase_FullMethodName          = "/rh.safety.v1.SafetyService/AckCase"
-	SafetyService_AddNote_FullMethodName          = "/rh.safety.v1.SafetyService/AddNote"
-	SafetyService_ResolveCase_FullMethodName      = "/rh.safety.v1.SafetyService/ResolveCase"
-	SafetyService_TakeAction_FullMethodName       = "/rh.safety.v1.SafetyService/TakeAction"
-	SafetyService_ClearFlag_FullMethodName        = "/rh.safety.v1.SafetyService/ClearFlag"
-	SafetyService_GetCaseEvidence_FullMethodName  = "/rh.safety.v1.SafetyService/GetCaseEvidence"
-	SafetyService_PlaceLegalHold_FullMethodName   = "/rh.safety.v1.SafetyService/PlaceLegalHold"
-	SafetyService_RenewLegalHold_FullMethodName   = "/rh.safety.v1.SafetyService/RenewLegalHold"
-	SafetyService_LiftLegalHold_FullMethodName    = "/rh.safety.v1.SafetyService/LiftLegalHold"
-	SafetyService_ListLegalHolds_FullMethodName   = "/rh.safety.v1.SafetyService/ListLegalHolds"
-	SafetyService_RespondRideCheck_FullMethodName = "/rh.safety.v1.SafetyService/RespondRideCheck"
+	SafetyService_RaiseSos_FullMethodName          = "/rh.safety.v1.SafetyService/RaiseSos"
+	SafetyService_CreateShareLink_FullMethodName   = "/rh.safety.v1.SafetyService/CreateShareLink"
+	SafetyService_RevokeShareLink_FullMethodName   = "/rh.safety.v1.SafetyService/RevokeShareLink"
+	SafetyService_ResolveShareLink_FullMethodName  = "/rh.safety.v1.SafetyService/ResolveShareLink"
+	SafetyService_CheckRisk_FullMethodName         = "/rh.safety.v1.SafetyService/CheckRisk"
+	SafetyService_ListCases_FullMethodName         = "/rh.safety.v1.SafetyService/ListCases"
+	SafetyService_GetCase_FullMethodName           = "/rh.safety.v1.SafetyService/GetCase"
+	SafetyService_AssignCase_FullMethodName        = "/rh.safety.v1.SafetyService/AssignCase"
+	SafetyService_AckCase_FullMethodName           = "/rh.safety.v1.SafetyService/AckCase"
+	SafetyService_AddNote_FullMethodName           = "/rh.safety.v1.SafetyService/AddNote"
+	SafetyService_ResolveCase_FullMethodName       = "/rh.safety.v1.SafetyService/ResolveCase"
+	SafetyService_TakeAction_FullMethodName        = "/rh.safety.v1.SafetyService/TakeAction"
+	SafetyService_ClearFlag_FullMethodName         = "/rh.safety.v1.SafetyService/ClearFlag"
+	SafetyService_GetCaseEvidence_FullMethodName   = "/rh.safety.v1.SafetyService/GetCaseEvidence"
+	SafetyService_PlaceLegalHold_FullMethodName    = "/rh.safety.v1.SafetyService/PlaceLegalHold"
+	SafetyService_RenewLegalHold_FullMethodName    = "/rh.safety.v1.SafetyService/RenewLegalHold"
+	SafetyService_LiftLegalHold_FullMethodName     = "/rh.safety.v1.SafetyService/LiftLegalHold"
+	SafetyService_ListLegalHolds_FullMethodName    = "/rh.safety.v1.SafetyService/ListLegalHolds"
+	SafetyService_RespondRideCheck_FullMethodName  = "/rh.safety.v1.SafetyService/RespondRideCheck"
+	SafetyService_ReportIssue_FullMethodName       = "/rh.safety.v1.SafetyService/ReportIssue"
+	SafetyService_ReportLostItem_FullMethodName    = "/rh.safety.v1.SafetyService/ReportLostItem"
+	SafetyService_BlockDriver_FullMethodName       = "/rh.safety.v1.SafetyService/BlockDriver"
+	SafetyService_GetBlocks_FullMethodName         = "/rh.safety.v1.SafetyService/GetBlocks"
+	SafetyService_RecordDataRequest_FullMethodName = "/rh.safety.v1.SafetyService/RecordDataRequest"
+	SafetyService_MarkDisclosed_FullMethodName     = "/rh.safety.v1.SafetyService/MarkDisclosed"
+	SafetyService_ListDataRequests_FullMethodName  = "/rh.safety.v1.SafetyService/ListDataRequests"
 )
 
 // SafetyServiceClient is the client API for SafetyService service.
@@ -77,6 +84,17 @@ type SafetyServiceClient interface {
 	ListLegalHolds(ctx context.Context, in *ListLegalHoldsRequest, opts ...grpc.CallOption) (*ListLegalHoldsResponse, error)
 	// SAF-FR-05: a party's answer to "Are you OK?"; NEED_HELP escalates at once (TSD §13.6).
 	RespondRideCheck(ctx context.Context, in *RespondRideCheckRequest, opts ...grpc.CallOption) (*RespondRideCheckResponse, error)
+	// Reports and blocks (SAF-FR-07..09, SAF-BR-14/15, TSD §13.8).
+	ReportIssue(ctx context.Context, in *ReportIssueRequest, opts ...grpc.CallOption) (*ReportIssueResponse, error)
+	ReportLostItem(ctx context.Context, in *ReportLostItemRequest, opts ...grpc.CallOption) (*ReportLostItemResponse, error)
+	// The trip's rider blocks its driver; mutual and permanent.
+	BlockDriver(ctx context.Context, in *BlockDriverRequest, opts ...grpc.CallOption) (*BlockDriverResponse, error)
+	// Dispatch, every matching round (DSP-BR-06, §5.5).
+	GetBlocks(ctx context.Context, in *GetBlocksRequest, opts ...grpc.CallOption) (*GetBlocksResponse, error)
+	// Police and authority data requests (SAF-BR-11), safety lead only.
+	RecordDataRequest(ctx context.Context, in *RecordDataRequestRequest, opts ...grpc.CallOption) (*RecordDataRequestResponse, error)
+	MarkDisclosed(ctx context.Context, in *MarkDisclosedRequest, opts ...grpc.CallOption) (*MarkDisclosedResponse, error)
+	ListDataRequests(ctx context.Context, in *ListDataRequestsRequest, opts ...grpc.CallOption) (*ListDataRequestsResponse, error)
 }
 
 type safetyServiceClient struct {
@@ -277,6 +295,76 @@ func (c *safetyServiceClient) RespondRideCheck(ctx context.Context, in *RespondR
 	return out, nil
 }
 
+func (c *safetyServiceClient) ReportIssue(ctx context.Context, in *ReportIssueRequest, opts ...grpc.CallOption) (*ReportIssueResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReportIssueResponse)
+	err := c.cc.Invoke(ctx, SafetyService_ReportIssue_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *safetyServiceClient) ReportLostItem(ctx context.Context, in *ReportLostItemRequest, opts ...grpc.CallOption) (*ReportLostItemResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReportLostItemResponse)
+	err := c.cc.Invoke(ctx, SafetyService_ReportLostItem_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *safetyServiceClient) BlockDriver(ctx context.Context, in *BlockDriverRequest, opts ...grpc.CallOption) (*BlockDriverResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BlockDriverResponse)
+	err := c.cc.Invoke(ctx, SafetyService_BlockDriver_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *safetyServiceClient) GetBlocks(ctx context.Context, in *GetBlocksRequest, opts ...grpc.CallOption) (*GetBlocksResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetBlocksResponse)
+	err := c.cc.Invoke(ctx, SafetyService_GetBlocks_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *safetyServiceClient) RecordDataRequest(ctx context.Context, in *RecordDataRequestRequest, opts ...grpc.CallOption) (*RecordDataRequestResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RecordDataRequestResponse)
+	err := c.cc.Invoke(ctx, SafetyService_RecordDataRequest_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *safetyServiceClient) MarkDisclosed(ctx context.Context, in *MarkDisclosedRequest, opts ...grpc.CallOption) (*MarkDisclosedResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MarkDisclosedResponse)
+	err := c.cc.Invoke(ctx, SafetyService_MarkDisclosed_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *safetyServiceClient) ListDataRequests(ctx context.Context, in *ListDataRequestsRequest, opts ...grpc.CallOption) (*ListDataRequestsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListDataRequestsResponse)
+	err := c.cc.Invoke(ctx, SafetyService_ListDataRequests_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // SafetyServiceServer is the server API for SafetyService service.
 // All implementations must embed UnimplementedSafetyServiceServer
 // for forward compatibility.
@@ -311,6 +399,17 @@ type SafetyServiceServer interface {
 	ListLegalHolds(context.Context, *ListLegalHoldsRequest) (*ListLegalHoldsResponse, error)
 	// SAF-FR-05: a party's answer to "Are you OK?"; NEED_HELP escalates at once (TSD §13.6).
 	RespondRideCheck(context.Context, *RespondRideCheckRequest) (*RespondRideCheckResponse, error)
+	// Reports and blocks (SAF-FR-07..09, SAF-BR-14/15, TSD §13.8).
+	ReportIssue(context.Context, *ReportIssueRequest) (*ReportIssueResponse, error)
+	ReportLostItem(context.Context, *ReportLostItemRequest) (*ReportLostItemResponse, error)
+	// The trip's rider blocks its driver; mutual and permanent.
+	BlockDriver(context.Context, *BlockDriverRequest) (*BlockDriverResponse, error)
+	// Dispatch, every matching round (DSP-BR-06, §5.5).
+	GetBlocks(context.Context, *GetBlocksRequest) (*GetBlocksResponse, error)
+	// Police and authority data requests (SAF-BR-11), safety lead only.
+	RecordDataRequest(context.Context, *RecordDataRequestRequest) (*RecordDataRequestResponse, error)
+	MarkDisclosed(context.Context, *MarkDisclosedRequest) (*MarkDisclosedResponse, error)
+	ListDataRequests(context.Context, *ListDataRequestsRequest) (*ListDataRequestsResponse, error)
 	mustEmbedUnimplementedSafetyServiceServer()
 }
 
@@ -377,6 +476,27 @@ func (UnimplementedSafetyServiceServer) ListLegalHolds(context.Context, *ListLeg
 }
 func (UnimplementedSafetyServiceServer) RespondRideCheck(context.Context, *RespondRideCheckRequest) (*RespondRideCheckResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RespondRideCheck not implemented")
+}
+func (UnimplementedSafetyServiceServer) ReportIssue(context.Context, *ReportIssueRequest) (*ReportIssueResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReportIssue not implemented")
+}
+func (UnimplementedSafetyServiceServer) ReportLostItem(context.Context, *ReportLostItemRequest) (*ReportLostItemResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ReportLostItem not implemented")
+}
+func (UnimplementedSafetyServiceServer) BlockDriver(context.Context, *BlockDriverRequest) (*BlockDriverResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method BlockDriver not implemented")
+}
+func (UnimplementedSafetyServiceServer) GetBlocks(context.Context, *GetBlocksRequest) (*GetBlocksResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetBlocks not implemented")
+}
+func (UnimplementedSafetyServiceServer) RecordDataRequest(context.Context, *RecordDataRequestRequest) (*RecordDataRequestResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RecordDataRequest not implemented")
+}
+func (UnimplementedSafetyServiceServer) MarkDisclosed(context.Context, *MarkDisclosedRequest) (*MarkDisclosedResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method MarkDisclosed not implemented")
+}
+func (UnimplementedSafetyServiceServer) ListDataRequests(context.Context, *ListDataRequestsRequest) (*ListDataRequestsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListDataRequests not implemented")
 }
 func (UnimplementedSafetyServiceServer) mustEmbedUnimplementedSafetyServiceServer() {}
 func (UnimplementedSafetyServiceServer) testEmbeddedByValue()                       {}
@@ -741,6 +861,132 @@ func _SafetyService_RespondRideCheck_Handler(srv interface{}, ctx context.Contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _SafetyService_ReportIssue_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReportIssueRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SafetyServiceServer).ReportIssue(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SafetyService_ReportIssue_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SafetyServiceServer).ReportIssue(ctx, req.(*ReportIssueRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SafetyService_ReportLostItem_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReportLostItemRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SafetyServiceServer).ReportLostItem(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SafetyService_ReportLostItem_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SafetyServiceServer).ReportLostItem(ctx, req.(*ReportLostItemRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SafetyService_BlockDriver_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BlockDriverRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SafetyServiceServer).BlockDriver(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SafetyService_BlockDriver_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SafetyServiceServer).BlockDriver(ctx, req.(*BlockDriverRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SafetyService_GetBlocks_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetBlocksRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SafetyServiceServer).GetBlocks(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SafetyService_GetBlocks_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SafetyServiceServer).GetBlocks(ctx, req.(*GetBlocksRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SafetyService_RecordDataRequest_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RecordDataRequestRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SafetyServiceServer).RecordDataRequest(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SafetyService_RecordDataRequest_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SafetyServiceServer).RecordDataRequest(ctx, req.(*RecordDataRequestRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SafetyService_MarkDisclosed_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MarkDisclosedRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SafetyServiceServer).MarkDisclosed(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SafetyService_MarkDisclosed_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SafetyServiceServer).MarkDisclosed(ctx, req.(*MarkDisclosedRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SafetyService_ListDataRequests_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListDataRequestsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SafetyServiceServer).ListDataRequests(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SafetyService_ListDataRequests_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SafetyServiceServer).ListDataRequests(ctx, req.(*ListDataRequestsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // SafetyService_ServiceDesc is the grpc.ServiceDesc for SafetyService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -823,6 +1069,34 @@ var SafetyService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RespondRideCheck",
 			Handler:    _SafetyService_RespondRideCheck_Handler,
+		},
+		{
+			MethodName: "ReportIssue",
+			Handler:    _SafetyService_ReportIssue_Handler,
+		},
+		{
+			MethodName: "ReportLostItem",
+			Handler:    _SafetyService_ReportLostItem_Handler,
+		},
+		{
+			MethodName: "BlockDriver",
+			Handler:    _SafetyService_BlockDriver_Handler,
+		},
+		{
+			MethodName: "GetBlocks",
+			Handler:    _SafetyService_GetBlocks_Handler,
+		},
+		{
+			MethodName: "RecordDataRequest",
+			Handler:    _SafetyService_RecordDataRequest_Handler,
+		},
+		{
+			MethodName: "MarkDisclosed",
+			Handler:    _SafetyService_MarkDisclosed_Handler,
+		},
+		{
+			MethodName: "ListDataRequests",
+			Handler:    _SafetyService_ListDataRequests_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

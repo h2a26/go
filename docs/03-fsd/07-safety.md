@@ -16,9 +16,9 @@
 | SAF-FR-04 | **Share trip** link: live location, ETA, driver first name, plate; expires `SAF-P-02` after trip end; no phone numbers | MVP |
 | SAF-FR-05 | **Ride check**: unexpected long stop (> `SAF-P-03`) or route deviation (> `SAF-P-04` off route) prompts both parties "Are you OK?"; no answer in 60 s escalates to the safety team | MVP |
 | SAF-FR-06 | Masked calls and chat; numbers expire `RID-P-03` after the trip; chat retained for disputes per retention policy | MVP |
-| SAF-FR-07 | Report a safety issue after a trip, with categories and free text; serious categories create a priority case | MVP |
+| SAF-FR-07 | Report a safety issue after a trip, with categories and free text; serious categories create a priority case (SAF-BR-14) | MVP |
 | SAF-FR-08 | Mutual block after a 1-star rating (DSP-BR-06); rider can block a driver from trip history | MVP |
-| SAF-FR-09 | Lost-item flow: rider reports, masked call to driver, return arranged; repeated non-return escalates | MVP |
+| SAF-FR-09 | Lost-item flow: rider reports, masked call to driver, return arranged; repeated non-return escalates (SAF-BR-15) | MVP |
 | SAF-FR-10 | Audio recording on request | Later (needs REG-03 review) |
 | SAF-FR-11 | Rider preference for female drivers | Later (needs REG-12 review) |
 
@@ -46,6 +46,8 @@ All fraud actions are reversible by ops with an audited reason, and suspensions 
 | SAF-BR-11 | Requests from police for data follow a documented legal process; every disclosure logged. [REG-03] |
 | SAF-BR-12 | **Staffing (decided 2026-12-16, SAF open question 1): hybrid.** An outsourced partner staffs first-line **safety agents** 24/7: they acknowledge and triage every case, work P2–P4 cases to resolution within `SAF-P-06`, and start the P1 response (call the user, call 999 for them). An in-house **safety lead** is on call 24/7 and is paged when every P1 case opens, not only on a breach; a P2 not acknowledged in time escalates to them. Only a safety lead may: close a P1 case, deactivate an account permanently, clear a driver's suspension after an allegation (SAF-BR-10), place or lift a legal hold, or approve a police disclosure (SAF-BR-11). Safety agents reveal contact details only on a case assigned to them, with a reason, and cannot export or bulk-search. |
 | SAF-BR-13 | **Evidence retention (decided 2026-12-16, SAF open question 2):** when a case opens, the evidence it needs (the trip's trace, chat, call metadata, reports and photos) is copied into the case, so it does not depend on each service's routine retention. Evidence and the personal details in a case are deleted `SAF-P-07` after the case is resolved; the case keeps only facts without personal data (kind, priority, timings, outcome) for statistics. An open case is never purged. A **legal hold** (police request, claim, court order), placed by a safety lead with a reason, stops deletion until a safety lead lifts it; holds are audited and reviewed every `SAF-P-08`. [REG-03, counsel to confirm] |
+| SAF-BR-14 | **Safety reports (decided 2026-12-17):** the trip's rider or driver may report within `SAF-P-09` of the trip, once per person per trip (later text is added to the same case). Categories and the case they open: **P2** `PHYSICAL_ASSAULT`, `SEXUAL_MISCONDUCT`, `IMPAIRED_DRIVING` (drunk or drugged), `WRONG_DRIVER_OR_CAR` (not the person or plate shown); **P3** `DANGEROUS_DRIVING`, `HARASSMENT`, `DISCRIMINATION`; **P4** `OTHER`. A P2 report by the rider counts as an allegation against the driver: the driver is suspended from new trips until a safety lead clears it, as for an SOS (SAF-BR-10). A report by the driver about the rider opens the case only. (Categories and priorities are placeholders, Ops to confirm.) |
+| SAF-BR-15 | **Lost items (decided 2026-12-17):** a rider's lost-item report opens a P4 `LOST_ITEM` case; the agent arranges the return and closes it `RETURNED` or `NOT_RETURNED`. The driver's third `NOT_RETURNED` within `SAF-P-10` opens a P3 `QUALITY_REVIEW` case about the driver. |
 
 ## 4. Parameters
 
@@ -59,6 +61,8 @@ All fraud actions are reversible by ops with an audited reason, and suspensions 
 | SAF-P-06 | Acknowledge / resolve targets by priority (P1's acknowledgement is `SAF-P-05`) | P1 – / 24 h; P2 15 min / 24 h; P3 4 h / 72 h; P4 24 h / 7 days (placeholders, Ops to confirm) |
 | SAF-P-07 | Case evidence retention after the case is resolved | 2 years |
 | SAF-P-08 | Legal-hold review interval | 90 days |
+| SAF-P-09 | Window to report a safety issue after the trip | 30 days (placeholder, Ops to confirm) |
+| SAF-P-10 | Lost items not returned before a driver review | 3 within 90 days (placeholder, Ops to confirm) |
 
 ## 5. Open questions
 1. ~~24/7 safety staffing model~~ — decided 2026-12-16: hybrid, outsourced first line and in-house safety lead

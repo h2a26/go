@@ -261,6 +261,16 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/RideCheckAnswered' }
         default: { $ref: '#/components/responses/Problem' }
+  /trips/{tripId}/safety-report:
+    post:
+      operationId: reportSafetyIssue
+      summary: Report a safety issue after the trip (SAF-FR-07, SAF-BR-14)
+      description: Within SAF-P-09 of the trip's end; a second report adds to the same case. During a trip, use SOS.
+      parameters: [{ $ref: '#/components/parameters/TripId' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SafetyReport' } } } }
+      responses:
+        '200': { description: The safety team has the report, content: { application/json: { schema: { $ref: '#/components/schemas/CaseRef' } } } }
+        default: { $ref: '#/components/responses/Problem' }
   /trips/{tripId}/arrived:
     post:
       operationId: markArrived
@@ -773,6 +783,17 @@ components:
       type: object
       properties:
         case_id: { type: string, description: Set when the safety team has a case for the check }
+    SafetyReport:
+      type: object
+      required: [category, text]
+      properties:
+        category: { type: string, enum: [PHYSICAL_ASSAULT, SEXUAL_MISCONDUCT, IMPAIRED_DRIVING, WRONG_DRIVER_OR_CAR, DANGEROUS_DRIVING, HARASSMENT, DISCRIMINATION, OTHER] }
+        text: { type: string, minLength: 1, maxLength: 4000 }
+    CaseRef:
+      type: object
+      required: [case_id]
+      properties:
+        case_id: { type: string }
     SosRequest:
       type: object
       required: [point]

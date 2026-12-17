@@ -52,6 +52,74 @@ func (s *Server) RespondRideCheck(ctx context.Context, r *safetyv1.RespondRideCh
 	return &safetyv1.RespondRideCheckResponse{CaseId: id}, nil
 }
 
+func (s *Server) ReportIssue(ctx context.Context, r *safetyv1.ReportIssueRequest) (*safetyv1.ReportIssueResponse, error) {
+	c, err := s.App.ReportIssue(ctx, r.GetTripId(), r.GetUserId(), r.GetCategory(), r.GetText())
+	if err != nil {
+		return nil, err
+	}
+	return &safetyv1.ReportIssueResponse{CaseId: c.ID}, nil
+}
+
+func (s *Server) ReportLostItem(ctx context.Context, r *safetyv1.ReportLostItemRequest) (*safetyv1.ReportLostItemResponse, error) {
+	c, err := s.App.ReportLostItem(ctx, r.GetTripId(), r.GetRiderId(), r.GetDescription())
+	if err != nil {
+		return nil, err
+	}
+	return &safetyv1.ReportLostItemResponse{CaseId: c.ID}, nil
+}
+
+func (s *Server) BlockDriver(ctx context.Context, r *safetyv1.BlockDriverRequest) (*safetyv1.BlockDriverResponse, error) {
+	if err := s.App.BlockDriver(ctx, r.GetTripId(), r.GetRiderId()); err != nil {
+		return nil, err
+	}
+	return &safetyv1.BlockDriverResponse{}, nil
+}
+
+func (s *Server) GetBlocks(ctx context.Context, r *safetyv1.GetBlocksRequest) (*safetyv1.GetBlocksResponse, error) {
+	ids, err := s.App.GetBlocks(ctx, r.GetRiderId())
+	if err != nil {
+		return nil, err
+	}
+	return &safetyv1.GetBlocksResponse{DriverIds: ids}, nil
+}
+
+func dataRequest(d store.DataRequest) *safetyv1.DataRequest {
+	out := &safetyv1.DataRequest{RequestId: d.ID, Authority: d.Authority, Reference: d.Reference, Scope: d.Scope,
+		CaseId: d.CaseID, Note: d.Note, ApprovedBy: d.ApprovedBy, CreatedAtMs: d.Created.UnixMilli()}
+	if d.Disclosed != nil {
+		out.DisclosedAtMs = d.Disclosed.UnixMilli()
+	}
+	return out
+}
+
+func (s *Server) RecordDataRequest(ctx context.Context, r *safetyv1.RecordDataRequestRequest) (*safetyv1.RecordDataRequestResponse, error) {
+	d, err := s.App.RecordDataRequest(ctx, r.GetAuthority(), r.GetReference(), r.GetScope(), r.GetCaseId(), r.GetNote())
+	if err != nil {
+		return nil, err
+	}
+	return &safetyv1.RecordDataRequestResponse{Request: dataRequest(d)}, nil
+}
+
+func (s *Server) MarkDisclosed(ctx context.Context, r *safetyv1.MarkDisclosedRequest) (*safetyv1.MarkDisclosedResponse, error) {
+	d, err := s.App.MarkDisclosed(ctx, r.GetRequestId())
+	if err != nil {
+		return nil, err
+	}
+	return &safetyv1.MarkDisclosedResponse{Request: dataRequest(d)}, nil
+}
+
+func (s *Server) ListDataRequests(ctx context.Context, _ *safetyv1.ListDataRequestsRequest) (*safetyv1.ListDataRequestsResponse, error) {
+	ds, err := s.App.DataRequests(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := &safetyv1.ListDataRequestsResponse{}
+	for _, d := range ds {
+		out.Requests = append(out.Requests, dataRequest(d))
+	}
+	return out, nil
+}
+
 func (s *Server) CreateShareLink(ctx context.Context, r *safetyv1.CreateShareLinkRequest) (*safetyv1.CreateShareLinkResponse, error) {
 	l, err := s.App.CreateShareLink(ctx, r.GetTripId(), r.GetUserId())
 	if err != nil {
