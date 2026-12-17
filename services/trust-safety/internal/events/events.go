@@ -38,18 +38,20 @@ func decode(r *kgo.Record, m proto.Message) error {
 	return nil
 }
 
-// Share handles trip.trip.lifecycle.v1 for ts-share. Setting the expiry is idempotent.
+// Share handles trip.trip.lifecycle.v1 for ts-share: link expiry and the trip-end evidence
+// task, both idempotent.
 func Share(svc *app.Service) kafkax.Handler {
 	return func(ctx context.Context, r *kgo.Record) error {
 		var tripID string
 		var at int64
+		var finalSeq uint64
 		switch kafkax.Header(r, kafkax.HeaderType) {
 		case tripCompleted:
 			var e tripv1.TripCompleted
 			if err := decode(r, &e); err != nil {
 				return err
 			}
-			tripID, at = e.GetTripId(), e.GetAtMs()
+			tripID, at, finalSeq = e.GetTripId(), e.GetAtMs(), e.GetFinalSeq()
 		case tripCancelled:
 			var e tripv1.TripCancelled
 			if err := decode(r, &e); err != nil {
@@ -59,7 +61,7 @@ func Share(svc *app.Service) kafkax.Handler {
 		default:
 			return nil
 		}
-		return svc.TripEnded(ctx, tripID, time.UnixMilli(at).UTC())
+		return svc.TripEnded(ctx, tripID, time.UnixMilli(at).UTC(), finalSeq)
 	}
 }
 

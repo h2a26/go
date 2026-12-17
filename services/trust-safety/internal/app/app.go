@@ -63,9 +63,12 @@ const (
 
 // Service is trust-safety.
 type Service struct {
-	Store    store.Store
-	Trips    Trips
-	Pager    Pager
+	Store store.Store
+	Trips Trips
+	Pager Pager
+	// Sources and Objects hold the evidence copied into cases (§5.7, slice T2).
+	Sources  Sources
+	Objects  Objects
 	Clock    clock.Clock
 	ParamSet *params.Set[domain.Params]
 	Params   domain.Params // when ParamSet is nil (tests)
@@ -136,6 +139,9 @@ func (s *Service) RaiseSos(ctx context.Context, tripID, userID, role string, poi
 			return store.AppendEvent(ctx, tx, c.ID, store.Event{Type: "SOS_REPEATED", Actor: role, At: now})
 		}
 		if err := store.AppendEvent(ctx, tx, c.ID, store.Event{Type: "OPENED", Actor: role, Text: "SOS", At: now}); err != nil {
+			return err
+		}
+		if err := store.AddTask(ctx, tx, c.ID, domain.PhaseOpen, 0, now); err != nil { // evidence (§5.7)
 			return err
 		}
 		if lookupFailed {
@@ -279,9 +285,17 @@ func (s *Service) ResolveShareLink(ctx context.Context, token string) (SharedTri
 	return SharedTrip{TripID: tripID, State: t.State, DriverID: t.DriverID, Expires: exp}, nil
 }
 
-// TripEnded starts the share links' expiry (SAF-P-02 after the end).
-func (s *Service) TripEnded(ctx context.Context, tripID string, at time.Time) error {
-	return store.ExpireLinks(ctx, s.Store.Pool, tripID, at.Add(s.params().ShareLinkExpiry))
+// TripEnded starts the share links' expiry (SAF-P-02 after the end) and schedules the
+// trip-end evidence capture for the trip's open cases (§5.7); finalSeq is the trace's last
+// point (0 when unknown).
+func (s *Service) TripEnded(ctx context.Context, tripID string, at time.Time, finalSeq uint64) error {
+	if !isUUID(tripID) {
+		return nil
+	}
+	if err := store.ExpireLinks(ctx, s.Store.Pool, tripID, at.Add(s.params().ShareLinkExpiry)); err != nil {
+		return err
+	}
+	return store.AddTripEndTasks(ctx, s.Store.Pool, tripID, finalSeq, s.now())
 }
 
 // CheckRisk (GO_ONLINE): DENY while the driver or the device has an uncleared suspension
@@ -493,7 +507,8 @@ func (s *Service) Resolve(ctx context.Context, caseID, code string, keepSuspensi
 					"clear the driver's suspension first, or keep it on purpose")
 			}
 		}
-		c.State, c.ResolvedAt, c.Resolution = domain.Resolved, &now, code
+		purge := now.Add(s.params().EvidenceRetention) // SAF-BR-13, SAF-P-07
+		c.State, c.ResolvedAt, c.Resolution, c.PurgeAfter = domain.Resolved, &now, code, &purge
 		if c.Acked == nil {
 			c.Acked = &now
 		}

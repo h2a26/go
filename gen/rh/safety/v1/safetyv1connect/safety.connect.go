@@ -68,6 +68,21 @@ const (
 	SafetyServiceTakeActionProcedure = "/rh.safety.v1.SafetyService/TakeAction"
 	// SafetyServiceClearFlagProcedure is the fully-qualified name of the SafetyService's ClearFlag RPC.
 	SafetyServiceClearFlagProcedure = "/rh.safety.v1.SafetyService/ClearFlag"
+	// SafetyServiceGetCaseEvidenceProcedure is the fully-qualified name of the SafetyService's
+	// GetCaseEvidence RPC.
+	SafetyServiceGetCaseEvidenceProcedure = "/rh.safety.v1.SafetyService/GetCaseEvidence"
+	// SafetyServicePlaceLegalHoldProcedure is the fully-qualified name of the SafetyService's
+	// PlaceLegalHold RPC.
+	SafetyServicePlaceLegalHoldProcedure = "/rh.safety.v1.SafetyService/PlaceLegalHold"
+	// SafetyServiceRenewLegalHoldProcedure is the fully-qualified name of the SafetyService's
+	// RenewLegalHold RPC.
+	SafetyServiceRenewLegalHoldProcedure = "/rh.safety.v1.SafetyService/RenewLegalHold"
+	// SafetyServiceLiftLegalHoldProcedure is the fully-qualified name of the SafetyService's
+	// LiftLegalHold RPC.
+	SafetyServiceLiftLegalHoldProcedure = "/rh.safety.v1.SafetyService/LiftLegalHold"
+	// SafetyServiceListLegalHoldsProcedure is the fully-qualified name of the SafetyService's
+	// ListLegalHolds RPC.
+	SafetyServiceListLegalHoldsProcedure = "/rh.safety.v1.SafetyService/ListLegalHolds"
 )
 
 // SafetyServiceClient is a client for the rh.safety.v1.SafetyService service.
@@ -92,6 +107,14 @@ type SafetyServiceClient interface {
 	TakeAction(context.Context, *connect.Request[v1.TakeActionRequest]) (*connect.Response[v1.TakeActionResponse], error)
 	// Lead-only for an allegation's suspension (SAF-BR-10, SAF-BR-12).
 	ClearFlag(context.Context, *connect.Request[v1.ClearFlagRequest]) (*connect.Response[v1.ClearFlagResponse], error)
+	// Evidence copied into the case (SAF-BR-13, TSD §13.4); each read is a timeline entry.
+	GetCaseEvidence(context.Context, *connect.Request[v1.GetCaseEvidenceRequest]) (*connect.Response[v1.GetCaseEvidenceResponse], error)
+	// Legal holds stop a case's purge; safety_lead only (SAF-BR-13).
+	PlaceLegalHold(context.Context, *connect.Request[v1.PlaceLegalHoldRequest]) (*connect.Response[v1.PlaceLegalHoldResponse], error)
+	// The review of a hold: review_by moves to now + SAF-P-08.
+	RenewLegalHold(context.Context, *connect.Request[v1.RenewLegalHoldRequest]) (*connect.Response[v1.RenewLegalHoldResponse], error)
+	LiftLegalHold(context.Context, *connect.Request[v1.LiftLegalHoldRequest]) (*connect.Response[v1.LiftLegalHoldResponse], error)
+	ListLegalHolds(context.Context, *connect.Request[v1.ListLegalHoldsRequest]) (*connect.Response[v1.ListLegalHoldsResponse], error)
 }
 
 // NewSafetyServiceClient constructs a client for the rh.safety.v1.SafetyService service. By
@@ -183,6 +206,36 @@ func NewSafetyServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(safetyServiceMethods.ByName("ClearFlag")),
 			connect.WithClientOptions(opts...),
 		),
+		getCaseEvidence: connect.NewClient[v1.GetCaseEvidenceRequest, v1.GetCaseEvidenceResponse](
+			httpClient,
+			baseURL+SafetyServiceGetCaseEvidenceProcedure,
+			connect.WithSchema(safetyServiceMethods.ByName("GetCaseEvidence")),
+			connect.WithClientOptions(opts...),
+		),
+		placeLegalHold: connect.NewClient[v1.PlaceLegalHoldRequest, v1.PlaceLegalHoldResponse](
+			httpClient,
+			baseURL+SafetyServicePlaceLegalHoldProcedure,
+			connect.WithSchema(safetyServiceMethods.ByName("PlaceLegalHold")),
+			connect.WithClientOptions(opts...),
+		),
+		renewLegalHold: connect.NewClient[v1.RenewLegalHoldRequest, v1.RenewLegalHoldResponse](
+			httpClient,
+			baseURL+SafetyServiceRenewLegalHoldProcedure,
+			connect.WithSchema(safetyServiceMethods.ByName("RenewLegalHold")),
+			connect.WithClientOptions(opts...),
+		),
+		liftLegalHold: connect.NewClient[v1.LiftLegalHoldRequest, v1.LiftLegalHoldResponse](
+			httpClient,
+			baseURL+SafetyServiceLiftLegalHoldProcedure,
+			connect.WithSchema(safetyServiceMethods.ByName("LiftLegalHold")),
+			connect.WithClientOptions(opts...),
+		),
+		listLegalHolds: connect.NewClient[v1.ListLegalHoldsRequest, v1.ListLegalHoldsResponse](
+			httpClient,
+			baseURL+SafetyServiceListLegalHoldsProcedure,
+			connect.WithSchema(safetyServiceMethods.ByName("ListLegalHolds")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -201,6 +254,11 @@ type safetyServiceClient struct {
 	resolveCase      *connect.Client[v1.ResolveCaseRequest, v1.ResolveCaseResponse]
 	takeAction       *connect.Client[v1.TakeActionRequest, v1.TakeActionResponse]
 	clearFlag        *connect.Client[v1.ClearFlagRequest, v1.ClearFlagResponse]
+	getCaseEvidence  *connect.Client[v1.GetCaseEvidenceRequest, v1.GetCaseEvidenceResponse]
+	placeLegalHold   *connect.Client[v1.PlaceLegalHoldRequest, v1.PlaceLegalHoldResponse]
+	renewLegalHold   *connect.Client[v1.RenewLegalHoldRequest, v1.RenewLegalHoldResponse]
+	liftLegalHold    *connect.Client[v1.LiftLegalHoldRequest, v1.LiftLegalHoldResponse]
+	listLegalHolds   *connect.Client[v1.ListLegalHoldsRequest, v1.ListLegalHoldsResponse]
 }
 
 // RaiseSos calls rh.safety.v1.SafetyService.RaiseSos.
@@ -268,6 +326,31 @@ func (c *safetyServiceClient) ClearFlag(ctx context.Context, req *connect.Reques
 	return c.clearFlag.CallUnary(ctx, req)
 }
 
+// GetCaseEvidence calls rh.safety.v1.SafetyService.GetCaseEvidence.
+func (c *safetyServiceClient) GetCaseEvidence(ctx context.Context, req *connect.Request[v1.GetCaseEvidenceRequest]) (*connect.Response[v1.GetCaseEvidenceResponse], error) {
+	return c.getCaseEvidence.CallUnary(ctx, req)
+}
+
+// PlaceLegalHold calls rh.safety.v1.SafetyService.PlaceLegalHold.
+func (c *safetyServiceClient) PlaceLegalHold(ctx context.Context, req *connect.Request[v1.PlaceLegalHoldRequest]) (*connect.Response[v1.PlaceLegalHoldResponse], error) {
+	return c.placeLegalHold.CallUnary(ctx, req)
+}
+
+// RenewLegalHold calls rh.safety.v1.SafetyService.RenewLegalHold.
+func (c *safetyServiceClient) RenewLegalHold(ctx context.Context, req *connect.Request[v1.RenewLegalHoldRequest]) (*connect.Response[v1.RenewLegalHoldResponse], error) {
+	return c.renewLegalHold.CallUnary(ctx, req)
+}
+
+// LiftLegalHold calls rh.safety.v1.SafetyService.LiftLegalHold.
+func (c *safetyServiceClient) LiftLegalHold(ctx context.Context, req *connect.Request[v1.LiftLegalHoldRequest]) (*connect.Response[v1.LiftLegalHoldResponse], error) {
+	return c.liftLegalHold.CallUnary(ctx, req)
+}
+
+// ListLegalHolds calls rh.safety.v1.SafetyService.ListLegalHolds.
+func (c *safetyServiceClient) ListLegalHolds(ctx context.Context, req *connect.Request[v1.ListLegalHoldsRequest]) (*connect.Response[v1.ListLegalHoldsResponse], error) {
+	return c.listLegalHolds.CallUnary(ctx, req)
+}
+
 // SafetyServiceHandler is an implementation of the rh.safety.v1.SafetyService service.
 type SafetyServiceHandler interface {
 	// SAF-FR-03: a P1 case at once; never rate-limited; a second SOS on the trip returns the
@@ -290,6 +373,14 @@ type SafetyServiceHandler interface {
 	TakeAction(context.Context, *connect.Request[v1.TakeActionRequest]) (*connect.Response[v1.TakeActionResponse], error)
 	// Lead-only for an allegation's suspension (SAF-BR-10, SAF-BR-12).
 	ClearFlag(context.Context, *connect.Request[v1.ClearFlagRequest]) (*connect.Response[v1.ClearFlagResponse], error)
+	// Evidence copied into the case (SAF-BR-13, TSD §13.4); each read is a timeline entry.
+	GetCaseEvidence(context.Context, *connect.Request[v1.GetCaseEvidenceRequest]) (*connect.Response[v1.GetCaseEvidenceResponse], error)
+	// Legal holds stop a case's purge; safety_lead only (SAF-BR-13).
+	PlaceLegalHold(context.Context, *connect.Request[v1.PlaceLegalHoldRequest]) (*connect.Response[v1.PlaceLegalHoldResponse], error)
+	// The review of a hold: review_by moves to now + SAF-P-08.
+	RenewLegalHold(context.Context, *connect.Request[v1.RenewLegalHoldRequest]) (*connect.Response[v1.RenewLegalHoldResponse], error)
+	LiftLegalHold(context.Context, *connect.Request[v1.LiftLegalHoldRequest]) (*connect.Response[v1.LiftLegalHoldResponse], error)
+	ListLegalHolds(context.Context, *connect.Request[v1.ListLegalHoldsRequest]) (*connect.Response[v1.ListLegalHoldsResponse], error)
 }
 
 // NewSafetyServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -377,6 +468,36 @@ func NewSafetyServiceHandler(svc SafetyServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(safetyServiceMethods.ByName("ClearFlag")),
 		connect.WithHandlerOptions(opts...),
 	)
+	safetyServiceGetCaseEvidenceHandler := connect.NewUnaryHandler(
+		SafetyServiceGetCaseEvidenceProcedure,
+		svc.GetCaseEvidence,
+		connect.WithSchema(safetyServiceMethods.ByName("GetCaseEvidence")),
+		connect.WithHandlerOptions(opts...),
+	)
+	safetyServicePlaceLegalHoldHandler := connect.NewUnaryHandler(
+		SafetyServicePlaceLegalHoldProcedure,
+		svc.PlaceLegalHold,
+		connect.WithSchema(safetyServiceMethods.ByName("PlaceLegalHold")),
+		connect.WithHandlerOptions(opts...),
+	)
+	safetyServiceRenewLegalHoldHandler := connect.NewUnaryHandler(
+		SafetyServiceRenewLegalHoldProcedure,
+		svc.RenewLegalHold,
+		connect.WithSchema(safetyServiceMethods.ByName("RenewLegalHold")),
+		connect.WithHandlerOptions(opts...),
+	)
+	safetyServiceLiftLegalHoldHandler := connect.NewUnaryHandler(
+		SafetyServiceLiftLegalHoldProcedure,
+		svc.LiftLegalHold,
+		connect.WithSchema(safetyServiceMethods.ByName("LiftLegalHold")),
+		connect.WithHandlerOptions(opts...),
+	)
+	safetyServiceListLegalHoldsHandler := connect.NewUnaryHandler(
+		SafetyServiceListLegalHoldsProcedure,
+		svc.ListLegalHolds,
+		connect.WithSchema(safetyServiceMethods.ByName("ListLegalHolds")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/rh.safety.v1.SafetyService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case SafetyServiceRaiseSosProcedure:
@@ -405,6 +526,16 @@ func NewSafetyServiceHandler(svc SafetyServiceHandler, opts ...connect.HandlerOp
 			safetyServiceTakeActionHandler.ServeHTTP(w, r)
 		case SafetyServiceClearFlagProcedure:
 			safetyServiceClearFlagHandler.ServeHTTP(w, r)
+		case SafetyServiceGetCaseEvidenceProcedure:
+			safetyServiceGetCaseEvidenceHandler.ServeHTTP(w, r)
+		case SafetyServicePlaceLegalHoldProcedure:
+			safetyServicePlaceLegalHoldHandler.ServeHTTP(w, r)
+		case SafetyServiceRenewLegalHoldProcedure:
+			safetyServiceRenewLegalHoldHandler.ServeHTTP(w, r)
+		case SafetyServiceLiftLegalHoldProcedure:
+			safetyServiceLiftLegalHoldHandler.ServeHTTP(w, r)
+		case SafetyServiceListLegalHoldsProcedure:
+			safetyServiceListLegalHoldsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -464,4 +595,24 @@ func (UnimplementedSafetyServiceHandler) TakeAction(context.Context, *connect.Re
 
 func (UnimplementedSafetyServiceHandler) ClearFlag(context.Context, *connect.Request[v1.ClearFlagRequest]) (*connect.Response[v1.ClearFlagResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.safety.v1.SafetyService.ClearFlag is not implemented"))
+}
+
+func (UnimplementedSafetyServiceHandler) GetCaseEvidence(context.Context, *connect.Request[v1.GetCaseEvidenceRequest]) (*connect.Response[v1.GetCaseEvidenceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.safety.v1.SafetyService.GetCaseEvidence is not implemented"))
+}
+
+func (UnimplementedSafetyServiceHandler) PlaceLegalHold(context.Context, *connect.Request[v1.PlaceLegalHoldRequest]) (*connect.Response[v1.PlaceLegalHoldResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.safety.v1.SafetyService.PlaceLegalHold is not implemented"))
+}
+
+func (UnimplementedSafetyServiceHandler) RenewLegalHold(context.Context, *connect.Request[v1.RenewLegalHoldRequest]) (*connect.Response[v1.RenewLegalHoldResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.safety.v1.SafetyService.RenewLegalHold is not implemented"))
+}
+
+func (UnimplementedSafetyServiceHandler) LiftLegalHold(context.Context, *connect.Request[v1.LiftLegalHoldRequest]) (*connect.Response[v1.LiftLegalHoldResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.safety.v1.SafetyService.LiftLegalHold is not implemented"))
+}
+
+func (UnimplementedSafetyServiceHandler) ListLegalHolds(context.Context, *connect.Request[v1.ListLegalHoldsRequest]) (*connect.Response[v1.ListLegalHoldsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.safety.v1.SafetyService.ListLegalHolds is not implemented"))
 }

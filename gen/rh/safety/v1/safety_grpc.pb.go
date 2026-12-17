@@ -35,6 +35,11 @@ const (
 	SafetyService_ResolveCase_FullMethodName      = "/rh.safety.v1.SafetyService/ResolveCase"
 	SafetyService_TakeAction_FullMethodName       = "/rh.safety.v1.SafetyService/TakeAction"
 	SafetyService_ClearFlag_FullMethodName        = "/rh.safety.v1.SafetyService/ClearFlag"
+	SafetyService_GetCaseEvidence_FullMethodName  = "/rh.safety.v1.SafetyService/GetCaseEvidence"
+	SafetyService_PlaceLegalHold_FullMethodName   = "/rh.safety.v1.SafetyService/PlaceLegalHold"
+	SafetyService_RenewLegalHold_FullMethodName   = "/rh.safety.v1.SafetyService/RenewLegalHold"
+	SafetyService_LiftLegalHold_FullMethodName    = "/rh.safety.v1.SafetyService/LiftLegalHold"
+	SafetyService_ListLegalHolds_FullMethodName   = "/rh.safety.v1.SafetyService/ListLegalHolds"
 )
 
 // SafetyServiceClient is the client API for SafetyService service.
@@ -61,6 +66,14 @@ type SafetyServiceClient interface {
 	TakeAction(ctx context.Context, in *TakeActionRequest, opts ...grpc.CallOption) (*TakeActionResponse, error)
 	// Lead-only for an allegation's suspension (SAF-BR-10, SAF-BR-12).
 	ClearFlag(ctx context.Context, in *ClearFlagRequest, opts ...grpc.CallOption) (*ClearFlagResponse, error)
+	// Evidence copied into the case (SAF-BR-13, TSD §13.4); each read is a timeline entry.
+	GetCaseEvidence(ctx context.Context, in *GetCaseEvidenceRequest, opts ...grpc.CallOption) (*GetCaseEvidenceResponse, error)
+	// Legal holds stop a case's purge; safety_lead only (SAF-BR-13).
+	PlaceLegalHold(ctx context.Context, in *PlaceLegalHoldRequest, opts ...grpc.CallOption) (*PlaceLegalHoldResponse, error)
+	// The review of a hold: review_by moves to now + SAF-P-08.
+	RenewLegalHold(ctx context.Context, in *RenewLegalHoldRequest, opts ...grpc.CallOption) (*RenewLegalHoldResponse, error)
+	LiftLegalHold(ctx context.Context, in *LiftLegalHoldRequest, opts ...grpc.CallOption) (*LiftLegalHoldResponse, error)
+	ListLegalHolds(ctx context.Context, in *ListLegalHoldsRequest, opts ...grpc.CallOption) (*ListLegalHoldsResponse, error)
 }
 
 type safetyServiceClient struct {
@@ -201,6 +214,56 @@ func (c *safetyServiceClient) ClearFlag(ctx context.Context, in *ClearFlagReques
 	return out, nil
 }
 
+func (c *safetyServiceClient) GetCaseEvidence(ctx context.Context, in *GetCaseEvidenceRequest, opts ...grpc.CallOption) (*GetCaseEvidenceResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetCaseEvidenceResponse)
+	err := c.cc.Invoke(ctx, SafetyService_GetCaseEvidence_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *safetyServiceClient) PlaceLegalHold(ctx context.Context, in *PlaceLegalHoldRequest, opts ...grpc.CallOption) (*PlaceLegalHoldResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PlaceLegalHoldResponse)
+	err := c.cc.Invoke(ctx, SafetyService_PlaceLegalHold_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *safetyServiceClient) RenewLegalHold(ctx context.Context, in *RenewLegalHoldRequest, opts ...grpc.CallOption) (*RenewLegalHoldResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RenewLegalHoldResponse)
+	err := c.cc.Invoke(ctx, SafetyService_RenewLegalHold_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *safetyServiceClient) LiftLegalHold(ctx context.Context, in *LiftLegalHoldRequest, opts ...grpc.CallOption) (*LiftLegalHoldResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(LiftLegalHoldResponse)
+	err := c.cc.Invoke(ctx, SafetyService_LiftLegalHold_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *safetyServiceClient) ListLegalHolds(ctx context.Context, in *ListLegalHoldsRequest, opts ...grpc.CallOption) (*ListLegalHoldsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListLegalHoldsResponse)
+	err := c.cc.Invoke(ctx, SafetyService_ListLegalHolds_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // SafetyServiceServer is the server API for SafetyService service.
 // All implementations must embed UnimplementedSafetyServiceServer
 // for forward compatibility.
@@ -225,6 +288,14 @@ type SafetyServiceServer interface {
 	TakeAction(context.Context, *TakeActionRequest) (*TakeActionResponse, error)
 	// Lead-only for an allegation's suspension (SAF-BR-10, SAF-BR-12).
 	ClearFlag(context.Context, *ClearFlagRequest) (*ClearFlagResponse, error)
+	// Evidence copied into the case (SAF-BR-13, TSD §13.4); each read is a timeline entry.
+	GetCaseEvidence(context.Context, *GetCaseEvidenceRequest) (*GetCaseEvidenceResponse, error)
+	// Legal holds stop a case's purge; safety_lead only (SAF-BR-13).
+	PlaceLegalHold(context.Context, *PlaceLegalHoldRequest) (*PlaceLegalHoldResponse, error)
+	// The review of a hold: review_by moves to now + SAF-P-08.
+	RenewLegalHold(context.Context, *RenewLegalHoldRequest) (*RenewLegalHoldResponse, error)
+	LiftLegalHold(context.Context, *LiftLegalHoldRequest) (*LiftLegalHoldResponse, error)
+	ListLegalHolds(context.Context, *ListLegalHoldsRequest) (*ListLegalHoldsResponse, error)
 	mustEmbedUnimplementedSafetyServiceServer()
 }
 
@@ -273,6 +344,21 @@ func (UnimplementedSafetyServiceServer) TakeAction(context.Context, *TakeActionR
 }
 func (UnimplementedSafetyServiceServer) ClearFlag(context.Context, *ClearFlagRequest) (*ClearFlagResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ClearFlag not implemented")
+}
+func (UnimplementedSafetyServiceServer) GetCaseEvidence(context.Context, *GetCaseEvidenceRequest) (*GetCaseEvidenceResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetCaseEvidence not implemented")
+}
+func (UnimplementedSafetyServiceServer) PlaceLegalHold(context.Context, *PlaceLegalHoldRequest) (*PlaceLegalHoldResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PlaceLegalHold not implemented")
+}
+func (UnimplementedSafetyServiceServer) RenewLegalHold(context.Context, *RenewLegalHoldRequest) (*RenewLegalHoldResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RenewLegalHold not implemented")
+}
+func (UnimplementedSafetyServiceServer) LiftLegalHold(context.Context, *LiftLegalHoldRequest) (*LiftLegalHoldResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method LiftLegalHold not implemented")
+}
+func (UnimplementedSafetyServiceServer) ListLegalHolds(context.Context, *ListLegalHoldsRequest) (*ListLegalHoldsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListLegalHolds not implemented")
 }
 func (UnimplementedSafetyServiceServer) mustEmbedUnimplementedSafetyServiceServer() {}
 func (UnimplementedSafetyServiceServer) testEmbeddedByValue()                       {}
@@ -529,6 +615,96 @@ func _SafetyService_ClearFlag_Handler(srv interface{}, ctx context.Context, dec 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _SafetyService_GetCaseEvidence_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetCaseEvidenceRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SafetyServiceServer).GetCaseEvidence(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SafetyService_GetCaseEvidence_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SafetyServiceServer).GetCaseEvidence(ctx, req.(*GetCaseEvidenceRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SafetyService_PlaceLegalHold_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PlaceLegalHoldRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SafetyServiceServer).PlaceLegalHold(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SafetyService_PlaceLegalHold_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SafetyServiceServer).PlaceLegalHold(ctx, req.(*PlaceLegalHoldRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SafetyService_RenewLegalHold_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RenewLegalHoldRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SafetyServiceServer).RenewLegalHold(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SafetyService_RenewLegalHold_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SafetyServiceServer).RenewLegalHold(ctx, req.(*RenewLegalHoldRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SafetyService_LiftLegalHold_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(LiftLegalHoldRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SafetyServiceServer).LiftLegalHold(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SafetyService_LiftLegalHold_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SafetyServiceServer).LiftLegalHold(ctx, req.(*LiftLegalHoldRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SafetyService_ListLegalHolds_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListLegalHoldsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SafetyServiceServer).ListLegalHolds(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SafetyService_ListLegalHolds_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SafetyServiceServer).ListLegalHolds(ctx, req.(*ListLegalHoldsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // SafetyService_ServiceDesc is the grpc.ServiceDesc for SafetyService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -587,6 +763,26 @@ var SafetyService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ClearFlag",
 			Handler:    _SafetyService_ClearFlag_Handler,
+		},
+		{
+			MethodName: "GetCaseEvidence",
+			Handler:    _SafetyService_GetCaseEvidence_Handler,
+		},
+		{
+			MethodName: "PlaceLegalHold",
+			Handler:    _SafetyService_PlaceLegalHold_Handler,
+		},
+		{
+			MethodName: "RenewLegalHold",
+			Handler:    _SafetyService_RenewLegalHold_Handler,
+		},
+		{
+			MethodName: "LiftLegalHold",
+			Handler:    _SafetyService_LiftLegalHold_Handler,
+		},
+		{
+			MethodName: "ListLegalHolds",
+			Handler:    _SafetyService_ListLegalHolds_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

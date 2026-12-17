@@ -39,16 +39,20 @@ type Case struct {
 	Priority                                                                        int
 	AckBy, ResolveBy, Opened                                                        time.Time
 	Acked, ResolvedAt, Escalated                                                    *time.Time
+	PurgeAfter, Purged                                                              *time.Time
+	LegalHold                                                                       bool
 }
 
 const caseCols = `id::text, kind, state, coalesce(trip_id::text, ''), coalesce(subject_rider_id::text, ''),
 	coalesce(subject_driver_id::text, ''), coalesce(assignee, ''), coalesce(resolution_code, ''), params_version, priority,
-	sla_ack_by, sla_resolve_by, opened_at, acked_at, resolved_at, escalated_at`
+	sla_ack_by, sla_resolve_by, opened_at, acked_at, resolved_at, escalated_at, purge_after, purged_at,
+	EXISTS (SELECT 1 FROM legal_holds h WHERE h.case_id = cases.id AND h.lifted_at IS NULL)`
 
 func scanCase(r pgx.Row) (Case, error) {
 	var c Case
 	err := r.Scan(&c.ID, &c.Kind, &c.State, &c.TripID, &c.RiderID, &c.DriverID, &c.Assignee, &c.Resolution,
-		&c.ParamsVersion, &c.Priority, &c.AckBy, &c.ResolveBy, &c.Opened, &c.Acked, &c.ResolvedAt, &c.Escalated)
+		&c.ParamsVersion, &c.Priority, &c.AckBy, &c.ResolveBy, &c.Opened, &c.Acked, &c.ResolvedAt, &c.Escalated,
+		&c.PurgeAfter, &c.Purged, &c.LegalHold)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return c, ErrNotFound
 	}
@@ -106,8 +110,8 @@ func ListCases(ctx context.Context, q Q, resolved bool, limit int) ([]Case, erro
 // SaveCase writes a locked case's changing fields.
 func SaveCase(ctx context.Context, tx pgx.Tx, c Case) error {
 	_, err := tx.Exec(ctx, `UPDATE cases SET state = $2, assignee = $3, acked_at = $4, resolved_at = $5,
-		resolution_code = $6, escalated_at = $7, subject_driver_id = $8, version = version + 1 WHERE id = $1`,
-		c.ID, c.State, null(c.Assignee), c.Acked, c.ResolvedAt, null(c.Resolution), c.Escalated, null(c.DriverID))
+		resolution_code = $6, escalated_at = $7, subject_driver_id = $8, purge_after = $9, version = version + 1 WHERE id = $1`,
+		c.ID, c.State, null(c.Assignee), c.Acked, c.ResolvedAt, null(c.Resolution), c.Escalated, null(c.DriverID), c.PurgeAfter)
 	return err
 }
 

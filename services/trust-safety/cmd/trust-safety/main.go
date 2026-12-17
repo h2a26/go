@@ -18,8 +18,10 @@ import (
 
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
+	locationv1 "github.com/h2a26/go/gen/rh/location/v1"
 	paramsv1 "github.com/h2a26/go/gen/rh/params/v1"
 	safetyv1 "github.com/h2a26/go/gen/rh/safety/v1"
+	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
 	"github.com/h2a26/go/internal/authn"
 	"github.com/h2a26/go/internal/clock"
 	"github.com/h2a26/go/internal/config"
@@ -34,7 +36,9 @@ import (
 	"github.com/h2a26/go/services/trust-safety/internal/app"
 	"github.com/h2a26/go/services/trust-safety/internal/domain"
 	"github.com/h2a26/go/services/trust-safety/internal/events"
+	"github.com/h2a26/go/services/trust-safety/internal/evidencesrc"
 	"github.com/h2a26/go/services/trust-safety/internal/grpcapi"
+	"github.com/h2a26/go/services/trust-safety/internal/objects"
 	"github.com/h2a26/go/services/trust-safety/internal/pager"
 	"github.com/h2a26/go/services/trust-safety/internal/store"
 	"github.com/h2a26/go/services/trust-safety/internal/tripclient"
@@ -77,7 +81,10 @@ type settings struct {
 	migrateOnStart bool
 	kafka          kafkax.Config
 	tripAddr       string
+	locationAddr   string
 	slaEvery       time.Duration
+	evidenceEvery  time.Duration
+	retentionEvery time.Duration
 }
 
 func load() (settings, error) {
@@ -91,6 +98,10 @@ func load() (settings, error) {
 		tripAddr:    e.String("TRUST_SAFETY_TRIP_ADDR", "localhost:9100"),
 		// How often acknowledgement breaches are looked for (TSD §5.6).
 		slaEvery: e.Duration("TRUST_SAFETY_SLA_EVERY", 10*time.Second),
+		// Evidence captures and the retention purge (TSD §5.7, §13.4).
+		locationAddr:   e.String("TRUST_SAFETY_LOCATION_ADDR", "localhost:9400"),
+		evidenceEvery:  e.Duration("TRUST_SAFETY_EVIDENCE_EVERY", 10*time.Second),
+		retentionEvery: e.Duration("TRUST_SAFETY_RETENTION_EVERY", 24*time.Hour),
 	}
 	s.migrateOnStart = e.Bool("TRUST_SAFETY_MIGRATE_ON_START", s.env == "local")
 	return s, e.Err()
@@ -119,8 +130,8 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		return err
 	}
 	if s.env != "local" {
-		// The pager is a stand-in and the evidence store, ride check, blocks and fraud
-		// rules are not built (TSD §13.1).
+		// The pager and the evidence object store are local stand-ins, and ride check,
+		// blocks and fraud rules are not built (TSD §13.1).
 		return errors.New("trust-safety: only ENV=local is supported")
 	}
 	pool, err := pgdb.Open(ctx, s.databaseURL, pgdb.Options{})
@@ -138,6 +149,11 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		return err
 	}
 	defer tripConn.Close()
+	locationConn, err := grpcx.Dial(s.locationAddr, grpcx.ClientOptions{})
+	if err != nil {
+		return err
+	}
+	defer locationConn.Close()
 	producer, err := kafkax.NewProducer(ctx, s.kafka)
 	if err != nil {
 		return err
@@ -152,7 +168,9 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		return err
 	}
 	svc := &app.Service{Store: store.Store{Pool: pool}, Trips: tripclient.New(tripConn), Pager: pager.Log{},
-		Clock: clock.System{}, ParamSet: paramSet}
+		Sources: evidencesrc.New(evidencesrc.Sources{Trip: tripv1.NewTripServiceClient(tripConn),
+			Location: locationv1.NewLocationServiceClient(locationConn)}),
+		Objects: objects.Postgres{Pool: pool}, Clock: clock.System{}, ParamSet: paramSet}
 
 	shareConsumer, err := kafkax.NewConsumer(ctx, s.kafka, kafkax.ConsumerOptions{
 		Group: "ts-share", Topics: []string{events.TopicTripLifecycle}, Name: service}, events.Share(svc))
@@ -195,7 +213,21 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	lc.Go("outbox-relay", relay.Run)
 	lc.Go("sla", func(ctx context.Context) error {
 		return pgdb.Periodic(ctx, pool, "ts-sla", s.slaEvery, func(ctx context.Context) error {
-			_, err := svc.EscalateOverdue(ctx)
+			if _, err := svc.EscalateOverdue(ctx); err != nil {
+				return err
+			}
+			return svc.RecordGauges(ctx)
+		})
+	})
+	lc.Go("evidence", func(ctx context.Context) error {
+		return pgdb.Periodic(ctx, pool, "ts-evidence", s.evidenceEvery, func(ctx context.Context) error {
+			_, err := svc.CaptureDue(ctx)
+			return err
+		})
+	})
+	lc.Go("retention", func(ctx context.Context) error {
+		return pgdb.Periodic(ctx, pool, "ts-retention", s.retentionEvery, func(ctx context.Context) error {
+			_, err := svc.PurgeDue(ctx)
 			return err
 		})
 	})

@@ -28,6 +28,91 @@ service SafetyService {
   rpc TakeAction(TakeActionRequest) returns (TakeActionResponse);
   // Lead-only for an allegation's suspension (SAF-BR-10, SAF-BR-12).
   rpc ClearFlag(ClearFlagRequest) returns (ClearFlagResponse);
+
+  // Evidence copied into the case (SAF-BR-13, TSD §13.4); each read is a timeline entry.
+  rpc GetCaseEvidence(GetCaseEvidenceRequest) returns (GetCaseEvidenceResponse);
+  // Legal holds stop a case's purge; safety_lead only (SAF-BR-13).
+  rpc PlaceLegalHold(PlaceLegalHoldRequest) returns (PlaceLegalHoldResponse);
+  // The review of a hold: review_by moves to now + SAF-P-08.
+  rpc RenewLegalHold(RenewLegalHoldRequest) returns (RenewLegalHoldResponse);
+  rpc LiftLegalHold(LiftLegalHoldRequest) returns (LiftLegalHoldResponse);
+  rpc ListLegalHolds(ListLegalHoldsRequest) returns (ListLegalHoldsResponse);
+}
+
+message GetCaseEvidenceRequest {
+  string case_id = 1;
+}
+
+message Evidence {
+  int32 seq = 1;
+  // TRIP or TRACE (CHAT and CALLS come with notification).
+  string source = 2;
+  // OPEN (when the case opened) or TRIP_END (when its trip ended).
+  string phase = 3;
+  // Hex SHA-256 of content.
+  string sha256 = 4;
+  int64 size_bytes = 5;
+  int64 captured_at_ms = 6;
+  // JSON: the trip or the trace as the owning service answered.
+  bytes content = 7;
+}
+
+message GetCaseEvidenceResponse {
+  repeated Evidence items = 1;
+  // Set once the case is purged: items is then empty.
+  int64 purged_at_ms = 2;
+}
+
+message LegalHold {
+  string hold_id = 1;
+  string case_id = 2;
+  string reason = 3;
+  string authority_ref = 4;
+  string placed_by = 5;
+  int64 placed_at_ms = 6;
+  int64 review_by_ms = 7;
+  string lifted_by = 8;
+  int64 lifted_at_ms = 9;
+}
+
+message PlaceLegalHoldRequest {
+  string case_id = 1;
+  string reason = 2;
+  // The authority's reference (police report, court order), if any.
+  string authority_ref = 3;
+}
+
+message PlaceLegalHoldResponse {
+  LegalHold hold = 1;
+}
+
+message RenewLegalHoldRequest {
+  string hold_id = 1;
+  string note = 2;
+}
+
+message RenewLegalHoldResponse {
+  LegalHold hold = 1;
+}
+
+message LiftLegalHoldRequest {
+  string hold_id = 1;
+  string reason = 2;
+}
+
+message LiftLegalHoldResponse {
+  LegalHold hold = 1;
+}
+
+message ListLegalHoldsRequest {
+  // Only active holds past their review_by.
+  bool review_due = 1;
+  // Only this case's holds, lifted ones included.
+  string case_id = 2;
+}
+
+message ListLegalHoldsResponse {
+  repeated LegalHold holds = 1;
 }
 
 message RaiseSosRequest {
@@ -192,6 +277,11 @@ message Case {
   string resolution_code = 14;
   int64 escalated_at_ms = 15;
   string params_version = 16;
+  // Set at resolution: resolved_at + SAF-P-07 (SAF-BR-13).
+  int64 purge_after_ms = 17;
+  int64 purged_at_ms = 18;
+  // An active legal hold stops the purge.
+  bool legal_hold = 19;
 }
 
 message CaseEvent {

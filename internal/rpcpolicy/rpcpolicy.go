@@ -122,7 +122,8 @@ var tables = map[string]grpcx.Policy{
 		locationv1.LocationService_NearbySupply_FullMethodName: callers(Pricing),
 		// rider-bff: the driver's point on a live share page (SAF-FR-04).
 		locationv1.LocationService_GetPosition_FullMethodName: callers(Trip, RiderBFF),
-		locationv1.LocationService_GetTrace_FullMethodName:    callers(Trip),
+		// trust-safety: the trace copied into a safety case (SAF-BR-13).
+		locationv1.LocationService_GetTrace_FullMethodName:    callers(Trip, TrustSafety),
 		locationv1.LocationService_GetViewport_FullMethodName: callers(RiderBFF),
 	},
 	Maps: {
@@ -189,6 +190,11 @@ func init() {
 		safetyv1.SafetyService_AddNote_FullMethodName:          {Staff: safetyStaff},
 		safetyv1.SafetyService_ResolveCase_FullMethodName:      {Staff: safetyStaff},
 		safetyv1.SafetyService_TakeAction_FullMethodName:       {Staff: safetyStaff},
+		safetyv1.SafetyService_GetCaseEvidence_FullMethodName:  {Staff: safetyStaff},
+		safetyv1.SafetyService_PlaceLegalHold_FullMethodName:   {Staff: []string{SafetyLead}},
+		safetyv1.SafetyService_RenewLegalHold_FullMethodName:   {Staff: []string{SafetyLead}},
+		safetyv1.SafetyService_LiftLegalHold_FullMethodName:    {Staff: []string{SafetyLead}},
+		safetyv1.SafetyService_ListLegalHolds_FullMethodName:   {Staff: []string{SafetyLead}},
 		// Clearing an allegation's suspension is the safety lead's (SAF-BR-12).
 		safetyv1.SafetyService_ClearFlag_FullMethodName: {Staff: []string{SafetyLead}},
 	}

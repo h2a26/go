@@ -209,7 +209,7 @@ func TestShareLinks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := e.svc.TripEnded(ctx, trip, e.clk.Now()); err != nil {
+	if err := e.svc.TripEnded(ctx, trip, e.clk.Now(), 0); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := e.svc.ResolveShareLink(ctx, l.Token); err != nil || got.TripID != trip || got.Expires == nil {

@@ -32,7 +32,8 @@ func CaseView(c store.Case) *safetyv1.Case {
 	return &safetyv1.Case{CaseId: c.ID, Kind: c.Kind, Priority: int32(c.Priority), State: c.State, TripId: c.TripID, //nolint:gosec // 1..4
 		SubjectRiderId: c.RiderID, SubjectDriverId: c.DriverID, Assignee: c.Assignee, OpenedAtMs: c.Opened.UnixMilli(),
 		SlaAckByMs: c.AckBy.UnixMilli(), SlaResolveByMs: c.ResolveBy.UnixMilli(), AckedAtMs: ms(c.Acked),
-		ResolvedAtMs: ms(c.ResolvedAt), ResolutionCode: c.Resolution, EscalatedAtMs: ms(c.Escalated), ParamsVersion: c.ParamsVersion}
+		ResolvedAtMs: ms(c.ResolvedAt), ResolutionCode: c.Resolution, EscalatedAtMs: ms(c.Escalated), ParamsVersion: c.ParamsVersion,
+		PurgeAfterMs: ms(c.PurgeAfter), PurgedAtMs: ms(c.Purged), LegalHold: c.LegalHold}
 }
 
 func (s *Server) RaiseSos(ctx context.Context, r *safetyv1.RaiseSosRequest) (*safetyv1.RaiseSosResponse, error) {
@@ -147,4 +148,59 @@ func (s *Server) ClearFlag(ctx context.Context, r *safetyv1.ClearFlagRequest) (*
 		return nil, err
 	}
 	return &safetyv1.ClearFlagResponse{Case: CaseView(c)}, nil
+}
+
+func (s *Server) GetCaseEvidence(ctx context.Context, r *safetyv1.GetCaseEvidenceRequest) (*safetyv1.GetCaseEvidenceResponse, error) {
+	items, purged, err := s.App.Evidence(ctx, r.GetCaseId())
+	if err != nil {
+		return nil, err
+	}
+	out := &safetyv1.GetCaseEvidenceResponse{PurgedAtMs: ms(purged)}
+	for _, it := range items {
+		out.Items = append(out.Items, &safetyv1.Evidence{Seq: int32(it.Seq), Source: it.Source, Phase: it.Phase, //nolint:gosec // small
+			Sha256: it.SHA256Hex(), SizeBytes: it.Size, CapturedAtMs: it.Captured.UnixMilli(), Content: it.Content})
+	}
+	return out, nil
+}
+
+func holdView(h store.Hold) *safetyv1.LegalHold {
+	return &safetyv1.LegalHold{HoldId: h.ID, CaseId: h.CaseID, Reason: h.Reason, AuthorityRef: h.AuthorityRef,
+		PlacedBy: h.PlacedBy, PlacedAtMs: h.Placed.UnixMilli(), ReviewByMs: h.ReviewBy.UnixMilli(), LiftedBy: h.LiftedBy,
+		LiftedAtMs: ms(h.Lifted)}
+}
+
+func (s *Server) PlaceLegalHold(ctx context.Context, r *safetyv1.PlaceLegalHoldRequest) (*safetyv1.PlaceLegalHoldResponse, error) {
+	h, err := s.App.PlaceHold(ctx, r.GetCaseId(), r.GetReason(), r.GetAuthorityRef())
+	if err != nil {
+		return nil, err
+	}
+	return &safetyv1.PlaceLegalHoldResponse{Hold: holdView(h)}, nil
+}
+
+func (s *Server) RenewLegalHold(ctx context.Context, r *safetyv1.RenewLegalHoldRequest) (*safetyv1.RenewLegalHoldResponse, error) {
+	h, err := s.App.RenewHold(ctx, r.GetHoldId(), r.GetNote())
+	if err != nil {
+		return nil, err
+	}
+	return &safetyv1.RenewLegalHoldResponse{Hold: holdView(h)}, nil
+}
+
+func (s *Server) LiftLegalHold(ctx context.Context, r *safetyv1.LiftLegalHoldRequest) (*safetyv1.LiftLegalHoldResponse, error) {
+	h, err := s.App.LiftHold(ctx, r.GetHoldId(), r.GetReason())
+	if err != nil {
+		return nil, err
+	}
+	return &safetyv1.LiftLegalHoldResponse{Hold: holdView(h)}, nil
+}
+
+func (s *Server) ListLegalHolds(ctx context.Context, r *safetyv1.ListLegalHoldsRequest) (*safetyv1.ListLegalHoldsResponse, error) {
+	hs, err := s.App.Holds(ctx, r.GetReviewDue(), r.GetCaseId())
+	if err != nil {
+		return nil, err
+	}
+	out := &safetyv1.ListLegalHoldsResponse{}
+	for _, h := range hs {
+		out.Holds = append(out.Holds, holdView(h))
+	}
+	return out, nil
 }

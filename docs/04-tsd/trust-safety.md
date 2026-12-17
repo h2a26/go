@@ -28,7 +28,7 @@ apps is the in-app ride-check `Notice` on `device.outbound.v1`.
 | `Block(rider_id, driver_id, source)` / `GetBlocks(rider_id)` | rider-bff / dispatch | Mutual block list (DSP-BR-06, SAF-FR-08); dispatch calls it on every matching round (p99 < 10 ms from `blk:`) and keeps its copy only as a fallback (§5.5) |
 | `CheckRisk(subject, context)` | driver-supply (`GO_ONLINE`), payments (`ADD_CARD`, `REFUND`) | `ALLOW` / `STEP_UP` / `DENY` + reasons; p99 < 30 ms, local data only. Pricing does not call it: promo blocks reach pricing as `RiskFlagged{BLOCK_PROMO}` |
 | Case management: `ListCases`, `GetCase`, `AssignCase`, `AckCase`, `AddNote`, `ResolveCase`, `TakeAction`, `GetCaseEvidence` | ops-bff | `safety_agent` (first line) or `safety_lead`; the lead-only actions of SAF-BR-12 are refused to agents here as well as in ops-bff; every action and every evidence read audited |
-| `PlaceLegalHold(case_id, reason, authority_ref)` / `LiftLegalHold(hold_id, reason)` / `ListLegalHolds(review_due)` | ops-bff | `safety_lead` only (SAF-BR-13); a hold stops the case's purge |
+| `PlaceLegalHold(case_id, reason, authority_ref)` / `RenewLegalHold(hold_id, note)` / `LiftLegalHold(hold_id, reason)` / `ListLegalHolds(review_due, case_id)` | ops-bff | `safety_lead` only (SAF-BR-13); a hold stops the case's purge |
 | `RecordDataRequest(authority, reference, scope, approver)` | ops-bff | SAF-BR-11 disclosure log |
 
 ## 3. Data model
@@ -212,11 +212,13 @@ Two staff roles: `safety_agent` (the outsourced first line) and `safety_lead` (i
   no search beyond the case queue.
 
 ### 5.7 Evidence and retention (SAF-BR-13)
-- **Capture:** `CaseOpened` (from the outbox) drives `ts-evidence`, which copies the trip (`trip.GetTrip`), its trace
-  (`location.GetTrace`), chat (`notification.ListChat`) and call metadata (`notification.ListCalls`) into
-  `case_evidence`, each object hashed. For a trip still running, `TripCompleted`/`TripCancelled` for a trip with an
-  open case captures again. A failed copy is retried; a case whose evidence could not be captured within an hour
-  alerts (`rh_safety_evidence_missing`). Reports and photos are evidence from the start.
+- **Capture:** opening a case with a trip writes an evidence task in the same transaction; the leader-elected job
+  `ts-evidence` copies the trip (`trip.GetTrip`), its trace (`location.GetTrace`), chat (`notification.ListChat`) and
+  call metadata (`notification.ListCalls`) into `case_evidence`, each object hashed. For a trip still running,
+  `TripCompleted`/`TripCancelled` for a trip with an open case adds a second task, which waits for the trace's final
+  point. A failed copy is retried with backoff until it succeeds (a task table rather than a consumer of
+  `CaseOpened`, which would give up to its DLQ after a few attempts); a task older than an hour counts in
+  `rh_safety_evidence_missing` and alerts. Reports and photos are evidence from the start.
 - **Purge:** `ResolveCase` sets `purge_after = resolved_at + SAF-P-07`; reopening clears it. The leader-elected job
   `ts-retention` (nightly) takes cases with `purge_after < now`, no active legal hold and `purged_at IS NULL`, deletes
   their evidence objects and `case_evidence` rows, their `case_events` timeline and `ride_checks` rows, nulls
@@ -344,6 +346,31 @@ integration, an e2e step) and committed before the next.
   `safety.sos.fallback.v1` when `RaiseSos` fails after retries, and answer `202` with no case; `ts-sos-import`
   raises the SOS from it (idempotent on the trip).
 - **Parameters:** the `trust-safety` set holds `SAF-P-01..08` (not four-eyes; the risk rule set in T5 is).
+
+### 13.4 T2 contract decisions (2026-12-16)
+- **Evidence tasks:** `evidence_tasks(case_id, phase, final_seq, due_at, attempts, created_at)`, primary key
+  `(case_id, phase)`; phase `OPEN` (written with the case) or `TRIP_END` (written by `ts-share` for each open case on
+  the trip, with `TripCompleted.final_seq`). `ts-evidence` (every 10 s, one pod) takes due tasks with `SKIP LOCKED`,
+  captures, and deletes the task; a failure sets `due_at` with doubling backoff up to 10 min. A trip that trip does
+  not know ends the task with a timeline entry `EVIDENCE_UNAVAILABLE`.
+- **Sources in T2:** `TRIP` (the `rh.trip.v1.Trip` as JSON) and `TRACE` (the `GetTraceResponse` as JSON; for
+  `TRIP_END` it waits up to 5 s for `final_seq`). `CHAT` and `CALLS` wait for notification. trust-safety becomes an
+  allowed caller of `location.GetTrace`.
+- **Objects:** an `EvidenceStore` port (`Put`, `Get`, `Delete` by object key `case/{case_id}/{seq}`); in AWS S3 under
+  the trust-safety KMS key, locally the table `evidence_objects`. `case_evidence` gains `phase`. Evidence holds
+  coordinates and IDs: it is never logged.
+- **Reading:** `GetCaseEvidence(case_id)` (safety agent or lead) returns each item's source, phase, hash, size,
+  capture time and JSON content, and appends `EVIDENCE_READ` with the reader to the timeline; ops-bff audits the read
+  (`safety.evidence.read`). A purged case answers with no items and its `purged_at`.
+- **Purge:** `ResolveCase` sets `purge_after = resolved_at + SAF-P-07`. `ts-retention` (`TRUST_SAFETY_RETENTION_EVERY`,
+  24 h, one pod, batches of 200) purges as §5.7 says, deleting objects before rows; `risk_flags` stay (they are the
+  enforcement record driver-supply mirrors). `Case` gains `purge_after_ms`, `purged_at_ms` and `legal_hold`.
+- **Legal holds** (safety lead only): `PlaceLegalHold(case_id, reason, authority_ref)` (refused on a purged case,
+  `CASE_PURGED`), `RenewLegalHold(hold_id, note)` (the review: `review_by = now + SAF-P-08`), `LiftLegalHold(hold_id,
+  reason)`, `ListLegalHolds(review_due, case_id)`. Each is a timeline entry and an ops-bff audit record. The gauge
+  `rh_safety_legal_holds_review_due` is set by `ts-retention`'s run and by `ts-sla`.
+- **Not in T2:** `RecordDataRequest` (SAF-BR-11 disclosure log) moves to T4 with reports; reopening a case (which
+  would clear `purge_after`) has no RPC yet.
 
 ### 13.3 Implementation status (T1, 2026-12-16)
 Built in `services/trust-safety` (gRPC `:9930`, admin `:9931`; `trust-safety serve` or `migrate`) as §13.2 says, with

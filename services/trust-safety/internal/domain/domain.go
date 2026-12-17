@@ -52,6 +52,9 @@ const (
 	ReasonSuspensionOpen = "SUSPENSION_OPEN"
 	ReasonNotAssigned    = "CASE_NOT_ASSIGNED"
 	ReasonLinkNotFound   = "SHARE_LINK_NOT_FOUND"
+	ReasonCasePurged     = "CASE_PURGED"
+	ReasonHoldNotFound   = "LEGAL_HOLD_NOT_FOUND"
+	ReasonHoldLifted     = "LEGAL_HOLD_LIFTED"
 )
 
 // Target is one priority's acknowledge and resolve targets (SAF-P-06).
@@ -121,3 +124,11 @@ func clampPriority(p int) int {
 
 // LeadOnlyResolve: only a safety lead closes a P1 case (SAF-BR-12).
 func LeadOnlyResolve(priority int) bool { return priority == 1 }
+
+// Evidence phases and sources (TSD §5.7, §13.4).
+const (
+	PhaseOpen    = "OPEN"
+	PhaseTripEnd = "TRIP_END"
+	SourceTrip   = "TRIP"
+	SourceTrace  = "TRACE"
+)
