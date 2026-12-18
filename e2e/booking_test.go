@@ -134,6 +134,7 @@ func TestBookingPath(t *testing.T) {
 	step(t, "Finance adjusts the books four-eyes and the statements balance", r.ledgerOfRecord)
 	step(t, "the card payment settles three ways and Finance clears unexplained money", r.reconciled)
 	step(t, "the driver steps up and adds a payout account in their own name", r.bankAccount)
+	step(t, "the day's payout batch is made and a hold takes two to release", r.payouts)
 	step(t, "an SOS holds the driver until the safety lead clears it", r.sosCase)
 	step(t, "the case keeps its evidence and a legal hold stops its purge", r.caseEvidence)
 	step(t, "reports, a lost item and a block reach the safety team and dispatch", r.reportsAndBlocks)

@@ -299,3 +299,51 @@ func TestSettlementTemplates(t *testing.T) {
 		t.Fatal("a matched line without its rail was posted")
 	}
 }
+
+// TestPayouts is TSD §5.14: reserve (netting, then the amount), paid with the fee, failed
+// back to the driver, returned into the bank.
+func TestPayouts(t *testing.T) {
+	id, drv := "0193f1a2-0000-7000-8000-000000000001", "0193f1a2-0000-7000-8000-000000000002"
+	lines := func(j Journal) string {
+		got := map[string]string{}
+		for _, l := range j.Lines {
+			got[l.Account+"/"+string(l.Side)] = fmt.Sprint(got[l.Account+"/"+string(l.Side)], l.Amount)
+		}
+		return fmt.Sprint(got)
+	}
+	j, err := PayoutReserved(&paymentsv1.PayoutRequested{PayoutId: id, DriverId: drv, Rail: "simrail", AmountMinor: 9000, NettingMinor: 500})
+	if err != nil || j.Ref != "payout:"+id+":reserve" || len(j.Lines) != 4 ||
+		lines(j) != fmt.Sprint(map[string]string{"driver_payable:" + drv + "/D": "5009000", "driver_commission_receivable:" + drv + "/C": "500",
+			"payout_clearing/C": "9000"}) {
+		t.Fatalf("reserve %s %v %v", j.Ref, lines(j), err)
+	}
+	// All of it netted: nothing to send, but the debt is still settled.
+	if j, err := PayoutReserved(&paymentsv1.PayoutRequested{PayoutId: id, DriverId: drv, Rail: "simrail", NettingMinor: 500}); err != nil || len(j.Lines) != 2 {
+		t.Fatalf("netting only: %+v %v", j, err)
+	}
+	for _, bad := range []*paymentsv1.PayoutRequested{
+		{PayoutId: id, DriverId: drv, Rail: "simrail"},
+		{PayoutId: id, DriverId: drv, Rail: "simrail", AmountMinor: -1, NettingMinor: 5},
+		{PayoutId: "x", DriverId: drv, Rail: "simrail", AmountMinor: 1},
+		{PayoutId: id, DriverId: drv, Rail: "Sim Rail", AmountMinor: 1},
+	} {
+		if _, err := PayoutReserved(bad); err == nil {
+			t.Errorf("posted %+v", bad)
+		}
+	}
+	j, err = PayoutPaid(&paymentsv1.PayoutSettled{PayoutId: id, DriverId: drv, Rail: "simrail", AmountMinor: 9000, FeeMinor: 20})
+	if err != nil || j.Ref != "payout:"+id+":paid" || lines(j) != fmt.Sprint(map[string]string{"payout_clearing/D": "9000",
+		"bank:operating/C": "900020", "expense:payout_fees/D": "20"}) {
+		t.Fatalf("paid %v %v", lines(j), err)
+	}
+	j, err = PayoutReversed(&paymentsv1.PayoutFailed{PayoutId: id, DriverId: drv, Rail: "simrail", AmountMinor: 9000})
+	if err != nil || j.Ref != "payout:"+id+":reversed" || lines(j) != fmt.Sprint(map[string]string{"payout_clearing/D": "9000",
+		"driver_payable:" + drv + "/C": "9000"}) {
+		t.Fatalf("reversed %v %v", lines(j), err)
+	}
+	j, err = PayoutReturned(&paymentsv1.PayoutReturned{PayoutId: id, DriverId: drv, Rail: "simrail", AmountMinor: 9000})
+	if err != nil || j.Ref != "payout:"+id+":returned" || lines(j) != fmt.Sprint(map[string]string{"bank:operating/D": "9000",
+		"driver_payable:" + drv + "/C": "9000"}) {
+		t.Fatalf("returned %v %v", lines(j), err)
+	}
+}

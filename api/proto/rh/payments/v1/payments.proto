@@ -49,6 +49,121 @@ service PaymentsService {
   // token; SetBankAccount needs a step-up token (acr=step_up, purpose BANK_ACCOUNT).
   rpc GetBankAccount(GetBankAccountRequest) returns (GetBankAccountResponse);
   rpc SetBankAccount(SetBankAccountRequest) returns (SetBankAccountResponse);
+
+  // Payouts (slice E3b, TSD §5.14; PAY-BR-28, 29, 30). ListPayouts: Finance, or a driver
+  // their own (driver_id from the token).
+  rpc ListPayouts(ListPayoutsRequest) returns (ListPayoutsResponse);
+  // A hold takes effect at once: Finance, or the safety lead.
+  rpc PlaceHold(PlaceHoldRequest) returns (PlaceHoldResponse);
+  // Releasing takes two Finance users: one asks, another approves (SAME_STAFF).
+  rpc RequestHoldRelease(RequestHoldReleaseRequest) returns (RequestHoldReleaseResponse);
+  rpc ApproveHoldRelease(ApproveHoldReleaseRequest) returns (ApproveHoldReleaseResponse);
+  rpc ListHolds(ListHoldsRequest) returns (ListHoldsResponse);
+}
+
+message ListPayoutsRequest {
+  // YYYY-MM-DD: that day's batch. Empty: the latest payouts first.
+  string day = 1;
+  string driver_id = 2;
+  int32 limit = 3;
+}
+
+message ListPayoutsResponse {
+  repeated Payout payouts = 1;
+  // The batch of day, when one was asked for and made.
+  PayoutBatch batch = 2;
+}
+
+message PayoutBatch {
+  string day = 1;
+  int64 created_at_ms = 2;
+  int32 drivers = 3;
+  int32 created = 4;
+  int32 skipped = 5;
+  int64 amount_minor = 6;
+  int64 netting_minor = 7;
+}
+
+// One driver's payout of one day.
+message Payout {
+  string payout_id = 1;
+  string driver_id = 2;
+  string day = 3;
+  // What the closed day owed the driver, the debt netted from it, and what was sent.
+  int64 available_minor = 4;
+  int64 netting_minor = 5;
+  int64 amount_minor = 6;
+  // SKIPPED, NETTED (the debt took all of it), CREATED, SUBMITTED, PAID, FAILED, RETURNED,
+  // or CANCELLED (a hold or a new account came before it was sent).
+  string state = 7;
+  // For SKIPPED: BELOW_MINIMUM, NO_ACCOUNT, COOL_OFF or HOLD.
+  string skip_reason = 8;
+  // For FAILED or RETURNED, the rail's reason.
+  string failure_reason = 9;
+  string bank_code = 10;
+  string last4 = 11;
+  int64 fee_minor = 12;
+  string value_date = 13;
+  int64 created_at_ms = 14;
+  int64 paid_at_ms = 15;
+}
+
+message PlaceHoldRequest {
+  string driver_id = 1;
+  string reason = 2;
+  string note = 3;
+}
+
+message PlaceHoldResponse {
+  PayoutHold hold = 1;
+}
+
+message RequestHoldReleaseRequest {
+  string hold_id = 1;
+  string note = 2;
+}
+
+message RequestHoldReleaseResponse {
+  PayoutHold hold = 1;
+}
+
+message ApproveHoldReleaseRequest {
+  string hold_id = 1;
+}
+
+message ApproveHoldReleaseResponse {
+  PayoutHold hold = 1;
+}
+
+message ListHoldsRequest {
+  string driver_id = 1;
+  // OPEN, RELEASE_REQUESTED or RELEASED; empty for those not released.
+  string state = 2;
+  int32 limit = 3;
+}
+
+message ListHoldsResponse {
+  repeated PayoutHold holds = 1;
+}
+
+// A hold on a driver's payouts (PAY-BR-29).
+message PayoutHold {
+  string hold_id = 1;
+  string driver_id = 2;
+  // FINANCE, SAFETY or RISK.
+  string source = 3;
+  string reason = 4;
+  string note = 5;
+  string placed_by = 6;
+  int64 placed_at_ms = 7;
+  // OPEN, RELEASE_REQUESTED or RELEASED.
+  string state = 8;
+  string release_requested_by = 9;
+  string release_note = 10;
+  string released_by = 11;
+  int64 released_at_ms = 12;
+  // The risk flag, for RISK.
+  string external_ref = 13;
 }
 
 message ListInstructionsRequest {

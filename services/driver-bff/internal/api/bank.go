@@ -62,3 +62,49 @@ func (a *API) PutBankAccount(ctx context.Context, r driverapi.PutBankAccountRequ
 }
 
 func ptr[T any](v T) *T { return &v }
+
+// driverStatus is what the driver sees of a payout's state; a hold shows only as on hold.
+func driverStatus(p *paymentsv1.Payout) (string, *string) {
+	switch p.GetState() {
+	case "PAID":
+		return "PAID", nil
+	case "CREATED", "SUBMITTED":
+		return "ON_THE_WAY", nil
+	case "NETTED":
+		return "NETTED", nil
+	case "FAILED", "CANCELLED":
+		return "FAILED", nil
+	case "RETURNED":
+		return "RETURNED", nil
+	}
+	why := p.GetSkipReason()
+	if why == "HOLD" {
+		why = "ON_HOLD"
+	}
+	return "NOT_PAID", ptr(why)
+}
+
+func (a *API) ListPayouts(ctx context.Context, r driverapi.ListPayoutsRequestObject) (driverapi.ListPayoutsResponseObject, error) {
+	req := &paymentsv1.ListPayoutsRequest{DriverId: me(ctx).UserID}
+	if r.Params.Limit != nil {
+		req.Limit = int32(*r.Params.Limit) //nolint:gosec // the spec caps it at 100
+	}
+	res, err := a.Payments.ListPayouts(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	out := driverapi.PayoutList{Payouts: []driverapi.Payout{}}
+	for _, p := range res.GetPayouts() {
+		status, why := driverStatus(p)
+		v := driverapi.Payout{PayoutId: p.GetPayoutId(), Day: p.GetDay(), AvailableMinor: p.GetAvailableMinor(),
+			NettingMinor: p.GetNettingMinor(), AmountMinor: p.GetAmountMinor(), Status: status, WhyNot: why}
+		if p.GetLast4() != "" {
+			v.Last4 = ptr(p.GetLast4())
+		}
+		if p.GetValueDate() != "" {
+			v.ValueDate = ptr(p.GetValueDate())
+		}
+		out.Payouts = append(out.Payouts, v)
+	}
+	return driverapi.ListPayouts200JSONResponse(out), nil
+}

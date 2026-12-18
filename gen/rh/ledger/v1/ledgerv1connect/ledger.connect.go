@@ -88,6 +88,9 @@ const (
 	// LedgerServiceReportReconStatusProcedure is the fully-qualified name of the LedgerService's
 	// ReportReconStatus RPC.
 	LedgerServiceReportReconStatusProcedure = "/rh.ledger.v1.LedgerService/ReportReconStatus"
+	// LedgerServiceGetPayablesProcedure is the fully-qualified name of the LedgerService's GetPayables
+	// RPC.
+	LedgerServiceGetPayablesProcedure = "/rh.ledger.v1.LedgerService/GetPayables"
 )
 
 // LedgerServiceClient is a client for the rh.ledger.v1.LedgerService service.
@@ -122,6 +125,9 @@ type LedgerServiceClient interface {
 	LookupJournals(context.Context, *connect.Request[v1.LookupJournalsRequest]) (*connect.Response[v1.LookupJournalsResponse], error)
 	// Replaces the open reconciliation breaks month close checks (PAY-BR-26).
 	ReportReconStatus(context.Context, *connect.Request[v1.ReportReconStatusRequest]) (*connect.Response[v1.ReportReconStatusResponse], error)
+	// Every driver whose driver_payable closed day above zero: the closed day's balances and
+	// today's. DAY_NOT_CLOSED before the day is closed.
+	GetPayables(context.Context, *connect.Request[v1.GetPayablesRequest]) (*connect.Response[v1.GetPayablesResponse], error)
 }
 
 // NewLedgerServiceClient constructs a client for the rh.ledger.v1.LedgerService service. By
@@ -237,6 +243,12 @@ func NewLedgerServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(ledgerServiceMethods.ByName("ReportReconStatus")),
 			connect.WithClientOptions(opts...),
 		),
+		getPayables: connect.NewClient[v1.GetPayablesRequest, v1.GetPayablesResponse](
+			httpClient,
+			baseURL+LedgerServiceGetPayablesProcedure,
+			connect.WithSchema(ledgerServiceMethods.ByName("GetPayables")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -259,6 +271,7 @@ type ledgerServiceClient struct {
 	listMonths        *connect.Client[v1.ListMonthsRequest, v1.ListMonthsResponse]
 	lookupJournals    *connect.Client[v1.LookupJournalsRequest, v1.LookupJournalsResponse]
 	reportReconStatus *connect.Client[v1.ReportReconStatusRequest, v1.ReportReconStatusResponse]
+	getPayables       *connect.Client[v1.GetPayablesRequest, v1.GetPayablesResponse]
 }
 
 // GetBalances calls rh.ledger.v1.LedgerService.GetBalances.
@@ -346,6 +359,11 @@ func (c *ledgerServiceClient) ReportReconStatus(ctx context.Context, req *connec
 	return c.reportReconStatus.CallUnary(ctx, req)
 }
 
+// GetPayables calls rh.ledger.v1.LedgerService.GetPayables.
+func (c *ledgerServiceClient) GetPayables(ctx context.Context, req *connect.Request[v1.GetPayablesRequest]) (*connect.Response[v1.GetPayablesResponse], error) {
+	return c.getPayables.CallUnary(ctx, req)
+}
+
 // LedgerServiceHandler is an implementation of the rh.ledger.v1.LedgerService service.
 type LedgerServiceHandler interface {
 	// Balances of balance-maintained accounts (rider_receivable:*, driver_payable:*,
@@ -378,6 +396,9 @@ type LedgerServiceHandler interface {
 	LookupJournals(context.Context, *connect.Request[v1.LookupJournalsRequest]) (*connect.Response[v1.LookupJournalsResponse], error)
 	// Replaces the open reconciliation breaks month close checks (PAY-BR-26).
 	ReportReconStatus(context.Context, *connect.Request[v1.ReportReconStatusRequest]) (*connect.Response[v1.ReportReconStatusResponse], error)
+	// Every driver whose driver_payable closed day above zero: the closed day's balances and
+	// today's. DAY_NOT_CLOSED before the day is closed.
+	GetPayables(context.Context, *connect.Request[v1.GetPayablesRequest]) (*connect.Response[v1.GetPayablesResponse], error)
 }
 
 // NewLedgerServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -489,6 +510,12 @@ func NewLedgerServiceHandler(svc LedgerServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(ledgerServiceMethods.ByName("ReportReconStatus")),
 		connect.WithHandlerOptions(opts...),
 	)
+	ledgerServiceGetPayablesHandler := connect.NewUnaryHandler(
+		LedgerServiceGetPayablesProcedure,
+		svc.GetPayables,
+		connect.WithSchema(ledgerServiceMethods.ByName("GetPayables")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/rh.ledger.v1.LedgerService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case LedgerServiceGetBalancesProcedure:
@@ -525,6 +552,8 @@ func NewLedgerServiceHandler(svc LedgerServiceHandler, opts ...connect.HandlerOp
 			ledgerServiceLookupJournalsHandler.ServeHTTP(w, r)
 		case LedgerServiceReportReconStatusProcedure:
 			ledgerServiceReportReconStatusHandler.ServeHTTP(w, r)
+		case LedgerServiceGetPayablesProcedure:
+			ledgerServiceGetPayablesHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -600,4 +629,8 @@ func (UnimplementedLedgerServiceHandler) LookupJournals(context.Context, *connec
 
 func (UnimplementedLedgerServiceHandler) ReportReconStatus(context.Context, *connect.Request[v1.ReportReconStatusRequest]) (*connect.Response[v1.ReportReconStatusResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.ledger.v1.LedgerService.ReportReconStatus is not implemented"))
+}
+
+func (UnimplementedLedgerServiceHandler) GetPayables(context.Context, *connect.Request[v1.GetPayablesRequest]) (*connect.Response[v1.GetPayablesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.ledger.v1.LedgerService.GetPayables is not implemented"))
 }

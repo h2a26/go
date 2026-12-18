@@ -41,6 +41,7 @@ const (
 	LedgerService_ListMonths_FullMethodName        = "/rh.ledger.v1.LedgerService/ListMonths"
 	LedgerService_LookupJournals_FullMethodName    = "/rh.ledger.v1.LedgerService/LookupJournals"
 	LedgerService_ReportReconStatus_FullMethodName = "/rh.ledger.v1.LedgerService/ReportReconStatus"
+	LedgerService_GetPayables_FullMethodName       = "/rh.ledger.v1.LedgerService/GetPayables"
 )
 
 // LedgerServiceClient is the client API for LedgerService service.
@@ -77,6 +78,9 @@ type LedgerServiceClient interface {
 	LookupJournals(ctx context.Context, in *LookupJournalsRequest, opts ...grpc.CallOption) (*LookupJournalsResponse, error)
 	// Replaces the open reconciliation breaks month close checks (PAY-BR-26).
 	ReportReconStatus(ctx context.Context, in *ReportReconStatusRequest, opts ...grpc.CallOption) (*ReportReconStatusResponse, error)
+	// Every driver whose driver_payable closed day above zero: the closed day's balances and
+	// today's. DAY_NOT_CLOSED before the day is closed.
+	GetPayables(ctx context.Context, in *GetPayablesRequest, opts ...grpc.CallOption) (*GetPayablesResponse, error)
 }
 
 type ledgerServiceClient struct {
@@ -257,6 +261,16 @@ func (c *ledgerServiceClient) ReportReconStatus(ctx context.Context, in *ReportR
 	return out, nil
 }
 
+func (c *ledgerServiceClient) GetPayables(ctx context.Context, in *GetPayablesRequest, opts ...grpc.CallOption) (*GetPayablesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetPayablesResponse)
+	err := c.cc.Invoke(ctx, LedgerService_GetPayables_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // LedgerServiceServer is the server API for LedgerService service.
 // All implementations must embed UnimplementedLedgerServiceServer
 // for forward compatibility.
@@ -291,6 +305,9 @@ type LedgerServiceServer interface {
 	LookupJournals(context.Context, *LookupJournalsRequest) (*LookupJournalsResponse, error)
 	// Replaces the open reconciliation breaks month close checks (PAY-BR-26).
 	ReportReconStatus(context.Context, *ReportReconStatusRequest) (*ReportReconStatusResponse, error)
+	// Every driver whose driver_payable closed day above zero: the closed day's balances and
+	// today's. DAY_NOT_CLOSED before the day is closed.
+	GetPayables(context.Context, *GetPayablesRequest) (*GetPayablesResponse, error)
 	mustEmbedUnimplementedLedgerServiceServer()
 }
 
@@ -351,6 +368,9 @@ func (UnimplementedLedgerServiceServer) LookupJournals(context.Context, *LookupJ
 }
 func (UnimplementedLedgerServiceServer) ReportReconStatus(context.Context, *ReportReconStatusRequest) (*ReportReconStatusResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ReportReconStatus not implemented")
+}
+func (UnimplementedLedgerServiceServer) GetPayables(context.Context, *GetPayablesRequest) (*GetPayablesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetPayables not implemented")
 }
 func (UnimplementedLedgerServiceServer) mustEmbedUnimplementedLedgerServiceServer() {}
 func (UnimplementedLedgerServiceServer) testEmbeddedByValue()                       {}
@@ -679,6 +699,24 @@ func _LedgerService_ReportReconStatus_Handler(srv interface{}, ctx context.Conte
 	return interceptor(ctx, in, info, handler)
 }
 
+func _LedgerService_GetPayables_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetPayablesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServiceServer).GetPayables(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: LedgerService_GetPayables_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServiceServer).GetPayables(ctx, req.(*GetPayablesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // LedgerService_ServiceDesc is the grpc.ServiceDesc for LedgerService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -753,6 +791,10 @@ var LedgerService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ReportReconStatus",
 			Handler:    _LedgerService_ReportReconStatus_Handler,
+		},
+		{
+			MethodName: "GetPayables",
+			Handler:    _LedgerService_GetPayables_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

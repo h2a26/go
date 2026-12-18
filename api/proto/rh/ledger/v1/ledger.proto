@@ -44,6 +44,33 @@ service LedgerService {
   rpc LookupJournals(LookupJournalsRequest) returns (LookupJournalsResponse);
   // Replaces the open reconciliation breaks month close checks (PAY-BR-26).
   rpc ReportReconStatus(ReportReconStatusRequest) returns (ReportReconStatusResponse);
+
+  // Payouts (slice E3b, TSD §5.14), payments only.
+
+  // Every driver whose driver_payable closed day above zero: the closed day's balances and
+  // today's. DAY_NOT_CLOSED before the day is closed.
+  rpc GetPayables(GetPayablesRequest) returns (GetPayablesResponse);
+}
+
+message GetPayablesRequest {
+  // YYYY-MM-DD, MYT.
+  string day = 1;
+  // Paging: the last driver_id of the previous page; at most 500 a page.
+  string after_driver_id = 2;
+}
+
+message GetPayablesResponse {
+  repeated Payable payables = 1;
+  // Empty on the last page.
+  string next_after_driver_id = 2;
+}
+
+message Payable {
+  string driver_id = 1;
+  int64 closing_payable_minor = 2;
+  int64 closing_receivable_minor = 3;
+  int64 current_payable_minor = 4;
+  int64 current_receivable_minor = 5;
 }
 
 message LookupJournalsRequest {

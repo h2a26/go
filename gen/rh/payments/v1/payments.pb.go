@@ -25,6 +25,911 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type ListPayoutsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// YYYY-MM-DD: that day's batch. Empty: the latest payouts first.
+	Day           string `protobuf:"bytes,1,opt,name=day,proto3" json:"day,omitempty"`
+	DriverId      string `protobuf:"bytes,2,opt,name=driver_id,json=driverId,proto3" json:"driver_id,omitempty"`
+	Limit         int32  `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPayoutsRequest) Reset() {
+	*x = ListPayoutsRequest{}
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPayoutsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPayoutsRequest) ProtoMessage() {}
+
+func (x *ListPayoutsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPayoutsRequest.ProtoReflect.Descriptor instead.
+func (*ListPayoutsRequest) Descriptor() ([]byte, []int) {
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *ListPayoutsRequest) GetDay() string {
+	if x != nil {
+		return x.Day
+	}
+	return ""
+}
+
+func (x *ListPayoutsRequest) GetDriverId() string {
+	if x != nil {
+		return x.DriverId
+	}
+	return ""
+}
+
+func (x *ListPayoutsRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type ListPayoutsResponse struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Payouts []*Payout              `protobuf:"bytes,1,rep,name=payouts,proto3" json:"payouts,omitempty"`
+	// The batch of day, when one was asked for and made.
+	Batch         *PayoutBatch `protobuf:"bytes,2,opt,name=batch,proto3" json:"batch,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPayoutsResponse) Reset() {
+	*x = ListPayoutsResponse{}
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPayoutsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPayoutsResponse) ProtoMessage() {}
+
+func (x *ListPayoutsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPayoutsResponse.ProtoReflect.Descriptor instead.
+func (*ListPayoutsResponse) Descriptor() ([]byte, []int) {
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ListPayoutsResponse) GetPayouts() []*Payout {
+	if x != nil {
+		return x.Payouts
+	}
+	return nil
+}
+
+func (x *ListPayoutsResponse) GetBatch() *PayoutBatch {
+	if x != nil {
+		return x.Batch
+	}
+	return nil
+}
+
+type PayoutBatch struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Day           string                 `protobuf:"bytes,1,opt,name=day,proto3" json:"day,omitempty"`
+	CreatedAtMs   int64                  `protobuf:"varint,2,opt,name=created_at_ms,json=createdAtMs,proto3" json:"created_at_ms,omitempty"`
+	Drivers       int32                  `protobuf:"varint,3,opt,name=drivers,proto3" json:"drivers,omitempty"`
+	Created       int32                  `protobuf:"varint,4,opt,name=created,proto3" json:"created,omitempty"`
+	Skipped       int32                  `protobuf:"varint,5,opt,name=skipped,proto3" json:"skipped,omitempty"`
+	AmountMinor   int64                  `protobuf:"varint,6,opt,name=amount_minor,json=amountMinor,proto3" json:"amount_minor,omitempty"`
+	NettingMinor  int64                  `protobuf:"varint,7,opt,name=netting_minor,json=nettingMinor,proto3" json:"netting_minor,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PayoutBatch) Reset() {
+	*x = PayoutBatch{}
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PayoutBatch) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PayoutBatch) ProtoMessage() {}
+
+func (x *PayoutBatch) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PayoutBatch.ProtoReflect.Descriptor instead.
+func (*PayoutBatch) Descriptor() ([]byte, []int) {
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *PayoutBatch) GetDay() string {
+	if x != nil {
+		return x.Day
+	}
+	return ""
+}
+
+func (x *PayoutBatch) GetCreatedAtMs() int64 {
+	if x != nil {
+		return x.CreatedAtMs
+	}
+	return 0
+}
+
+func (x *PayoutBatch) GetDrivers() int32 {
+	if x != nil {
+		return x.Drivers
+	}
+	return 0
+}
+
+func (x *PayoutBatch) GetCreated() int32 {
+	if x != nil {
+		return x.Created
+	}
+	return 0
+}
+
+func (x *PayoutBatch) GetSkipped() int32 {
+	if x != nil {
+		return x.Skipped
+	}
+	return 0
+}
+
+func (x *PayoutBatch) GetAmountMinor() int64 {
+	if x != nil {
+		return x.AmountMinor
+	}
+	return 0
+}
+
+func (x *PayoutBatch) GetNettingMinor() int64 {
+	if x != nil {
+		return x.NettingMinor
+	}
+	return 0
+}
+
+// One driver's payout of one day.
+type Payout struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	PayoutId string                 `protobuf:"bytes,1,opt,name=payout_id,json=payoutId,proto3" json:"payout_id,omitempty"`
+	DriverId string                 `protobuf:"bytes,2,opt,name=driver_id,json=driverId,proto3" json:"driver_id,omitempty"`
+	Day      string                 `protobuf:"bytes,3,opt,name=day,proto3" json:"day,omitempty"`
+	// What the closed day owed the driver, the debt netted from it, and what was sent.
+	AvailableMinor int64 `protobuf:"varint,4,opt,name=available_minor,json=availableMinor,proto3" json:"available_minor,omitempty"`
+	NettingMinor   int64 `protobuf:"varint,5,opt,name=netting_minor,json=nettingMinor,proto3" json:"netting_minor,omitempty"`
+	AmountMinor    int64 `protobuf:"varint,6,opt,name=amount_minor,json=amountMinor,proto3" json:"amount_minor,omitempty"`
+	// SKIPPED, NETTED (the debt took all of it), CREATED, SUBMITTED, PAID, FAILED, RETURNED,
+	// or CANCELLED (a hold or a new account came before it was sent).
+	State string `protobuf:"bytes,7,opt,name=state,proto3" json:"state,omitempty"`
+	// For SKIPPED: BELOW_MINIMUM, NO_ACCOUNT, COOL_OFF or HOLD.
+	SkipReason string `protobuf:"bytes,8,opt,name=skip_reason,json=skipReason,proto3" json:"skip_reason,omitempty"`
+	// For FAILED or RETURNED, the rail's reason.
+	FailureReason string `protobuf:"bytes,9,opt,name=failure_reason,json=failureReason,proto3" json:"failure_reason,omitempty"`
+	BankCode      string `protobuf:"bytes,10,opt,name=bank_code,json=bankCode,proto3" json:"bank_code,omitempty"`
+	Last4         string `protobuf:"bytes,11,opt,name=last4,proto3" json:"last4,omitempty"`
+	FeeMinor      int64  `protobuf:"varint,12,opt,name=fee_minor,json=feeMinor,proto3" json:"fee_minor,omitempty"`
+	ValueDate     string `protobuf:"bytes,13,opt,name=value_date,json=valueDate,proto3" json:"value_date,omitempty"`
+	CreatedAtMs   int64  `protobuf:"varint,14,opt,name=created_at_ms,json=createdAtMs,proto3" json:"created_at_ms,omitempty"`
+	PaidAtMs      int64  `protobuf:"varint,15,opt,name=paid_at_ms,json=paidAtMs,proto3" json:"paid_at_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Payout) Reset() {
+	*x = Payout{}
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Payout) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Payout) ProtoMessage() {}
+
+func (x *Payout) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Payout.ProtoReflect.Descriptor instead.
+func (*Payout) Descriptor() ([]byte, []int) {
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *Payout) GetPayoutId() string {
+	if x != nil {
+		return x.PayoutId
+	}
+	return ""
+}
+
+func (x *Payout) GetDriverId() string {
+	if x != nil {
+		return x.DriverId
+	}
+	return ""
+}
+
+func (x *Payout) GetDay() string {
+	if x != nil {
+		return x.Day
+	}
+	return ""
+}
+
+func (x *Payout) GetAvailableMinor() int64 {
+	if x != nil {
+		return x.AvailableMinor
+	}
+	return 0
+}
+
+func (x *Payout) GetNettingMinor() int64 {
+	if x != nil {
+		return x.NettingMinor
+	}
+	return 0
+}
+
+func (x *Payout) GetAmountMinor() int64 {
+	if x != nil {
+		return x.AmountMinor
+	}
+	return 0
+}
+
+func (x *Payout) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *Payout) GetSkipReason() string {
+	if x != nil {
+		return x.SkipReason
+	}
+	return ""
+}
+
+func (x *Payout) GetFailureReason() string {
+	if x != nil {
+		return x.FailureReason
+	}
+	return ""
+}
+
+func (x *Payout) GetBankCode() string {
+	if x != nil {
+		return x.BankCode
+	}
+	return ""
+}
+
+func (x *Payout) GetLast4() string {
+	if x != nil {
+		return x.Last4
+	}
+	return ""
+}
+
+func (x *Payout) GetFeeMinor() int64 {
+	if x != nil {
+		return x.FeeMinor
+	}
+	return 0
+}
+
+func (x *Payout) GetValueDate() string {
+	if x != nil {
+		return x.ValueDate
+	}
+	return ""
+}
+
+func (x *Payout) GetCreatedAtMs() int64 {
+	if x != nil {
+		return x.CreatedAtMs
+	}
+	return 0
+}
+
+func (x *Payout) GetPaidAtMs() int64 {
+	if x != nil {
+		return x.PaidAtMs
+	}
+	return 0
+}
+
+type PlaceHoldRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DriverId      string                 `protobuf:"bytes,1,opt,name=driver_id,json=driverId,proto3" json:"driver_id,omitempty"`
+	Reason        string                 `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	Note          string                 `protobuf:"bytes,3,opt,name=note,proto3" json:"note,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PlaceHoldRequest) Reset() {
+	*x = PlaceHoldRequest{}
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PlaceHoldRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PlaceHoldRequest) ProtoMessage() {}
+
+func (x *PlaceHoldRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PlaceHoldRequest.ProtoReflect.Descriptor instead.
+func (*PlaceHoldRequest) Descriptor() ([]byte, []int) {
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *PlaceHoldRequest) GetDriverId() string {
+	if x != nil {
+		return x.DriverId
+	}
+	return ""
+}
+
+func (x *PlaceHoldRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *PlaceHoldRequest) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
+type PlaceHoldResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Hold          *PayoutHold            `protobuf:"bytes,1,opt,name=hold,proto3" json:"hold,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PlaceHoldResponse) Reset() {
+	*x = PlaceHoldResponse{}
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PlaceHoldResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PlaceHoldResponse) ProtoMessage() {}
+
+func (x *PlaceHoldResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PlaceHoldResponse.ProtoReflect.Descriptor instead.
+func (*PlaceHoldResponse) Descriptor() ([]byte, []int) {
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *PlaceHoldResponse) GetHold() *PayoutHold {
+	if x != nil {
+		return x.Hold
+	}
+	return nil
+}
+
+type RequestHoldReleaseRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	HoldId        string                 `protobuf:"bytes,1,opt,name=hold_id,json=holdId,proto3" json:"hold_id,omitempty"`
+	Note          string                 `protobuf:"bytes,2,opt,name=note,proto3" json:"note,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RequestHoldReleaseRequest) Reset() {
+	*x = RequestHoldReleaseRequest{}
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RequestHoldReleaseRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RequestHoldReleaseRequest) ProtoMessage() {}
+
+func (x *RequestHoldReleaseRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RequestHoldReleaseRequest.ProtoReflect.Descriptor instead.
+func (*RequestHoldReleaseRequest) Descriptor() ([]byte, []int) {
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *RequestHoldReleaseRequest) GetHoldId() string {
+	if x != nil {
+		return x.HoldId
+	}
+	return ""
+}
+
+func (x *RequestHoldReleaseRequest) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
+type RequestHoldReleaseResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Hold          *PayoutHold            `protobuf:"bytes,1,opt,name=hold,proto3" json:"hold,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RequestHoldReleaseResponse) Reset() {
+	*x = RequestHoldReleaseResponse{}
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RequestHoldReleaseResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RequestHoldReleaseResponse) ProtoMessage() {}
+
+func (x *RequestHoldReleaseResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RequestHoldReleaseResponse.ProtoReflect.Descriptor instead.
+func (*RequestHoldReleaseResponse) Descriptor() ([]byte, []int) {
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *RequestHoldReleaseResponse) GetHold() *PayoutHold {
+	if x != nil {
+		return x.Hold
+	}
+	return nil
+}
+
+type ApproveHoldReleaseRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	HoldId        string                 `protobuf:"bytes,1,opt,name=hold_id,json=holdId,proto3" json:"hold_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ApproveHoldReleaseRequest) Reset() {
+	*x = ApproveHoldReleaseRequest{}
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApproveHoldReleaseRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApproveHoldReleaseRequest) ProtoMessage() {}
+
+func (x *ApproveHoldReleaseRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ApproveHoldReleaseRequest.ProtoReflect.Descriptor instead.
+func (*ApproveHoldReleaseRequest) Descriptor() ([]byte, []int) {
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *ApproveHoldReleaseRequest) GetHoldId() string {
+	if x != nil {
+		return x.HoldId
+	}
+	return ""
+}
+
+type ApproveHoldReleaseResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Hold          *PayoutHold            `protobuf:"bytes,1,opt,name=hold,proto3" json:"hold,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ApproveHoldReleaseResponse) Reset() {
+	*x = ApproveHoldReleaseResponse{}
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApproveHoldReleaseResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApproveHoldReleaseResponse) ProtoMessage() {}
+
+func (x *ApproveHoldReleaseResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ApproveHoldReleaseResponse.ProtoReflect.Descriptor instead.
+func (*ApproveHoldReleaseResponse) Descriptor() ([]byte, []int) {
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *ApproveHoldReleaseResponse) GetHold() *PayoutHold {
+	if x != nil {
+		return x.Hold
+	}
+	return nil
+}
+
+type ListHoldsRequest struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	DriverId string                 `protobuf:"bytes,1,opt,name=driver_id,json=driverId,proto3" json:"driver_id,omitempty"`
+	// OPEN, RELEASE_REQUESTED or RELEASED; empty for those not released.
+	State         string `protobuf:"bytes,2,opt,name=state,proto3" json:"state,omitempty"`
+	Limit         int32  `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListHoldsRequest) Reset() {
+	*x = ListHoldsRequest{}
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListHoldsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListHoldsRequest) ProtoMessage() {}
+
+func (x *ListHoldsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListHoldsRequest.ProtoReflect.Descriptor instead.
+func (*ListHoldsRequest) Descriptor() ([]byte, []int) {
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *ListHoldsRequest) GetDriverId() string {
+	if x != nil {
+		return x.DriverId
+	}
+	return ""
+}
+
+func (x *ListHoldsRequest) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *ListHoldsRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type ListHoldsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Holds         []*PayoutHold          `protobuf:"bytes,1,rep,name=holds,proto3" json:"holds,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListHoldsResponse) Reset() {
+	*x = ListHoldsResponse{}
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListHoldsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListHoldsResponse) ProtoMessage() {}
+
+func (x *ListHoldsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListHoldsResponse.ProtoReflect.Descriptor instead.
+func (*ListHoldsResponse) Descriptor() ([]byte, []int) {
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *ListHoldsResponse) GetHolds() []*PayoutHold {
+	if x != nil {
+		return x.Holds
+	}
+	return nil
+}
+
+// A hold on a driver's payouts (PAY-BR-29).
+type PayoutHold struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	HoldId   string                 `protobuf:"bytes,1,opt,name=hold_id,json=holdId,proto3" json:"hold_id,omitempty"`
+	DriverId string                 `protobuf:"bytes,2,opt,name=driver_id,json=driverId,proto3" json:"driver_id,omitempty"`
+	// FINANCE, SAFETY or RISK.
+	Source     string `protobuf:"bytes,3,opt,name=source,proto3" json:"source,omitempty"`
+	Reason     string `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
+	Note       string `protobuf:"bytes,5,opt,name=note,proto3" json:"note,omitempty"`
+	PlacedBy   string `protobuf:"bytes,6,opt,name=placed_by,json=placedBy,proto3" json:"placed_by,omitempty"`
+	PlacedAtMs int64  `protobuf:"varint,7,opt,name=placed_at_ms,json=placedAtMs,proto3" json:"placed_at_ms,omitempty"`
+	// OPEN, RELEASE_REQUESTED or RELEASED.
+	State              string `protobuf:"bytes,8,opt,name=state,proto3" json:"state,omitempty"`
+	ReleaseRequestedBy string `protobuf:"bytes,9,opt,name=release_requested_by,json=releaseRequestedBy,proto3" json:"release_requested_by,omitempty"`
+	ReleaseNote        string `protobuf:"bytes,10,opt,name=release_note,json=releaseNote,proto3" json:"release_note,omitempty"`
+	ReleasedBy         string `protobuf:"bytes,11,opt,name=released_by,json=releasedBy,proto3" json:"released_by,omitempty"`
+	ReleasedAtMs       int64  `protobuf:"varint,12,opt,name=released_at_ms,json=releasedAtMs,proto3" json:"released_at_ms,omitempty"`
+	// The risk flag, for RISK.
+	ExternalRef   string `protobuf:"bytes,13,opt,name=external_ref,json=externalRef,proto3" json:"external_ref,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PayoutHold) Reset() {
+	*x = PayoutHold{}
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PayoutHold) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PayoutHold) ProtoMessage() {}
+
+func (x *PayoutHold) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PayoutHold.ProtoReflect.Descriptor instead.
+func (*PayoutHold) Descriptor() ([]byte, []int) {
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *PayoutHold) GetHoldId() string {
+	if x != nil {
+		return x.HoldId
+	}
+	return ""
+}
+
+func (x *PayoutHold) GetDriverId() string {
+	if x != nil {
+		return x.DriverId
+	}
+	return ""
+}
+
+func (x *PayoutHold) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *PayoutHold) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *PayoutHold) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
+func (x *PayoutHold) GetPlacedBy() string {
+	if x != nil {
+		return x.PlacedBy
+	}
+	return ""
+}
+
+func (x *PayoutHold) GetPlacedAtMs() int64 {
+	if x != nil {
+		return x.PlacedAtMs
+	}
+	return 0
+}
+
+func (x *PayoutHold) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *PayoutHold) GetReleaseRequestedBy() string {
+	if x != nil {
+		return x.ReleaseRequestedBy
+	}
+	return ""
+}
+
+func (x *PayoutHold) GetReleaseNote() string {
+	if x != nil {
+		return x.ReleaseNote
+	}
+	return ""
+}
+
+func (x *PayoutHold) GetReleasedBy() string {
+	if x != nil {
+		return x.ReleasedBy
+	}
+	return ""
+}
+
+func (x *PayoutHold) GetReleasedAtMs() int64 {
+	if x != nil {
+		return x.ReleasedAtMs
+	}
+	return 0
+}
+
+func (x *PayoutHold) GetExternalRef() string {
+	if x != nil {
+		return x.ExternalRef
+	}
+	return ""
+}
+
 type ListInstructionsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// SUBMITTED, ACCEPTED, SETTLED or FAILED; empty for all.
@@ -38,7 +943,7 @@ type ListInstructionsRequest struct {
 
 func (x *ListInstructionsRequest) Reset() {
 	*x = ListInstructionsRequest{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[0]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -50,7 +955,7 @@ func (x *ListInstructionsRequest) String() string {
 func (*ListInstructionsRequest) ProtoMessage() {}
 
 func (x *ListInstructionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[0]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -63,7 +968,7 @@ func (x *ListInstructionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListInstructionsRequest.ProtoReflect.Descriptor instead.
 func (*ListInstructionsRequest) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{0}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ListInstructionsRequest) GetState() string {
@@ -96,7 +1001,7 @@ type ListInstructionsResponse struct {
 
 func (x *ListInstructionsResponse) Reset() {
 	*x = ListInstructionsResponse{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[1]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -108,7 +1013,7 @@ func (x *ListInstructionsResponse) String() string {
 func (*ListInstructionsResponse) ProtoMessage() {}
 
 func (x *ListInstructionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[1]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -121,7 +1026,7 @@ func (x *ListInstructionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListInstructionsResponse.ProtoReflect.Descriptor instead.
 func (*ListInstructionsResponse) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{1}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ListInstructionsResponse) GetInstructions() []*Instruction {
@@ -161,7 +1066,7 @@ type Instruction struct {
 
 func (x *Instruction) Reset() {
 	*x = Instruction{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[2]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -173,7 +1078,7 @@ func (x *Instruction) String() string {
 func (*Instruction) ProtoMessage() {}
 
 func (x *Instruction) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[2]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -186,7 +1091,7 @@ func (x *Instruction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Instruction.ProtoReflect.Descriptor instead.
 func (*Instruction) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{2}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *Instruction) GetInstructionId() string {
@@ -317,7 +1222,7 @@ type ListSettlementBatchesRequest struct {
 
 func (x *ListSettlementBatchesRequest) Reset() {
 	*x = ListSettlementBatchesRequest{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[3]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -329,7 +1234,7 @@ func (x *ListSettlementBatchesRequest) String() string {
 func (*ListSettlementBatchesRequest) ProtoMessage() {}
 
 func (x *ListSettlementBatchesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[3]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -342,7 +1247,7 @@ func (x *ListSettlementBatchesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSettlementBatchesRequest.ProtoReflect.Descriptor instead.
 func (*ListSettlementBatchesRequest) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{3}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ListSettlementBatchesRequest) GetLimit() int32 {
@@ -361,7 +1266,7 @@ type ListSettlementBatchesResponse struct {
 
 func (x *ListSettlementBatchesResponse) Reset() {
 	*x = ListSettlementBatchesResponse{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[4]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -373,7 +1278,7 @@ func (x *ListSettlementBatchesResponse) String() string {
 func (*ListSettlementBatchesResponse) ProtoMessage() {}
 
 func (x *ListSettlementBatchesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[4]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -386,7 +1291,7 @@ func (x *ListSettlementBatchesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSettlementBatchesResponse.ProtoReflect.Descriptor instead.
 func (*ListSettlementBatchesResponse) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{4}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ListSettlementBatchesResponse) GetBatches() []*SettlementBatch {
@@ -418,7 +1323,7 @@ type SettlementBatch struct {
 
 func (x *SettlementBatch) Reset() {
 	*x = SettlementBatch{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[5]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -430,7 +1335,7 @@ func (x *SettlementBatch) String() string {
 func (*SettlementBatch) ProtoMessage() {}
 
 func (x *SettlementBatch) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[5]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -443,7 +1348,7 @@ func (x *SettlementBatch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SettlementBatch.ProtoReflect.Descriptor instead.
 func (*SettlementBatch) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{5}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *SettlementBatch) GetRail() string {
@@ -541,7 +1446,7 @@ type ListBreaksRequest struct {
 
 func (x *ListBreaksRequest) Reset() {
 	*x = ListBreaksRequest{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[6]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -553,7 +1458,7 @@ func (x *ListBreaksRequest) String() string {
 func (*ListBreaksRequest) ProtoMessage() {}
 
 func (x *ListBreaksRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[6]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -566,7 +1471,7 @@ func (x *ListBreaksRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBreaksRequest.ProtoReflect.Descriptor instead.
 func (*ListBreaksRequest) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{6}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ListBreaksRequest) GetState() string {
@@ -595,7 +1500,7 @@ type ListBreaksResponse struct {
 
 func (x *ListBreaksResponse) Reset() {
 	*x = ListBreaksResponse{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[7]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -607,7 +1512,7 @@ func (x *ListBreaksResponse) String() string {
 func (*ListBreaksResponse) ProtoMessage() {}
 
 func (x *ListBreaksResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[7]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -620,7 +1525,7 @@ func (x *ListBreaksResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBreaksResponse.ProtoReflect.Descriptor instead.
 func (*ListBreaksResponse) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{7}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ListBreaksResponse) GetBreaks() []*ReconBreak {
@@ -673,7 +1578,7 @@ type ReconBreak struct {
 
 func (x *ReconBreak) Reset() {
 	*x = ReconBreak{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[8]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -685,7 +1590,7 @@ func (x *ReconBreak) String() string {
 func (*ReconBreak) ProtoMessage() {}
 
 func (x *ReconBreak) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[8]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -698,7 +1603,7 @@ func (x *ReconBreak) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReconBreak.ProtoReflect.Descriptor instead.
 func (*ReconBreak) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{8}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ReconBreak) GetBreakId() string {
@@ -812,7 +1717,7 @@ type BreakCount struct {
 
 func (x *BreakCount) Reset() {
 	*x = BreakCount{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[9]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -824,7 +1729,7 @@ func (x *BreakCount) String() string {
 func (*BreakCount) ProtoMessage() {}
 
 func (x *BreakCount) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[9]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -837,7 +1742,7 @@ func (x *BreakCount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BreakCount.ProtoReflect.Descriptor instead.
 func (*BreakCount) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{9}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *BreakCount) GetKind() string {
@@ -883,7 +1788,7 @@ type ResolveBreakRequest struct {
 
 func (x *ResolveBreakRequest) Reset() {
 	*x = ResolveBreakRequest{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[10]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -895,7 +1800,7 @@ func (x *ResolveBreakRequest) String() string {
 func (*ResolveBreakRequest) ProtoMessage() {}
 
 func (x *ResolveBreakRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[10]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -908,7 +1813,7 @@ func (x *ResolveBreakRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveBreakRequest.ProtoReflect.Descriptor instead.
 func (*ResolveBreakRequest) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{10}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ResolveBreakRequest) GetBreakId() string {
@@ -948,7 +1853,7 @@ type ResolveBreakResponse struct {
 
 func (x *ResolveBreakResponse) Reset() {
 	*x = ResolveBreakResponse{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[11]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -960,7 +1865,7 @@ func (x *ResolveBreakResponse) String() string {
 func (*ResolveBreakResponse) ProtoMessage() {}
 
 func (x *ResolveBreakResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[11]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -973,7 +1878,7 @@ func (x *ResolveBreakResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveBreakResponse.ProtoReflect.Descriptor instead.
 func (*ResolveBreakResponse) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{11}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ResolveBreakResponse) GetBreak() *ReconBreak {
@@ -991,7 +1896,7 @@ type RunReconciliationRequest struct {
 
 func (x *RunReconciliationRequest) Reset() {
 	*x = RunReconciliationRequest{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[12]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1003,7 +1908,7 @@ func (x *RunReconciliationRequest) String() string {
 func (*RunReconciliationRequest) ProtoMessage() {}
 
 func (x *RunReconciliationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[12]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1016,7 +1921,7 @@ func (x *RunReconciliationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunReconciliationRequest.ProtoReflect.Descriptor instead.
 func (*RunReconciliationRequest) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{12}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{25}
 }
 
 type RunReconciliationResponse struct {
@@ -1034,7 +1939,7 @@ type RunReconciliationResponse struct {
 
 func (x *RunReconciliationResponse) Reset() {
 	*x = RunReconciliationResponse{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[13]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1046,7 +1951,7 @@ func (x *RunReconciliationResponse) String() string {
 func (*RunReconciliationResponse) ProtoMessage() {}
 
 func (x *RunReconciliationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[13]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1059,7 +1964,7 @@ func (x *RunReconciliationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunReconciliationResponse.ProtoReflect.Descriptor instead.
 func (*RunReconciliationResponse) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{13}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *RunReconciliationResponse) GetBatchesImported() int32 {
@@ -1128,7 +2033,7 @@ type RequestRefundRequest struct {
 
 func (x *RequestRefundRequest) Reset() {
 	*x = RequestRefundRequest{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[14]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1140,7 +2045,7 @@ func (x *RequestRefundRequest) String() string {
 func (*RequestRefundRequest) ProtoMessage() {}
 
 func (x *RequestRefundRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[14]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1153,7 +2058,7 @@ func (x *RequestRefundRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestRefundRequest.ProtoReflect.Descriptor instead.
 func (*RequestRefundRequest) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{14}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *RequestRefundRequest) GetRequestId() string {
@@ -1207,7 +2112,7 @@ type RequestRefundResponse struct {
 
 func (x *RequestRefundResponse) Reset() {
 	*x = RequestRefundResponse{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[15]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1219,7 +2124,7 @@ func (x *RequestRefundResponse) String() string {
 func (*RequestRefundResponse) ProtoMessage() {}
 
 func (x *RequestRefundResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[15]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1232,7 +2137,7 @@ func (x *RequestRefundResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestRefundResponse.ProtoReflect.Descriptor instead.
 func (*RequestRefundResponse) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{15}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *RequestRefundResponse) GetRefund() *Refund {
@@ -1260,7 +2165,7 @@ type ReviewRefundRequest struct {
 
 func (x *ReviewRefundRequest) Reset() {
 	*x = ReviewRefundRequest{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[16]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1272,7 +2177,7 @@ func (x *ReviewRefundRequest) String() string {
 func (*ReviewRefundRequest) ProtoMessage() {}
 
 func (x *ReviewRefundRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[16]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1285,7 +2190,7 @@ func (x *ReviewRefundRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReviewRefundRequest.ProtoReflect.Descriptor instead.
 func (*ReviewRefundRequest) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{16}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ReviewRefundRequest) GetRefundId() string {
@@ -1339,7 +2244,7 @@ type ReviewRefundResponse struct {
 
 func (x *ReviewRefundResponse) Reset() {
 	*x = ReviewRefundResponse{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[17]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1351,7 +2256,7 @@ func (x *ReviewRefundResponse) String() string {
 func (*ReviewRefundResponse) ProtoMessage() {}
 
 func (x *ReviewRefundResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[17]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1364,7 +2269,7 @@ func (x *ReviewRefundResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReviewRefundResponse.ProtoReflect.Descriptor instead.
 func (*ReviewRefundResponse) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{17}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ReviewRefundResponse) GetRefund() *Refund {
@@ -1383,7 +2288,7 @@ type GetRefundRequest struct {
 
 func (x *GetRefundRequest) Reset() {
 	*x = GetRefundRequest{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[18]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1395,7 +2300,7 @@ func (x *GetRefundRequest) String() string {
 func (*GetRefundRequest) ProtoMessage() {}
 
 func (x *GetRefundRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[18]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1408,7 +2313,7 @@ func (x *GetRefundRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRefundRequest.ProtoReflect.Descriptor instead.
 func (*GetRefundRequest) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{18}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *GetRefundRequest) GetRefundId() string {
@@ -1427,7 +2332,7 @@ type GetRefundResponse struct {
 
 func (x *GetRefundResponse) Reset() {
 	*x = GetRefundResponse{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[19]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1439,7 +2344,7 @@ func (x *GetRefundResponse) String() string {
 func (*GetRefundResponse) ProtoMessage() {}
 
 func (x *GetRefundResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[19]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1452,7 +2357,7 @@ func (x *GetRefundResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRefundResponse.ProtoReflect.Descriptor instead.
 func (*GetRefundResponse) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{19}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *GetRefundResponse) GetRefund() *Refund {
@@ -1474,7 +2379,7 @@ type ListRefundsRequest struct {
 
 func (x *ListRefundsRequest) Reset() {
 	*x = ListRefundsRequest{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[20]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1486,7 +2391,7 @@ func (x *ListRefundsRequest) String() string {
 func (*ListRefundsRequest) ProtoMessage() {}
 
 func (x *ListRefundsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[20]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1499,7 +2404,7 @@ func (x *ListRefundsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRefundsRequest.ProtoReflect.Descriptor instead.
 func (*ListRefundsRequest) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{20}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ListRefundsRequest) GetTripId() string {
@@ -1525,7 +2430,7 @@ type ListRefundsResponse struct {
 
 func (x *ListRefundsResponse) Reset() {
 	*x = ListRefundsResponse{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[21]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1537,7 +2442,7 @@ func (x *ListRefundsResponse) String() string {
 func (*ListRefundsResponse) ProtoMessage() {}
 
 func (x *ListRefundsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[21]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1550,7 +2455,7 @@ func (x *ListRefundsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRefundsResponse.ProtoReflect.Descriptor instead.
 func (*ListRefundsResponse) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{21}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ListRefundsResponse) GetRefunds() []*Refund {
@@ -1587,7 +2492,7 @@ type Refund struct {
 
 func (x *Refund) Reset() {
 	*x = Refund{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[22]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1599,7 +2504,7 @@ func (x *Refund) String() string {
 func (*Refund) ProtoMessage() {}
 
 func (x *Refund) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[22]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1612,7 +2517,7 @@ func (x *Refund) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Refund.ProtoReflect.Descriptor instead.
 func (*Refund) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{22}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *Refund) GetRefundId() string {
@@ -1730,7 +2635,7 @@ type ListRefundReasonsRequest struct {
 
 func (x *ListRefundReasonsRequest) Reset() {
 	*x = ListRefundReasonsRequest{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[23]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1742,7 +2647,7 @@ func (x *ListRefundReasonsRequest) String() string {
 func (*ListRefundReasonsRequest) ProtoMessage() {}
 
 func (x *ListRefundReasonsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[23]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1755,7 +2660,7 @@ func (x *ListRefundReasonsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRefundReasonsRequest.ProtoReflect.Descriptor instead.
 func (*ListRefundReasonsRequest) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{23}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *ListRefundReasonsRequest) GetAudience() string {
@@ -1775,7 +2680,7 @@ type ListRefundReasonsResponse struct {
 
 func (x *ListRefundReasonsResponse) Reset() {
 	*x = ListRefundReasonsResponse{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[24]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1787,7 +2692,7 @@ func (x *ListRefundReasonsResponse) String() string {
 func (*ListRefundReasonsResponse) ProtoMessage() {}
 
 func (x *ListRefundReasonsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[24]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1800,7 +2705,7 @@ func (x *ListRefundReasonsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRefundReasonsResponse.ProtoReflect.Descriptor instead.
 func (*ListRefundReasonsResponse) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{24}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *ListRefundReasonsResponse) GetReasons() []*RefundReason {
@@ -1832,7 +2737,7 @@ type RefundReason struct {
 
 func (x *RefundReason) Reset() {
 	*x = RefundReason{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[25]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1844,7 +2749,7 @@ func (x *RefundReason) String() string {
 func (*RefundReason) ProtoMessage() {}
 
 func (x *RefundReason) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[25]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1857,7 +2762,7 @@ func (x *RefundReason) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RefundReason.ProtoReflect.Descriptor instead.
 func (*RefundReason) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{25}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *RefundReason) GetCode() string {
@@ -1899,7 +2804,7 @@ type Caps struct {
 
 func (x *Caps) Reset() {
 	*x = Caps{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[26]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1911,7 +2816,7 @@ func (x *Caps) String() string {
 func (*Caps) ProtoMessage() {}
 
 func (x *Caps) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[26]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1924,7 +2829,7 @@ func (x *Caps) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Caps.ProtoReflect.Descriptor instead.
 func (*Caps) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{26}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *Caps) GetSupportsPreauth() bool {
@@ -1968,7 +2873,7 @@ type PaymentMethod struct {
 
 func (x *PaymentMethod) Reset() {
 	*x = PaymentMethod{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[27]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1980,7 +2885,7 @@ func (x *PaymentMethod) String() string {
 func (*PaymentMethod) ProtoMessage() {}
 
 func (x *PaymentMethod) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[27]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1993,7 +2898,7 @@ func (x *PaymentMethod) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PaymentMethod.ProtoReflect.Descriptor instead.
 func (*PaymentMethod) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{27}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *PaymentMethod) GetMethodId() string {
@@ -2081,7 +2986,7 @@ type CreateSetupSessionRequest struct {
 
 func (x *CreateSetupSessionRequest) Reset() {
 	*x = CreateSetupSessionRequest{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[28]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2093,7 +2998,7 @@ func (x *CreateSetupSessionRequest) String() string {
 func (*CreateSetupSessionRequest) ProtoMessage() {}
 
 func (x *CreateSetupSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[28]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2106,7 +3011,7 @@ func (x *CreateSetupSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateSetupSessionRequest.ProtoReflect.Descriptor instead.
 func (*CreateSetupSessionRequest) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{28}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *CreateSetupSessionRequest) GetOwnerId() string {
@@ -2149,7 +3054,7 @@ type CreateSetupSessionResponse struct {
 
 func (x *CreateSetupSessionResponse) Reset() {
 	*x = CreateSetupSessionResponse{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[29]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2161,7 +3066,7 @@ func (x *CreateSetupSessionResponse) String() string {
 func (*CreateSetupSessionResponse) ProtoMessage() {}
 
 func (x *CreateSetupSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[29]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2174,7 +3079,7 @@ func (x *CreateSetupSessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateSetupSessionResponse.ProtoReflect.Descriptor instead.
 func (*CreateSetupSessionResponse) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{29}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *CreateSetupSessionResponse) GetSessionId() string {
@@ -2208,7 +3113,7 @@ type ConfirmMethodRequest struct {
 
 func (x *ConfirmMethodRequest) Reset() {
 	*x = ConfirmMethodRequest{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[30]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2220,7 +3125,7 @@ func (x *ConfirmMethodRequest) String() string {
 func (*ConfirmMethodRequest) ProtoMessage() {}
 
 func (x *ConfirmMethodRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[30]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2233,7 +3138,7 @@ func (x *ConfirmMethodRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmMethodRequest.ProtoReflect.Descriptor instead.
 func (*ConfirmMethodRequest) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{30}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *ConfirmMethodRequest) GetSessionId() string {
@@ -2259,7 +3164,7 @@ type ConfirmMethodResponse struct {
 
 func (x *ConfirmMethodResponse) Reset() {
 	*x = ConfirmMethodResponse{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[31]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2271,7 +3176,7 @@ func (x *ConfirmMethodResponse) String() string {
 func (*ConfirmMethodResponse) ProtoMessage() {}
 
 func (x *ConfirmMethodResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[31]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2284,7 +3189,7 @@ func (x *ConfirmMethodResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmMethodResponse.ProtoReflect.Descriptor instead.
 func (*ConfirmMethodResponse) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{31}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *ConfirmMethodResponse) GetMethod() *PaymentMethod {
@@ -2303,7 +3208,7 @@ type ListMethodsRequest struct {
 
 func (x *ListMethodsRequest) Reset() {
 	*x = ListMethodsRequest{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[32]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2315,7 +3220,7 @@ func (x *ListMethodsRequest) String() string {
 func (*ListMethodsRequest) ProtoMessage() {}
 
 func (x *ListMethodsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[32]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2328,7 +3233,7 @@ func (x *ListMethodsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMethodsRequest.ProtoReflect.Descriptor instead.
 func (*ListMethodsRequest) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{32}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *ListMethodsRequest) GetOwnerId() string {
@@ -2347,7 +3252,7 @@ type ListMethodsResponse struct {
 
 func (x *ListMethodsResponse) Reset() {
 	*x = ListMethodsResponse{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[33]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2359,7 +3264,7 @@ func (x *ListMethodsResponse) String() string {
 func (*ListMethodsResponse) ProtoMessage() {}
 
 func (x *ListMethodsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[33]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2372,7 +3277,7 @@ func (x *ListMethodsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMethodsResponse.ProtoReflect.Descriptor instead.
 func (*ListMethodsResponse) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{33}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *ListMethodsResponse) GetMethods() []*PaymentMethod {
@@ -2392,7 +3297,7 @@ type RemoveMethodRequest struct {
 
 func (x *RemoveMethodRequest) Reset() {
 	*x = RemoveMethodRequest{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[34]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2404,7 +3309,7 @@ func (x *RemoveMethodRequest) String() string {
 func (*RemoveMethodRequest) ProtoMessage() {}
 
 func (x *RemoveMethodRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[34]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2417,7 +3322,7 @@ func (x *RemoveMethodRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveMethodRequest.ProtoReflect.Descriptor instead.
 func (*RemoveMethodRequest) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{34}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *RemoveMethodRequest) GetOwnerId() string {
@@ -2442,7 +3347,7 @@ type RemoveMethodResponse struct {
 
 func (x *RemoveMethodResponse) Reset() {
 	*x = RemoveMethodResponse{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[35]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2454,7 +3359,7 @@ func (x *RemoveMethodResponse) String() string {
 func (*RemoveMethodResponse) ProtoMessage() {}
 
 func (x *RemoveMethodResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[35]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2467,7 +3372,7 @@ func (x *RemoveMethodResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveMethodResponse.ProtoReflect.Descriptor instead.
 func (*RemoveMethodResponse) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{35}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{48}
 }
 
 type GetTripPaymentRequest struct {
@@ -2479,7 +3384,7 @@ type GetTripPaymentRequest struct {
 
 func (x *GetTripPaymentRequest) Reset() {
 	*x = GetTripPaymentRequest{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[36]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2491,7 +3396,7 @@ func (x *GetTripPaymentRequest) String() string {
 func (*GetTripPaymentRequest) ProtoMessage() {}
 
 func (x *GetTripPaymentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[36]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2504,7 +3409,7 @@ func (x *GetTripPaymentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTripPaymentRequest.ProtoReflect.Descriptor instead.
 func (*GetTripPaymentRequest) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{36}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *GetTripPaymentRequest) GetTripId() string {
@@ -2528,7 +3433,7 @@ type GetTripPaymentResponse struct {
 
 func (x *GetTripPaymentResponse) Reset() {
 	*x = GetTripPaymentResponse{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[37]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2540,7 +3445,7 @@ func (x *GetTripPaymentResponse) String() string {
 func (*GetTripPaymentResponse) ProtoMessage() {}
 
 func (x *GetTripPaymentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[37]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2553,7 +3458,7 @@ func (x *GetTripPaymentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTripPaymentResponse.ProtoReflect.Descriptor instead.
 func (*GetTripPaymentResponse) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{37}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *GetTripPaymentResponse) GetTripId() string {
@@ -2609,7 +3514,7 @@ type Charge struct {
 
 func (x *Charge) Reset() {
 	*x = Charge{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[38]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2621,7 +3526,7 @@ func (x *Charge) String() string {
 func (*Charge) ProtoMessage() {}
 
 func (x *Charge) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[38]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2634,7 +3539,7 @@ func (x *Charge) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Charge.ProtoReflect.Descriptor instead.
 func (*Charge) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{38}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *Charge) GetChargeId() string {
@@ -2702,7 +3607,7 @@ type GetOutstandingRequest struct {
 
 func (x *GetOutstandingRequest) Reset() {
 	*x = GetOutstandingRequest{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[39]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2714,7 +3619,7 @@ func (x *GetOutstandingRequest) String() string {
 func (*GetOutstandingRequest) ProtoMessage() {}
 
 func (x *GetOutstandingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[39]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2727,7 +3632,7 @@ func (x *GetOutstandingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetOutstandingRequest.ProtoReflect.Descriptor instead.
 func (*GetOutstandingRequest) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{39}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *GetOutstandingRequest) GetRiderId() string {
@@ -2748,7 +3653,7 @@ type GetOutstandingResponse struct {
 
 func (x *GetOutstandingResponse) Reset() {
 	*x = GetOutstandingResponse{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[40]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2760,7 +3665,7 @@ func (x *GetOutstandingResponse) String() string {
 func (*GetOutstandingResponse) ProtoMessage() {}
 
 func (x *GetOutstandingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[40]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2773,7 +3678,7 @@ func (x *GetOutstandingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetOutstandingResponse.ProtoReflect.Descriptor instead.
 func (*GetOutstandingResponse) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{40}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *GetOutstandingResponse) GetItems() []*OutstandingItem {
@@ -2813,7 +3718,7 @@ type OutstandingItem struct {
 
 func (x *OutstandingItem) Reset() {
 	*x = OutstandingItem{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[41]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2825,7 +3730,7 @@ func (x *OutstandingItem) String() string {
 func (*OutstandingItem) ProtoMessage() {}
 
 func (x *OutstandingItem) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[41]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2838,7 +3743,7 @@ func (x *OutstandingItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OutstandingItem.ProtoReflect.Descriptor instead.
 func (*OutstandingItem) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{41}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *OutstandingItem) GetTripId() string {
@@ -2887,7 +3792,7 @@ type PayOutstandingRequest struct {
 
 func (x *PayOutstandingRequest) Reset() {
 	*x = PayOutstandingRequest{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[42]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2899,7 +3804,7 @@ func (x *PayOutstandingRequest) String() string {
 func (*PayOutstandingRequest) ProtoMessage() {}
 
 func (x *PayOutstandingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[42]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2912,7 +3817,7 @@ func (x *PayOutstandingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PayOutstandingRequest.ProtoReflect.Descriptor instead.
 func (*PayOutstandingRequest) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{42}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *PayOutstandingRequest) GetRequestId() string {
@@ -2949,7 +3854,7 @@ type PayOutstandingResponse struct {
 
 func (x *PayOutstandingResponse) Reset() {
 	*x = PayOutstandingResponse{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[43]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2961,7 +3866,7 @@ func (x *PayOutstandingResponse) String() string {
 func (*PayOutstandingResponse) ProtoMessage() {}
 
 func (x *PayOutstandingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[43]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2974,7 +3879,7 @@ func (x *PayOutstandingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PayOutstandingResponse.ProtoReflect.Descriptor instead.
 func (*PayOutstandingResponse) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{43}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *PayOutstandingResponse) GetChargeId() string {
@@ -3013,7 +3918,7 @@ type GetBankAccountRequest struct {
 
 func (x *GetBankAccountRequest) Reset() {
 	*x = GetBankAccountRequest{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[44]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3025,7 +3930,7 @@ func (x *GetBankAccountRequest) String() string {
 func (*GetBankAccountRequest) ProtoMessage() {}
 
 func (x *GetBankAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[44]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3038,7 +3943,7 @@ func (x *GetBankAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBankAccountRequest.ProtoReflect.Descriptor instead.
 func (*GetBankAccountRequest) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{44}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{57}
 }
 
 type GetBankAccountResponse struct {
@@ -3051,7 +3956,7 @@ type GetBankAccountResponse struct {
 
 func (x *GetBankAccountResponse) Reset() {
 	*x = GetBankAccountResponse{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[45]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3063,7 +3968,7 @@ func (x *GetBankAccountResponse) String() string {
 func (*GetBankAccountResponse) ProtoMessage() {}
 
 func (x *GetBankAccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[45]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3076,7 +3981,7 @@ func (x *GetBankAccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetBankAccountResponse.ProtoReflect.Descriptor instead.
 func (*GetBankAccountResponse) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{45}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *GetBankAccountResponse) GetAccount() *BankAccount {
@@ -3096,7 +4001,7 @@ type SetBankAccountRequest struct {
 
 func (x *SetBankAccountRequest) Reset() {
 	*x = SetBankAccountRequest{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[46]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3108,7 +4013,7 @@ func (x *SetBankAccountRequest) String() string {
 func (*SetBankAccountRequest) ProtoMessage() {}
 
 func (x *SetBankAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[46]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3121,7 +4026,7 @@ func (x *SetBankAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetBankAccountRequest.ProtoReflect.Descriptor instead.
 func (*SetBankAccountRequest) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{46}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *SetBankAccountRequest) GetBankCode() string {
@@ -3149,7 +4054,7 @@ type SetBankAccountResponse struct {
 
 func (x *SetBankAccountResponse) Reset() {
 	*x = SetBankAccountResponse{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[47]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3161,7 +4066,7 @@ func (x *SetBankAccountResponse) String() string {
 func (*SetBankAccountResponse) ProtoMessage() {}
 
 func (x *SetBankAccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[47]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3174,7 +4079,7 @@ func (x *SetBankAccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetBankAccountResponse.ProtoReflect.Descriptor instead.
 func (*SetBankAccountResponse) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{47}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *SetBankAccountResponse) GetAccount() *BankAccount {
@@ -3210,7 +4115,7 @@ type BankAccount struct {
 
 func (x *BankAccount) Reset() {
 	*x = BankAccount{}
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[48]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3222,7 +4127,7 @@ func (x *BankAccount) String() string {
 func (*BankAccount) ProtoMessage() {}
 
 func (x *BankAccount) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_payments_proto_msgTypes[48]
+	mi := &file_rh_payments_v1_payments_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3235,7 +4140,7 @@ func (x *BankAccount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BankAccount.ProtoReflect.Descriptor instead.
 func (*BankAccount) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{48}
+	return file_rh_payments_v1_payments_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *BankAccount) GetBankCode() string {
@@ -3291,7 +4196,81 @@ var File_rh_payments_v1_payments_proto protoreflect.FileDescriptor
 
 const file_rh_payments_v1_payments_proto_rawDesc = "" +
 	"\n" +
-	"\x1drh/payments/v1/payments.proto\x12\x0erh.payments.v1\"b\n" +
+	"\x1drh/payments/v1/payments.proto\x12\x0erh.payments.v1\"Y\n" +
+	"\x12ListPayoutsRequest\x12\x10\n" +
+	"\x03day\x18\x01 \x01(\tR\x03day\x12\x1b\n" +
+	"\tdriver_id\x18\x02 \x01(\tR\bdriverId\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\x05R\x05limit\"z\n" +
+	"\x13ListPayoutsResponse\x120\n" +
+	"\apayouts\x18\x01 \x03(\v2\x16.rh.payments.v1.PayoutR\apayouts\x121\n" +
+	"\x05batch\x18\x02 \x01(\v2\x1b.rh.payments.v1.PayoutBatchR\x05batch\"\xd9\x01\n" +
+	"\vPayoutBatch\x12\x10\n" +
+	"\x03day\x18\x01 \x01(\tR\x03day\x12\"\n" +
+	"\rcreated_at_ms\x18\x02 \x01(\x03R\vcreatedAtMs\x12\x18\n" +
+	"\adrivers\x18\x03 \x01(\x05R\adrivers\x12\x18\n" +
+	"\acreated\x18\x04 \x01(\x05R\acreated\x12\x18\n" +
+	"\askipped\x18\x05 \x01(\x05R\askipped\x12!\n" +
+	"\famount_minor\x18\x06 \x01(\x03R\vamountMinor\x12#\n" +
+	"\rnetting_minor\x18\a \x01(\x03R\fnettingMinor\"\xd4\x03\n" +
+	"\x06Payout\x12\x1b\n" +
+	"\tpayout_id\x18\x01 \x01(\tR\bpayoutId\x12\x1b\n" +
+	"\tdriver_id\x18\x02 \x01(\tR\bdriverId\x12\x10\n" +
+	"\x03day\x18\x03 \x01(\tR\x03day\x12'\n" +
+	"\x0favailable_minor\x18\x04 \x01(\x03R\x0eavailableMinor\x12#\n" +
+	"\rnetting_minor\x18\x05 \x01(\x03R\fnettingMinor\x12!\n" +
+	"\famount_minor\x18\x06 \x01(\x03R\vamountMinor\x12\x14\n" +
+	"\x05state\x18\a \x01(\tR\x05state\x12\x1f\n" +
+	"\vskip_reason\x18\b \x01(\tR\n" +
+	"skipReason\x12%\n" +
+	"\x0efailure_reason\x18\t \x01(\tR\rfailureReason\x12\x1b\n" +
+	"\tbank_code\x18\n" +
+	" \x01(\tR\bbankCode\x12\x14\n" +
+	"\x05last4\x18\v \x01(\tR\x05last4\x12\x1b\n" +
+	"\tfee_minor\x18\f \x01(\x03R\bfeeMinor\x12\x1d\n" +
+	"\n" +
+	"value_date\x18\r \x01(\tR\tvalueDate\x12\"\n" +
+	"\rcreated_at_ms\x18\x0e \x01(\x03R\vcreatedAtMs\x12\x1c\n" +
+	"\n" +
+	"paid_at_ms\x18\x0f \x01(\x03R\bpaidAtMs\"[\n" +
+	"\x10PlaceHoldRequest\x12\x1b\n" +
+	"\tdriver_id\x18\x01 \x01(\tR\bdriverId\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\x12\x12\n" +
+	"\x04note\x18\x03 \x01(\tR\x04note\"C\n" +
+	"\x11PlaceHoldResponse\x12.\n" +
+	"\x04hold\x18\x01 \x01(\v2\x1a.rh.payments.v1.PayoutHoldR\x04hold\"H\n" +
+	"\x19RequestHoldReleaseRequest\x12\x17\n" +
+	"\ahold_id\x18\x01 \x01(\tR\x06holdId\x12\x12\n" +
+	"\x04note\x18\x02 \x01(\tR\x04note\"L\n" +
+	"\x1aRequestHoldReleaseResponse\x12.\n" +
+	"\x04hold\x18\x01 \x01(\v2\x1a.rh.payments.v1.PayoutHoldR\x04hold\"4\n" +
+	"\x19ApproveHoldReleaseRequest\x12\x17\n" +
+	"\ahold_id\x18\x01 \x01(\tR\x06holdId\"L\n" +
+	"\x1aApproveHoldReleaseResponse\x12.\n" +
+	"\x04hold\x18\x01 \x01(\v2\x1a.rh.payments.v1.PayoutHoldR\x04hold\"[\n" +
+	"\x10ListHoldsRequest\x12\x1b\n" +
+	"\tdriver_id\x18\x01 \x01(\tR\bdriverId\x12\x14\n" +
+	"\x05state\x18\x02 \x01(\tR\x05state\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\x05R\x05limit\"E\n" +
+	"\x11ListHoldsResponse\x120\n" +
+	"\x05holds\x18\x01 \x03(\v2\x1a.rh.payments.v1.PayoutHoldR\x05holds\"\x9a\x03\n" +
+	"\n" +
+	"PayoutHold\x12\x17\n" +
+	"\ahold_id\x18\x01 \x01(\tR\x06holdId\x12\x1b\n" +
+	"\tdriver_id\x18\x02 \x01(\tR\bdriverId\x12\x16\n" +
+	"\x06source\x18\x03 \x01(\tR\x06source\x12\x16\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\x12\x12\n" +
+	"\x04note\x18\x05 \x01(\tR\x04note\x12\x1b\n" +
+	"\tplaced_by\x18\x06 \x01(\tR\bplacedBy\x12 \n" +
+	"\fplaced_at_ms\x18\a \x01(\x03R\n" +
+	"placedAtMs\x12\x14\n" +
+	"\x05state\x18\b \x01(\tR\x05state\x120\n" +
+	"\x14release_requested_by\x18\t \x01(\tR\x12releaseRequestedBy\x12!\n" +
+	"\frelease_note\x18\n" +
+	" \x01(\tR\vreleaseNote\x12\x1f\n" +
+	"\vreleased_by\x18\v \x01(\tR\n" +
+	"releasedBy\x12$\n" +
+	"\x0ereleased_at_ms\x18\f \x01(\x03R\freleasedAtMs\x12!\n" +
+	"\fexternal_ref\x18\r \x01(\tR\vexternalRef\"b\n" +
 	"\x17ListInstructionsRequest\x12\x14\n" +
 	"\x05state\x18\x01 \x01(\tR\x05state\x12\x1b\n" +
 	"\tsource_id\x18\x02 \x01(\tR\bsourceId\x12\x14\n" +
@@ -3552,7 +4531,7 @@ const file_rh_payments_v1_payments_proto_rawDesc = "" +
 	"holderName\x12\x14\n" +
 	"\x05state\x18\x05 \x01(\tR\x05state\x12)\n" +
 	"\x11cool_off_until_ms\x18\x06 \x01(\x03R\x0ecoolOffUntilMs\x12\x1e\n" +
-	"\vadded_at_ms\x18\a \x01(\x03R\taddedAtMs2\xb8\x0e\n" +
+	"\vadded_at_ms\x18\a \x01(\x03R\taddedAtMs2\x8e\x12\n" +
 	"\x0fPaymentsService\x12k\n" +
 	"\x12CreateSetupSession\x12).rh.payments.v1.CreateSetupSessionRequest\x1a*.rh.payments.v1.CreateSetupSessionResponse\x12\\\n" +
 	"\rConfirmMethod\x12$.rh.payments.v1.ConfirmMethodRequest\x1a%.rh.payments.v1.ConfirmMethodResponse\x12V\n" +
@@ -3573,7 +4552,12 @@ const file_rh_payments_v1_payments_proto_rawDesc = "" +
 	"\fResolveBreak\x12#.rh.payments.v1.ResolveBreakRequest\x1a$.rh.payments.v1.ResolveBreakResponse\x12h\n" +
 	"\x11RunReconciliation\x12(.rh.payments.v1.RunReconciliationRequest\x1a).rh.payments.v1.RunReconciliationResponse\x12_\n" +
 	"\x0eGetBankAccount\x12%.rh.payments.v1.GetBankAccountRequest\x1a&.rh.payments.v1.GetBankAccountResponse\x12_\n" +
-	"\x0eSetBankAccount\x12%.rh.payments.v1.SetBankAccountRequest\x1a&.rh.payments.v1.SetBankAccountResponseB\xb0\x01\n" +
+	"\x0eSetBankAccount\x12%.rh.payments.v1.SetBankAccountRequest\x1a&.rh.payments.v1.SetBankAccountResponse\x12V\n" +
+	"\vListPayouts\x12\".rh.payments.v1.ListPayoutsRequest\x1a#.rh.payments.v1.ListPayoutsResponse\x12P\n" +
+	"\tPlaceHold\x12 .rh.payments.v1.PlaceHoldRequest\x1a!.rh.payments.v1.PlaceHoldResponse\x12k\n" +
+	"\x12RequestHoldRelease\x12).rh.payments.v1.RequestHoldReleaseRequest\x1a*.rh.payments.v1.RequestHoldReleaseResponse\x12k\n" +
+	"\x12ApproveHoldRelease\x12).rh.payments.v1.ApproveHoldReleaseRequest\x1a*.rh.payments.v1.ApproveHoldReleaseResponse\x12P\n" +
+	"\tListHolds\x12 .rh.payments.v1.ListHoldsRequest\x1a!.rh.payments.v1.ListHoldsResponseB\xb0\x01\n" +
 	"\x12com.rh.payments.v1B\rPaymentsProtoP\x01Z1github.com/h2a26/go/gen/rh/payments/v1;paymentsv1\xa2\x02\x03RPX\xaa\x02\x0eRh.Payments.V1\xca\x02\x0eRh\\Payments\\V1\xe2\x02\x1aRh\\Payments\\V1\\GPBMetadata\xea\x02\x10Rh::Payments::V1b\x06proto3"
 
 var (
@@ -3588,119 +4572,148 @@ func file_rh_payments_v1_payments_proto_rawDescGZIP() []byte {
 	return file_rh_payments_v1_payments_proto_rawDescData
 }
 
-var file_rh_payments_v1_payments_proto_msgTypes = make([]protoimpl.MessageInfo, 49)
+var file_rh_payments_v1_payments_proto_msgTypes = make([]protoimpl.MessageInfo, 62)
 var file_rh_payments_v1_payments_proto_goTypes = []any{
-	(*ListInstructionsRequest)(nil),       // 0: rh.payments.v1.ListInstructionsRequest
-	(*ListInstructionsResponse)(nil),      // 1: rh.payments.v1.ListInstructionsResponse
-	(*Instruction)(nil),                   // 2: rh.payments.v1.Instruction
-	(*ListSettlementBatchesRequest)(nil),  // 3: rh.payments.v1.ListSettlementBatchesRequest
-	(*ListSettlementBatchesResponse)(nil), // 4: rh.payments.v1.ListSettlementBatchesResponse
-	(*SettlementBatch)(nil),               // 5: rh.payments.v1.SettlementBatch
-	(*ListBreaksRequest)(nil),             // 6: rh.payments.v1.ListBreaksRequest
-	(*ListBreaksResponse)(nil),            // 7: rh.payments.v1.ListBreaksResponse
-	(*ReconBreak)(nil),                    // 8: rh.payments.v1.ReconBreak
-	(*BreakCount)(nil),                    // 9: rh.payments.v1.BreakCount
-	(*ResolveBreakRequest)(nil),           // 10: rh.payments.v1.ResolveBreakRequest
-	(*ResolveBreakResponse)(nil),          // 11: rh.payments.v1.ResolveBreakResponse
-	(*RunReconciliationRequest)(nil),      // 12: rh.payments.v1.RunReconciliationRequest
-	(*RunReconciliationResponse)(nil),     // 13: rh.payments.v1.RunReconciliationResponse
-	(*RequestRefundRequest)(nil),          // 14: rh.payments.v1.RequestRefundRequest
-	(*RequestRefundResponse)(nil),         // 15: rh.payments.v1.RequestRefundResponse
-	(*ReviewRefundRequest)(nil),           // 16: rh.payments.v1.ReviewRefundRequest
-	(*ReviewRefundResponse)(nil),          // 17: rh.payments.v1.ReviewRefundResponse
-	(*GetRefundRequest)(nil),              // 18: rh.payments.v1.GetRefundRequest
-	(*GetRefundResponse)(nil),             // 19: rh.payments.v1.GetRefundResponse
-	(*ListRefundsRequest)(nil),            // 20: rh.payments.v1.ListRefundsRequest
-	(*ListRefundsResponse)(nil),           // 21: rh.payments.v1.ListRefundsResponse
-	(*Refund)(nil),                        // 22: rh.payments.v1.Refund
-	(*ListRefundReasonsRequest)(nil),      // 23: rh.payments.v1.ListRefundReasonsRequest
-	(*ListRefundReasonsResponse)(nil),     // 24: rh.payments.v1.ListRefundReasonsResponse
-	(*RefundReason)(nil),                  // 25: rh.payments.v1.RefundReason
-	(*Caps)(nil),                          // 26: rh.payments.v1.Caps
-	(*PaymentMethod)(nil),                 // 27: rh.payments.v1.PaymentMethod
-	(*CreateSetupSessionRequest)(nil),     // 28: rh.payments.v1.CreateSetupSessionRequest
-	(*CreateSetupSessionResponse)(nil),    // 29: rh.payments.v1.CreateSetupSessionResponse
-	(*ConfirmMethodRequest)(nil),          // 30: rh.payments.v1.ConfirmMethodRequest
-	(*ConfirmMethodResponse)(nil),         // 31: rh.payments.v1.ConfirmMethodResponse
-	(*ListMethodsRequest)(nil),            // 32: rh.payments.v1.ListMethodsRequest
-	(*ListMethodsResponse)(nil),           // 33: rh.payments.v1.ListMethodsResponse
-	(*RemoveMethodRequest)(nil),           // 34: rh.payments.v1.RemoveMethodRequest
-	(*RemoveMethodResponse)(nil),          // 35: rh.payments.v1.RemoveMethodResponse
-	(*GetTripPaymentRequest)(nil),         // 36: rh.payments.v1.GetTripPaymentRequest
-	(*GetTripPaymentResponse)(nil),        // 37: rh.payments.v1.GetTripPaymentResponse
-	(*Charge)(nil),                        // 38: rh.payments.v1.Charge
-	(*GetOutstandingRequest)(nil),         // 39: rh.payments.v1.GetOutstandingRequest
-	(*GetOutstandingResponse)(nil),        // 40: rh.payments.v1.GetOutstandingResponse
-	(*OutstandingItem)(nil),               // 41: rh.payments.v1.OutstandingItem
-	(*PayOutstandingRequest)(nil),         // 42: rh.payments.v1.PayOutstandingRequest
-	(*PayOutstandingResponse)(nil),        // 43: rh.payments.v1.PayOutstandingResponse
-	(*GetBankAccountRequest)(nil),         // 44: rh.payments.v1.GetBankAccountRequest
-	(*GetBankAccountResponse)(nil),        // 45: rh.payments.v1.GetBankAccountResponse
-	(*SetBankAccountRequest)(nil),         // 46: rh.payments.v1.SetBankAccountRequest
-	(*SetBankAccountResponse)(nil),        // 47: rh.payments.v1.SetBankAccountResponse
-	(*BankAccount)(nil),                   // 48: rh.payments.v1.BankAccount
+	(*ListPayoutsRequest)(nil),            // 0: rh.payments.v1.ListPayoutsRequest
+	(*ListPayoutsResponse)(nil),           // 1: rh.payments.v1.ListPayoutsResponse
+	(*PayoutBatch)(nil),                   // 2: rh.payments.v1.PayoutBatch
+	(*Payout)(nil),                        // 3: rh.payments.v1.Payout
+	(*PlaceHoldRequest)(nil),              // 4: rh.payments.v1.PlaceHoldRequest
+	(*PlaceHoldResponse)(nil),             // 5: rh.payments.v1.PlaceHoldResponse
+	(*RequestHoldReleaseRequest)(nil),     // 6: rh.payments.v1.RequestHoldReleaseRequest
+	(*RequestHoldReleaseResponse)(nil),    // 7: rh.payments.v1.RequestHoldReleaseResponse
+	(*ApproveHoldReleaseRequest)(nil),     // 8: rh.payments.v1.ApproveHoldReleaseRequest
+	(*ApproveHoldReleaseResponse)(nil),    // 9: rh.payments.v1.ApproveHoldReleaseResponse
+	(*ListHoldsRequest)(nil),              // 10: rh.payments.v1.ListHoldsRequest
+	(*ListHoldsResponse)(nil),             // 11: rh.payments.v1.ListHoldsResponse
+	(*PayoutHold)(nil),                    // 12: rh.payments.v1.PayoutHold
+	(*ListInstructionsRequest)(nil),       // 13: rh.payments.v1.ListInstructionsRequest
+	(*ListInstructionsResponse)(nil),      // 14: rh.payments.v1.ListInstructionsResponse
+	(*Instruction)(nil),                   // 15: rh.payments.v1.Instruction
+	(*ListSettlementBatchesRequest)(nil),  // 16: rh.payments.v1.ListSettlementBatchesRequest
+	(*ListSettlementBatchesResponse)(nil), // 17: rh.payments.v1.ListSettlementBatchesResponse
+	(*SettlementBatch)(nil),               // 18: rh.payments.v1.SettlementBatch
+	(*ListBreaksRequest)(nil),             // 19: rh.payments.v1.ListBreaksRequest
+	(*ListBreaksResponse)(nil),            // 20: rh.payments.v1.ListBreaksResponse
+	(*ReconBreak)(nil),                    // 21: rh.payments.v1.ReconBreak
+	(*BreakCount)(nil),                    // 22: rh.payments.v1.BreakCount
+	(*ResolveBreakRequest)(nil),           // 23: rh.payments.v1.ResolveBreakRequest
+	(*ResolveBreakResponse)(nil),          // 24: rh.payments.v1.ResolveBreakResponse
+	(*RunReconciliationRequest)(nil),      // 25: rh.payments.v1.RunReconciliationRequest
+	(*RunReconciliationResponse)(nil),     // 26: rh.payments.v1.RunReconciliationResponse
+	(*RequestRefundRequest)(nil),          // 27: rh.payments.v1.RequestRefundRequest
+	(*RequestRefundResponse)(nil),         // 28: rh.payments.v1.RequestRefundResponse
+	(*ReviewRefundRequest)(nil),           // 29: rh.payments.v1.ReviewRefundRequest
+	(*ReviewRefundResponse)(nil),          // 30: rh.payments.v1.ReviewRefundResponse
+	(*GetRefundRequest)(nil),              // 31: rh.payments.v1.GetRefundRequest
+	(*GetRefundResponse)(nil),             // 32: rh.payments.v1.GetRefundResponse
+	(*ListRefundsRequest)(nil),            // 33: rh.payments.v1.ListRefundsRequest
+	(*ListRefundsResponse)(nil),           // 34: rh.payments.v1.ListRefundsResponse
+	(*Refund)(nil),                        // 35: rh.payments.v1.Refund
+	(*ListRefundReasonsRequest)(nil),      // 36: rh.payments.v1.ListRefundReasonsRequest
+	(*ListRefundReasonsResponse)(nil),     // 37: rh.payments.v1.ListRefundReasonsResponse
+	(*RefundReason)(nil),                  // 38: rh.payments.v1.RefundReason
+	(*Caps)(nil),                          // 39: rh.payments.v1.Caps
+	(*PaymentMethod)(nil),                 // 40: rh.payments.v1.PaymentMethod
+	(*CreateSetupSessionRequest)(nil),     // 41: rh.payments.v1.CreateSetupSessionRequest
+	(*CreateSetupSessionResponse)(nil),    // 42: rh.payments.v1.CreateSetupSessionResponse
+	(*ConfirmMethodRequest)(nil),          // 43: rh.payments.v1.ConfirmMethodRequest
+	(*ConfirmMethodResponse)(nil),         // 44: rh.payments.v1.ConfirmMethodResponse
+	(*ListMethodsRequest)(nil),            // 45: rh.payments.v1.ListMethodsRequest
+	(*ListMethodsResponse)(nil),           // 46: rh.payments.v1.ListMethodsResponse
+	(*RemoveMethodRequest)(nil),           // 47: rh.payments.v1.RemoveMethodRequest
+	(*RemoveMethodResponse)(nil),          // 48: rh.payments.v1.RemoveMethodResponse
+	(*GetTripPaymentRequest)(nil),         // 49: rh.payments.v1.GetTripPaymentRequest
+	(*GetTripPaymentResponse)(nil),        // 50: rh.payments.v1.GetTripPaymentResponse
+	(*Charge)(nil),                        // 51: rh.payments.v1.Charge
+	(*GetOutstandingRequest)(nil),         // 52: rh.payments.v1.GetOutstandingRequest
+	(*GetOutstandingResponse)(nil),        // 53: rh.payments.v1.GetOutstandingResponse
+	(*OutstandingItem)(nil),               // 54: rh.payments.v1.OutstandingItem
+	(*PayOutstandingRequest)(nil),         // 55: rh.payments.v1.PayOutstandingRequest
+	(*PayOutstandingResponse)(nil),        // 56: rh.payments.v1.PayOutstandingResponse
+	(*GetBankAccountRequest)(nil),         // 57: rh.payments.v1.GetBankAccountRequest
+	(*GetBankAccountResponse)(nil),        // 58: rh.payments.v1.GetBankAccountResponse
+	(*SetBankAccountRequest)(nil),         // 59: rh.payments.v1.SetBankAccountRequest
+	(*SetBankAccountResponse)(nil),        // 60: rh.payments.v1.SetBankAccountResponse
+	(*BankAccount)(nil),                   // 61: rh.payments.v1.BankAccount
 }
 var file_rh_payments_v1_payments_proto_depIdxs = []int32{
-	2,  // 0: rh.payments.v1.ListInstructionsResponse.instructions:type_name -> rh.payments.v1.Instruction
-	5,  // 1: rh.payments.v1.ListSettlementBatchesResponse.batches:type_name -> rh.payments.v1.SettlementBatch
-	8,  // 2: rh.payments.v1.ListBreaksResponse.breaks:type_name -> rh.payments.v1.ReconBreak
-	9,  // 3: rh.payments.v1.ListBreaksResponse.open:type_name -> rh.payments.v1.BreakCount
-	8,  // 4: rh.payments.v1.ResolveBreakResponse.break:type_name -> rh.payments.v1.ReconBreak
-	22, // 5: rh.payments.v1.RequestRefundResponse.refund:type_name -> rh.payments.v1.Refund
-	22, // 6: rh.payments.v1.ReviewRefundResponse.refund:type_name -> rh.payments.v1.Refund
-	22, // 7: rh.payments.v1.GetRefundResponse.refund:type_name -> rh.payments.v1.Refund
-	22, // 8: rh.payments.v1.ListRefundsResponse.refunds:type_name -> rh.payments.v1.Refund
-	25, // 9: rh.payments.v1.ListRefundReasonsResponse.reasons:type_name -> rh.payments.v1.RefundReason
-	26, // 10: rh.payments.v1.PaymentMethod.caps:type_name -> rh.payments.v1.Caps
-	27, // 11: rh.payments.v1.ConfirmMethodResponse.method:type_name -> rh.payments.v1.PaymentMethod
-	27, // 12: rh.payments.v1.ListMethodsResponse.methods:type_name -> rh.payments.v1.PaymentMethod
-	38, // 13: rh.payments.v1.GetTripPaymentResponse.charges:type_name -> rh.payments.v1.Charge
-	41, // 14: rh.payments.v1.GetOutstandingResponse.items:type_name -> rh.payments.v1.OutstandingItem
-	48, // 15: rh.payments.v1.GetBankAccountResponse.account:type_name -> rh.payments.v1.BankAccount
-	48, // 16: rh.payments.v1.SetBankAccountResponse.account:type_name -> rh.payments.v1.BankAccount
-	28, // 17: rh.payments.v1.PaymentsService.CreateSetupSession:input_type -> rh.payments.v1.CreateSetupSessionRequest
-	30, // 18: rh.payments.v1.PaymentsService.ConfirmMethod:input_type -> rh.payments.v1.ConfirmMethodRequest
-	32, // 19: rh.payments.v1.PaymentsService.ListMethods:input_type -> rh.payments.v1.ListMethodsRequest
-	34, // 20: rh.payments.v1.PaymentsService.RemoveMethod:input_type -> rh.payments.v1.RemoveMethodRequest
-	36, // 21: rh.payments.v1.PaymentsService.GetTripPayment:input_type -> rh.payments.v1.GetTripPaymentRequest
-	39, // 22: rh.payments.v1.PaymentsService.GetOutstanding:input_type -> rh.payments.v1.GetOutstandingRequest
-	42, // 23: rh.payments.v1.PaymentsService.PayOutstanding:input_type -> rh.payments.v1.PayOutstandingRequest
-	14, // 24: rh.payments.v1.PaymentsService.RequestRefund:input_type -> rh.payments.v1.RequestRefundRequest
-	16, // 25: rh.payments.v1.PaymentsService.ReviewRefund:input_type -> rh.payments.v1.ReviewRefundRequest
-	18, // 26: rh.payments.v1.PaymentsService.GetRefund:input_type -> rh.payments.v1.GetRefundRequest
-	20, // 27: rh.payments.v1.PaymentsService.ListRefunds:input_type -> rh.payments.v1.ListRefundsRequest
-	23, // 28: rh.payments.v1.PaymentsService.ListRefundReasons:input_type -> rh.payments.v1.ListRefundReasonsRequest
-	0,  // 29: rh.payments.v1.PaymentsService.ListInstructions:input_type -> rh.payments.v1.ListInstructionsRequest
-	3,  // 30: rh.payments.v1.PaymentsService.ListSettlementBatches:input_type -> rh.payments.v1.ListSettlementBatchesRequest
-	6,  // 31: rh.payments.v1.PaymentsService.ListBreaks:input_type -> rh.payments.v1.ListBreaksRequest
-	10, // 32: rh.payments.v1.PaymentsService.ResolveBreak:input_type -> rh.payments.v1.ResolveBreakRequest
-	12, // 33: rh.payments.v1.PaymentsService.RunReconciliation:input_type -> rh.payments.v1.RunReconciliationRequest
-	44, // 34: rh.payments.v1.PaymentsService.GetBankAccount:input_type -> rh.payments.v1.GetBankAccountRequest
-	46, // 35: rh.payments.v1.PaymentsService.SetBankAccount:input_type -> rh.payments.v1.SetBankAccountRequest
-	29, // 36: rh.payments.v1.PaymentsService.CreateSetupSession:output_type -> rh.payments.v1.CreateSetupSessionResponse
-	31, // 37: rh.payments.v1.PaymentsService.ConfirmMethod:output_type -> rh.payments.v1.ConfirmMethodResponse
-	33, // 38: rh.payments.v1.PaymentsService.ListMethods:output_type -> rh.payments.v1.ListMethodsResponse
-	35, // 39: rh.payments.v1.PaymentsService.RemoveMethod:output_type -> rh.payments.v1.RemoveMethodResponse
-	37, // 40: rh.payments.v1.PaymentsService.GetTripPayment:output_type -> rh.payments.v1.GetTripPaymentResponse
-	40, // 41: rh.payments.v1.PaymentsService.GetOutstanding:output_type -> rh.payments.v1.GetOutstandingResponse
-	43, // 42: rh.payments.v1.PaymentsService.PayOutstanding:output_type -> rh.payments.v1.PayOutstandingResponse
-	15, // 43: rh.payments.v1.PaymentsService.RequestRefund:output_type -> rh.payments.v1.RequestRefundResponse
-	17, // 44: rh.payments.v1.PaymentsService.ReviewRefund:output_type -> rh.payments.v1.ReviewRefundResponse
-	19, // 45: rh.payments.v1.PaymentsService.GetRefund:output_type -> rh.payments.v1.GetRefundResponse
-	21, // 46: rh.payments.v1.PaymentsService.ListRefunds:output_type -> rh.payments.v1.ListRefundsResponse
-	24, // 47: rh.payments.v1.PaymentsService.ListRefundReasons:output_type -> rh.payments.v1.ListRefundReasonsResponse
-	1,  // 48: rh.payments.v1.PaymentsService.ListInstructions:output_type -> rh.payments.v1.ListInstructionsResponse
-	4,  // 49: rh.payments.v1.PaymentsService.ListSettlementBatches:output_type -> rh.payments.v1.ListSettlementBatchesResponse
-	7,  // 50: rh.payments.v1.PaymentsService.ListBreaks:output_type -> rh.payments.v1.ListBreaksResponse
-	11, // 51: rh.payments.v1.PaymentsService.ResolveBreak:output_type -> rh.payments.v1.ResolveBreakResponse
-	13, // 52: rh.payments.v1.PaymentsService.RunReconciliation:output_type -> rh.payments.v1.RunReconciliationResponse
-	45, // 53: rh.payments.v1.PaymentsService.GetBankAccount:output_type -> rh.payments.v1.GetBankAccountResponse
-	47, // 54: rh.payments.v1.PaymentsService.SetBankAccount:output_type -> rh.payments.v1.SetBankAccountResponse
-	36, // [36:55] is the sub-list for method output_type
-	17, // [17:36] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	3,  // 0: rh.payments.v1.ListPayoutsResponse.payouts:type_name -> rh.payments.v1.Payout
+	2,  // 1: rh.payments.v1.ListPayoutsResponse.batch:type_name -> rh.payments.v1.PayoutBatch
+	12, // 2: rh.payments.v1.PlaceHoldResponse.hold:type_name -> rh.payments.v1.PayoutHold
+	12, // 3: rh.payments.v1.RequestHoldReleaseResponse.hold:type_name -> rh.payments.v1.PayoutHold
+	12, // 4: rh.payments.v1.ApproveHoldReleaseResponse.hold:type_name -> rh.payments.v1.PayoutHold
+	12, // 5: rh.payments.v1.ListHoldsResponse.holds:type_name -> rh.payments.v1.PayoutHold
+	15, // 6: rh.payments.v1.ListInstructionsResponse.instructions:type_name -> rh.payments.v1.Instruction
+	18, // 7: rh.payments.v1.ListSettlementBatchesResponse.batches:type_name -> rh.payments.v1.SettlementBatch
+	21, // 8: rh.payments.v1.ListBreaksResponse.breaks:type_name -> rh.payments.v1.ReconBreak
+	22, // 9: rh.payments.v1.ListBreaksResponse.open:type_name -> rh.payments.v1.BreakCount
+	21, // 10: rh.payments.v1.ResolveBreakResponse.break:type_name -> rh.payments.v1.ReconBreak
+	35, // 11: rh.payments.v1.RequestRefundResponse.refund:type_name -> rh.payments.v1.Refund
+	35, // 12: rh.payments.v1.ReviewRefundResponse.refund:type_name -> rh.payments.v1.Refund
+	35, // 13: rh.payments.v1.GetRefundResponse.refund:type_name -> rh.payments.v1.Refund
+	35, // 14: rh.payments.v1.ListRefundsResponse.refunds:type_name -> rh.payments.v1.Refund
+	38, // 15: rh.payments.v1.ListRefundReasonsResponse.reasons:type_name -> rh.payments.v1.RefundReason
+	39, // 16: rh.payments.v1.PaymentMethod.caps:type_name -> rh.payments.v1.Caps
+	40, // 17: rh.payments.v1.ConfirmMethodResponse.method:type_name -> rh.payments.v1.PaymentMethod
+	40, // 18: rh.payments.v1.ListMethodsResponse.methods:type_name -> rh.payments.v1.PaymentMethod
+	51, // 19: rh.payments.v1.GetTripPaymentResponse.charges:type_name -> rh.payments.v1.Charge
+	54, // 20: rh.payments.v1.GetOutstandingResponse.items:type_name -> rh.payments.v1.OutstandingItem
+	61, // 21: rh.payments.v1.GetBankAccountResponse.account:type_name -> rh.payments.v1.BankAccount
+	61, // 22: rh.payments.v1.SetBankAccountResponse.account:type_name -> rh.payments.v1.BankAccount
+	41, // 23: rh.payments.v1.PaymentsService.CreateSetupSession:input_type -> rh.payments.v1.CreateSetupSessionRequest
+	43, // 24: rh.payments.v1.PaymentsService.ConfirmMethod:input_type -> rh.payments.v1.ConfirmMethodRequest
+	45, // 25: rh.payments.v1.PaymentsService.ListMethods:input_type -> rh.payments.v1.ListMethodsRequest
+	47, // 26: rh.payments.v1.PaymentsService.RemoveMethod:input_type -> rh.payments.v1.RemoveMethodRequest
+	49, // 27: rh.payments.v1.PaymentsService.GetTripPayment:input_type -> rh.payments.v1.GetTripPaymentRequest
+	52, // 28: rh.payments.v1.PaymentsService.GetOutstanding:input_type -> rh.payments.v1.GetOutstandingRequest
+	55, // 29: rh.payments.v1.PaymentsService.PayOutstanding:input_type -> rh.payments.v1.PayOutstandingRequest
+	27, // 30: rh.payments.v1.PaymentsService.RequestRefund:input_type -> rh.payments.v1.RequestRefundRequest
+	29, // 31: rh.payments.v1.PaymentsService.ReviewRefund:input_type -> rh.payments.v1.ReviewRefundRequest
+	31, // 32: rh.payments.v1.PaymentsService.GetRefund:input_type -> rh.payments.v1.GetRefundRequest
+	33, // 33: rh.payments.v1.PaymentsService.ListRefunds:input_type -> rh.payments.v1.ListRefundsRequest
+	36, // 34: rh.payments.v1.PaymentsService.ListRefundReasons:input_type -> rh.payments.v1.ListRefundReasonsRequest
+	13, // 35: rh.payments.v1.PaymentsService.ListInstructions:input_type -> rh.payments.v1.ListInstructionsRequest
+	16, // 36: rh.payments.v1.PaymentsService.ListSettlementBatches:input_type -> rh.payments.v1.ListSettlementBatchesRequest
+	19, // 37: rh.payments.v1.PaymentsService.ListBreaks:input_type -> rh.payments.v1.ListBreaksRequest
+	23, // 38: rh.payments.v1.PaymentsService.ResolveBreak:input_type -> rh.payments.v1.ResolveBreakRequest
+	25, // 39: rh.payments.v1.PaymentsService.RunReconciliation:input_type -> rh.payments.v1.RunReconciliationRequest
+	57, // 40: rh.payments.v1.PaymentsService.GetBankAccount:input_type -> rh.payments.v1.GetBankAccountRequest
+	59, // 41: rh.payments.v1.PaymentsService.SetBankAccount:input_type -> rh.payments.v1.SetBankAccountRequest
+	0,  // 42: rh.payments.v1.PaymentsService.ListPayouts:input_type -> rh.payments.v1.ListPayoutsRequest
+	4,  // 43: rh.payments.v1.PaymentsService.PlaceHold:input_type -> rh.payments.v1.PlaceHoldRequest
+	6,  // 44: rh.payments.v1.PaymentsService.RequestHoldRelease:input_type -> rh.payments.v1.RequestHoldReleaseRequest
+	8,  // 45: rh.payments.v1.PaymentsService.ApproveHoldRelease:input_type -> rh.payments.v1.ApproveHoldReleaseRequest
+	10, // 46: rh.payments.v1.PaymentsService.ListHolds:input_type -> rh.payments.v1.ListHoldsRequest
+	42, // 47: rh.payments.v1.PaymentsService.CreateSetupSession:output_type -> rh.payments.v1.CreateSetupSessionResponse
+	44, // 48: rh.payments.v1.PaymentsService.ConfirmMethod:output_type -> rh.payments.v1.ConfirmMethodResponse
+	46, // 49: rh.payments.v1.PaymentsService.ListMethods:output_type -> rh.payments.v1.ListMethodsResponse
+	48, // 50: rh.payments.v1.PaymentsService.RemoveMethod:output_type -> rh.payments.v1.RemoveMethodResponse
+	50, // 51: rh.payments.v1.PaymentsService.GetTripPayment:output_type -> rh.payments.v1.GetTripPaymentResponse
+	53, // 52: rh.payments.v1.PaymentsService.GetOutstanding:output_type -> rh.payments.v1.GetOutstandingResponse
+	56, // 53: rh.payments.v1.PaymentsService.PayOutstanding:output_type -> rh.payments.v1.PayOutstandingResponse
+	28, // 54: rh.payments.v1.PaymentsService.RequestRefund:output_type -> rh.payments.v1.RequestRefundResponse
+	30, // 55: rh.payments.v1.PaymentsService.ReviewRefund:output_type -> rh.payments.v1.ReviewRefundResponse
+	32, // 56: rh.payments.v1.PaymentsService.GetRefund:output_type -> rh.payments.v1.GetRefundResponse
+	34, // 57: rh.payments.v1.PaymentsService.ListRefunds:output_type -> rh.payments.v1.ListRefundsResponse
+	37, // 58: rh.payments.v1.PaymentsService.ListRefundReasons:output_type -> rh.payments.v1.ListRefundReasonsResponse
+	14, // 59: rh.payments.v1.PaymentsService.ListInstructions:output_type -> rh.payments.v1.ListInstructionsResponse
+	17, // 60: rh.payments.v1.PaymentsService.ListSettlementBatches:output_type -> rh.payments.v1.ListSettlementBatchesResponse
+	20, // 61: rh.payments.v1.PaymentsService.ListBreaks:output_type -> rh.payments.v1.ListBreaksResponse
+	24, // 62: rh.payments.v1.PaymentsService.ResolveBreak:output_type -> rh.payments.v1.ResolveBreakResponse
+	26, // 63: rh.payments.v1.PaymentsService.RunReconciliation:output_type -> rh.payments.v1.RunReconciliationResponse
+	58, // 64: rh.payments.v1.PaymentsService.GetBankAccount:output_type -> rh.payments.v1.GetBankAccountResponse
+	60, // 65: rh.payments.v1.PaymentsService.SetBankAccount:output_type -> rh.payments.v1.SetBankAccountResponse
+	1,  // 66: rh.payments.v1.PaymentsService.ListPayouts:output_type -> rh.payments.v1.ListPayoutsResponse
+	5,  // 67: rh.payments.v1.PaymentsService.PlaceHold:output_type -> rh.payments.v1.PlaceHoldResponse
+	7,  // 68: rh.payments.v1.PaymentsService.RequestHoldRelease:output_type -> rh.payments.v1.RequestHoldReleaseResponse
+	9,  // 69: rh.payments.v1.PaymentsService.ApproveHoldRelease:output_type -> rh.payments.v1.ApproveHoldReleaseResponse
+	11, // 70: rh.payments.v1.PaymentsService.ListHolds:output_type -> rh.payments.v1.ListHoldsResponse
+	47, // [47:71] is the sub-list for method output_type
+	23, // [23:47] is the sub-list for method input_type
+	23, // [23:23] is the sub-list for extension type_name
+	23, // [23:23] is the sub-list for extension extendee
+	0,  // [0:23] is the sub-list for field type_name
 }
 
 func init() { file_rh_payments_v1_payments_proto_init() }
@@ -3714,7 +4727,7 @@ func file_rh_payments_v1_payments_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_rh_payments_v1_payments_proto_rawDesc), len(file_rh_payments_v1_payments_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   49,
+			NumMessages:   62,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

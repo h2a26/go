@@ -80,6 +80,15 @@ paths:
       responses:
         '200': { description: Saved, content: { application/json: { schema: { $ref: '#/components/schemas/BankAccountView' } } } }
         default: { $ref: '#/components/responses/Problem' }
+  /payouts:
+    get:
+      operationId: listPayouts
+      summary: "The driver's daily payouts, newest first; a held payout shows as on hold without the reason (PAY-BR-28, 29)"
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 30 } }
+      responses:
+        '200': { description: Payouts, content: { application/json: { schema: { $ref: '#/components/schemas/PayoutList' } } } }
+        default: { $ref: '#/components/responses/Problem' }
   /me:
     get:
       operationId: getMe
@@ -535,6 +544,24 @@ components:
         bank_code: { type: string, pattern: '^[A-Z]{2,8}$', description: 'A Malaysian bank: MBB, CIMB, PBB, RHB, HLB, AMB, BIMB, BSN, UOB, OCBC, HSBC, SCB, AFFIN, ALLIANCE, MUAMALAT, AGRO, RAKYAT' }
         account_number: { type: string, pattern: '^[0-9]{6,20}$' }
 
+    Payout:
+      type: object
+      required: [payout_id, day, available_minor, netting_minor, amount_minor, status]
+      properties:
+        payout_id: { type: string }
+        day: { type: string, description: The day whose earnings it pays }
+        available_minor: { type: integer, format: int64 }
+        netting_minor: { type: integer, format: int64, description: Money owed to the platform taken from it }
+        amount_minor: { type: integer, format: int64 }
+        status: { type: string, description: 'PAID, ON_THE_WAY, NOT_PAID, NETTED (the debt took all of it), FAILED or RETURNED' }
+        why_not: { type: string, description: 'For NOT_PAID: BELOW_MINIMUM, NO_ACCOUNT, COOL_OFF or ON_HOLD' }
+        last4: { type: string }
+        value_date: { type: string }
+    PayoutList:
+      type: object
+      required: [payouts]
+      properties:
+        payouts: { type: array, items: { $ref: '#/components/schemas/Payout' } }
     BankAccountView:
       type: object
       required: [has_account]

@@ -33,7 +33,7 @@ money, never a trip.
 | `ListRefundReasons(audience)` | rider-bff, ops-bff | The active catalog `PAY-P-14` for the app's help page or the agent console |
 | `GetOutstanding(rider_id)` | rider-bff | Carried fees and blocking balance (RID-FR-27) |
 | `GetBankAccount` / `SetBankAccount(bank_code, account_number)` | driver-bff, rider-bff | Slice E3a (§5.14): step-up token, rail name check, driver name match, cool-off (PAY-BR-08, 27) |
-| `ListPayouts(driver_id or day)` | driver-bff (own), ops-bff (Finance) | Slice E3b (§5.14): payouts and skips |
+| `ListPayouts(driver_id or day)` | driver-bff (own), ops-bff (Finance) | Slice E3b (§5.14): payouts and skips; a day's batch summary |
 | `PlaceHold`, `RequestHoldRelease`, `ApproveHoldRelease`, `ListHolds` | ops-bff (Finance; `PlaceHold` also the safety lead) | Slice E3b (§5.14): payout holds, release four-eyes (PAY-BR-29) |
 | `ConvertVoucher(refund_id)` | rider-bff | Slice E3c (§5.14): an unexpired refund voucher paid out by bank transfer (PAY-BR-31) |
 | `RequestEInvoice(trip_id, tax_id, details)` | rider-bff | Within `PAY-P-07` (PAY-BR-12) |
@@ -280,7 +280,8 @@ exists the driver sees it in earnings), trust-safety (refund-abuse signals).
 | `ledger.journal.posted.v1` (driver accounts) | `pay-debt` | Recompute `driver_debt_status` (§5.5) |
 | `safety.case.lifecycle.v1` `RiskFlagged{HOLD_PAYOUT}` | `pay-risk` | Set or clear a payout hold for the driver (SAF-BR-03) |
 | `trip.trip.lifecycle.v1` `FareFinalized`, `TripCancelled` | `led-trip` | Completion and fee journals (§5.6) |
-| `payment.charge.lifecycle.v1`, `payment.payout.lifecycle.v1` | `led-pay` | Capture, refund, settlement, chargeback, write-off, payout journals |
+| `payment.charge.lifecycle.v1` | `led-pay` | Capture, refund, chargeback, write-off journals |
+| `payment.payout.lifecycle.v1` | `led-payout` | Payout journals: reserved, paid, reversed, returned (§5.14) |
 | `payment.settlement.v1` | `led-settle` | Settlement batch and bank line journals (§5.13) |
 | `pricing.promo.lifecycle.v1` `VoucherIssued`, `VoucherExpired` | `led-voucher` | Refund payable → voucher liability; voucher liability released on expiry (§5.6) |
 
@@ -748,21 +749,32 @@ behaves like DuitNow:
 
 **Daily batch (E3b, PAY-BR-28).** Leader job `payments:payout-batch`, checked every minute.
 - It makes the batch for day D once `PAY-P-21` (02:00 MYT) has passed on D+1 and the ledger has closed D. The
-  `payout_batches` row (day primary key) makes the batch happen once.
-- `ledger.GetPayables(day)` returns each driver's closing `driver_payable` and `driver_commission_receivable` of the
-  closed day, and their current balances.
+  `payout_batches` row (day primary key) makes the batch happen once; each driver's `payouts` row is unique per day,
+  so a batch cut short is finished by the next run. The first batch is of the latest due day: days before it are
+  not paid by batch. A day before the ledger's first journal was never open, so `GetPayables` answers it empty.
+- `ledger.GetPayables(day)` returns, in pages of 500 by driver ID, each driver's closing `driver_payable` and
+  `driver_commission_receivable` of the closed day, and their current balances.
   - `available = min(closing payable, current payable)`, so a reversal posted since the close is never paid out.
-  - `netting = min(available, closing receivable)`, `amount = available − netting`.
-- Every driver with `available > 0` gets a `payouts` row. It is `SKIPPED` with a reason (`BELOW_MINIMUM`,
-  `NO_ACCOUNT`, `COOL_OFF`, `HOLD`), or `CREATED` with a `PAYOUT` instruction (`CREATED`, key `payout:{id}`).
-  The outbox carries `PayoutRequested{payout_id, driver_id, day, amount, netting}`.
+  - `netting = min(available, closing receivable, current receivable)`, `amount = available − netting`.
+- Every driver with `available > 0` gets a `payouts` row:
+  - `SKIPPED` with a reason, checked in this order: `HOLD`, `NO_ACCOUNT` (none, or `INVALID`), `COOL_OFF`,
+    `BELOW_MINIMUM` (`0 < amount < PAY-P-03`). Nothing is sent, but the debt is still netted.
+  - `NETTED` when the debt took all of it (`amount = 0`).
+  - Otherwise `CREATED`, with a `PAYOUT` instruction (`CREATED`, key `payout:{id}`, `from_account = operating`).
+  - The outbox carries `PayoutRequested{payout_id, driver_id, day, amount, netting}` whenever something moves: the
+    amount sent (0 when skipped) and the netting.
 - A skipped driver's money stays in `driver_payable` and is counted again the next day.
 - The ledger (consumer `led-payout` on `payment.payout.lifecycle.v1`) posts `payout:{id}:reserve`, type `PAYOUT_RESERVED`:
   - Dr `driver_payable` `netting`, Cr `driver_commission_receivable` `netting`;
   - Dr `driver_payable` `amount`, Cr `payout_clearing` `amount`.
-- Submission: job `payments:payout-submit` (every minute) sends `CREATED` and stale `SUBMITTED` instructions. Each
-  is marked `SUBMITTED` before the call and `ACCEPTED` with the rail's reference after it, the same as E2's
-  `call`.
+- Submission: job `payments:payout-submit` (every minute) sends `CREATED` and stale (2 minutes) `SUBMITTED`
+  instructions. The rail's reference for the item is the instruction's ID.
+  - Each is marked `SUBMITTED` before the call and `ACCEPTED` with the rail's reference after it, the same as E2's
+    `call`. A retry sends the same item to the same account.
+  - A `CREATED` payout whose driver has been held since the batch, or whose account is no longer the active one,
+    is not sent. It becomes `CANCELLED` (`HELD` or `ACCOUNT_CHANGED`), with `PayoutFailed`, so the ledger gives the
+    amount back; the account is left as it is.
+  - A rail refusal (`apperr.Invalid`) fails the payout as a rail failure would.
 - Outcomes: job `payments:payout-events` reads `PayoutRail.Events` from `payout_cursor`. Each event changes one
   instruction and one payout conditionally, and writes one event:
   - **PAID**: instruction `SETTLED`, payout `PAID`; `PayoutSettled{…, fee, value_date}`. Ledger `payout:{id}:paid`
@@ -774,11 +786,16 @@ behaves like DuitNow:
     Ledger `payout:{id}:returned`: Dr `bank:operating`, Cr `driver_payable`.
 - Payout journals are posted from these events, not from the bank statement. Reconciliation (§5.13) therefore
   matches payout bank lines without posting them:
-  - a debit whose reference is a paid payout's ref, and its `:fee` line, match that payout;
-  - a credit `return:{ref}` matches a returned payout;
+  - on the instruction's `from_account`, a debit whose reference is the instruction's ID and amount matches, its
+    `{id}:fee` line, and a credit `return:{id}` are recorded on the instruction (`bank_ref`, `fee_bank_ref`,
+    `return_bank_ref`) and on the bank line (`instruction_id`), whatever the instruction's state, so a line read
+    before the rail's event still matches;
   - anything else is still `UNEXPLAINED_BANK_LINE`.
-  - Expectations `payout:{id}:paid` (`bank:operating` credit) and `payout:{id}:returned` join the ledger leg.
-  - `NOT_IN_BANK` opens for a paid payout the bank has not shown after `PAY-P-18`'s bank days.
+  - The ledger leg checks each payout journal: `payout:{id}:reserve` (`driver_payable` debit, netting plus amount),
+    `:paid` (`bank:operating` credit, amount plus fee), `:reversed` (`driver_payable` credit) and `:returned`
+    (`bank:operating` debit).
+  - `NOT_IN_BANK` opens for a paid transfer (`from_account` set) the bank has not shown after `PAY-P-18`'s bank
+    days, and clears when it does. A card refund has no `from_account`: the PSP settles it.
 - `rh_payouts_total{result}`, `rh_payouts_amount_minor{result}`, `rh_payout_batch_age_seconds` (time since the
   last batch).
 
@@ -793,9 +810,14 @@ behaves like DuitNow:
   - `RiskFlagged{action=HOLD_PAYOUT, subject_type=DRIVER}` opens a `RISK` hold (idempotent on the flag ID);
   - the same flag `cleared` moves it to `RELEASE_REQUESTED` by `trust-safety`, so one Finance approval releases
     it. The second pair of eyes is the safety team's clearing.
-- `ListHolds(driver?, state?)`. ops-bff: `GET/POST /v1/payouts/holds`, `POST /v1/payouts/holds/{id}/release` and
-  `/approve-release`, `GET /v1/payouts?day=` (the batch, with skips and reasons). driver-bff: `GET /v1/payouts`
-  (the driver's own payouts; a hold shows as "on hold" without its reason).
+- `ListHolds(driver?, state?)`; by default the holds not yet released. A hold's reason is a code
+  (`^[A-Z][A-Z_]{2,39}$`, e.g. `FRAUD_REVIEW`) and its note is 10 to 500 characters (`RELEASE_NOT_REQUESTED`
+  before a release is asked for; `HOLD_RELEASED` after).
+- ops-bff: `GET/POST /v1/payouts/holds` (Finance, safety lead), `POST /v1/payouts/holds/{id}/release` and
+  `/approve-release` (Finance), `GET /v1/payouts?day=` (Finance: the batch, with skips and reasons). Each change is
+  audited (`payout.hold.place`, `payout.hold.release_request`, `payout.hold.release_approve`).
+- driver-bff: `GET /v1/payouts`, the driver's own payouts as `PAID`, `ON_THE_WAY`, `NOT_PAID` (with `why_not`; a hold
+  shows only as `ON_HOLD`, without its reason), `NETTED`, `FAILED` or `RETURNED`.
 
 **Bank-transfer refunds (E3c, PAY-BR-31).**
 - `PAY-P-12`'s default for cash becomes `[VOUCHER, BANK_TRANSFER]`. `BANK_TRANSFER` is chosen only by an agent, or
@@ -1000,6 +1022,29 @@ Built as two services, local only (`ENV=local`), on Temporal SDK v1.51.0 (ADR-00
     an instruction; a sandbox batch and an unannounced transfer; Finance runs reconciliation, the capture is
     `SETTLED` and the settlement and payout journals are posted; the transfer is an `UNEXPLAINED_BANK_LINE` that
     `NO_ACTION` cannot close, moved out of suspense by a four-eyes journal and resolved once; cs1 is refused.
+- **Daily payouts, holds, failures and returns, slice E3b (2026-12-18, §5.14; PAY-BR-28..30):**
+  - *ledger:* `GetPayables` (`store/payables.go`); templates `PAYOUT_RESERVED`, `PAYOUT_PAID`, `PAYOUT_REVERSED`,
+    `PAYOUT_RETURNED`; consumer `led-payout` on `payment.payout.lifecycle.v1` (DLQ
+    `payment.payout.lifecycle.v1.dlq.ledger`). The ledger now also stops `led-settle` on shutdown.
+  - *payments:* migration 0010 (`payout_batches`, `payouts`, `payout_holds`, `payout_cursor`; instruction kind
+    `PAYOUT`, states `CREATED` and `RETURNED`, `from_account` and the bank references); `payouts.Batch`, `Send` and
+    `Outcomes` (jobs `payments:payout-batch`, `payout-submit`, `payout-events`, every minute); holds and
+    `ApplyRiskFlag` (consumer `pay-risk` on `safety.case.lifecycle.v1`, DLQ `safety.case.lifecycle.v1.dlq.payments`);
+    reconciliation matches transfer bank lines and ages unbanked ones; `ListPayouts` and the hold RPCs.
+  - *BFFs:* ops-bff payouts and holds (audited); driver-bff `GET /v1/payouts`.
+  - *Tests:* the payout journals and `led-payout` (unit); `GetPayables` (closed day, current balances, paging, a day
+    not closed, a day before the ledger began) and the payout journals' trial balance (integration); the payout cycle
+    against the simulated rail (an open day waits, one batch per day, every skip reason, netting with and without a
+    transfer, a reversal since the close, a hold after the batch cancelling a payout, paid, failed with the account
+    made invalid, returned on the next business day, bank lines matched and not posted, the expected journals, the
+    driver's own list, the two-person release, `SAME_STAFF`, `RELEASE_NOT_REQUESTED`, `HOLD_RELEASED`); risk holds
+    (once per flag, cleared flag leaving one approval). The existing reconciliation test caught card refunds being
+    aged as bank transfers, fixed with `from_account`.
+  - *e2e step "the day's payout batch is made and a hold takes two to release":* yesterday's batch, the driver's
+    empty list, a hold refused to CS and placed by the safety lead, release refused to the lead, `SAME_STAFF`, released
+    by a second Finance user. Money paid out end to end needs a closed day with earnings, which a run on one day
+    cannot have; the integration tests cover it.
+  - *Not yet (E3c):* bank-transfer refunds and voucher conversion; statements.
 - **Step-up, bank accounts and the payout rail, slice E3a (2026-12-18, §5.14; ADR-0021 D3, D8):**
   - *identity:* `StartStepUp` / `CompleteStepUp` for the purpose `BANK_ACCOUNT` (identity §5.5); `IDN-P-07` is 5 min.
   - *driver-supply:* `CheckLegalName` with `domain.SameName`.

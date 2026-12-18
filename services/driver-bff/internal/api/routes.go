@@ -63,5 +63,6 @@ func Routes() bffkit.Routes {
 		"POST /v1/step-up/verify": {Mutating: true, Class: "otp"},
 		"GET /v1/bank-account":    {},
 		"PUT /v1/bank-account":    {Mutating: true, StepUp: true, Sensitive: true},
+		"GET /v1/payouts":         {},
 	}
 }

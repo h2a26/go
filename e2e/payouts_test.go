@@ -3,12 +3,17 @@
 package e2e
 
 import (
+	"context"
 	"fmt"
 	"math/rand/v2"
 	"net/http"
 	"testing"
+	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/h2a26/go/gen/openapi/driverapi"
+	"github.com/h2a26/go/gen/openapi/opsapi"
 )
 
 // bankAccount is slice E3a (PAY-BR-08, PAY-BR-27; payments TSD §5.14): the driver adds a
@@ -55,4 +60,57 @@ func (r *run) bankAccount(t *testing.T) {
 		t.Fatalf("read back: %+v", got)
 	}
 	r.payoutAccount = own
+}
+
+// payouts is slice E3b (PAY-BR-28, 29; payments TSD §5.14). Today's earnings are paid once
+// the day is closed, after this run; what it shows is yesterday's batch made once the
+// ledger answered for that day, the driver's own list, and a hold that one person places
+// and two Finance users release.
+func (r *run) payouts(t *testing.T) {
+	fin, fin2, lead := r.staff(t, "finance"), r.staff(t, "finance2"), r.staff(t, "safetylead")
+	yesterday := time.Now().In(time.FixedZone("MYT", 8*60*60)).AddDate(0, 0, -1).Format(time.DateOnly)
+	var list opsapi.PayoutList
+	if err := eventually(context.Background(), 90*time.Second, func() error {
+		list = opsapi.PayoutList{}
+		fin.do(t, http.MethodGet, "/payouts?day="+yesterday, nil).expect(t, http.StatusOK, &list)
+		if list.Batch == nil {
+			return fmt.Errorf("no batch for %s yet", yesterday)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range list.Payouts {
+		if p.DriverId == r.driverID {
+			t.Fatalf("today's earnings in yesterday's batch: %+v", p)
+		}
+	}
+	var mine driverapi.PayoutList
+	r.driver.do(t, http.MethodGet, "/payouts", nil).expect(t, http.StatusOK, &mine)
+	if len(mine.Payouts) != 0 {
+		t.Fatalf("a payout before the day closed: %+v", mine)
+	}
+
+	body := opsapi.PayoutHoldRequest{DriverId: uuid.MustParse(r.driverID), Reason: "FRAUD_REVIEW", Note: "checking a fraud ring report"}
+	r.staff(t, "cs1").do(t, http.MethodPost, "/payouts/holds", body).expect(t, http.StatusForbidden, nil)
+	var h opsapi.PayoutHold
+	lead.do(t, http.MethodPost, "/payouts/holds", body).expect(t, http.StatusOK, &h)
+	if h.Source != "SAFETY" || h.State != "OPEN" {
+		t.Fatalf("hold: %+v", h)
+	}
+	lead.do(t, http.MethodPost, "/payouts/holds/"+h.HoldId+"/release", opsapi.PayoutHoldReleaseRequest{Note: "no fraud found here"}).
+		expect(t, http.StatusForbidden, nil)
+	fin.do(t, http.MethodPost, "/payouts/holds/"+h.HoldId+"/release", opsapi.PayoutHoldReleaseRequest{Note: "no fraud found here"}).
+		expect(t, http.StatusOK, &h)
+	fin.do(t, http.MethodPost, "/payouts/holds/"+h.HoldId+"/approve-release", nil).
+		refused(t, http.StatusConflict, "https://errors.payments.rh/SAME_STAFF")
+	fin2.do(t, http.MethodPost, "/payouts/holds/"+h.HoldId+"/approve-release", nil).expect(t, http.StatusOK, &h)
+	if h.State != "RELEASED" || h.ReleasedBy == nil {
+		t.Fatalf("released: %+v", h)
+	}
+	var held opsapi.PayoutHoldList
+	fin.do(t, http.MethodGet, "/payouts/holds?driver_id="+r.driverID, nil).expect(t, http.StatusOK, &held)
+	if len(held.Holds) != 0 {
+		t.Fatalf("still held: %+v", held)
+	}
 }

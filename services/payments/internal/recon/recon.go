@@ -408,6 +408,9 @@ func (e *Engine) importBankLine(ctx context.Context, acct string, l rails.BankLi
 			return err
 		}
 		imported = true
+		if matched, err := matchTransfer(ctx, tx, acct, l); err != nil || matched {
+			return err
+		}
 		var rail, batch string
 		err = tx.QueryRow(ctx, `SELECT rail, batch_id FROM settlement_batches
 			WHERE batch_id = $1 AND net_minor = $2 AND bank_ref IS NULL FOR UPDATE`, strings.TrimSpace(l.Reference), l.Amount).
@@ -442,6 +445,51 @@ func (e *Engine) importBankLine(ctx context.Context, acct string, l rails.BankLi
 		slog.InfoContext(ctx, "bank line reconciled", "bank_account", acct, "bank_ref", l.Ref, "matched", err == nil)
 	}
 	return imported, err
+}
+
+// matchTransfer matches a line of money the platform sent (a payout, later a bank-transfer
+// refund) to its instruction, whose ID is the rail's reference (TSD §5.14): the transfer,
+// "{id}:fee", or "return:{id}". The ledger posts these from the payout's own events, so a
+// matched line is neither posted nor expected here.
+func matchTransfer(ctx context.Context, tx pgx.Tx, acct string, l rails.BankLine) (bool, error) {
+	ref := strings.TrimSpace(l.Reference)
+	col, id := "bank_ref", ref
+	switch {
+	case strings.HasPrefix(ref, "return:"):
+		col, id = "return_bank_ref", strings.TrimPrefix(ref, "return:")
+	case strings.HasSuffix(ref, ":fee"):
+		col, id = "fee_bank_ref", strings.TrimSuffix(ref, ":fee")
+	}
+	if _, err := uuid.Parse(id); err != nil {
+		return false, nil //nolint:nilerr // not an instruction's reference
+	}
+	var amountOK string
+	switch col {
+	case "bank_ref":
+		amountOK = "amount_minor = -$2::bigint"
+	case "fee_bank_ref":
+		amountOK = "$2::bigint < 0 AND (fee_minor IS NULL OR fee_minor = -$2::bigint)"
+	default:
+		amountOK = "amount_minor = $2::bigint"
+	}
+	var rail string
+	err := tx.QueryRow(ctx, `SELECT rail FROM payment_instructions WHERE id = $1::uuid AND from_account = $3
+		AND `+col+` IS NULL AND `+amountOK+` FOR UPDATE`, id, l.Amount, acct).Scan(&rail)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE payment_instructions SET `+col+` = $2 WHERE id = $1::uuid`, id, l.Ref); err != nil {
+		return false, err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE bank_lines SET rail = $3, instruction_id = $4 WHERE account = $1 AND bank_ref = $2`,
+		acct, l.Ref, rail, id); err != nil {
+		return false, err
+	}
+	slog.InfoContext(ctx, "bank line matched a transfer", "bank_account", acct, "bank_ref", l.Ref, "instruction_id", id)
+	return true, nil
 }
 
 type expectation struct {
@@ -574,6 +622,20 @@ func (e *Engine) age(ctx context.Context, now time.Time) (opened, cleared int, e
 		}); err != nil {
 			return err
 		}
+		// A transfer the rail paid that the bank has not shown (PAY-P-18's bank days).
+		rows, err = tx.Query(ctx, `SELECT id::text, rail, amount_minor, value_date::text FROM payment_instructions
+			WHERE state = 'SETTLED' AND from_account IS NOT NULL AND bank_ref IS NULL AND value_date IS NOT NULL`)
+		if err != nil {
+			return err
+		}
+		if _, err := pgx.ForEachRow(rows, []any{&id, &rail, &amount, &value}, func() error {
+			if rails.AddBusinessDays(value, p.BankDays, hol) < today {
+				unbanked = append(unbanked, due{id, rail, value, amount})
+			}
+			return nil
+		}); err != nil {
+			return err
+		}
 		for _, d := range late {
 			ok, err := openBreak(ctx, tx, NotSettled, d.rail, d.subject, d.amount, d.day, now)
 			if err != nil {
@@ -598,6 +660,7 @@ func (e *Engine) age(ctx context.Context, now time.Time) (opened, cleared int, e
 			  (b.kind = $2 AND EXISTS (SELECT 1 FROM payment_instructions i WHERE i.id::text = b.subject AND i.state <> 'SUBMITTED')) OR
 			  (b.kind = $3 AND EXISTS (SELECT 1 FROM payment_instructions i WHERE i.id::text = b.subject AND i.state <> 'ACCEPTED')) OR
 			  (b.kind = $4 AND EXISTS (SELECT 1 FROM settlement_batches s WHERE s.rail || ':' || s.batch_id = b.subject AND s.bank_ref IS NOT NULL)) OR
+			  (b.kind = $4 AND EXISTS (SELECT 1 FROM payment_instructions i WHERE i.id::text = b.subject AND i.bank_ref IS NOT NULL)) OR
 			  (b.kind = $5 AND EXISTS (SELECT 1 FROM ledger_expectations x WHERE x.external_ref = b.subject AND x.confirmed_at IS NOT NULL)))`,
 			now, NotAccepted, NotSettled, NotInBank, NotInLedger)
 		if err != nil {

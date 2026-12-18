@@ -42,6 +42,11 @@ const (
 	PaymentsService_RunReconciliation_FullMethodName     = "/rh.payments.v1.PaymentsService/RunReconciliation"
 	PaymentsService_GetBankAccount_FullMethodName        = "/rh.payments.v1.PaymentsService/GetBankAccount"
 	PaymentsService_SetBankAccount_FullMethodName        = "/rh.payments.v1.PaymentsService/SetBankAccount"
+	PaymentsService_ListPayouts_FullMethodName           = "/rh.payments.v1.PaymentsService/ListPayouts"
+	PaymentsService_PlaceHold_FullMethodName             = "/rh.payments.v1.PaymentsService/PlaceHold"
+	PaymentsService_RequestHoldRelease_FullMethodName    = "/rh.payments.v1.PaymentsService/RequestHoldRelease"
+	PaymentsService_ApproveHoldRelease_FullMethodName    = "/rh.payments.v1.PaymentsService/ApproveHoldRelease"
+	PaymentsService_ListHolds_FullMethodName             = "/rh.payments.v1.PaymentsService/ListHolds"
 )
 
 // PaymentsServiceClient is the client API for PaymentsService service.
@@ -85,6 +90,15 @@ type PaymentsServiceClient interface {
 	// token; SetBankAccount needs a step-up token (acr=step_up, purpose BANK_ACCOUNT).
 	GetBankAccount(ctx context.Context, in *GetBankAccountRequest, opts ...grpc.CallOption) (*GetBankAccountResponse, error)
 	SetBankAccount(ctx context.Context, in *SetBankAccountRequest, opts ...grpc.CallOption) (*SetBankAccountResponse, error)
+	// Payouts (slice E3b, TSD §5.14; PAY-BR-28, 29, 30). ListPayouts: Finance, or a driver
+	// their own (driver_id from the token).
+	ListPayouts(ctx context.Context, in *ListPayoutsRequest, opts ...grpc.CallOption) (*ListPayoutsResponse, error)
+	// A hold takes effect at once: Finance, or the safety lead.
+	PlaceHold(ctx context.Context, in *PlaceHoldRequest, opts ...grpc.CallOption) (*PlaceHoldResponse, error)
+	// Releasing takes two Finance users: one asks, another approves (SAME_STAFF).
+	RequestHoldRelease(ctx context.Context, in *RequestHoldReleaseRequest, opts ...grpc.CallOption) (*RequestHoldReleaseResponse, error)
+	ApproveHoldRelease(ctx context.Context, in *ApproveHoldReleaseRequest, opts ...grpc.CallOption) (*ApproveHoldReleaseResponse, error)
+	ListHolds(ctx context.Context, in *ListHoldsRequest, opts ...grpc.CallOption) (*ListHoldsResponse, error)
 }
 
 type paymentsServiceClient struct {
@@ -285,6 +299,56 @@ func (c *paymentsServiceClient) SetBankAccount(ctx context.Context, in *SetBankA
 	return out, nil
 }
 
+func (c *paymentsServiceClient) ListPayouts(ctx context.Context, in *ListPayoutsRequest, opts ...grpc.CallOption) (*ListPayoutsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListPayoutsResponse)
+	err := c.cc.Invoke(ctx, PaymentsService_ListPayouts_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *paymentsServiceClient) PlaceHold(ctx context.Context, in *PlaceHoldRequest, opts ...grpc.CallOption) (*PlaceHoldResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PlaceHoldResponse)
+	err := c.cc.Invoke(ctx, PaymentsService_PlaceHold_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *paymentsServiceClient) RequestHoldRelease(ctx context.Context, in *RequestHoldReleaseRequest, opts ...grpc.CallOption) (*RequestHoldReleaseResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RequestHoldReleaseResponse)
+	err := c.cc.Invoke(ctx, PaymentsService_RequestHoldRelease_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *paymentsServiceClient) ApproveHoldRelease(ctx context.Context, in *ApproveHoldReleaseRequest, opts ...grpc.CallOption) (*ApproveHoldReleaseResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ApproveHoldReleaseResponse)
+	err := c.cc.Invoke(ctx, PaymentsService_ApproveHoldRelease_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *paymentsServiceClient) ListHolds(ctx context.Context, in *ListHoldsRequest, opts ...grpc.CallOption) (*ListHoldsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListHoldsResponse)
+	err := c.cc.Invoke(ctx, PaymentsService_ListHolds_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // PaymentsServiceServer is the server API for PaymentsService service.
 // All implementations must embed UnimplementedPaymentsServiceServer
 // for forward compatibility.
@@ -326,6 +390,15 @@ type PaymentsServiceServer interface {
 	// token; SetBankAccount needs a step-up token (acr=step_up, purpose BANK_ACCOUNT).
 	GetBankAccount(context.Context, *GetBankAccountRequest) (*GetBankAccountResponse, error)
 	SetBankAccount(context.Context, *SetBankAccountRequest) (*SetBankAccountResponse, error)
+	// Payouts (slice E3b, TSD §5.14; PAY-BR-28, 29, 30). ListPayouts: Finance, or a driver
+	// their own (driver_id from the token).
+	ListPayouts(context.Context, *ListPayoutsRequest) (*ListPayoutsResponse, error)
+	// A hold takes effect at once: Finance, or the safety lead.
+	PlaceHold(context.Context, *PlaceHoldRequest) (*PlaceHoldResponse, error)
+	// Releasing takes two Finance users: one asks, another approves (SAME_STAFF).
+	RequestHoldRelease(context.Context, *RequestHoldReleaseRequest) (*RequestHoldReleaseResponse, error)
+	ApproveHoldRelease(context.Context, *ApproveHoldReleaseRequest) (*ApproveHoldReleaseResponse, error)
+	ListHolds(context.Context, *ListHoldsRequest) (*ListHoldsResponse, error)
 	mustEmbedUnimplementedPaymentsServiceServer()
 }
 
@@ -392,6 +465,21 @@ func (UnimplementedPaymentsServiceServer) GetBankAccount(context.Context, *GetBa
 }
 func (UnimplementedPaymentsServiceServer) SetBankAccount(context.Context, *SetBankAccountRequest) (*SetBankAccountResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SetBankAccount not implemented")
+}
+func (UnimplementedPaymentsServiceServer) ListPayouts(context.Context, *ListPayoutsRequest) (*ListPayoutsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListPayouts not implemented")
+}
+func (UnimplementedPaymentsServiceServer) PlaceHold(context.Context, *PlaceHoldRequest) (*PlaceHoldResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method PlaceHold not implemented")
+}
+func (UnimplementedPaymentsServiceServer) RequestHoldRelease(context.Context, *RequestHoldReleaseRequest) (*RequestHoldReleaseResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RequestHoldRelease not implemented")
+}
+func (UnimplementedPaymentsServiceServer) ApproveHoldRelease(context.Context, *ApproveHoldReleaseRequest) (*ApproveHoldReleaseResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ApproveHoldRelease not implemented")
+}
+func (UnimplementedPaymentsServiceServer) ListHolds(context.Context, *ListHoldsRequest) (*ListHoldsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListHolds not implemented")
 }
 func (UnimplementedPaymentsServiceServer) mustEmbedUnimplementedPaymentsServiceServer() {}
 func (UnimplementedPaymentsServiceServer) testEmbeddedByValue()                         {}
@@ -756,6 +844,96 @@ func _PaymentsService_SetBankAccount_Handler(srv interface{}, ctx context.Contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _PaymentsService_ListPayouts_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListPayoutsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PaymentsServiceServer).ListPayouts(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PaymentsService_ListPayouts_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PaymentsServiceServer).ListPayouts(ctx, req.(*ListPayoutsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PaymentsService_PlaceHold_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PlaceHoldRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PaymentsServiceServer).PlaceHold(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PaymentsService_PlaceHold_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PaymentsServiceServer).PlaceHold(ctx, req.(*PlaceHoldRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PaymentsService_RequestHoldRelease_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RequestHoldReleaseRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PaymentsServiceServer).RequestHoldRelease(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PaymentsService_RequestHoldRelease_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PaymentsServiceServer).RequestHoldRelease(ctx, req.(*RequestHoldReleaseRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PaymentsService_ApproveHoldRelease_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ApproveHoldReleaseRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PaymentsServiceServer).ApproveHoldRelease(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PaymentsService_ApproveHoldRelease_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PaymentsServiceServer).ApproveHoldRelease(ctx, req.(*ApproveHoldReleaseRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PaymentsService_ListHolds_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListHoldsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PaymentsServiceServer).ListHolds(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PaymentsService_ListHolds_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PaymentsServiceServer).ListHolds(ctx, req.(*ListHoldsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // PaymentsService_ServiceDesc is the grpc.ServiceDesc for PaymentsService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -838,6 +1016,26 @@ var PaymentsService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SetBankAccount",
 			Handler:    _PaymentsService_SetBankAccount_Handler,
+		},
+		{
+			MethodName: "ListPayouts",
+			Handler:    _PaymentsService_ListPayouts_Handler,
+		},
+		{
+			MethodName: "PlaceHold",
+			Handler:    _PaymentsService_PlaceHold_Handler,
+		},
+		{
+			MethodName: "RequestHoldRelease",
+			Handler:    _PaymentsService_RequestHoldRelease_Handler,
+		},
+		{
+			MethodName: "ApproveHoldRelease",
+			Handler:    _PaymentsService_ApproveHoldRelease_Handler,
+		},
+		{
+			MethodName: "ListHolds",
+			Handler:    _PaymentsService_ListHolds_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

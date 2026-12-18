@@ -1,5 +1,6 @@
 // Package ledgerclient is payments' ledger adapter: a driver's position for the debt
-// status (TSD §5.5), and reconciliation's ledger leg (§5.13).
+// status (TSD §5.5), reconciliation's ledger leg (§5.13), and the closed days' payables for
+// the payout batch (§5.14).
 package ledgerclient
 
 import (
@@ -10,6 +11,7 @@ import (
 
 	ledgerv1 "github.com/h2a26/go/gen/rh/ledger/v1"
 	"github.com/h2a26/go/internal/grpcx"
+	"github.com/h2a26/go/services/payments/internal/payouts"
 	"github.com/h2a26/go/services/payments/internal/recon"
 )
 
@@ -60,4 +62,21 @@ func (c Client) ReportReconStatus(ctx context.Context, days []recon.Day) error {
 	}
 	_, err := c.C.ReportReconStatus(ctx, req)
 	return grpcx.FromStatus(err)
+}
+
+// Payables implements payouts.Ledger.
+func (c Client) Payables(ctx context.Context, day, after string) ([]payouts.Payable, string, error) {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	r, err := c.C.GetPayables(ctx, &ledgerv1.GetPayablesRequest{Day: day, AfterDriverId: after})
+	if err != nil {
+		return nil, "", grpcx.FromStatus(err)
+	}
+	out := make([]payouts.Payable, 0, len(r.GetPayables()))
+	for _, p := range r.GetPayables() {
+		out = append(out, payouts.Payable{DriverID: p.GetDriverId(), ClosingPayable: p.GetClosingPayableMinor(),
+			ClosingReceivable: p.GetClosingReceivableMinor(), CurrentPayable: p.GetCurrentPayableMinor(),
+			CurrentReceivable: p.GetCurrentReceivableMinor()})
+	}
+	return out, r.GetNextAfterDriverId(), nil
 }

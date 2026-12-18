@@ -21,6 +21,7 @@ var EventProducers = map[string][]string{
 	"payment.charge.lifecycle.v1":   {Payments},
 	"payment.account.status.v1":     {Payments},
 	"payment.settlement.v1":         {Payments},
+	"payment.payout.lifecycle.v1":   {Payments},
 	"ledger.journal.posted.v1":      {Ledger},
 	"ops.audit.v1":                  {OpsBFF},
 	"safety.case.lifecycle.v1":      {TrustSafety},

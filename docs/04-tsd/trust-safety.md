@@ -308,7 +308,7 @@ integration, an e2e step) and committed before the next.
 | **T3 Ride check** | `ts-trip-router`, `ts-ridecheck` (co-partitioned), cell speeds, `RideCheckPrompted` through push-router, `RespondRideCheck`, escalation to P1/P2 (§5.3) | Built (§13.7) |
 | **T4 Reports and blocks** | `ReportIssue`, `ReportLostItem`, `BlockDriver`/`GetBlocks` with the `blk:` cache, dispatch calling `GetBlocks` with its fallback copy (§5.5), rider block from trip history; `RecordDataRequest` | Built (§13.9). The 1-star block (DSP-BR-06) until trip ratings exist; lost-item masked calls (notification) |
 | **T5a Integrity on existing inputs** (split 2026-12-17) | `ts-integrity` (mock location, impossible speed), the SAF-BR-07 trip count, the TM-10 cancel pattern, the four-eyes risk rule set (§13.10) | Built (§13.11). Selfie mismatch (driver-supply has no face match yet); device flags; rooted or failed-attestation devices |
-| **T5b Cross-service fraud** (was the rest of T5) | `CheckRisk` rules for `ADD_CARD` and `REFUND` (payments), `ts-identity` sign-up counters (identity's `AccountCreated` with the device and number range), `BLOCK_PROMO` applied by pricing (§13.12) | Built (§13.13). `HOLD_PAYOUT` and `ts-pay` wait for payments phase 2 (no payouts, no chargebacks); the nightly lake jobs (SAF-BR-03 pairs, SAF-BR-05 nightly part): no lake locally |
+| **T5b Cross-service fraud** (was the rest of T5) | `CheckRisk` rules for `ADD_CARD` and `REFUND` (payments), `ts-identity` sign-up counters (identity's `AccountCreated` with the device and number range), `BLOCK_PROMO` applied by pricing (§13.12) | Built (§13.13). `HOLD_PAYOUT` is applied by payments since E3b (consumer `pay-risk`, payments TSD §5.14); `ts-pay` waits for chargebacks (E4); the nightly lake jobs (SAF-BR-03 pairs, SAF-BR-05 nightly part): no lake locally |
 
 ### 13.2 T1 contract decisions (2026-12-16)
 - **Service:** `services/trust-safety`, gRPC `:9930`, admin `:9931`, schema `trust_safety` in the `platform`
@@ -509,7 +509,7 @@ change (identity sign-up counters, payments `ADD_CARD`/`REFUND` checks and `HOLD
   rider's promo code answers `PROMO_NOT_ELIGIBLE`; clearing the flag removes it.
 - **Cases:** the open-fraud index treats a missing driver like a missing rider, so a rider-only case is open once.
 - **Retention:** `risk_attempts` and `signups` are deleted after 90 days by the purge.
-- **Not in T5b:** `HOLD_PAYOUT` and SAF-BR-03 (payments phase 2 and the lake); SAF-BR-05's nightly part and the
+- **Not in T5b:** SAF-BR-03 (the lake; `HOLD_PAYOUT` itself is applied by payments since its E3b); SAF-BR-05's nightly part and the
   payment-method count (the lake); `LOCK_RIDER`.
 
 ### 13.3 Implementation status (T1, 2026-12-16)
@@ -650,6 +650,6 @@ Built as §13.12 says:
   of `TestFareReview` (payments); `TestPromoBlock` (pricing); e2e step "repeated card adds need 3-D Secure, then are
   refused".
 
-Not built in T5b: `HOLD_PAYOUT`, SAF-BR-03 and chargebacks (payments phase 2 and the lake); SAF-BR-05's nightly part
+Not built in T5b: SAF-BR-03 and chargebacks (the lake, payments E4); payments applies `HOLD_PAYOUT` since its E3b; SAF-BR-05's nightly part
 and payment-method counts (the lake); `LOCK_RIDER`; an e2e step for promo blocks and refund step-up (integration
 tests cover them).

@@ -39,6 +39,11 @@ const (
 	TypeVoucherExp   = "VOUCHER_EXPIRED"
 	TypeSettlement   = "SETTLEMENT"
 	TypeBankLine     = "BANK_LINE"
+	// Payouts (slice E3b, TSD §5.14).
+	TypePayoutReserved = "PAYOUT_RESERVED"
+	TypePayoutPaid     = "PAYOUT_PAID"
+	TypePayoutReversed = "PAYOUT_REVERSED"
+	TypePayoutReturned = "PAYOUT_RETURNED"
 )
 
 // Line kinds. KindCashCollected is a memo on the earnings read model only: what the driver
@@ -80,6 +85,12 @@ const (
 	KindPSPFee      = "PSP_FEE"
 	KindUnexplained = "UNEXPLAINED"
 	KindBank        = "BANK"
+	// Payouts (slice E3b): the amount sent, the debt netted from it, the rail's fee and a
+	// payout that failed or came back.
+	KindPayout       = "PAYOUT"
+	KindNetting      = "NETTING"
+	KindPayoutFee    = "PAYOUT_FEE"
+	KindPayoutReturn = "PAYOUT_RETURN"
 )
 
 // Memo reports whether an earnings kind is information only, outside the driver's net.
@@ -173,6 +184,9 @@ const (
 	ExpenseChargebacks   = "expense:chargebacks"
 	ExpenseDriverBadDebt = "expense:driver_bad_debt"
 )
+
+// BankOperating is the account payouts and bank-transfer refunds leave from.
+const BankOperating = "operating"
 
 // Bank is one of the platform's own bank accounts (operating, collection, payout).
 func Bank(name string) string { return "bank:" + name }
@@ -672,4 +686,88 @@ func BankLine(e *paymentsv1.BankLineReconciled) (Journal, error) {
 	b.add(Bank(acct), Debit, e.GetAmountMinor(), KindBank, "")
 	b.add(other, Credit, e.GetAmountMinor(), kind, "")
 	return b.journal("bank:"+acct+":"+bref, TypeBankLine, at)
+}
+
+// payoutIDs checks a payout event's payout and driver.
+func payoutIDs(payout, driver, rail string) error {
+	if _, err := uuid.Parse(payout); err != nil {
+		return apperr.New(apperr.Invalid, "", fmt.Sprintf("payout %q", payout))
+	}
+	if _, err := uuid.Parse(driver); err != nil {
+		return apperr.New(apperr.Invalid, "", fmt.Sprintf("payout %s: driver %q", payout, driver))
+	}
+	if !validName(rail) {
+		return apperr.New(apperr.Invalid, "", fmt.Sprintf("payout %s: rail %q", payout, rail))
+	}
+	return nil
+}
+
+// PayoutReserved posts a PayoutRequested (ref payout:{id}:reserve, TSD §5.14): the netting
+// settles the driver's debt to the platform and the amount waits in payout_clearing.
+func PayoutReserved(e *paymentsv1.PayoutRequested) (Journal, error) {
+	id, drv := e.GetPayoutId(), e.GetDriverId()
+	if err := payoutIDs(id, drv, e.GetRail()); err != nil {
+		return Journal{}, err
+	}
+	if e.GetAmountMinor() < 0 || e.GetNettingMinor() < 0 || e.GetAmountMinor()+e.GetNettingMinor() == 0 {
+		return Journal{}, apperr.New(apperr.Invalid, ReasonUnbalanced, fmt.Sprintf("payout %s: amount %d, netting %d",
+			id, e.GetAmountMinor(), e.GetNettingMinor()))
+	}
+	b := &builder{}
+	b.add(DriverPayable(drv), Debit, e.GetNettingMinor(), KindNetting, id)
+	b.add(DriverCommissionReceivable(drv), Credit, e.GetNettingMinor(), KindNetting, id)
+	b.add(DriverPayable(drv), Debit, e.GetAmountMinor(), KindPayout, id)
+	b.add(PayoutClearing, Credit, e.GetAmountMinor(), KindPayout, id)
+	return b.journal("payout:"+id+":reserve", TypePayoutReserved, time.UnixMilli(e.GetAtMs()).UTC())
+}
+
+// PayoutPaid posts a PayoutSettled (ref payout:{id}:paid): the money left the operating
+// account, and the rail's fee with it, which the platform bears.
+func PayoutPaid(e *paymentsv1.PayoutSettled) (Journal, error) {
+	id := e.GetPayoutId()
+	if err := payoutIDs(id, e.GetDriverId(), e.GetRail()); err != nil {
+		return Journal{}, err
+	}
+	if e.GetAmountMinor() <= 0 || e.GetFeeMinor() < 0 {
+		return Journal{}, apperr.New(apperr.Invalid, ReasonUnbalanced, fmt.Sprintf("payout %s: amount %d, fee %d", id,
+			e.GetAmountMinor(), e.GetFeeMinor()))
+	}
+	b := &builder{}
+	b.add(PayoutClearing, Debit, e.GetAmountMinor(), KindPayout, id)
+	b.add(Bank(BankOperating), Credit, e.GetAmountMinor(), KindBank, id)
+	b.add(ExpensePayoutFees, Debit, e.GetFeeMinor(), KindPayoutFee, id)
+	b.add(Bank(BankOperating), Credit, e.GetFeeMinor(), KindPayoutFee, id)
+	return b.journal("payout:"+id+":paid", TypePayoutPaid, time.UnixMilli(e.GetAtMs()).UTC())
+}
+
+// PayoutReversed posts a PayoutFailed (ref payout:{id}:reversed): the amount goes back to
+// the driver; the netting stands, as the debt was owed (PAY-BR-30).
+func PayoutReversed(e *paymentsv1.PayoutFailed) (Journal, error) {
+	id, drv := e.GetPayoutId(), e.GetDriverId()
+	if err := payoutIDs(id, drv, e.GetRail()); err != nil {
+		return Journal{}, err
+	}
+	if e.GetAmountMinor() <= 0 {
+		return Journal{}, apperr.New(apperr.Invalid, ReasonUnbalanced, fmt.Sprintf("payout %s: amount %d", id, e.GetAmountMinor()))
+	}
+	b := &builder{}
+	b.add(PayoutClearing, Debit, e.GetAmountMinor(), KindPayoutReturn, id)
+	b.add(DriverPayable(drv), Credit, e.GetAmountMinor(), KindPayoutReturn, id)
+	return b.journal("payout:"+id+":reversed", TypePayoutReversed, time.UnixMilli(e.GetAtMs()).UTC())
+}
+
+// PayoutReturned posts a PayoutReturned (ref payout:{id}:returned): the bank has the
+// money back and the driver is owed it again.
+func PayoutReturned(e *paymentsv1.PayoutReturned) (Journal, error) {
+	id, drv := e.GetPayoutId(), e.GetDriverId()
+	if err := payoutIDs(id, drv, e.GetRail()); err != nil {
+		return Journal{}, err
+	}
+	if e.GetAmountMinor() <= 0 {
+		return Journal{}, apperr.New(apperr.Invalid, ReasonUnbalanced, fmt.Sprintf("payout %s: amount %d", id, e.GetAmountMinor()))
+	}
+	b := &builder{}
+	b.add(Bank(BankOperating), Debit, e.GetAmountMinor(), KindBank, id)
+	b.add(DriverPayable(drv), Credit, e.GetAmountMinor(), KindPayoutReturn, id)
+	return b.journal("payout:"+id+":returned", TypePayoutReturned, time.UnixMilli(e.GetAtMs()).UTC())
 }

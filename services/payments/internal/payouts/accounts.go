@@ -1,5 +1,5 @@
 // Package payouts is slice E3 (payments-ledger TSD §5.14): payout bank accounts of drivers
-// and riders, and later the daily payout batch and holds.
+// and riders (E3a), the daily payout batch, sending and outcomes, and holds (E3b).
 package payouts
 
 import (
@@ -81,6 +81,8 @@ type Service struct {
 	Names  Names
 	Params func() domain.Params
 	Now    func() time.Time
+	// Ledger is the closed days' balances (E3b).
+	Ledger Ledger
 }
 
 func (s *Service) now() time.Time {

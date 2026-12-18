@@ -183,6 +183,14 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		pool.Close()
 		return err
 	}
+	payoutConsumer, err := kafkax.NewConsumer(ctx, s.kafka, kafkax.ConsumerOptions{
+		Group: "led-payout", Topics: []string{events.TopicPayout}, Name: service,
+	}, events.Payouts(st))
+	if err != nil {
+		producer.Close()
+		pool.Close()
+		return err
+	}
 
 	srv := grpcx.NewServer(grpcx.ServerOptions{Service: "ledger.rh", Policy: rpcpolicy.For(service),
 		Interceptors: authn.ServerInterceptors(config.FromOS(), "LEDGER", nil, rpcpolicy.SubjectsFor(service)), Reflection: s.env == "local"})
@@ -206,6 +214,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	lc.Go("pay-consumer", payConsumer.Run)
 	lc.Go("voucher-consumer", voucherConsumer.Run)
 	lc.Go("settle-consumer", settleConsumer.Run)
+	lc.Go("payout-consumer", payoutConsumer.Run)
 	relay := &outbox.Relay{Pool: pool, Producer: producer, Source: service}
 	lc.Go("outbox-relay", relay.Run)
 	lc.Go("params", paramStore.Run)
@@ -281,6 +290,8 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	lc.OnStop("stop trip consumer", tripConsumer.Stop)
 	lc.OnStop("stop pay consumer", payConsumer.Stop)
 	lc.OnStop("stop voucher consumer", voucherConsumer.Stop)
+	lc.OnStop("stop settle consumer", settleConsumer.Stop)
+	lc.OnStop("stop payout consumer", payoutConsumer.Stop)
 	lc.OnStop("drain rpcs", srv.Drain)
 	lc.OnStop("publish outbox", relay.Stop)
 	lc.OnStop("flush producer", func(ctx context.Context) error { defer producer.Close(); return producer.Flush(ctx) })

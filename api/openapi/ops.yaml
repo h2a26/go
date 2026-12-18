@@ -464,6 +464,53 @@ paths:
       responses:
         '200': { description: Run, content: { application/json: { schema: { $ref: '#/components/schemas/ReconRun' } } } }
         default: { $ref: '#/components/responses/Problem' }
+  /payouts:
+    get:
+      operationId: listPayouts
+      summary: "A day's payout batch with each driver's payout or the reason it was skipped, or the latest payouts (PAY-BR-28)"
+      parameters:
+        - { name: day, in: query, required: false, schema: { type: string, format: date } }
+        - { name: driver_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+      responses:
+        '200': { description: Payouts, content: { application/json: { schema: { $ref: '#/components/schemas/PayoutList' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /payouts/holds:
+    get:
+      operationId: listPayoutHolds
+      summary: Holds on drivers' payouts; by default those not yet released (PAY-BR-29)
+      parameters:
+        - { name: driver_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: state, in: query, required: false, schema: { type: string, pattern: '^(OPEN|RELEASE_REQUESTED|RELEASED)$' } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        '200': { description: Holds, content: { application/json: { schema: { $ref: '#/components/schemas/PayoutHoldList' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: placePayoutHold
+      summary: "Hold a driver's payouts at once: Finance or the safety lead"
+      parameters: [{ $ref: '#/components/parameters/CSRF' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PayoutHoldRequest' } } } }
+      responses:
+        '200': { description: Held, content: { application/json: { schema: { $ref: '#/components/schemas/PayoutHold' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /payouts/holds/{holdId}/release:
+    post:
+      operationId: requestPayoutHoldRelease
+      summary: Ask to release a hold; another Finance user approves
+      parameters: [{ $ref: '#/components/parameters/HoldId' }, { $ref: '#/components/parameters/CSRF' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PayoutHoldReleaseRequest' } } } }
+      responses:
+        '200': { description: Release requested, content: { application/json: { schema: { $ref: '#/components/schemas/PayoutHold' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /payouts/holds/{holdId}/approve-release:
+    post:
+      operationId: approvePayoutHoldRelease
+      summary: Release a hold another Finance user asked to release
+      parameters: [{ $ref: '#/components/parameters/HoldId' }, { $ref: '#/components/parameters/CSRF' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      responses:
+        '200': { description: Released, content: { application/json: { schema: { $ref: '#/components/schemas/PayoutHold' } } } }
+        default: { $ref: '#/components/responses/Problem' }
   /params/{service}:
     get:
       operationId: listParamSets
@@ -547,6 +594,7 @@ components:
     DriverId: { name: driverId, in: path, required: true, schema: { type: string, format: uuid } }
     AdjustmentId: { name: adjustmentId, in: path, required: true, schema: { type: string, format: uuid } }
     BreakId: { name: breakId, in: path, required: true, schema: { type: string, format: uuid } }
+    HoldId: { name: holdId, in: path, required: true, schema: { type: string, format: uuid } }
     Month: { name: month, in: path, required: true, schema: { type: string, pattern: '^[0-9]{4}-[0-9]{2}$' } }
     ParamService:
       name: service
@@ -1044,6 +1092,76 @@ components:
         breaks: { type: array, items: { $ref: '#/components/schemas/ReconBreak' } }
         open: { type: array, items: { $ref: '#/components/schemas/BreakCount' } }
         last_run_at_ms: { type: integer, format: int64 }
+    Payout:
+      type: object
+      required: [payout_id, driver_id, day, available_minor, netting_minor, amount_minor, state, created_at_ms]
+      properties:
+        payout_id: { type: string }
+        driver_id: { type: string }
+        day: { type: string }
+        available_minor: { type: integer, format: int64, description: What the closed day owed the driver }
+        netting_minor: { type: integer, format: int64, description: The driver's debt settled from it }
+        amount_minor: { type: integer, format: int64, description: What was sent }
+        state: { type: string, description: 'SKIPPED, NETTED, CREATED, SUBMITTED, PAID, FAILED, RETURNED or CANCELLED (a hold or a new account came before it was sent)' }
+        skip_reason: { type: string, description: 'BELOW_MINIMUM, NO_ACCOUNT, COOL_OFF or HOLD' }
+        failure_reason: { type: string }
+        bank_code: { type: string }
+        last4: { type: string }
+        fee_minor: { type: integer, format: int64 }
+        value_date: { type: string }
+        created_at_ms: { type: integer, format: int64 }
+        paid_at_ms: { type: integer, format: int64 }
+    PayoutBatch:
+      type: object
+      required: [day, created_at_ms, drivers, created, skipped, amount_minor, netting_minor]
+      properties:
+        day: { type: string }
+        created_at_ms: { type: integer, format: int64 }
+        drivers: { type: integer }
+        created: { type: integer }
+        skipped: { type: integer }
+        amount_minor: { type: integer, format: int64 }
+        netting_minor: { type: integer, format: int64 }
+    PayoutList:
+      type: object
+      required: [payouts]
+      properties:
+        payouts: { type: array, items: { $ref: '#/components/schemas/Payout' } }
+        batch: { $ref: '#/components/schemas/PayoutBatch' }
+    PayoutHold:
+      type: object
+      required: [hold_id, driver_id, source, reason, placed_by, placed_at_ms, state]
+      properties:
+        hold_id: { type: string }
+        driver_id: { type: string }
+        source: { type: string, description: 'FINANCE, SAFETY or RISK' }
+        reason: { type: string }
+        note: { type: string }
+        placed_by: { type: string }
+        placed_at_ms: { type: integer, format: int64 }
+        state: { type: string, description: 'OPEN, RELEASE_REQUESTED or RELEASED' }
+        release_requested_by: { type: string }
+        release_note: { type: string }
+        released_by: { type: string }
+        released_at_ms: { type: integer, format: int64 }
+        external_ref: { type: string, description: 'The risk flag, for RISK' }
+    PayoutHoldList:
+      type: object
+      required: [holds]
+      properties:
+        holds: { type: array, items: { $ref: '#/components/schemas/PayoutHold' } }
+    PayoutHoldRequest:
+      type: object
+      required: [driver_id, reason, note]
+      properties:
+        driver_id: { type: string, format: uuid }
+        reason: { type: string, pattern: '^[A-Z][A-Z_]{2,39}$', description: 'e.g. FRAUD_REVIEW, DOCUMENT_CHECK' }
+        note: { type: string, minLength: 10, maxLength: 500 }
+    PayoutHoldReleaseRequest:
+      type: object
+      required: [note]
+      properties:
+        note: { type: string, minLength: 10, maxLength: 500 }
     BreakResolution:
       type: object
       required: [resolution, note]

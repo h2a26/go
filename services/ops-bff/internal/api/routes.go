@@ -88,6 +88,12 @@ func Routes() bffkit.Routes {
 		"POST /v1/recon/breaks/{breakId}/resolve": write(Finance),
 		"POST /v1/recon/run":                      write(Finance),
 
+		"GET /v1/payouts":                                 read(Finance),
+		"GET /v1/payouts/holds":                           read(Finance, SafetyLead),
+		"POST /v1/payouts/holds":                          write(Finance, SafetyLead),
+		"POST /v1/payouts/holds/{holdId}/release":         write(Finance),
+		"POST /v1/payouts/holds/{holdId}/approve-release": write(Finance),
+
 		// Parameter sets (ADR-0018): four-eyes is enforced by the owning service, and so is
 		// who may change which service's sets (internal/rpcpolicy): admin everywhere but the
 		// ledger, whose sets are Finance's (PAY-BR-23).

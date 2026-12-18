@@ -56,7 +56,7 @@ generated from the same files (ADR-0006). All paths under `/v1`.
 | `POST /trips/{id}/arrived`, `/start`, `/complete`, `/cancel`, `/no-show`, `/cash-collected`, `/rider-did-not-pay` | trip (and payments for cash reports) | `complete` waits up to 5 s for the final fare (trip TSD §5.3) |
 | `GET /earnings`, `/earnings/statements/{period}`, `/payouts`, `/recoveries` | ledger, payments | PAY-FR-06, DRV-FR-15 |
 | `GET /debt`, `POST /debt/checkout` | ledger, payments | PAY-FR-08 |
-| `POST /bank-accounts` | payments | Step-up token required |
+| `POST /step-up`, `/step-up/verify`; `GET`, `PUT /bank-account` | identity, payments | The `PUT` needs the step-up token as its bearer token (payments TSD §5.14) |
 | `GET /quality`, `/surge-map` | driver-supply, pricing | Surge map CloudFront-cached 30 s per city/tier |
 | `GET /service-types`, `PUT /service-types/{tier}` `{off}` | driver-supply `GetServiceTypes` / `SetServiceTypeOff`, pricing `GetCatalog` | Only types the city offers, in catalog order, with `held`, `switched_off`, `can_switch_off` (from `SVC-P-10` for the driver's city), `failing` [{rule, needed, actual}] and `next_check_at_ms` (SVC-FR-05, 06); `GET` allowed before liveness |
 | `GET /vehicle-models?q=&limit=`, `/colours` | driver-supply | Pickers for adding a vehicle (SVC-FR-04), allowed before liveness; each model carries its `picture_key`. `POST /vehicles` takes `model_id` and `colour_code`, or make, model and seats for a model not listed |

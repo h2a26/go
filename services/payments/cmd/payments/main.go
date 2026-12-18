@@ -300,7 +300,14 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	defer supplyConn.Close()
 	payoutRail := sim.PayoutRail{Store: rails, Name: "simrail"}
 	payoutSvc := &payouts.Service{Pool: pool, Crypto: crypto, Rail: payoutRail, Names: supplyclient.New(supplyConn),
-		Params: func() domain.Params { p, _ := paramSet.Get(); return p }}
+		Params: func() domain.Params { p, _ := paramSet.Get(); return p }, Ledger: ledgerclient.New(ledgerConn)}
+	riskConsumer, err := kafkax.NewConsumer(ctx, s.kafka, kafkax.ConsumerOptions{
+		Group: "pay-risk", Topics: []string{events.TopicSafety}, Name: service,
+	}, events.Risk(payoutSvc))
+	if err != nil {
+		producer.Close()
+		return err
+	}
 	paymentsv1.RegisterPaymentsServiceServer(srv.Server, &grpcapi.Server{App: svc, Recon: reconciler, Payouts: payoutSvc})
 	paramsv1.RegisterParamsServiceServer(srv.Server, &params.Server{Store: paramStore})
 	srv.Health.SetServingStatus(paymentsv1.PaymentsService_ServiceDesc.ServiceName, healthpb.HealthCheckResponse_SERVING)
@@ -344,6 +351,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	})
 	lc.Go("trip-consumer", tripConsumer.Run)
 	lc.Go("debt-consumer", debtConsumer.Run)
+	lc.Go("risk-consumer", riskConsumer.Run)
 	relay := &outbox.Relay{Pool: pool, Producer: producer, Source: service}
 	lc.Go("outbox-relay", relay.Run)
 	lc.Go("debt-sweeper", func(ctx context.Context) error {
@@ -363,6 +371,25 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		// The stand-in payout rail pays, fails and returns transfers (TSD §5.14).
 		return pgdb.Periodic(ctx, pool, "devrail:process", time.Minute, rails.ProcessPayouts)
 	})
+	lc.Go("payout-batch", func(ctx context.Context) error {
+		// The daily payout batch, once the ledger has closed the day (PAY-BR-28).
+		return pgdb.Periodic(ctx, pool, "payments:payout-batch", time.Minute, func(ctx context.Context) error {
+			_, err := payoutSvc.Batch(ctx)
+			return err
+		})
+	})
+	lc.Go("payout-submit", func(ctx context.Context) error {
+		return pgdb.Periodic(ctx, pool, "payments:payout-submit", time.Minute, func(ctx context.Context) error {
+			_, err := payoutSvc.Send(ctx)
+			return err
+		})
+	})
+	lc.Go("payout-events", func(ctx context.Context) error {
+		return pgdb.Periodic(ctx, pool, "payments:payout-events", time.Minute, func(ctx context.Context) error {
+			_, err := payoutSvc.Outcomes(ctx)
+			return err
+		})
+	})
 	lc.Go("recon", func(ctx context.Context) error {
 		return pgdb.Periodic(ctx, pool, "payments:recon", s.reconEvery, func(ctx context.Context) error {
 			_, err := reconciler.Run(ctx)
@@ -378,6 +405,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 
 	lc.OnStop("stop trip consumer", tripConsumer.Stop)
 	lc.OnStop("stop debt consumer", debtConsumer.Stop)
+	lc.OnStop("stop risk consumer", riskConsumer.Stop)
 	lc.OnStop("stop temporal worker", func(context.Context) error { w.Stop(); return nil })
 	lc.OnStop("drain rpcs", srv.Drain)
 	lc.OnStop("devpsp", pspSrv.Shutdown)

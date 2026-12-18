@@ -1,7 +1,8 @@
 // Package events turns trip and payment events into journals (payments-ledger TSD §4):
 // group led-trip posts completions and cancellation fees, led-pay posts captures and
 // refunds, led-voucher posts refund vouchers issued and expired, led-settle posts
-// settlement batches and bank lines (§5.13). Posting
+// settlement batches and bank lines (§5.13), led-payout posts payouts reserved, paid,
+// failed and returned (§5.14). Posting
 // is idempotent by external_ref, so redelivery is harmless; an event no template can post
 // (unbalanced, malformed) is an apperr.Invalid and goes straight to the DLQ.
 package events
@@ -33,6 +34,7 @@ const (
 	TopicChargeLifecycle = "payment.charge.lifecycle.v1"
 	TopicPromoLifecycle  = "pricing.promo.lifecycle.v1"
 	TopicSettlement      = "payment.settlement.v1"
+	TopicPayout          = "payment.payout.lifecycle.v1"
 )
 
 var (
@@ -45,6 +47,10 @@ var (
 	voucherExpired = name(&pricingv1.VoucherExpired{})
 	batchSettled   = name(&paymentsv1.SettlementBatchReconciled{})
 	bankLine       = name(&paymentsv1.BankLineReconciled{})
+	payoutReq      = name(&paymentsv1.PayoutRequested{})
+	payoutPaid     = name(&paymentsv1.PayoutSettled{})
+	payoutFailed   = name(&paymentsv1.PayoutFailed{})
+	payoutReturned = name(&paymentsv1.PayoutReturned{})
 )
 
 func name(m proto.Message) string { return string(m.ProtoReflect().Descriptor().FullName()) }
@@ -211,5 +217,51 @@ func Settlement(p Poster) kafkax.Handler {
 			return post(ctx, p, j, "bank_account", e.GetAccount(), "bank_ref", e.GetBankRef())
 		}
 		return nil
+	}
+}
+
+// Payouts handles payment.payout.lifecycle.v1 for group led-payout; BankAccountChanged is
+// skipped.
+func Payouts(p Poster) kafkax.Handler {
+	return func(ctx context.Context, r *kgo.Record) error {
+		var j postings.Journal
+		var err error
+		var driver string
+		switch kafkax.Header(r, kafkax.HeaderType) {
+		case payoutReq:
+			var e paymentsv1.PayoutRequested
+			if err := decode(r, &e); err != nil {
+				return err
+			}
+			j, err = postings.PayoutReserved(&e)
+			driver = e.GetDriverId()
+		case payoutPaid:
+			var e paymentsv1.PayoutSettled
+			if err := decode(r, &e); err != nil {
+				return err
+			}
+			j, err = postings.PayoutPaid(&e)
+			driver = e.GetDriverId()
+		case payoutFailed:
+			var e paymentsv1.PayoutFailed
+			if err := decode(r, &e); err != nil {
+				return err
+			}
+			j, err = postings.PayoutReversed(&e)
+			driver = e.GetDriverId()
+		case payoutReturned:
+			var e paymentsv1.PayoutReturned
+			if err := decode(r, &e); err != nil {
+				return err
+			}
+			j, err = postings.PayoutReturned(&e)
+			driver = e.GetDriverId()
+		default:
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		return post(ctx, p, j, obs.DriverID(driver))
 	}
 }

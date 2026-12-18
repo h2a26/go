@@ -1231,6 +1231,383 @@ func (x *BankAccountChanged) GetAtMs() int64 {
 	return 0
 }
 
+// PayoutRequested on payment.payout.lifecycle.v1, key payout_id: the daily batch made a
+// payout (PAY-BR-28). The ledger reserves it: the netting settles the driver's debt and the
+// amount moves to payout_clearing.
+type PayoutRequested struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PayoutId      string                 `protobuf:"bytes,1,opt,name=payout_id,json=payoutId,proto3" json:"payout_id,omitempty"`
+	DriverId      string                 `protobuf:"bytes,2,opt,name=driver_id,json=driverId,proto3" json:"driver_id,omitempty"`
+	Day           string                 `protobuf:"bytes,3,opt,name=day,proto3" json:"day,omitempty"`
+	AmountMinor   int64                  `protobuf:"varint,4,opt,name=amount_minor,json=amountMinor,proto3" json:"amount_minor,omitempty"`
+	NettingMinor  int64                  `protobuf:"varint,5,opt,name=netting_minor,json=nettingMinor,proto3" json:"netting_minor,omitempty"`
+	Rail          string                 `protobuf:"bytes,6,opt,name=rail,proto3" json:"rail,omitempty"`
+	AtMs          int64                  `protobuf:"varint,7,opt,name=at_ms,json=atMs,proto3" json:"at_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PayoutRequested) Reset() {
+	*x = PayoutRequested{}
+	mi := &file_rh_payments_v1_events_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PayoutRequested) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PayoutRequested) ProtoMessage() {}
+
+func (x *PayoutRequested) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_payments_v1_events_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PayoutRequested.ProtoReflect.Descriptor instead.
+func (*PayoutRequested) Descriptor() ([]byte, []int) {
+	return file_rh_payments_v1_events_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *PayoutRequested) GetPayoutId() string {
+	if x != nil {
+		return x.PayoutId
+	}
+	return ""
+}
+
+func (x *PayoutRequested) GetDriverId() string {
+	if x != nil {
+		return x.DriverId
+	}
+	return ""
+}
+
+func (x *PayoutRequested) GetDay() string {
+	if x != nil {
+		return x.Day
+	}
+	return ""
+}
+
+func (x *PayoutRequested) GetAmountMinor() int64 {
+	if x != nil {
+		return x.AmountMinor
+	}
+	return 0
+}
+
+func (x *PayoutRequested) GetNettingMinor() int64 {
+	if x != nil {
+		return x.NettingMinor
+	}
+	return 0
+}
+
+func (x *PayoutRequested) GetRail() string {
+	if x != nil {
+		return x.Rail
+	}
+	return ""
+}
+
+func (x *PayoutRequested) GetAtMs() int64 {
+	if x != nil {
+		return x.AtMs
+	}
+	return 0
+}
+
+// PayoutSettled: the rail paid the driver. The ledger moves the amount from payout_clearing
+// to the bank and books the fee, which the platform bears.
+type PayoutSettled struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PayoutId      string                 `protobuf:"bytes,1,opt,name=payout_id,json=payoutId,proto3" json:"payout_id,omitempty"`
+	DriverId      string                 `protobuf:"bytes,2,opt,name=driver_id,json=driverId,proto3" json:"driver_id,omitempty"`
+	AmountMinor   int64                  `protobuf:"varint,3,opt,name=amount_minor,json=amountMinor,proto3" json:"amount_minor,omitempty"`
+	FeeMinor      int64                  `protobuf:"varint,4,opt,name=fee_minor,json=feeMinor,proto3" json:"fee_minor,omitempty"`
+	Rail          string                 `protobuf:"bytes,5,opt,name=rail,proto3" json:"rail,omitempty"`
+	ProviderRef   string                 `protobuf:"bytes,6,opt,name=provider_ref,json=providerRef,proto3" json:"provider_ref,omitempty"`
+	ValueDate     string                 `protobuf:"bytes,7,opt,name=value_date,json=valueDate,proto3" json:"value_date,omitempty"`
+	AtMs          int64                  `protobuf:"varint,8,opt,name=at_ms,json=atMs,proto3" json:"at_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PayoutSettled) Reset() {
+	*x = PayoutSettled{}
+	mi := &file_rh_payments_v1_events_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PayoutSettled) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PayoutSettled) ProtoMessage() {}
+
+func (x *PayoutSettled) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_payments_v1_events_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PayoutSettled.ProtoReflect.Descriptor instead.
+func (*PayoutSettled) Descriptor() ([]byte, []int) {
+	return file_rh_payments_v1_events_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *PayoutSettled) GetPayoutId() string {
+	if x != nil {
+		return x.PayoutId
+	}
+	return ""
+}
+
+func (x *PayoutSettled) GetDriverId() string {
+	if x != nil {
+		return x.DriverId
+	}
+	return ""
+}
+
+func (x *PayoutSettled) GetAmountMinor() int64 {
+	if x != nil {
+		return x.AmountMinor
+	}
+	return 0
+}
+
+func (x *PayoutSettled) GetFeeMinor() int64 {
+	if x != nil {
+		return x.FeeMinor
+	}
+	return 0
+}
+
+func (x *PayoutSettled) GetRail() string {
+	if x != nil {
+		return x.Rail
+	}
+	return ""
+}
+
+func (x *PayoutSettled) GetProviderRef() string {
+	if x != nil {
+		return x.ProviderRef
+	}
+	return ""
+}
+
+func (x *PayoutSettled) GetValueDate() string {
+	if x != nil {
+		return x.ValueDate
+	}
+	return ""
+}
+
+func (x *PayoutSettled) GetAtMs() int64 {
+	if x != nil {
+		return x.AtMs
+	}
+	return 0
+}
+
+// PayoutFailed: the rail could not pay. The amount goes back to driver_payable; the netting
+// stands (PAY-BR-30).
+type PayoutFailed struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PayoutId      string                 `protobuf:"bytes,1,opt,name=payout_id,json=payoutId,proto3" json:"payout_id,omitempty"`
+	DriverId      string                 `protobuf:"bytes,2,opt,name=driver_id,json=driverId,proto3" json:"driver_id,omitempty"`
+	AmountMinor   int64                  `protobuf:"varint,3,opt,name=amount_minor,json=amountMinor,proto3" json:"amount_minor,omitempty"`
+	Reason        string                 `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
+	Rail          string                 `protobuf:"bytes,5,opt,name=rail,proto3" json:"rail,omitempty"`
+	AtMs          int64                  `protobuf:"varint,6,opt,name=at_ms,json=atMs,proto3" json:"at_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PayoutFailed) Reset() {
+	*x = PayoutFailed{}
+	mi := &file_rh_payments_v1_events_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PayoutFailed) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PayoutFailed) ProtoMessage() {}
+
+func (x *PayoutFailed) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_payments_v1_events_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PayoutFailed.ProtoReflect.Descriptor instead.
+func (*PayoutFailed) Descriptor() ([]byte, []int) {
+	return file_rh_payments_v1_events_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *PayoutFailed) GetPayoutId() string {
+	if x != nil {
+		return x.PayoutId
+	}
+	return ""
+}
+
+func (x *PayoutFailed) GetDriverId() string {
+	if x != nil {
+		return x.DriverId
+	}
+	return ""
+}
+
+func (x *PayoutFailed) GetAmountMinor() int64 {
+	if x != nil {
+		return x.AmountMinor
+	}
+	return 0
+}
+
+func (x *PayoutFailed) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *PayoutFailed) GetRail() string {
+	if x != nil {
+		return x.Rail
+	}
+	return ""
+}
+
+func (x *PayoutFailed) GetAtMs() int64 {
+	if x != nil {
+		return x.AtMs
+	}
+	return 0
+}
+
+// PayoutReturned: a paid payout came back. The bank has the money again and the driver is
+// owed it (PAY-BR-30).
+type PayoutReturned struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PayoutId      string                 `protobuf:"bytes,1,opt,name=payout_id,json=payoutId,proto3" json:"payout_id,omitempty"`
+	DriverId      string                 `protobuf:"bytes,2,opt,name=driver_id,json=driverId,proto3" json:"driver_id,omitempty"`
+	AmountMinor   int64                  `protobuf:"varint,3,opt,name=amount_minor,json=amountMinor,proto3" json:"amount_minor,omitempty"`
+	Reason        string                 `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
+	Rail          string                 `protobuf:"bytes,5,opt,name=rail,proto3" json:"rail,omitempty"`
+	ValueDate     string                 `protobuf:"bytes,6,opt,name=value_date,json=valueDate,proto3" json:"value_date,omitempty"`
+	AtMs          int64                  `protobuf:"varint,7,opt,name=at_ms,json=atMs,proto3" json:"at_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PayoutReturned) Reset() {
+	*x = PayoutReturned{}
+	mi := &file_rh_payments_v1_events_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PayoutReturned) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PayoutReturned) ProtoMessage() {}
+
+func (x *PayoutReturned) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_payments_v1_events_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PayoutReturned.ProtoReflect.Descriptor instead.
+func (*PayoutReturned) Descriptor() ([]byte, []int) {
+	return file_rh_payments_v1_events_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *PayoutReturned) GetPayoutId() string {
+	if x != nil {
+		return x.PayoutId
+	}
+	return ""
+}
+
+func (x *PayoutReturned) GetDriverId() string {
+	if x != nil {
+		return x.DriverId
+	}
+	return ""
+}
+
+func (x *PayoutReturned) GetAmountMinor() int64 {
+	if x != nil {
+		return x.AmountMinor
+	}
+	return 0
+}
+
+func (x *PayoutReturned) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *PayoutReturned) GetRail() string {
+	if x != nil {
+		return x.Rail
+	}
+	return ""
+}
+
+func (x *PayoutReturned) GetValueDate() string {
+	if x != nil {
+		return x.ValueDate
+	}
+	return ""
+}
+
+func (x *PayoutReturned) GetAtMs() int64 {
+	if x != nil {
+		return x.AtMs
+	}
+	return 0
+}
+
 var File_rh_payments_v1_events_proto protoreflect.FileDescriptor
 
 const file_rh_payments_v1_events_proto_rawDesc = "" +
@@ -1342,7 +1719,41 @@ const file_rh_payments_v1_events_proto_rawDesc = "" +
 	"\tbank_code\x18\x03 \x01(\tR\bbankCode\x12\x14\n" +
 	"\x05last4\x18\x04 \x01(\tR\x05last4\x12)\n" +
 	"\x11cool_off_until_ms\x18\x05 \x01(\x03R\x0ecoolOffUntilMs\x12\x13\n" +
-	"\x05at_ms\x18\x06 \x01(\x03R\x04atMsB\xae\x01\n" +
+	"\x05at_ms\x18\x06 \x01(\x03R\x04atMs\"\xce\x01\n" +
+	"\x0fPayoutRequested\x12\x1b\n" +
+	"\tpayout_id\x18\x01 \x01(\tR\bpayoutId\x12\x1b\n" +
+	"\tdriver_id\x18\x02 \x01(\tR\bdriverId\x12\x10\n" +
+	"\x03day\x18\x03 \x01(\tR\x03day\x12!\n" +
+	"\famount_minor\x18\x04 \x01(\x03R\vamountMinor\x12#\n" +
+	"\rnetting_minor\x18\x05 \x01(\x03R\fnettingMinor\x12\x12\n" +
+	"\x04rail\x18\x06 \x01(\tR\x04rail\x12\x13\n" +
+	"\x05at_ms\x18\a \x01(\x03R\x04atMs\"\xf4\x01\n" +
+	"\rPayoutSettled\x12\x1b\n" +
+	"\tpayout_id\x18\x01 \x01(\tR\bpayoutId\x12\x1b\n" +
+	"\tdriver_id\x18\x02 \x01(\tR\bdriverId\x12!\n" +
+	"\famount_minor\x18\x03 \x01(\x03R\vamountMinor\x12\x1b\n" +
+	"\tfee_minor\x18\x04 \x01(\x03R\bfeeMinor\x12\x12\n" +
+	"\x04rail\x18\x05 \x01(\tR\x04rail\x12!\n" +
+	"\fprovider_ref\x18\x06 \x01(\tR\vproviderRef\x12\x1d\n" +
+	"\n" +
+	"value_date\x18\a \x01(\tR\tvalueDate\x12\x13\n" +
+	"\x05at_ms\x18\b \x01(\x03R\x04atMs\"\xac\x01\n" +
+	"\fPayoutFailed\x12\x1b\n" +
+	"\tpayout_id\x18\x01 \x01(\tR\bpayoutId\x12\x1b\n" +
+	"\tdriver_id\x18\x02 \x01(\tR\bdriverId\x12!\n" +
+	"\famount_minor\x18\x03 \x01(\x03R\vamountMinor\x12\x16\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\x12\x12\n" +
+	"\x04rail\x18\x05 \x01(\tR\x04rail\x12\x13\n" +
+	"\x05at_ms\x18\x06 \x01(\x03R\x04atMs\"\xcd\x01\n" +
+	"\x0ePayoutReturned\x12\x1b\n" +
+	"\tpayout_id\x18\x01 \x01(\tR\bpayoutId\x12\x1b\n" +
+	"\tdriver_id\x18\x02 \x01(\tR\bdriverId\x12!\n" +
+	"\famount_minor\x18\x03 \x01(\x03R\vamountMinor\x12\x16\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\x12\x12\n" +
+	"\x04rail\x18\x05 \x01(\tR\x04rail\x12\x1d\n" +
+	"\n" +
+	"value_date\x18\x06 \x01(\tR\tvalueDate\x12\x13\n" +
+	"\x05at_ms\x18\a \x01(\x03R\x04atMsB\xae\x01\n" +
 	"\x12com.rh.payments.v1B\vEventsProtoP\x01Z1github.com/h2a26/go/gen/rh/payments/v1;paymentsv1\xa2\x02\x03RPX\xaa\x02\x0eRh.Payments.V1\xca\x02\x0eRh\\Payments\\V1\xe2\x02\x1aRh\\Payments\\V1\\GPBMetadata\xea\x02\x10Rh::Payments::V1b\x06proto3"
 
 var (
@@ -1357,7 +1768,7 @@ func file_rh_payments_v1_events_proto_rawDescGZIP() []byte {
 	return file_rh_payments_v1_events_proto_rawDescData
 }
 
-var file_rh_payments_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_rh_payments_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_rh_payments_v1_events_proto_goTypes = []any{
 	(*ChargeAuthorized)(nil),          // 0: rh.payments.v1.ChargeAuthorized
 	(*ChargeCaptured)(nil),            // 1: rh.payments.v1.ChargeCaptured
@@ -1372,6 +1783,10 @@ var file_rh_payments_v1_events_proto_goTypes = []any{
 	(*SettlementBatchReconciled)(nil), // 10: rh.payments.v1.SettlementBatchReconciled
 	(*BankLineReconciled)(nil),        // 11: rh.payments.v1.BankLineReconciled
 	(*BankAccountChanged)(nil),        // 12: rh.payments.v1.BankAccountChanged
+	(*PayoutRequested)(nil),           // 13: rh.payments.v1.PayoutRequested
+	(*PayoutSettled)(nil),             // 14: rh.payments.v1.PayoutSettled
+	(*PayoutFailed)(nil),              // 15: rh.payments.v1.PayoutFailed
+	(*PayoutReturned)(nil),            // 16: rh.payments.v1.PayoutReturned
 }
 var file_rh_payments_v1_events_proto_depIdxs = []int32{
 	2, // 0: rh.payments.v1.ChargeCaptured.allocations:type_name -> rh.payments.v1.Allocation
@@ -1394,7 +1809,7 @@ func file_rh_payments_v1_events_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_rh_payments_v1_events_proto_rawDesc), len(file_rh_payments_v1_events_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   13,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

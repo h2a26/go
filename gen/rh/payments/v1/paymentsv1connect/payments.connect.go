@@ -94,6 +94,21 @@ const (
 	// PaymentsServiceSetBankAccountProcedure is the fully-qualified name of the PaymentsService's
 	// SetBankAccount RPC.
 	PaymentsServiceSetBankAccountProcedure = "/rh.payments.v1.PaymentsService/SetBankAccount"
+	// PaymentsServiceListPayoutsProcedure is the fully-qualified name of the PaymentsService's
+	// ListPayouts RPC.
+	PaymentsServiceListPayoutsProcedure = "/rh.payments.v1.PaymentsService/ListPayouts"
+	// PaymentsServicePlaceHoldProcedure is the fully-qualified name of the PaymentsService's PlaceHold
+	// RPC.
+	PaymentsServicePlaceHoldProcedure = "/rh.payments.v1.PaymentsService/PlaceHold"
+	// PaymentsServiceRequestHoldReleaseProcedure is the fully-qualified name of the PaymentsService's
+	// RequestHoldRelease RPC.
+	PaymentsServiceRequestHoldReleaseProcedure = "/rh.payments.v1.PaymentsService/RequestHoldRelease"
+	// PaymentsServiceApproveHoldReleaseProcedure is the fully-qualified name of the PaymentsService's
+	// ApproveHoldRelease RPC.
+	PaymentsServiceApproveHoldReleaseProcedure = "/rh.payments.v1.PaymentsService/ApproveHoldRelease"
+	// PaymentsServiceListHoldsProcedure is the fully-qualified name of the PaymentsService's ListHolds
+	// RPC.
+	PaymentsServiceListHoldsProcedure = "/rh.payments.v1.PaymentsService/ListHolds"
 )
 
 // PaymentsServiceClient is a client for the rh.payments.v1.PaymentsService service.
@@ -135,6 +150,15 @@ type PaymentsServiceClient interface {
 	// token; SetBankAccount needs a step-up token (acr=step_up, purpose BANK_ACCOUNT).
 	GetBankAccount(context.Context, *connect.Request[v1.GetBankAccountRequest]) (*connect.Response[v1.GetBankAccountResponse], error)
 	SetBankAccount(context.Context, *connect.Request[v1.SetBankAccountRequest]) (*connect.Response[v1.SetBankAccountResponse], error)
+	// Payouts (slice E3b, TSD §5.14; PAY-BR-28, 29, 30). ListPayouts: Finance, or a driver
+	// their own (driver_id from the token).
+	ListPayouts(context.Context, *connect.Request[v1.ListPayoutsRequest]) (*connect.Response[v1.ListPayoutsResponse], error)
+	// A hold takes effect at once: Finance, or the safety lead.
+	PlaceHold(context.Context, *connect.Request[v1.PlaceHoldRequest]) (*connect.Response[v1.PlaceHoldResponse], error)
+	// Releasing takes two Finance users: one asks, another approves (SAME_STAFF).
+	RequestHoldRelease(context.Context, *connect.Request[v1.RequestHoldReleaseRequest]) (*connect.Response[v1.RequestHoldReleaseResponse], error)
+	ApproveHoldRelease(context.Context, *connect.Request[v1.ApproveHoldReleaseRequest]) (*connect.Response[v1.ApproveHoldReleaseResponse], error)
+	ListHolds(context.Context, *connect.Request[v1.ListHoldsRequest]) (*connect.Response[v1.ListHoldsResponse], error)
 }
 
 // NewPaymentsServiceClient constructs a client for the rh.payments.v1.PaymentsService service. By
@@ -262,6 +286,36 @@ func NewPaymentsServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(paymentsServiceMethods.ByName("SetBankAccount")),
 			connect.WithClientOptions(opts...),
 		),
+		listPayouts: connect.NewClient[v1.ListPayoutsRequest, v1.ListPayoutsResponse](
+			httpClient,
+			baseURL+PaymentsServiceListPayoutsProcedure,
+			connect.WithSchema(paymentsServiceMethods.ByName("ListPayouts")),
+			connect.WithClientOptions(opts...),
+		),
+		placeHold: connect.NewClient[v1.PlaceHoldRequest, v1.PlaceHoldResponse](
+			httpClient,
+			baseURL+PaymentsServicePlaceHoldProcedure,
+			connect.WithSchema(paymentsServiceMethods.ByName("PlaceHold")),
+			connect.WithClientOptions(opts...),
+		),
+		requestHoldRelease: connect.NewClient[v1.RequestHoldReleaseRequest, v1.RequestHoldReleaseResponse](
+			httpClient,
+			baseURL+PaymentsServiceRequestHoldReleaseProcedure,
+			connect.WithSchema(paymentsServiceMethods.ByName("RequestHoldRelease")),
+			connect.WithClientOptions(opts...),
+		),
+		approveHoldRelease: connect.NewClient[v1.ApproveHoldReleaseRequest, v1.ApproveHoldReleaseResponse](
+			httpClient,
+			baseURL+PaymentsServiceApproveHoldReleaseProcedure,
+			connect.WithSchema(paymentsServiceMethods.ByName("ApproveHoldRelease")),
+			connect.WithClientOptions(opts...),
+		),
+		listHolds: connect.NewClient[v1.ListHoldsRequest, v1.ListHoldsResponse](
+			httpClient,
+			baseURL+PaymentsServiceListHoldsProcedure,
+			connect.WithSchema(paymentsServiceMethods.ByName("ListHolds")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -286,6 +340,11 @@ type paymentsServiceClient struct {
 	runReconciliation     *connect.Client[v1.RunReconciliationRequest, v1.RunReconciliationResponse]
 	getBankAccount        *connect.Client[v1.GetBankAccountRequest, v1.GetBankAccountResponse]
 	setBankAccount        *connect.Client[v1.SetBankAccountRequest, v1.SetBankAccountResponse]
+	listPayouts           *connect.Client[v1.ListPayoutsRequest, v1.ListPayoutsResponse]
+	placeHold             *connect.Client[v1.PlaceHoldRequest, v1.PlaceHoldResponse]
+	requestHoldRelease    *connect.Client[v1.RequestHoldReleaseRequest, v1.RequestHoldReleaseResponse]
+	approveHoldRelease    *connect.Client[v1.ApproveHoldReleaseRequest, v1.ApproveHoldReleaseResponse]
+	listHolds             *connect.Client[v1.ListHoldsRequest, v1.ListHoldsResponse]
 }
 
 // CreateSetupSession calls rh.payments.v1.PaymentsService.CreateSetupSession.
@@ -383,6 +442,31 @@ func (c *paymentsServiceClient) SetBankAccount(ctx context.Context, req *connect
 	return c.setBankAccount.CallUnary(ctx, req)
 }
 
+// ListPayouts calls rh.payments.v1.PaymentsService.ListPayouts.
+func (c *paymentsServiceClient) ListPayouts(ctx context.Context, req *connect.Request[v1.ListPayoutsRequest]) (*connect.Response[v1.ListPayoutsResponse], error) {
+	return c.listPayouts.CallUnary(ctx, req)
+}
+
+// PlaceHold calls rh.payments.v1.PaymentsService.PlaceHold.
+func (c *paymentsServiceClient) PlaceHold(ctx context.Context, req *connect.Request[v1.PlaceHoldRequest]) (*connect.Response[v1.PlaceHoldResponse], error) {
+	return c.placeHold.CallUnary(ctx, req)
+}
+
+// RequestHoldRelease calls rh.payments.v1.PaymentsService.RequestHoldRelease.
+func (c *paymentsServiceClient) RequestHoldRelease(ctx context.Context, req *connect.Request[v1.RequestHoldReleaseRequest]) (*connect.Response[v1.RequestHoldReleaseResponse], error) {
+	return c.requestHoldRelease.CallUnary(ctx, req)
+}
+
+// ApproveHoldRelease calls rh.payments.v1.PaymentsService.ApproveHoldRelease.
+func (c *paymentsServiceClient) ApproveHoldRelease(ctx context.Context, req *connect.Request[v1.ApproveHoldReleaseRequest]) (*connect.Response[v1.ApproveHoldReleaseResponse], error) {
+	return c.approveHoldRelease.CallUnary(ctx, req)
+}
+
+// ListHolds calls rh.payments.v1.PaymentsService.ListHolds.
+func (c *paymentsServiceClient) ListHolds(ctx context.Context, req *connect.Request[v1.ListHoldsRequest]) (*connect.Response[v1.ListHoldsResponse], error) {
+	return c.listHolds.CallUnary(ctx, req)
+}
+
 // PaymentsServiceHandler is an implementation of the rh.payments.v1.PaymentsService service.
 type PaymentsServiceHandler interface {
 	// Starts PSP-hosted card entry (PAY-FR-01): the app opens redirect_url, the PSP takes the
@@ -422,6 +506,15 @@ type PaymentsServiceHandler interface {
 	// token; SetBankAccount needs a step-up token (acr=step_up, purpose BANK_ACCOUNT).
 	GetBankAccount(context.Context, *connect.Request[v1.GetBankAccountRequest]) (*connect.Response[v1.GetBankAccountResponse], error)
 	SetBankAccount(context.Context, *connect.Request[v1.SetBankAccountRequest]) (*connect.Response[v1.SetBankAccountResponse], error)
+	// Payouts (slice E3b, TSD §5.14; PAY-BR-28, 29, 30). ListPayouts: Finance, or a driver
+	// their own (driver_id from the token).
+	ListPayouts(context.Context, *connect.Request[v1.ListPayoutsRequest]) (*connect.Response[v1.ListPayoutsResponse], error)
+	// A hold takes effect at once: Finance, or the safety lead.
+	PlaceHold(context.Context, *connect.Request[v1.PlaceHoldRequest]) (*connect.Response[v1.PlaceHoldResponse], error)
+	// Releasing takes two Finance users: one asks, another approves (SAME_STAFF).
+	RequestHoldRelease(context.Context, *connect.Request[v1.RequestHoldReleaseRequest]) (*connect.Response[v1.RequestHoldReleaseResponse], error)
+	ApproveHoldRelease(context.Context, *connect.Request[v1.ApproveHoldReleaseRequest]) (*connect.Response[v1.ApproveHoldReleaseResponse], error)
+	ListHolds(context.Context, *connect.Request[v1.ListHoldsRequest]) (*connect.Response[v1.ListHoldsResponse], error)
 }
 
 // NewPaymentsServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -545,6 +638,36 @@ func NewPaymentsServiceHandler(svc PaymentsServiceHandler, opts ...connect.Handl
 		connect.WithSchema(paymentsServiceMethods.ByName("SetBankAccount")),
 		connect.WithHandlerOptions(opts...),
 	)
+	paymentsServiceListPayoutsHandler := connect.NewUnaryHandler(
+		PaymentsServiceListPayoutsProcedure,
+		svc.ListPayouts,
+		connect.WithSchema(paymentsServiceMethods.ByName("ListPayouts")),
+		connect.WithHandlerOptions(opts...),
+	)
+	paymentsServicePlaceHoldHandler := connect.NewUnaryHandler(
+		PaymentsServicePlaceHoldProcedure,
+		svc.PlaceHold,
+		connect.WithSchema(paymentsServiceMethods.ByName("PlaceHold")),
+		connect.WithHandlerOptions(opts...),
+	)
+	paymentsServiceRequestHoldReleaseHandler := connect.NewUnaryHandler(
+		PaymentsServiceRequestHoldReleaseProcedure,
+		svc.RequestHoldRelease,
+		connect.WithSchema(paymentsServiceMethods.ByName("RequestHoldRelease")),
+		connect.WithHandlerOptions(opts...),
+	)
+	paymentsServiceApproveHoldReleaseHandler := connect.NewUnaryHandler(
+		PaymentsServiceApproveHoldReleaseProcedure,
+		svc.ApproveHoldRelease,
+		connect.WithSchema(paymentsServiceMethods.ByName("ApproveHoldRelease")),
+		connect.WithHandlerOptions(opts...),
+	)
+	paymentsServiceListHoldsHandler := connect.NewUnaryHandler(
+		PaymentsServiceListHoldsProcedure,
+		svc.ListHolds,
+		connect.WithSchema(paymentsServiceMethods.ByName("ListHolds")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/rh.payments.v1.PaymentsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case PaymentsServiceCreateSetupSessionProcedure:
@@ -585,6 +708,16 @@ func NewPaymentsServiceHandler(svc PaymentsServiceHandler, opts ...connect.Handl
 			paymentsServiceGetBankAccountHandler.ServeHTTP(w, r)
 		case PaymentsServiceSetBankAccountProcedure:
 			paymentsServiceSetBankAccountHandler.ServeHTTP(w, r)
+		case PaymentsServiceListPayoutsProcedure:
+			paymentsServiceListPayoutsHandler.ServeHTTP(w, r)
+		case PaymentsServicePlaceHoldProcedure:
+			paymentsServicePlaceHoldHandler.ServeHTTP(w, r)
+		case PaymentsServiceRequestHoldReleaseProcedure:
+			paymentsServiceRequestHoldReleaseHandler.ServeHTTP(w, r)
+		case PaymentsServiceApproveHoldReleaseProcedure:
+			paymentsServiceApproveHoldReleaseHandler.ServeHTTP(w, r)
+		case PaymentsServiceListHoldsProcedure:
+			paymentsServiceListHoldsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -668,4 +801,24 @@ func (UnimplementedPaymentsServiceHandler) GetBankAccount(context.Context, *conn
 
 func (UnimplementedPaymentsServiceHandler) SetBankAccount(context.Context, *connect.Request[v1.SetBankAccountRequest]) (*connect.Response[v1.SetBankAccountResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.payments.v1.PaymentsService.SetBankAccount is not implemented"))
+}
+
+func (UnimplementedPaymentsServiceHandler) ListPayouts(context.Context, *connect.Request[v1.ListPayoutsRequest]) (*connect.Response[v1.ListPayoutsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.payments.v1.PaymentsService.ListPayouts is not implemented"))
+}
+
+func (UnimplementedPaymentsServiceHandler) PlaceHold(context.Context, *connect.Request[v1.PlaceHoldRequest]) (*connect.Response[v1.PlaceHoldResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.payments.v1.PaymentsService.PlaceHold is not implemented"))
+}
+
+func (UnimplementedPaymentsServiceHandler) RequestHoldRelease(context.Context, *connect.Request[v1.RequestHoldReleaseRequest]) (*connect.Response[v1.RequestHoldReleaseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.payments.v1.PaymentsService.RequestHoldRelease is not implemented"))
+}
+
+func (UnimplementedPaymentsServiceHandler) ApproveHoldRelease(context.Context, *connect.Request[v1.ApproveHoldReleaseRequest]) (*connect.Response[v1.ApproveHoldReleaseResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.payments.v1.PaymentsService.ApproveHoldRelease is not implemented"))
+}
+
+func (UnimplementedPaymentsServiceHandler) ListHolds(context.Context, *connect.Request[v1.ListHoldsRequest]) (*connect.Response[v1.ListHoldsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.payments.v1.PaymentsService.ListHolds is not implemented"))
 }

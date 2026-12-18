@@ -318,3 +318,20 @@ func (s *Server) ReportReconStatus(ctx context.Context, r *ledgerv1.ReportReconS
 	}
 	return &ledgerv1.ReportReconStatusResponse{}, nil
 }
+
+// GetPayables serves payments' daily payout batch (TSD §5.14).
+func (s *Server) GetPayables(ctx context.Context, r *ledgerv1.GetPayablesRequest) (*ledgerv1.GetPayablesResponse, error) {
+	ps, err := s.Store.Payables(ctx, r.GetDay(), r.GetAfterDriverId())
+	if err != nil {
+		return nil, err
+	}
+	out := &ledgerv1.GetPayablesResponse{}
+	for _, p := range ps {
+		out.Payables = append(out.Payables, &ledgerv1.Payable{DriverId: p.DriverID, ClosingPayableMinor: p.ClosingPayable,
+			ClosingReceivableMinor: p.ClosingReceivable, CurrentPayableMinor: p.CurrentPayable, CurrentReceivableMinor: p.CurrentReceivable})
+	}
+	if len(ps) == store.PayablesPage {
+		out.NextAfterDriverId = ps[len(ps)-1].DriverID
+	}
+	return out, nil
+}

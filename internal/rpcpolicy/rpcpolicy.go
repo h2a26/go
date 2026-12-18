@@ -72,6 +72,9 @@ var safetyStaff = []string{Safety, SafetyLead}
 // refunders may request, review and read refunds (OPS-FR-04).
 var refunders = []string{CSL1, CSL2, Finance}
 
+// holders may hold a driver's payouts at once (PAY-BR-29); only Finance releases.
+var holders = []string{Finance, SafetyLead}
+
 var tables = map[string]grpcx.Policy{
 	Trip: {
 		tripv1.TripService_CreateTrip_FullMethodName:          callers(RiderBFF),
@@ -179,6 +182,7 @@ var tables = map[string]grpcx.Policy{
 		ledgerv1.LedgerService_ListMonths_FullMethodName:        {Staff: finance},
 		ledgerv1.LedgerService_LookupJournals_FullMethodName:    callers(Payments),
 		ledgerv1.LedgerService_ReportReconStatus_FullMethodName: callers(Payments),
+		ledgerv1.LedgerService_GetPayables_FullMethodName:       callers(Payments),
 	},
 	Payments: {
 		paymentsv1.PaymentsService_CreateSetupSession_FullMethodName: callers(RiderBFF),
@@ -201,6 +205,11 @@ var tables = map[string]grpcx.Policy{
 		paymentsv1.PaymentsService_RunReconciliation_FullMethodName:     {Staff: finance},
 		paymentsv1.PaymentsService_GetBankAccount_FullMethodName:        callers(RiderBFF, DriverBFF),
 		paymentsv1.PaymentsService_SetBankAccount_FullMethodName:        callers(RiderBFF, DriverBFF),
+		paymentsv1.PaymentsService_ListPayouts_FullMethodName:           {Callers: []string{DriverBFF}, Staff: finance},
+		paymentsv1.PaymentsService_PlaceHold_FullMethodName:             {Staff: holders},
+		paymentsv1.PaymentsService_RequestHoldRelease_FullMethodName:    {Staff: finance},
+		paymentsv1.PaymentsService_ApproveHoldRelease_FullMethodName:    {Staff: finance},
+		paymentsv1.PaymentsService_ListHolds_FullMethodName:             {Staff: holders},
 	},
 }
 
@@ -338,6 +347,7 @@ var subjects = map[string]authn.Subjects{
 		// The owner is the token's subject, rider or driver (TSD §5.14).
 		paymentsv1.PaymentsService_GetBankAccount_FullMethodName: {NotFound: "BANK_ACCOUNT_NOT_FOUND"},
 		paymentsv1.PaymentsService_SetBankAccount_FullMethodName: {NotFound: "BANK_ACCOUNT_NOT_FOUND"},
+		paymentsv1.PaymentsService_ListPayouts_FullMethodName:    driver("driver_id", "PAYOUT_NOT_FOUND"),
 	},
 	Ledger: {
 		ledgerv1.LedgerService_GetEarnings_FullMethodName:       driver("driver_id", "DRIVER_NOT_FOUND"),

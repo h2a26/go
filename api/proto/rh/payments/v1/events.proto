@@ -165,3 +165,52 @@ message BankAccountChanged {
   int64 cool_off_until_ms = 5;
   int64 at_ms = 6;
 }
+
+// PayoutRequested on payment.payout.lifecycle.v1, key payout_id: the daily batch made a
+// payout (PAY-BR-28). The ledger reserves it: the netting settles the driver's debt and the
+// amount moves to payout_clearing.
+message PayoutRequested {
+  string payout_id = 1;
+  string driver_id = 2;
+  string day = 3;
+  int64 amount_minor = 4;
+  int64 netting_minor = 5;
+  string rail = 6;
+  int64 at_ms = 7;
+}
+
+// PayoutSettled: the rail paid the driver. The ledger moves the amount from payout_clearing
+// to the bank and books the fee, which the platform bears.
+message PayoutSettled {
+  string payout_id = 1;
+  string driver_id = 2;
+  int64 amount_minor = 3;
+  int64 fee_minor = 4;
+  string rail = 5;
+  string provider_ref = 6;
+  string value_date = 7;
+  int64 at_ms = 8;
+}
+
+// PayoutFailed: the rail could not pay. The amount goes back to driver_payable; the netting
+// stands (PAY-BR-30).
+message PayoutFailed {
+  string payout_id = 1;
+  string driver_id = 2;
+  int64 amount_minor = 3;
+  string reason = 4;
+  string rail = 5;
+  int64 at_ms = 6;
+}
+
+// PayoutReturned: a paid payout came back. The bank has the money again and the driver is
+// owed it (PAY-BR-30).
+message PayoutReturned {
+  string payout_id = 1;
+  string driver_id = 2;
+  int64 amount_minor = 3;
+  string reason = 4;
+  string rail = 5;
+  string value_date = 6;
+  int64 at_ms = 7;
+}
