@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Status | Draft — business-rule defaults are **proposals for Product, Ops, Finance and Legal to confirm** |
-| Last updated | 2026-12-16 |
+| Last updated | 2026-12-18 |
 | Inputs | [Business scope](../00-business/business-scope.md), [regulatory register](../00-business/regulatory-register.md), [HLA](../02-hla/README.md) |
 
 The FSD says **what** the product does and the rules it follows. **How** each service implements it belongs in the
@@ -12,18 +12,18 @@ TSDs (Phase 4).
 ## Documents
 
 What is built is tracked in each TSD's implementation-status section (§12), not here; the last column summarises it
-as of 2026-12-15 (backend on the local stack; the apps are at the Figma prototype stage).
+as of 2026-12-18 (backend on the local stack; the apps are at the Figma prototype stage).
 
-| Doc | Prefix | Owner service(s) | Built locally (2026-12-15) |
+| Doc | Prefix | Owner service(s) | Built locally (2026-12-18) |
 |---|---|---|---|
 | [Trip lifecycle](01-trip-lifecycle.md) | `TRP` | trip | Booking to completion, cancellations and fees, fare finalisation. Not: PIN check, ratings, destination change, trip history ([trip §12](../04-tsd/trip.md)) |
-| [Pricing](02-pricing.md) | `PRC` | pricing, maps | Quotes, signing, surge, promos, final fare. Not: requote on change, carried fees, promo approval ([pricing §12](../04-tsd/pricing.md)) |
-| [Dispatch](03-dispatch.md) | `DSP` | dispatch, location | Sequential offers, matching, accept. Not: blocks, zones and airport queue, batched matching ([dispatch §12](../04-tsd/dispatch.md)) |
-| [Payments and earnings](04-payments.md) | `PAY` | payments, ledger | Card hold and capture, cash debt, earnings, ledger. Not: refunds, payouts, reconciliation, e-invoices, a real PSP ([payments-ledger §12](../04-tsd/payments-ledger.md)) |
-| [Rider app](05-rider.md) | `RID` | rider-bff, identity, trip, pricing, payments | Sign-in, service types, quotes, booking, tracking, cards. Not: places, receipts, history, safety routes, profile ([BFF §12](../04-tsd/bffs.md)) |
+| [Pricing](02-pricing.md) | `PRC` | pricing, maps | Quotes, signing, surge, promos, final fare, carried fees, refund fare review and vouchers. Not: requote on change, promo approval ([pricing §12](../04-tsd/pricing.md)) |
+| [Dispatch](03-dispatch.md) | `DSP` | dispatch, location | Sequential offers, matching, accept, mutual blocks from trust-safety. Not: zones and airport queue, batched matching ([dispatch §12](../04-tsd/dispatch.md)) |
+| [Payments and earnings](04-payments.md) | `PAY` | payments, ledger | The whole engine on simulated rails (ADR-0021): card hold and capture, cash debt, refunds and vouchers, write-offs, the ledger of record with closes and Finance reports, payment instructions, settlement and three-way reconciliation, daily payouts with holds, bank-transfer refunds, statements, FPX/DuitNow checkout for debts, chargebacks. Not: real PSP, bank and payout rails, statement PDFs, e-invoices and tax (slice D) ([payments-ledger §12](../04-tsd/payments-ledger.md)) |
+| [Rider app](05-rider.md) | `RID` | rider-bff, identity, trip, pricing, payments | Sign-in, service types, quotes, booking, tracking, cards, receipts, refunds and vouchers, paying what is owed, bank account, SOS, share links, reports and blocks. Not: places, history, profile ([BFF §12](../04-tsd/bffs.md)) |
 | [Driver app and supply](06-driver.md) | `DRV` | driver-bff, driver-supply, dispatch, payments | Onboarding with ops review, liveness, online/offline, offers, service types. Not: uploads to S3, KYC vendor, appeals, quality feed ([driver-supply §12](../04-tsd/driver-supply.md)) |
-| [Safety and trust](07-safety.md) | `SAF` | trust-safety, notification, trip | Not built (TSD ready) ([trust-safety](../04-tsd/trust-safety.md)) |
-| [Ops console](08-ops-console.md) | `OPS` | ops-bff and every domain service | Document review, suspend and reactivate, parameters with four-eyes, audit. Not: search, PII reveal, refunds, cases ([BFF §12](../04-tsd/bffs.md)) |
+| [Safety and trust](07-safety.md) | `SAF` | trust-safety, notification, trip | SOS and cases, evidence and retention, ride check, reports and blocks, integrity rules, cross-service fraud (T1–T5b). Not: chargeback signals (`ts-pay`), the lake's nightly jobs, SMS to contacts ([trust-safety](../04-tsd/trust-safety.md)) |
+| [Ops console](08-ops-console.md) | `OPS` | ops-bff and every domain service | Document review, suspend and reactivate, parameters with four-eyes, audit, refund review, safety cases, Finance (ledger, reconciliation, payouts and holds, chargebacks). Not: search, PII reveal ([BFF §12](../04-tsd/bffs.md)) |
 | [Service types](09-service-types.md) | `SVC` | pricing, driver-supply, dispatch, BFFs | Registry, catalog, rules, held types, weekly run, switch-off. Not: ratings feed, ops editing of models, notice on rule change, picture CDN ([driver-supply §12](../04-tsd/driver-supply.md)) |
 
 ## Conventions

@@ -12,9 +12,11 @@
 # (heap_datum_check, DatumGetHeapTupleHeader).
 # To upgrade, bump the postgres tag and pick the matching PostGIS build from
 # https://apt.postgresql.org/pub/repos/apt/pool/main/p/postgis/ (pgdg13 = Debian 13, trixie),
-# then update the checksums. Both must be at least two weeks old.
+# then update the checksums. Both must be at least two weeks old. The files are fetched from
+# apt-archive.postgresql.org, which keeps every build: the live pool drops a build once a newer
+# one is out, which broke fresh builds on 2026-12-17.
 FROM postgres:17.11-trixie
-ARG POOL=https://apt.postgresql.org/pub/repos/apt/pool/main/p/postgis
+ARG POOL=https://apt-archive.postgresql.org/pub/repos/apt/pool/main/p/postgis
 ARG BUILD=3.7.0%2Bdfsg-1.pgdg13%2B1
 ADD --checksum=sha256:94237d5883331cd80c5481bd71b0b8563b6640a226c24dfbd0cfee3cdba5e74b \
     ${POOL}/postgresql-17-postgis-3_${BUILD}_arm64.deb /tmp/postgis-arm64.deb
