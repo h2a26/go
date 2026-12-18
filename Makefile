@@ -9,13 +9,14 @@ TEST_ENV := TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/trip?s
             TEST_KAFKA_BROKERS=localhost:9092 \
             TEST_VALKEY_ADDR=localhost:6379
 
+.PHONY: dev-up dev-down dev-status dev-restart dev-logs driver-phone kafka-tail postman postman-run dashboards
 .PHONY: ci ci-tools check fmt-check generated meshpolicy vuln secrets certs maps-tiles migrate-maps run-maps up down reset ps logs tools proto test test-integration e2e vet lint build run-trip migrate-trip run-identity migrate-identity run-driver-supply migrate-driver-supply run-location run-pricing migrate-pricing run-dispatch migrate-dispatch run-device-gateway run-push-router openapi run-rider-bff run-driver-bff run-ops-bff run-devidp migrate-ledger run-ledger migrate-payments run-payments migrate-trust-safety run-trust-safety
 
 VALHALLA_IMAGE := ghcr.io/valhalla/valhalla:3.9.3
 OSM_EXTRACT    := https://download.openstreetmap.fr/extracts/asia/malaysia-latest.osm.pbf
 
 up:       ## start the local stack and wait for it to be healthy (Valhalla once `make maps-tiles` has run)
-	$(COMPOSE) up -d --wait postgres kafka valkey temporal lgtm $(if $(wildcard data/maps/tiles.tar),valhalla)
+	$(COMPOSE) up -d --wait postgres kafka valkey temporal lgtm kafka-ui redisinsight $(if $(wildcard data/maps/tiles.tar),valhalla)
 	$(COMPOSE) up kafka-init
 	go run ./tools/devca
 
@@ -38,6 +39,34 @@ reset:    ## stop the stack and delete its volumes
 
 ps:
 	$(COMPOSE) ps
+
+dev-up:   ## build, migrate and start every service on the host against the stack, logs in build/dev/logs (docs/06-delivery/local-stack.md)
+	tools/scripts/dev.sh up
+
+dev-down: ## stop the services dev-up started
+	tools/scripts/dev.sh down
+
+dev-status: ## each service's readiness and ports
+	tools/scripts/dev.sh status
+
+dev-restart: ## rebuild and restart one service: make dev-restart S=payments
+	tools/scripts/dev.sh restart $(S)
+
+dev-logs: ## follow one service's log: make dev-logs S=payments
+	tools/scripts/dev.sh logs $(S)
+
+kafka-tail: ## print a topic's records as JSON, decoded by ce_type, locations hidden: make kafka-tail TOPIC=payment.charge.lifecycle.v1 [ARGS="-from-start -n 20"]
+	@test -n "$(TOPIC)" || { echo 'usage: make kafka-tail TOPIC=<topic> [ARGS="-from-start -n 20 -locations"]'; exit 2; }
+	go run ./tools/kafkatail -topic $(TOPIC) $(ARGS)
+
+driver-phone: ## a driver's phone for the Postman collection on 127.0.0.1:9799: holds the gateway stream, reports locations, drives trips
+	go run ./tools/driverphone
+
+postman:  ## regenerate the Postman collection and environment in api/postman from tools/postmangen
+	go run ./tools/postmangen -out api/postman
+
+postman-run: ## run the whole Postman collection with Newman against `make dev-up` and `make driver-phone` (needs Node; downloads newman 6.2.3 once)
+	npx --yes newman@6.2.3 run api/postman/go-local.postman_collection.json -e api/postman/go-local.postman_environment.json --bail
 
 logs:
 	$(COMPOSE) logs -f --tail=100
@@ -94,10 +123,13 @@ fmt-check:
 meshpolicy: ## regenerate the Istio AuthorizationPolicy from internal/rpcpolicy (ADR-0017)
 	go run ./tools/meshpolicy > deploy/k8s/mesh/authorization-policies.yaml
 
-generated: ## the generated code and mesh policy match their sources
-	@sum() { find gen deploy/k8s/mesh -type f -exec shasum {} + | sort | shasum; }; before=$$(sum); \
-	$(MAKE) -s proto openapi meshpolicy >/dev/null; \
-	if [ "$$(sum)" != "$$before" ]; then echo "generated code was stale: run make proto openapi meshpolicy and commit the result"; exit 1; fi
+generated: ## the generated code, mesh policy, Postman collection and Grafana dashboards match their sources
+	@sum() { find gen deploy/k8s/mesh api/postman deploy/local/observability/grafana/dashboards -type f -exec shasum {} + | sort | shasum; }; before=$$(sum); \
+	$(MAKE) -s proto openapi meshpolicy postman dashboards >/dev/null; \
+	if [ "$$(sum)" != "$$before" ]; then echo "generated files were stale: run make proto openapi meshpolicy postman dashboards and commit the result"; exit 1; fi
+
+dashboards: ## regenerate the Grafana dashboards in deploy/local/observability/grafana/dashboards from generate.py
+	python3 -I deploy/local/observability/grafana/generate.py deploy/local/observability/grafana/dashboards
 
 vuln:     ## known vulnerabilities in the code paths we call (govulncheck)
 	$(BIN)/govulncheck ./...
