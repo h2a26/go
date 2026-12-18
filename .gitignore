@@ -5,3 +5,4 @@
 /deploy/local/.env
 *.test
 coverage.out
+.omc/
