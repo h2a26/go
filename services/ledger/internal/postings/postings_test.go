@@ -347,3 +347,40 @@ func TestPayouts(t *testing.T) {
 		t.Fatalf("returned %v %v", lines(j), err)
 	}
 }
+
+// TestRefundTransferJournals is E3c: sent, paid with the fee, redirected from clearing or
+// from the bank, and a voucher cancelled back to refund_payable.
+func TestRefundTransferJournals(t *testing.T) {
+	id, rider := "0193f1a2-0000-7000-8000-000000000003", "0193f1a2-0000-7000-8000-000000000004"
+	lines := func(j Journal) string {
+		got := map[string]int64{}
+		for _, l := range j.Lines {
+			got[l.Account+"/"+string(l.Side)] += l.Amount
+		}
+		return fmt.Sprint(got)
+	}
+	j, err := RefundSent(&paymentsv1.RefundSent{RefundId: id, RiderId: rider, Rail: "simrail", AmountMinor: 700})
+	if err != nil || lines(j) != fmt.Sprint(map[string]int64{"refund_payable:" + rider + "/D": 700, "payout_clearing/C": 700}) {
+		t.Fatalf("sent %v %v", lines(j), err)
+	}
+	j, err = RefundTransferPaid(&paymentsv1.RefundTransferSettled{RefundId: id, RiderId: rider, Rail: "simrail", AmountMinor: 700, FeeMinor: 20})
+	if err != nil || lines(j) != fmt.Sprint(map[string]int64{"payout_clearing/D": 700, "bank:operating/C": 720, "expense:payout_fees/D": 20}) {
+		t.Fatalf("paid %v %v", lines(j), err)
+	}
+	j, err = RefundRedirect(&paymentsv1.RefundRedirected{RefundId: id, RiderId: rider, Rail: "simrail", AmountMinor: 700})
+	if err != nil || lines(j) != fmt.Sprint(map[string]int64{"payout_clearing/D": 700, "refund_payable:" + rider + "/C": 700}) {
+		t.Fatalf("failed %v %v", lines(j), err)
+	}
+	j, err = RefundRedirect(&paymentsv1.RefundRedirected{RefundId: id, RiderId: rider, Rail: "simrail", AmountMinor: 700, Returned: true})
+	if err != nil || lines(j) != fmt.Sprint(map[string]int64{"bank:operating/D": 700, "refund_payable:" + rider + "/C": 700}) {
+		t.Fatalf("returned %v %v", lines(j), err)
+	}
+	j, err = VoucherCancel(&pricingv1.VoucherCancelled{VoucherId: id, RefundId: id, RiderId: rider, AmountMinor: 700})
+	if err != nil || j.Ref != "voucher:"+id+":cancelled" ||
+		lines(j) != fmt.Sprint(map[string]int64{"voucher_liability:" + id + "/D": 700, "refund_payable:" + rider + "/C": 700}) {
+		t.Fatalf("cancelled %v %v", lines(j), err)
+	}
+	if _, err := RefundSent(&paymentsv1.RefundSent{RefundId: id, RiderId: rider, Rail: "simrail"}); err == nil {
+		t.Fatal("a refund of nothing was posted")
+	}
+}

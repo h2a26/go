@@ -60,6 +60,16 @@ func (a *API) GetRefund(ctx context.Context, r riderapi.GetRefundRequestObject) 
 	return riderapi.GetRefund200JSONResponse(refundView(res.GetRefund())), nil
 }
 
+// ConvertRefundToBank turns an unused refund voucher into a bank transfer (PAY-BR-31).
+func (a *API) ConvertRefundToBank(ctx context.Context, r riderapi.ConvertRefundToBankRequestObject) (riderapi.ConvertRefundToBankResponseObject, error) {
+	res, err := a.Payments.ConvertRefundToBank(ctx, &paymentsv1.ConvertRefundToBankRequest{RefundId: r.RefundId.String(),
+		RiderId: who(ctx).UserID})
+	if err != nil {
+		return nil, err
+	}
+	return riderapi.ConvertRefundToBank200JSONResponse(refundView(res.GetRefund())), nil
+}
+
 func (a *API) ListVouchers(ctx context.Context, _ riderapi.ListVouchersRequestObject) (riderapi.ListVouchersResponseObject, error) {
 	res, err := a.Pricing.ListVouchers(ctx, &pricingv1.ListVouchersRequest{RiderId: who(ctx).UserID})
 	if err != nil {

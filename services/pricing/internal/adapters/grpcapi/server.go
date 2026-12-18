@@ -151,6 +151,14 @@ func (s *Server) ListVouchers(ctx context.Context, r *pricingv1.ListVouchersRequ
 	return out, nil
 }
 
+func (s *Server) CancelVoucher(ctx context.Context, r *pricingv1.CancelVoucherRequest) (*pricingv1.CancelVoucherResponse, error) {
+	v, err := s.App.CancelVoucher(ctx, r.GetRefundId(), r.GetRiderId())
+	if err != nil {
+		return nil, err
+	}
+	return &pricingv1.CancelVoucherResponse{VoucherId: v.ID, AmountMinor: v.Amount}, nil
+}
+
 func (s *Server) GetCatalog(ctx context.Context, r *pricingv1.GetCatalogRequest) (*pricingv1.GetCatalogResponse, error) {
 	var at *geo.Point
 	if r.GetPoint() != nil {

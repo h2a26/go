@@ -24,24 +24,25 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	LedgerService_GetBalances_FullMethodName       = "/rh.ledger.v1.LedgerService/GetBalances"
-	LedgerService_GetDriverPosition_FullMethodName = "/rh.ledger.v1.LedgerService/GetDriverPosition"
-	LedgerService_GetEarnings_FullMethodName       = "/rh.ledger.v1.LedgerService/GetEarnings"
-	LedgerService_GetJournal_FullMethodName        = "/rh.ledger.v1.LedgerService/GetJournal"
-	LedgerService_ProposeAdjustment_FullMethodName = "/rh.ledger.v1.LedgerService/ProposeAdjustment"
-	LedgerService_ApproveAdjustment_FullMethodName = "/rh.ledger.v1.LedgerService/ApproveAdjustment"
-	LedgerService_RejectAdjustment_FullMethodName  = "/rh.ledger.v1.LedgerService/RejectAdjustment"
-	LedgerService_ListAdjustments_FullMethodName   = "/rh.ledger.v1.LedgerService/ListAdjustments"
-	LedgerService_GetTrialBalance_FullMethodName   = "/rh.ledger.v1.LedgerService/GetTrialBalance"
-	LedgerService_GetStatements_FullMethodName     = "/rh.ledger.v1.LedgerService/GetStatements"
-	LedgerService_GetAccountHistory_FullMethodName = "/rh.ledger.v1.LedgerService/GetAccountHistory"
-	LedgerService_ListDays_FullMethodName          = "/rh.ledger.v1.LedgerService/ListDays"
-	LedgerService_ProposeMonthClose_FullMethodName = "/rh.ledger.v1.LedgerService/ProposeMonthClose"
-	LedgerService_ApproveMonthClose_FullMethodName = "/rh.ledger.v1.LedgerService/ApproveMonthClose"
-	LedgerService_ListMonths_FullMethodName        = "/rh.ledger.v1.LedgerService/ListMonths"
-	LedgerService_LookupJournals_FullMethodName    = "/rh.ledger.v1.LedgerService/LookupJournals"
-	LedgerService_ReportReconStatus_FullMethodName = "/rh.ledger.v1.LedgerService/ReportReconStatus"
-	LedgerService_GetPayables_FullMethodName       = "/rh.ledger.v1.LedgerService/GetPayables"
+	LedgerService_GetBalances_FullMethodName        = "/rh.ledger.v1.LedgerService/GetBalances"
+	LedgerService_GetDriverPosition_FullMethodName  = "/rh.ledger.v1.LedgerService/GetDriverPosition"
+	LedgerService_GetEarnings_FullMethodName        = "/rh.ledger.v1.LedgerService/GetEarnings"
+	LedgerService_GetJournal_FullMethodName         = "/rh.ledger.v1.LedgerService/GetJournal"
+	LedgerService_ProposeAdjustment_FullMethodName  = "/rh.ledger.v1.LedgerService/ProposeAdjustment"
+	LedgerService_ApproveAdjustment_FullMethodName  = "/rh.ledger.v1.LedgerService/ApproveAdjustment"
+	LedgerService_RejectAdjustment_FullMethodName   = "/rh.ledger.v1.LedgerService/RejectAdjustment"
+	LedgerService_ListAdjustments_FullMethodName    = "/rh.ledger.v1.LedgerService/ListAdjustments"
+	LedgerService_GetTrialBalance_FullMethodName    = "/rh.ledger.v1.LedgerService/GetTrialBalance"
+	LedgerService_GetStatements_FullMethodName      = "/rh.ledger.v1.LedgerService/GetStatements"
+	LedgerService_GetAccountHistory_FullMethodName  = "/rh.ledger.v1.LedgerService/GetAccountHistory"
+	LedgerService_ListDays_FullMethodName           = "/rh.ledger.v1.LedgerService/ListDays"
+	LedgerService_ProposeMonthClose_FullMethodName  = "/rh.ledger.v1.LedgerService/ProposeMonthClose"
+	LedgerService_ApproveMonthClose_FullMethodName  = "/rh.ledger.v1.LedgerService/ApproveMonthClose"
+	LedgerService_ListMonths_FullMethodName         = "/rh.ledger.v1.LedgerService/ListMonths"
+	LedgerService_LookupJournals_FullMethodName     = "/rh.ledger.v1.LedgerService/LookupJournals"
+	LedgerService_ReportReconStatus_FullMethodName  = "/rh.ledger.v1.LedgerService/ReportReconStatus"
+	LedgerService_GetPayables_FullMethodName        = "/rh.ledger.v1.LedgerService/GetPayables"
+	LedgerService_GetDriverStatement_FullMethodName = "/rh.ledger.v1.LedgerService/GetDriverStatement"
 )
 
 // LedgerServiceClient is the client API for LedgerService service.
@@ -81,6 +82,9 @@ type LedgerServiceClient interface {
 	// Every driver whose driver_payable closed day above zero: the closed day's balances and
 	// today's. DAY_NOT_CLOSED before the day is closed.
 	GetPayables(ctx context.Context, in *GetPayablesRequest, opts ...grpc.CallOption) (*GetPayablesResponse, error)
+	// A driver's statement over from..to (slice E3c, PAY-BR-10, 11): what was owed at the
+	// start and the end, and what moved it. Caller: driver-bff.
+	GetDriverStatement(ctx context.Context, in *GetDriverStatementRequest, opts ...grpc.CallOption) (*GetDriverStatementResponse, error)
 }
 
 type ledgerServiceClient struct {
@@ -271,6 +275,16 @@ func (c *ledgerServiceClient) GetPayables(ctx context.Context, in *GetPayablesRe
 	return out, nil
 }
 
+func (c *ledgerServiceClient) GetDriverStatement(ctx context.Context, in *GetDriverStatementRequest, opts ...grpc.CallOption) (*GetDriverStatementResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetDriverStatementResponse)
+	err := c.cc.Invoke(ctx, LedgerService_GetDriverStatement_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // LedgerServiceServer is the server API for LedgerService service.
 // All implementations must embed UnimplementedLedgerServiceServer
 // for forward compatibility.
@@ -308,6 +322,9 @@ type LedgerServiceServer interface {
 	// Every driver whose driver_payable closed day above zero: the closed day's balances and
 	// today's. DAY_NOT_CLOSED before the day is closed.
 	GetPayables(context.Context, *GetPayablesRequest) (*GetPayablesResponse, error)
+	// A driver's statement over from..to (slice E3c, PAY-BR-10, 11): what was owed at the
+	// start and the end, and what moved it. Caller: driver-bff.
+	GetDriverStatement(context.Context, *GetDriverStatementRequest) (*GetDriverStatementResponse, error)
 	mustEmbedUnimplementedLedgerServiceServer()
 }
 
@@ -371,6 +388,9 @@ func (UnimplementedLedgerServiceServer) ReportReconStatus(context.Context, *Repo
 }
 func (UnimplementedLedgerServiceServer) GetPayables(context.Context, *GetPayablesRequest) (*GetPayablesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetPayables not implemented")
+}
+func (UnimplementedLedgerServiceServer) GetDriverStatement(context.Context, *GetDriverStatementRequest) (*GetDriverStatementResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetDriverStatement not implemented")
 }
 func (UnimplementedLedgerServiceServer) mustEmbedUnimplementedLedgerServiceServer() {}
 func (UnimplementedLedgerServiceServer) testEmbeddedByValue()                       {}
@@ -717,6 +737,24 @@ func _LedgerService_GetPayables_Handler(srv interface{}, ctx context.Context, de
 	return interceptor(ctx, in, info, handler)
 }
 
+func _LedgerService_GetDriverStatement_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetDriverStatementRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(LedgerServiceServer).GetDriverStatement(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: LedgerService_GetDriverStatement_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(LedgerServiceServer).GetDriverStatement(ctx, req.(*GetDriverStatementRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // LedgerService_ServiceDesc is the grpc.ServiceDesc for LedgerService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -795,6 +833,10 @@ var LedgerService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetPayables",
 			Handler:    _LedgerService_GetPayables_Handler,
+		},
+		{
+			MethodName: "GetDriverStatement",
+			Handler:    _LedgerService_GetDriverStatement_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

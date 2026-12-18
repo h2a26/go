@@ -64,5 +64,6 @@ func Routes() bffkit.Routes {
 		"GET /v1/bank-account":    {},
 		"PUT /v1/bank-account":    {Mutating: true, StepUp: true, Sensitive: true},
 		"GET /v1/payouts":         {},
+		"GET /v1/statements":      {},
 	}
 }

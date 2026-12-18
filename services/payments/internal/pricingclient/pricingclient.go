@@ -29,3 +29,16 @@ func (c Client) Review(ctx context.Context, r *pricingv1.ReviewFareRequest) (*pr
 	res, err := c.C.ReviewFare(ctx, r)
 	return res, grpcx.FromStatus(err)
 }
+
+// Vouchers is app.Vouchers over gRPC.
+type Vouchers struct {
+	C pricingv1.PricingServiceClient
+}
+
+var _ app.Vouchers = Vouchers{}
+
+// CancelVoucher implements app.Vouchers.
+func (c Vouchers) CancelVoucher(ctx context.Context, refundID, riderID string) error {
+	_, err := c.C.CancelVoucher(ctx, &pricingv1.CancelVoucherRequest{RefundId: refundID, RiderId: riderID})
+	return grpcx.FromStatus(err)
+}

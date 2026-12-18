@@ -335,3 +335,20 @@ func (s *Server) GetPayables(ctx context.Context, r *ledgerv1.GetPayablesRequest
 	}
 	return out, nil
 }
+
+// GetDriverStatement serves driver-bff's statements (TSD §5.14, PAY-BR-10, 11).
+func (s *Server) GetDriverStatement(ctx context.Context, r *ledgerv1.GetDriverStatementRequest) (*ledgerv1.GetDriverStatementResponse, error) {
+	st, err := s.Store.DriverStatement(ctx, r.GetDriverId(), r.GetFrom(), r.GetTo())
+	if err != nil {
+		return nil, err
+	}
+	out := &ledgerv1.GetDriverStatementResponse{OpeningMinor: st.Opening, ClosingMinor: st.Closing,
+		PayoutsPaidMinor: st.PaidOut, PayoutsReturnedMinor: st.Returned, Provisional: st.Provisional}
+	for _, l := range st.Earnings {
+		out.Earnings = append(out.Earnings, &ledgerv1.DriverStatementLine{Kind: l.Kind, AmountMinor: l.Amount})
+	}
+	for _, l := range st.Deductions {
+		out.Deductions = append(out.Deductions, &ledgerv1.DriverStatementLine{Kind: l.Kind, AmountMinor: l.Amount})
+	}
+	return out, nil
+}

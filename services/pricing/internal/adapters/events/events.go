@@ -27,6 +27,7 @@ const (
 	TopicOffers        = "dispatch.offer.lifecycle.v1"
 	TopicSurge         = "pricing.surge.updated.v1"
 	TopicCharges       = "payment.charge.lifecycle.v1"
+	TopicPayouts       = "payment.payout.lifecycle.v1"
 	TopicAccount       = "payment.account.status.v1"
 	TopicSafety        = "safety.case.lifecycle.v1"
 )
@@ -41,6 +42,7 @@ var (
 	noDriverFound = typeOf(&dispatchv1.NoDriverFound{})
 	surgeUpdated  = typeOf(&pricingv1.SurgeUpdated{})
 	refunded      = typeOf(&paymentsv1.Refunded{})
+	redirected    = typeOf(&paymentsv1.RefundRedirected{})
 	outstanding   = typeOf(&paymentsv1.RiderOutstandingChanged{})
 )
 
@@ -144,12 +146,13 @@ func Promo(svc *app.Service) kafkax.Handler {
 }
 
 // Voucher (group prc-voucher) issues refund vouchers and follows each through its trip
-// (PAY-BR-18): Refunded to a VOUCHER issues one; a booking reserves it; the final fare
-// consumes what it used; a cancellation gives it back.
+// (PAY-BR-18): Refunded to a VOUCHER, or a bank transfer redirected to one (PAY-BR-31),
+// issues one; a booking reserves it; the final fare consumes what it used; a cancellation
+// gives it back.
 func Voucher(svc *app.Service) kafkax.Handler {
 	return func(ctx context.Context, r *kgo.Record) error {
 		typ := kafkax.Header(r, kafkax.HeaderType)
-		if typ != refunded && typ != tripRequested && typ != tripCancelled && typ != fareFinalized {
+		if typ != refunded && typ != redirected && typ != tripRequested && typ != tripCancelled && typ != fareFinalized {
 			return nil
 		}
 		id, err := eventID(r)
@@ -164,6 +167,13 @@ func Voucher(svc *app.Service) kafkax.Handler {
 			}
 			if m.GetDestination() != "VOUCHER" {
 				return nil
+			}
+			return svc.IssueVoucher(ctx, app.VoucherRefund{EventID: id, RefundID: m.GetRefundId(), RiderID: m.GetRiderId(),
+				Amount: m.GetAmountMinor(), ExpiresAt: time.UnixMilli(m.GetVoucherExpiresAtMs()).UTC()})
+		case redirected:
+			var m paymentsv1.RefundRedirected
+			if err := decode(r, &m); err != nil {
+				return err
 			}
 			return svc.IssueVoucher(ctx, app.VoucherRefund{EventID: id, RefundID: m.GetRefundId(), RiderID: m.GetRiderId(),
 				Amount: m.GetAmountMinor(), ExpiresAt: time.UnixMilli(m.GetVoucherExpiresAtMs()).UTC()})

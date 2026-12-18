@@ -23,7 +23,7 @@ Riskiest first: the booking path and the device connection plane, where correctn
 | 4 | [Device gateway and push router](device-gateway-push-router.md) | `device-gateway`, `push-router` | Draft; built locally (§12) |
 | 5 | [Pricing](pricing.md) | `pricing` | Draft; built locally (§12) |
 | 6 | [Maps](maps.md) | `maps`, Valhalla pools, `tile-builder`, `traffic-builder` | Draft; `maps` built locally (§12); the builders not |
-| 7 | [Payments and ledger](payments-ledger.md) | `payments`, `ledger` | Draft; built locally, phase 1, slice A, slices E1–E2, E3a and E3b (§12) |
+| 7 | [Payments and ledger](payments-ledger.md) | `payments`, `ledger` | Draft; built locally, phase 1, slice A, slices E1–E2 and E3 (§12) |
 | 8 | [Identity](identity.md) | `identity` (incl. HLA gap F14) | Draft; built locally (§12) |
 | 9 | [Driver supply](driver-supply.md) | `driver-supply` | Draft; built locally (§12) |
 | 10 | [BFFs](bffs.md) | `rider-bff`, `driver-bff`, `ops-bff` | Draft; built locally (§12) |

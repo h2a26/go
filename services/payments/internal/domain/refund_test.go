@@ -14,9 +14,15 @@ func TestRefundDestinations(t *testing.T) {
 	if _, err := p.Destination("kl", domain.KindCash, domain.DestOriginal); err == nil {
 		t.Fatal("a cash trip went back to a card")
 	}
+	if d, err := p.Destination("kl", domain.KindCash, domain.DestBank); err != nil || d != domain.DestBank {
+		t.Fatalf("an agent's bank transfer for cash: %s %v", d, err)
+	}
+	if _, err := p.Destination("kl", domain.KindCard, domain.DestBank); err == nil {
+		t.Fatal("a card refund went to a bank account")
+	}
 	p.Destinations.Cities = map[string]map[string][]string{"penang": {domain.KindCard: {domain.DestBank, domain.DestVoucher}}}
 	if d, err := p.Destination("penang", domain.KindCard, ""); err != nil || d != domain.DestVoucher {
-		t.Fatalf("bank transfer was chosen without a payout rail: %s %v", d, err)
+		t.Fatalf("bank transfer was chosen by default: %s %v", d, err)
 	}
 	if d, _ := p.Destination("kl", domain.KindCard, ""); d != domain.DestOriginal {
 		t.Fatalf("a city's override leaked to another: %s", d)

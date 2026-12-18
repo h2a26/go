@@ -75,6 +75,8 @@ type run struct {
 	booked, accepted     time.Time
 
 	audits []string // audit IDs of the ops writes
+	// voucherRefundID is the refund voucherRefund paid as a voucher.
+	voucherRefundID string
 }
 
 // step runs f as a subtest and stops the test when it fails: later steps need its result.
@@ -135,6 +137,8 @@ func TestBookingPath(t *testing.T) {
 	step(t, "the card payment settles three ways and Finance clears unexplained money", r.reconciled)
 	step(t, "the driver steps up and adds a payout account in their own name", r.bankAccount)
 	step(t, "the day's payout batch is made and a hold takes two to release", r.payouts)
+	step(t, "the rider turns a refund voucher into a bank transfer", r.refundToBank)
+	step(t, "the driver's week statement adds up", r.statement)
 	step(t, "an SOS holds the driver until the safety lead clears it", r.sosCase)
 	step(t, "the case keeps its evidence and a legal hold stops its purge", r.caseEvidence)
 	step(t, "reports, a lost item and a block reach the safety team and dispatch", r.reportsAndBlocks)
@@ -828,6 +832,7 @@ func (r *run) voucherRefund(t *testing.T) {
 	if out.State != "PAID" || out.Destination == nil || *out.Destination != "VOUCHER" || amount <= 0 {
 		t.Fatalf("review: %+v", out)
 	}
+	r.voucherRefundID = f.RefundId
 
 	var vs riderapi.VoucherList
 	if err := eventually(context.Background(), 20*time.Second, func() error {

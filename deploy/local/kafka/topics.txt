@@ -45,6 +45,7 @@ trip.trip.lifecycle.v1.dlq.ledger 1
 payment.charge.lifecycle.v1.dlq.ledger 1
 payment.settlement.v1.dlq.ledger 1
 payment.payout.lifecycle.v1.dlq.ledger 1
+payment.payout.lifecycle.v1.dlq.pricing-voucher 1
 safety.case.lifecycle.v1.dlq.payments 1
 trip.trip.lifecycle.v1.dlq.payments 1
 ledger.journal.posted.v1.dlq.payments 1

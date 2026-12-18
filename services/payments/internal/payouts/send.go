@@ -33,10 +33,14 @@ type toSend struct {
 	amount                               int64
 }
 
-// Send submits the payout instructions due (job payments:payout-submit) and returns how
-// many the rail accepted.
+// Send submits the payout and refund-transfer instructions due (job
+// payments:payout-submit) and returns how many the rail accepted.
 func (s *Service) Send(ctx context.Context) (int, error) {
 	now := s.now()
+	refunds, err := s.sendRefunds(ctx, now)
+	if err != nil {
+		return refunds, err
+	}
 	rows, err := s.Pool.Query(ctx, `SELECT i.id::text, p.id::text, p.driver_id::text, coalesce(p.bank_account_id::text, ''), i.amount_minor
 		FROM payment_instructions i JOIN payouts p ON p.instruction_id = i.id
 		WHERE i.kind = 'PAYOUT' AND (i.state = 'CREATED' OR (i.state = 'SUBMITTED' AND i.updated_at < $1))
@@ -52,7 +56,7 @@ func (s *Service) Send(ctx context.Context) (int, error) {
 	}); err != nil {
 		return 0, err
 	}
-	sent := 0
+	sent := refunds
 	for _, d := range due {
 		ok, err := s.sendOne(ctx, d, now)
 		if err != nil {
@@ -211,8 +215,11 @@ func (s *Service) apply(ctx context.Context, ev rails.PayoutEvent) error {
 			FROM payment_instructions i JOIN payouts p ON p.instruction_id = i.id WHERE i.id::text = $1 AND i.kind = 'PAYOUT'
 			FOR UPDATE OF i, p`, ev.Ref).Scan(&payoutID, &driverID, &insState, &acctID, &amount)
 		if errors.Is(err, pgx.ErrNoRows) {
-			slog.WarnContext(ctx, "payout rail event for no payout", "ref", ev.Ref, "state", ev.State)
-			return nil
+			found, err := s.applyRefund(ctx, tx, ev, now)
+			if err == nil && !found {
+				slog.WarnContext(ctx, "payout rail event for no payout", "ref", ev.Ref, "state", ev.State)
+			}
+			return err
 		}
 		if err != nil {
 			return err

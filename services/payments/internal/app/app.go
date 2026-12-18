@@ -93,6 +93,10 @@ type Service struct {
 	Trips      Trips
 	Fares      Fares
 	RefundRuns RefundRuns
+	// Transfers pays BANK_TRANSFER refunds on the payout rail and Vouchers cancels a voucher
+	// a rider turns into one (slice E3c); nil refuses bank transfers.
+	Transfers Transfers
+	Vouchers  Vouchers
 	// PSPs are the registered adapters by name (PAY-P-15); PSP is the one new charges use.
 	PSPs psp.Registry
 	// Risk is trust-safety's CheckRisk for card setups and refund requests (SAF-BR-06/16);

@@ -115,6 +115,14 @@ func (s *Server) GetRefund(ctx context.Context, r *paymentsv1.GetRefundRequest) 
 	return &paymentsv1.GetRefundResponse{Refund: app.RefundProto(f)}, nil
 }
 
+func (s *Server) ConvertRefundToBank(ctx context.Context, r *paymentsv1.ConvertRefundToBankRequest) (*paymentsv1.ConvertRefundToBankResponse, error) {
+	f, err := s.App.ConvertRefundToBank(ctx, r.GetRefundId(), r.GetRiderId())
+	if err != nil {
+		return nil, err
+	}
+	return &paymentsv1.ConvertRefundToBankResponse{Refund: app.RefundProto(f)}, nil
+}
+
 func (s *Server) ListRefunds(ctx context.Context, r *paymentsv1.ListRefundsRequest) (*paymentsv1.ListRefundsResponse, error) {
 	fs, err := s.App.ListRefunds(ctx, r.GetTripId(), int(r.GetLimit()))
 	if err != nil {

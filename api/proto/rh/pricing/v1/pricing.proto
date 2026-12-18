@@ -28,6 +28,10 @@ service PricingService {
   rpc CheckPromo(CheckPromoRequest) returns (CheckPromoResponse);
   // The rider's refund vouchers (PAY-BR-18). Caller: rider-bff.
   rpc ListVouchers(ListVouchersRequest) returns (ListVouchersResponse);
+  // Cancels a refund's voucher so the refund can be paid by bank transfer (PAY-BR-31):
+  // only one issued, unused and unexpired (VOUCHER_NOT_CONVERTIBLE). A voucher already
+  // cancelled answers the same. Caller: payments.
+  rpc CancelVoucher(CancelVoucherRequest) returns (CancelVoucherResponse);
   // The service types a city offers, in order, with what the apps show (SVC-FR-01,
   // ADR-0020). Callers: rider-bff, driver-bff.
   rpc GetCatalog(GetCatalogRequest) returns (GetCatalogResponse);
@@ -407,4 +411,14 @@ message Voucher {
   string trip_id = 6;
   int64 used_minor = 7;
   int64 created_at_ms = 8;
+}
+
+message CancelVoucherRequest {
+  string refund_id = 1;
+  string rider_id = 2;
+}
+
+message CancelVoucherResponse {
+  string voucher_id = 1;
+  int64 amount_minor = 2;
 }

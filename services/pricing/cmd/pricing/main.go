@@ -270,7 +270,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		{"promo", kafkax.ConsumerOptions{Group: "prc-promo", Topics: []string{events.TopicTripLifecycle, events.TopicSafety},
 			Name: "pricing-promo"},
 			events.Promo(svc)},
-		{"voucher", kafkax.ConsumerOptions{Group: "prc-voucher", Topics: []string{events.TopicCharges, events.TopicTripLifecycle},
+		{"voucher", kafkax.ConsumerOptions{Group: "prc-voucher", Topics: []string{events.TopicCharges, events.TopicPayouts, events.TopicTripLifecycle},
 			Name: "pricing-voucher"}, events.Voucher(svc)},
 		{"carry", kafkax.ConsumerOptions{Group: "prc-carry", Topics: []string{events.TopicAccount}, Name: "pricing-carry"},
 			events.Carry(svc)},

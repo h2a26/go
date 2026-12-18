@@ -63,6 +63,9 @@ const (
 	// PricingServiceListVouchersProcedure is the fully-qualified name of the PricingService's
 	// ListVouchers RPC.
 	PricingServiceListVouchersProcedure = "/rh.pricing.v1.PricingService/ListVouchers"
+	// PricingServiceCancelVoucherProcedure is the fully-qualified name of the PricingService's
+	// CancelVoucher RPC.
+	PricingServiceCancelVoucherProcedure = "/rh.pricing.v1.PricingService/CancelVoucher"
 	// PricingServiceGetCatalogProcedure is the fully-qualified name of the PricingService's GetCatalog
 	// RPC.
 	PricingServiceGetCatalogProcedure = "/rh.pricing.v1.PricingService/GetCatalog"
@@ -94,6 +97,10 @@ type PricingServiceClient interface {
 	CheckPromo(context.Context, *connect.Request[v1.CheckPromoRequest]) (*connect.Response[v1.CheckPromoResponse], error)
 	// The rider's refund vouchers (PAY-BR-18). Caller: rider-bff.
 	ListVouchers(context.Context, *connect.Request[v1.ListVouchersRequest]) (*connect.Response[v1.ListVouchersResponse], error)
+	// Cancels a refund's voucher so the refund can be paid by bank transfer (PAY-BR-31):
+	// only one issued, unused and unexpired (VOUCHER_NOT_CONVERTIBLE). A voucher already
+	// cancelled answers the same. Caller: payments.
+	CancelVoucher(context.Context, *connect.Request[v1.CancelVoucherRequest]) (*connect.Response[v1.CancelVoucherResponse], error)
 	// The service types a city offers, in order, with what the apps show (SVC-FR-01,
 	// ADR-0020). Callers: rider-bff, driver-bff.
 	GetCatalog(context.Context, *connect.Request[v1.GetCatalogRequest]) (*connect.Response[v1.GetCatalogResponse], error)
@@ -167,6 +174,12 @@ func NewPricingServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(pricingServiceMethods.ByName("ListVouchers")),
 			connect.WithClientOptions(opts...),
 		),
+		cancelVoucher: connect.NewClient[v1.CancelVoucherRequest, v1.CancelVoucherResponse](
+			httpClient,
+			baseURL+PricingServiceCancelVoucherProcedure,
+			connect.WithSchema(pricingServiceMethods.ByName("CancelVoucher")),
+			connect.WithClientOptions(opts...),
+		),
 		getCatalog: connect.NewClient[v1.GetCatalogRequest, v1.GetCatalogResponse](
 			httpClient,
 			baseURL+PricingServiceGetCatalogProcedure,
@@ -193,6 +206,7 @@ type pricingServiceClient struct {
 	getSurgeMap            *connect.Client[v1.GetSurgeMapRequest, v1.GetSurgeMapResponse]
 	checkPromo             *connect.Client[v1.CheckPromoRequest, v1.CheckPromoResponse]
 	listVouchers           *connect.Client[v1.ListVouchersRequest, v1.ListVouchersResponse]
+	cancelVoucher          *connect.Client[v1.CancelVoucherRequest, v1.CancelVoucherResponse]
 	getCatalog             *connect.Client[v1.GetCatalogRequest, v1.GetCatalogResponse]
 	getServiceTypeRegistry *connect.Client[v1.GetServiceTypeRegistryRequest, v1.GetServiceTypeRegistryResponse]
 }
@@ -242,6 +256,11 @@ func (c *pricingServiceClient) ListVouchers(ctx context.Context, req *connect.Re
 	return c.listVouchers.CallUnary(ctx, req)
 }
 
+// CancelVoucher calls rh.pricing.v1.PricingService.CancelVoucher.
+func (c *pricingServiceClient) CancelVoucher(ctx context.Context, req *connect.Request[v1.CancelVoucherRequest]) (*connect.Response[v1.CancelVoucherResponse], error) {
+	return c.cancelVoucher.CallUnary(ctx, req)
+}
+
 // GetCatalog calls rh.pricing.v1.PricingService.GetCatalog.
 func (c *pricingServiceClient) GetCatalog(ctx context.Context, req *connect.Request[v1.GetCatalogRequest]) (*connect.Response[v1.GetCatalogResponse], error) {
 	return c.getCatalog.CallUnary(ctx, req)
@@ -275,6 +294,10 @@ type PricingServiceHandler interface {
 	CheckPromo(context.Context, *connect.Request[v1.CheckPromoRequest]) (*connect.Response[v1.CheckPromoResponse], error)
 	// The rider's refund vouchers (PAY-BR-18). Caller: rider-bff.
 	ListVouchers(context.Context, *connect.Request[v1.ListVouchersRequest]) (*connect.Response[v1.ListVouchersResponse], error)
+	// Cancels a refund's voucher so the refund can be paid by bank transfer (PAY-BR-31):
+	// only one issued, unused and unexpired (VOUCHER_NOT_CONVERTIBLE). A voucher already
+	// cancelled answers the same. Caller: payments.
+	CancelVoucher(context.Context, *connect.Request[v1.CancelVoucherRequest]) (*connect.Response[v1.CancelVoucherResponse], error)
 	// The service types a city offers, in order, with what the apps show (SVC-FR-01,
 	// ADR-0020). Callers: rider-bff, driver-bff.
 	GetCatalog(context.Context, *connect.Request[v1.GetCatalogRequest]) (*connect.Response[v1.GetCatalogResponse], error)
@@ -344,6 +367,12 @@ func NewPricingServiceHandler(svc PricingServiceHandler, opts ...connect.Handler
 		connect.WithSchema(pricingServiceMethods.ByName("ListVouchers")),
 		connect.WithHandlerOptions(opts...),
 	)
+	pricingServiceCancelVoucherHandler := connect.NewUnaryHandler(
+		PricingServiceCancelVoucherProcedure,
+		svc.CancelVoucher,
+		connect.WithSchema(pricingServiceMethods.ByName("CancelVoucher")),
+		connect.WithHandlerOptions(opts...),
+	)
 	pricingServiceGetCatalogHandler := connect.NewUnaryHandler(
 		PricingServiceGetCatalogProcedure,
 		svc.GetCatalog,
@@ -376,6 +405,8 @@ func NewPricingServiceHandler(svc PricingServiceHandler, opts ...connect.Handler
 			pricingServiceCheckPromoHandler.ServeHTTP(w, r)
 		case PricingServiceListVouchersProcedure:
 			pricingServiceListVouchersHandler.ServeHTTP(w, r)
+		case PricingServiceCancelVoucherProcedure:
+			pricingServiceCancelVoucherHandler.ServeHTTP(w, r)
 		case PricingServiceGetCatalogProcedure:
 			pricingServiceGetCatalogHandler.ServeHTTP(w, r)
 		case PricingServiceGetServiceTypeRegistryProcedure:
@@ -423,6 +454,10 @@ func (UnimplementedPricingServiceHandler) CheckPromo(context.Context, *connect.R
 
 func (UnimplementedPricingServiceHandler) ListVouchers(context.Context, *connect.Request[v1.ListVouchersRequest]) (*connect.Response[v1.ListVouchersResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.pricing.v1.PricingService.ListVouchers is not implemented"))
+}
+
+func (UnimplementedPricingServiceHandler) CancelVoucher(context.Context, *connect.Request[v1.CancelVoucherRequest]) (*connect.Response[v1.CancelVoucherResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.pricing.v1.PricingService.CancelVoucher is not implemented"))
 }
 
 func (UnimplementedPricingServiceHandler) GetCatalog(context.Context, *connect.Request[v1.GetCatalogRequest]) (*connect.Response[v1.GetCatalogResponse], error) {

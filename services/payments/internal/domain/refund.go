@@ -66,6 +66,9 @@ const (
 	ReasonRefundOwnRequest    = "REFUND_OWN_REQUEST"
 	ReasonRefundDestination   = "REFUND_DESTINATION_NOT_ALLOWED"
 	ReasonRefundState         = "REFUND_NOT_IN_REVIEW"
+	// Bank-transfer refunds (slice E3c, PAY-BR-31).
+	ReasonNoBankAccount         = "NO_BANK_ACCOUNT"
+	ReasonVoucherNotConvertible = "VOUCHER_NOT_CONVERTIBLE"
 )
 
 // Reason is one entry of the refund reason catalog (PAY-P-14, PAY-BR-19).
@@ -159,7 +162,7 @@ func DefaultRefundParams() RefundParams {
 		Window:          30 * 24 * time.Hour,
 		AutoReviewLimit: ByCity[int64]{Default: 1_000},
 		Destinations: ByCity[map[string][]string]{Default: map[string][]string{
-			KindCash: {DestVoucher}, KindCard: {DestOriginal}, KindEWallet: {DestOriginal}}},
+			KindCash: {DestVoucher, DestBank}, KindCard: {DestOriginal}, KindEWallet: {DestOriginal}}},
 		VoucherValidity: 90 * 24 * time.Hour,
 		Reasons:         DefaultReasons(),
 		Routing:         ByCity[map[string]string]{Default: map[string]string{KindCard: "devpsp", KindEWallet: "devpsp"}},
@@ -180,16 +183,19 @@ func (p RefundParams) Reason(code string) (Reason, bool) {
 func (p RefundParams) Allowed(city, kind string) []string { return p.Destinations.For(city)[kind] }
 
 // Destination picks the destination: want when allowed, else the first allowed one.
-// BANK_TRANSFER is never chosen while there is no payout rail (slice C).
+// BANK_TRANSFER is only ever chosen by name (an agent, or the rider converting a voucher,
+// slice E3c), never as the default: it needs the rider's bank account.
 func (p RefundParams) Destination(city, kind, want string) (string, error) {
-	allowed := slices.DeleteFunc(slices.Clone(p.Allowed(city, kind)), func(d string) bool { return d == DestBank })
+	all := p.Allowed(city, kind)
+	allowed := slices.DeleteFunc(slices.Clone(all), func(d string) bool { return d == DestBank })
 	switch {
-	case len(allowed) == 0:
-		return "", fmt.Errorf("no refund destination is allowed for %s in %q", kind, city)
-	case want == "":
-		return allowed[0], nil
-	case slices.Contains(allowed, want):
+	case want != "" && slices.Contains(all, want):
 		return want, nil
+	case want != "":
+	case len(allowed) == 0:
+		return "", fmt.Errorf("no refund destination other than a bank transfer is allowed for %s in %q", kind, city)
+	default:
+		return allowed[0], nil
 	}
 	return "", fmt.Errorf("destination %s is not allowed for %s in %q", want, kind, city)
 }

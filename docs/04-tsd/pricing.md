@@ -28,6 +28,7 @@ NFR §3 invariant 5 testable.
 | `FinalizeFare(quote_snapshot, actuals, billable_waiting_s, changes[], params_version?)` | trip finaliser | Pure; §5.5. Trip applies its own grace (TRP-P-04) before passing waiting time. `params_version` set only when replaying a dispute |
 | `ReviewFare(quote_snapshot, actuals, billable_waiting_s, params_version, correction, arrival_verified)` | payments (refund fare review) | Pure, writes nothing: the `FinalizeFare` computation at the recorded parameter version with one input corrected (§5.7). Returns the original and corrected fare lines |
 | `ListVouchers(rider_id)` | rider-bff | The rider's refund vouchers: amount left, expiry, state (PAY-BR-18) |
+| `CancelVoucher(refund_id, rider_id)` | payments | Cancels a refund's voucher, issued, unused and unexpired, so payments sends the refund by bank transfer (PAY-BR-31; `VOUCHER_NOT_CONVERTIBLE`); one already cancelled answers the same |
 | `GetFeeSchedule(city, tier)` | trip | Cancellation, no-show and waiting fees; cached by trip per parameter version |
 | `GetSurgeMap(city, tier)` | driver-bff (DRV-FR-12) | Res-7 cells with multiplier ≥ 1.1; edge-cached 30 s |
 | `CheckPromo(rider_id, code, city)` | rider-bff | Eligibility check when a rider types a code |
@@ -116,7 +117,7 @@ CREATE TABLE vouchers (                           -- refund vouchers (PAY-BR-18)
   parent_id uuid REFERENCES vouchers,             -- the voucher this remainder came from
   rider_id uuid NOT NULL, amount_minor bigint NOT NULL CHECK (amount_minor > 0),
   expires_at timestamptz NOT NULL,                -- from Refunded (payments applies PAY-P-13); a remainder keeps it
-  state text NOT NULL,                            -- ISSUED | RESERVED | CONSUMED | EXPIRED
+  state text NOT NULL,                            -- ISSUED | RESERVED | CONSUMED | EXPIRED | CANCELLED
   quote_id text, trip_id uuid, used_minor bigint, created_at timestamptz NOT NULL
 );
 CREATE UNIQUE INDEX vouchers_one_per_refund ON vouchers (refund_id) WHERE parent_id IS NULL;   -- idempotent issue
@@ -196,7 +197,7 @@ is. `CreateQuotes` with empty `tiers` quotes the offered types in catalog order;
 |---|---|---|
 | `SurgeUpdated(city, tier, version, changed cells)` | `pricing.surge.updated.v1` | Direct produce after each interval (not outbox; Valkey is the source) |
 | `PromoRedeemed`, `PromoConsumed`, `PromoReleased` | `pricing.promo.lifecycle.v1` (new) | Outbox, keyed by campaign; finance read model and lake. `PromoRedeemed.over_budget` marks degraded-path overruns |
-| `VoucherIssued{voucher_id, refund_id, rider_id, amount_minor, expires_at, parent_id?}`, `VoucherConsumed{voucher_id, refund_id, trip_id, used_minor}`, `VoucherExpired{voucher_id, refund_id, amount_minor}` | `pricing.promo.lifecycle.v1` | Outbox, keyed by rider; ledger (`led-voucher`), lake. A remainder after a part use is a new `VoucherIssued` with `parent_id` (no ledger posting: the liability is already there) |
+| `VoucherIssued{voucher_id, refund_id, rider_id, amount_minor, expires_at, parent_id?}`, `VoucherConsumed{voucher_id, refund_id, trip_id, used_minor}`, `VoucherCancelled{voucher_id, refund_id, amount_minor}`, `VoucherExpired{voucher_id, refund_id, amount_minor}` | `pricing.promo.lifecycle.v1` | Outbox, keyed by rider; ledger (`led-voucher`), lake. A remainder after a part use is a new `VoucherIssued` with `parent_id` (no ledger posting: the liability is already there) |
 | `ParamsActivated` | `platform.params.activated.v1` | Fare rules, fees, surge curve; `pricing.catalog`; `pricing.service_types` (readers poll rather than consume it) |
 
 | Consumes | Group | Effect |
@@ -207,6 +208,7 @@ is. `CreateQuotes` with empty `tiers` quotes the offered types in catalog order;
 | `safety.case.lifecycle.v1` `RiskFlagged{BLOCK_PROMO}` | `prc-promo` | Rider, device or payment fingerprint excluded from promos until cleared (SAF-BR-05) |
 | `dispatch.offer.lifecycle.v1` `NoDriverFound` | `prc-demand` | Counted as unmet demand (weight `PRC-P-14`) |
 | `payment.account.status.v1` `RiderOutstandingChanged` | `prc-carry` | Replace `carry:{rider_id}` with the rider's `CARRIED_FEE` items in state `OPEN` (items `COLLECTING` on a trip are not quoted again) |
+| `payment.payout.lifecycle.v1` `RefundRedirected` | `prc-voucher` | A bank-transfer refund that failed or came back: insert its voucher as for `Refunded` (payments TSD §5.14) |
 | `payment.charge.lifecycle.v1` `Refunded{destination=VOUCHER}` | `prc-voucher` | Insert the voucher (idempotent on `refund_id`), `VoucherIssued`, refresh `vch:` |
 | `trip.trip.lifecycle.v1` `FareFinalized`, `TripCancelled` | `prc-promo` | Voucher `RESERVED → CONSUMED` (a remainder becomes a new `ISSUED` voucher) or back to `ISSUED` |
 
@@ -476,6 +478,10 @@ expires them with `VoucherExpired`. `ListVouchers` serves rider-bff. Events go t
 rider. Tests: fare properties with a voucher (never more than quoted, whole RM 0.10, the ledger identity), a worked
 example, and the lifecycle against Postgres and Valkey (once per refund, quoted, reserved, refused on a second claim,
 part-used with a remainder, reserved by a degraded booking and released by a cancellation, expired, its events).
+**Bank-transfer conversion (payments slice E3c, 2026-12-18):** `CancelVoucher` and `VoucherCancelled{voucher_id,
+refund_id, rider_id, amount_minor}`; migration `0005_voucher_cancelled.sql` adds the state `CANCELLED` and keeps one
+live (not cancelled) voucher per refund, so a transfer that fails after the conversion gets a new voucher from
+`RefundRedirected`. Shown by the payments e2e step "the rider turns a refund voucher into a bank transfer".
 Deviations: a voucher used twice through the degraded path is logged, and its completion still debits the voucher
 liability rather than `expense:promo` (§5.3); the A4 invariant checks are to catch the liability going below zero.
 A voucher's line is also kept by trip's fallback fare.

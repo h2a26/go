@@ -151,6 +151,7 @@ var tables = map[string]grpcx.Policy{
 		pricingv1.PricingService_FinalizeFare_FullMethodName:           callers(Trip),
 		pricingv1.PricingService_ReviewFare_FullMethodName:             callers(Payments),
 		pricingv1.PricingService_ListVouchers_FullMethodName:           callers(RiderBFF),
+		pricingv1.PricingService_CancelVoucher_FullMethodName:          callers(Payments),
 		pricingv1.PricingService_GetFeeSchedule_FullMethodName:         callers(Trip),
 		pricingv1.PricingService_GetSurgeMap_FullMethodName:            {Callers: []string{DriverBFF}, Staff: []string{CityOps, Safety}},
 	},
@@ -165,8 +166,9 @@ var tables = map[string]grpcx.Policy{
 		devicev1.GatewayInternalService_Disconnect_FullMethodName: callers(DeviceGateway),
 	},
 	Ledger: {
-		ledgerv1.LedgerService_GetEarnings_FullMethodName:       callers(DriverBFF),
-		ledgerv1.LedgerService_GetDriverPosition_FullMethodName: callers(DriverBFF, Payments),
+		ledgerv1.LedgerService_GetEarnings_FullMethodName:        callers(DriverBFF),
+		ledgerv1.LedgerService_GetDriverStatement_FullMethodName: callers(DriverBFF),
+		ledgerv1.LedgerService_GetDriverPosition_FullMethodName:  callers(DriverBFF, Payments),
 		// The ledger of record (TSD §5.12) is Finance's; four-eyes is checked in the ledger.
 		ledgerv1.LedgerService_ProposeAdjustment_FullMethodName: {Staff: finance},
 		ledgerv1.LedgerService_ApproveAdjustment_FullMethodName: {Staff: finance},
@@ -210,6 +212,7 @@ var tables = map[string]grpcx.Policy{
 		paymentsv1.PaymentsService_RequestHoldRelease_FullMethodName:    {Staff: finance},
 		paymentsv1.PaymentsService_ApproveHoldRelease_FullMethodName:    {Staff: finance},
 		paymentsv1.PaymentsService_ListHolds_FullMethodName:             {Staff: holders},
+		paymentsv1.PaymentsService_ConvertRefundToBank_FullMethodName:   callers(RiderBFF),
 	},
 }
 
@@ -345,13 +348,15 @@ var subjects = map[string]authn.Subjects{
 		paymentsv1.PaymentsService_GetRefund_FullMethodName:          rider("", "REFUND_NOT_FOUND"),
 		paymentsv1.PaymentsService_ListRefundReasons_FullMethodName:  {Role: Rider},
 		// The owner is the token's subject, rider or driver (TSD §5.14).
-		paymentsv1.PaymentsService_GetBankAccount_FullMethodName: {NotFound: "BANK_ACCOUNT_NOT_FOUND"},
-		paymentsv1.PaymentsService_SetBankAccount_FullMethodName: {NotFound: "BANK_ACCOUNT_NOT_FOUND"},
-		paymentsv1.PaymentsService_ListPayouts_FullMethodName:    driver("driver_id", "PAYOUT_NOT_FOUND"),
+		paymentsv1.PaymentsService_GetBankAccount_FullMethodName:      {NotFound: "BANK_ACCOUNT_NOT_FOUND"},
+		paymentsv1.PaymentsService_SetBankAccount_FullMethodName:      {NotFound: "BANK_ACCOUNT_NOT_FOUND"},
+		paymentsv1.PaymentsService_ListPayouts_FullMethodName:         driver("driver_id", "PAYOUT_NOT_FOUND"),
+		paymentsv1.PaymentsService_ConvertRefundToBank_FullMethodName: rider("rider_id", "REFUND_NOT_FOUND"),
 	},
 	Ledger: {
-		ledgerv1.LedgerService_GetEarnings_FullMethodName:       driver("driver_id", "DRIVER_NOT_FOUND"),
-		ledgerv1.LedgerService_GetDriverPosition_FullMethodName: driver("driver_id", "DRIVER_NOT_FOUND"),
+		ledgerv1.LedgerService_GetEarnings_FullMethodName:        driver("driver_id", "DRIVER_NOT_FOUND"),
+		ledgerv1.LedgerService_GetDriverStatement_FullMethodName: driver("driver_id", "DRIVER_NOT_FOUND"),
+		ledgerv1.LedgerService_GetDriverPosition_FullMethodName:  driver("driver_id", "DRIVER_NOT_FOUND"),
 	},
 	Dispatch: {
 		dispatchv1.DispatchService_AcceptOffer_FullMethodName:    driver("driver_id", "OFFER_NOT_FOUND"),

@@ -496,6 +496,20 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Refund' }
         default: { $ref: '#/components/responses/Problem' }
+  /refunds/{refundId}/to-bank:
+    post:
+      operationId: convertRefundToBank
+      summary: "Turn an unused refund voucher into a transfer to the rider's bank account (PAY-BR-31)"
+      parameters:
+        - { name: refundId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      responses:
+        '200':
+          description: The refund, now a bank transfer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Refund' }
+        default: { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
     bearer: { type: http, scheme: bearer, bearerFormat: JWT }

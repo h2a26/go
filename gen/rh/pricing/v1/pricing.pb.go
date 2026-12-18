@@ -2943,6 +2943,110 @@ func (x *Voucher) GetCreatedAtMs() int64 {
 	return 0
 }
 
+type CancelVoucherRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RefundId      string                 `protobuf:"bytes,1,opt,name=refund_id,json=refundId,proto3" json:"refund_id,omitempty"`
+	RiderId       string                 `protobuf:"bytes,2,opt,name=rider_id,json=riderId,proto3" json:"rider_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CancelVoucherRequest) Reset() {
+	*x = CancelVoucherRequest{}
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CancelVoucherRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CancelVoucherRequest) ProtoMessage() {}
+
+func (x *CancelVoucherRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CancelVoucherRequest.ProtoReflect.Descriptor instead.
+func (*CancelVoucherRequest) Descriptor() ([]byte, []int) {
+	return file_rh_pricing_v1_pricing_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *CancelVoucherRequest) GetRefundId() string {
+	if x != nil {
+		return x.RefundId
+	}
+	return ""
+}
+
+func (x *CancelVoucherRequest) GetRiderId() string {
+	if x != nil {
+		return x.RiderId
+	}
+	return ""
+}
+
+type CancelVoucherResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	VoucherId     string                 `protobuf:"bytes,1,opt,name=voucher_id,json=voucherId,proto3" json:"voucher_id,omitempty"`
+	AmountMinor   int64                  `protobuf:"varint,2,opt,name=amount_minor,json=amountMinor,proto3" json:"amount_minor,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CancelVoucherResponse) Reset() {
+	*x = CancelVoucherResponse{}
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CancelVoucherResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CancelVoucherResponse) ProtoMessage() {}
+
+func (x *CancelVoucherResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_pricing_v1_pricing_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CancelVoucherResponse.ProtoReflect.Descriptor instead.
+func (*CancelVoucherResponse) Descriptor() ([]byte, []int) {
+	return file_rh_pricing_v1_pricing_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *CancelVoucherResponse) GetVoucherId() string {
+	if x != nil {
+		return x.VoucherId
+	}
+	return ""
+}
+
+func (x *CancelVoucherResponse) GetAmountMinor() int64 {
+	if x != nil {
+		return x.AmountMinor
+	}
+	return 0
+}
+
 var File_rh_pricing_v1_pricing_proto protoreflect.FileDescriptor
 
 const file_rh_pricing_v1_pricing_proto_rawDesc = "" +
@@ -3201,7 +3305,14 @@ const file_rh_pricing_v1_pricing_proto_rawDesc = "" +
 	"\atrip_id\x18\x06 \x01(\tR\x06tripId\x12\x1d\n" +
 	"\n" +
 	"used_minor\x18\a \x01(\x03R\tusedMinor\x12\"\n" +
-	"\rcreated_at_ms\x18\b \x01(\x03R\vcreatedAtMs2\xec\a\n" +
+	"\rcreated_at_ms\x18\b \x01(\x03R\vcreatedAtMs\"N\n" +
+	"\x14CancelVoucherRequest\x12\x1b\n" +
+	"\trefund_id\x18\x01 \x01(\tR\brefundId\x12\x19\n" +
+	"\brider_id\x18\x02 \x01(\tR\ariderId\"Y\n" +
+	"\x15CancelVoucherResponse\x12\x1d\n" +
+	"\n" +
+	"voucher_id\x18\x01 \x01(\tR\tvoucherId\x12!\n" +
+	"\famount_minor\x18\x02 \x01(\x03R\vamountMinor2\xc8\b\n" +
 	"\x0ePricingService\x12W\n" +
 	"\fCreateQuotes\x12\".rh.pricing.v1.CreateQuotesRequest\x1a#.rh.pricing.v1.CreateQuotesResponse\x12Q\n" +
 	"\n" +
@@ -3214,7 +3325,8 @@ const file_rh_pricing_v1_pricing_proto_rawDesc = "" +
 	"\vGetSurgeMap\x12!.rh.pricing.v1.GetSurgeMapRequest\x1a\".rh.pricing.v1.GetSurgeMapResponse\x12Q\n" +
 	"\n" +
 	"CheckPromo\x12 .rh.pricing.v1.CheckPromoRequest\x1a!.rh.pricing.v1.CheckPromoResponse\x12W\n" +
-	"\fListVouchers\x12\".rh.pricing.v1.ListVouchersRequest\x1a#.rh.pricing.v1.ListVouchersResponse\x12Q\n" +
+	"\fListVouchers\x12\".rh.pricing.v1.ListVouchersRequest\x1a#.rh.pricing.v1.ListVouchersResponse\x12Z\n" +
+	"\rCancelVoucher\x12#.rh.pricing.v1.CancelVoucherRequest\x1a$.rh.pricing.v1.CancelVoucherResponse\x12Q\n" +
 	"\n" +
 	"GetCatalog\x12 .rh.pricing.v1.GetCatalogRequest\x1a!.rh.pricing.v1.GetCatalogResponse\x12u\n" +
 	"\x16GetServiceTypeRegistry\x12,.rh.pricing.v1.GetServiceTypeRegistryRequest\x1a-.rh.pricing.v1.GetServiceTypeRegistryResponseB\xa8\x01\n" +
@@ -3232,7 +3344,7 @@ func file_rh_pricing_v1_pricing_proto_rawDescGZIP() []byte {
 	return file_rh_pricing_v1_pricing_proto_rawDescData
 }
 
-var file_rh_pricing_v1_pricing_proto_msgTypes = make([]protoimpl.MessageInfo, 39)
+var file_rh_pricing_v1_pricing_proto_msgTypes = make([]protoimpl.MessageInfo, 41)
 var file_rh_pricing_v1_pricing_proto_goTypes = []any{
 	(*CreateQuotesRequest)(nil),            // 0: rh.pricing.v1.CreateQuotesRequest
 	(*CreateQuotesResponse)(nil),           // 1: rh.pricing.v1.CreateQuotesResponse
@@ -3273,15 +3385,17 @@ var file_rh_pricing_v1_pricing_proto_goTypes = []any{
 	(*ListVouchersRequest)(nil),            // 36: rh.pricing.v1.ListVouchersRequest
 	(*ListVouchersResponse)(nil),           // 37: rh.pricing.v1.ListVouchersResponse
 	(*Voucher)(nil),                        // 38: rh.pricing.v1.Voucher
-	(*v1.LatLng)(nil),                      // 39: rh.common.v1.LatLng
+	(*CancelVoucherRequest)(nil),           // 39: rh.pricing.v1.CancelVoucherRequest
+	(*CancelVoucherResponse)(nil),          // 40: rh.pricing.v1.CancelVoucherResponse
+	(*v1.LatLng)(nil),                      // 41: rh.common.v1.LatLng
 }
 var file_rh_pricing_v1_pricing_proto_depIdxs = []int32{
-	39, // 0: rh.pricing.v1.CreateQuotesRequest.pickup:type_name -> rh.common.v1.LatLng
-	39, // 1: rh.pricing.v1.CreateQuotesRequest.dropoff:type_name -> rh.common.v1.LatLng
+	41, // 0: rh.pricing.v1.CreateQuotesRequest.pickup:type_name -> rh.common.v1.LatLng
+	41, // 1: rh.pricing.v1.CreateQuotesRequest.dropoff:type_name -> rh.common.v1.LatLng
 	2,  // 2: rh.pricing.v1.CreateQuotesResponse.offers:type_name -> rh.pricing.v1.QuoteOffer
 	4,  // 3: rh.pricing.v1.QuoteOffer.quote:type_name -> rh.pricing.v1.Quote
-	39, // 4: rh.pricing.v1.Quote.pickup:type_name -> rh.common.v1.LatLng
-	39, // 5: rh.pricing.v1.Quote.dropoff:type_name -> rh.common.v1.LatLng
+	41, // 4: rh.pricing.v1.Quote.pickup:type_name -> rh.common.v1.LatLng
+	41, // 5: rh.pricing.v1.Quote.dropoff:type_name -> rh.common.v1.LatLng
 	5,  // 6: rh.pricing.v1.Quote.route:type_name -> rh.pricing.v1.RouteSummary
 	7,  // 7: rh.pricing.v1.Quote.fare:type_name -> rh.pricing.v1.FareLines
 	8,  // 8: rh.pricing.v1.Quote.carried:type_name -> rh.pricing.v1.CarriedItem
@@ -3300,7 +3414,7 @@ var file_rh_pricing_v1_pricing_proto_depIdxs = []int32{
 	8,  // 21: rh.pricing.v1.FareBreakdown.carried:type_name -> rh.pricing.v1.CarriedItem
 	26, // 22: rh.pricing.v1.GetSurgeMapResponse.cells:type_name -> rh.pricing.v1.SurgeCell
 	9,  // 23: rh.pricing.v1.CheckPromoResponse.terms:type_name -> rh.pricing.v1.PromoTerms
-	39, // 24: rh.pricing.v1.GetCatalogRequest.point:type_name -> rh.common.v1.LatLng
+	41, // 24: rh.pricing.v1.GetCatalogRequest.point:type_name -> rh.common.v1.LatLng
 	31, // 25: rh.pricing.v1.GetCatalogResponse.types:type_name -> rh.pricing.v1.ServiceTypeDisplay
 	34, // 26: rh.pricing.v1.GetServiceTypeRegistryResponse.types:type_name -> rh.pricing.v1.RegisteredServiceType
 	38, // 27: rh.pricing.v1.ListVouchersResponse.vouchers:type_name -> rh.pricing.v1.Voucher
@@ -3313,21 +3427,23 @@ var file_rh_pricing_v1_pricing_proto_depIdxs = []int32{
 	25, // 34: rh.pricing.v1.PricingService.GetSurgeMap:input_type -> rh.pricing.v1.GetSurgeMapRequest
 	28, // 35: rh.pricing.v1.PricingService.CheckPromo:input_type -> rh.pricing.v1.CheckPromoRequest
 	36, // 36: rh.pricing.v1.PricingService.ListVouchers:input_type -> rh.pricing.v1.ListVouchersRequest
-	30, // 37: rh.pricing.v1.PricingService.GetCatalog:input_type -> rh.pricing.v1.GetCatalogRequest
-	33, // 38: rh.pricing.v1.PricingService.GetServiceTypeRegistry:input_type -> rh.pricing.v1.GetServiceTypeRegistryRequest
-	1,  // 39: rh.pricing.v1.PricingService.CreateQuotes:output_type -> rh.pricing.v1.CreateQuotesResponse
-	11, // 40: rh.pricing.v1.PricingService.ClaimQuote:output_type -> rh.pricing.v1.ClaimQuoteResponse
-	14, // 41: rh.pricing.v1.PricingService.GetQuoteKeys:output_type -> rh.pricing.v1.GetQuoteKeysResponse
-	18, // 42: rh.pricing.v1.PricingService.FinalizeFare:output_type -> rh.pricing.v1.FinalizeFareResponse
-	20, // 43: rh.pricing.v1.PricingService.ReviewFare:output_type -> rh.pricing.v1.ReviewFareResponse
-	24, // 44: rh.pricing.v1.PricingService.GetFeeSchedule:output_type -> rh.pricing.v1.GetFeeScheduleResponse
-	27, // 45: rh.pricing.v1.PricingService.GetSurgeMap:output_type -> rh.pricing.v1.GetSurgeMapResponse
-	29, // 46: rh.pricing.v1.PricingService.CheckPromo:output_type -> rh.pricing.v1.CheckPromoResponse
-	37, // 47: rh.pricing.v1.PricingService.ListVouchers:output_type -> rh.pricing.v1.ListVouchersResponse
-	32, // 48: rh.pricing.v1.PricingService.GetCatalog:output_type -> rh.pricing.v1.GetCatalogResponse
-	35, // 49: rh.pricing.v1.PricingService.GetServiceTypeRegistry:output_type -> rh.pricing.v1.GetServiceTypeRegistryResponse
-	39, // [39:50] is the sub-list for method output_type
-	28, // [28:39] is the sub-list for method input_type
+	39, // 37: rh.pricing.v1.PricingService.CancelVoucher:input_type -> rh.pricing.v1.CancelVoucherRequest
+	30, // 38: rh.pricing.v1.PricingService.GetCatalog:input_type -> rh.pricing.v1.GetCatalogRequest
+	33, // 39: rh.pricing.v1.PricingService.GetServiceTypeRegistry:input_type -> rh.pricing.v1.GetServiceTypeRegistryRequest
+	1,  // 40: rh.pricing.v1.PricingService.CreateQuotes:output_type -> rh.pricing.v1.CreateQuotesResponse
+	11, // 41: rh.pricing.v1.PricingService.ClaimQuote:output_type -> rh.pricing.v1.ClaimQuoteResponse
+	14, // 42: rh.pricing.v1.PricingService.GetQuoteKeys:output_type -> rh.pricing.v1.GetQuoteKeysResponse
+	18, // 43: rh.pricing.v1.PricingService.FinalizeFare:output_type -> rh.pricing.v1.FinalizeFareResponse
+	20, // 44: rh.pricing.v1.PricingService.ReviewFare:output_type -> rh.pricing.v1.ReviewFareResponse
+	24, // 45: rh.pricing.v1.PricingService.GetFeeSchedule:output_type -> rh.pricing.v1.GetFeeScheduleResponse
+	27, // 46: rh.pricing.v1.PricingService.GetSurgeMap:output_type -> rh.pricing.v1.GetSurgeMapResponse
+	29, // 47: rh.pricing.v1.PricingService.CheckPromo:output_type -> rh.pricing.v1.CheckPromoResponse
+	37, // 48: rh.pricing.v1.PricingService.ListVouchers:output_type -> rh.pricing.v1.ListVouchersResponse
+	40, // 49: rh.pricing.v1.PricingService.CancelVoucher:output_type -> rh.pricing.v1.CancelVoucherResponse
+	32, // 50: rh.pricing.v1.PricingService.GetCatalog:output_type -> rh.pricing.v1.GetCatalogResponse
+	35, // 51: rh.pricing.v1.PricingService.GetServiceTypeRegistry:output_type -> rh.pricing.v1.GetServiceTypeRegistryResponse
+	40, // [40:52] is the sub-list for method output_type
+	28, // [28:40] is the sub-list for method input_type
 	28, // [28:28] is the sub-list for extension type_name
 	28, // [28:28] is the sub-list for extension extendee
 	0,  // [0:28] is the sub-list for field type_name
@@ -3344,7 +3460,7 @@ func file_rh_pricing_v1_pricing_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_rh_pricing_v1_pricing_proto_rawDesc), len(file_rh_pricing_v1_pricing_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   39,
+			NumMessages:   41,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

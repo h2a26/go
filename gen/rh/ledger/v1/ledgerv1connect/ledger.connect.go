@@ -91,6 +91,9 @@ const (
 	// LedgerServiceGetPayablesProcedure is the fully-qualified name of the LedgerService's GetPayables
 	// RPC.
 	LedgerServiceGetPayablesProcedure = "/rh.ledger.v1.LedgerService/GetPayables"
+	// LedgerServiceGetDriverStatementProcedure is the fully-qualified name of the LedgerService's
+	// GetDriverStatement RPC.
+	LedgerServiceGetDriverStatementProcedure = "/rh.ledger.v1.LedgerService/GetDriverStatement"
 )
 
 // LedgerServiceClient is a client for the rh.ledger.v1.LedgerService service.
@@ -128,6 +131,9 @@ type LedgerServiceClient interface {
 	// Every driver whose driver_payable closed day above zero: the closed day's balances and
 	// today's. DAY_NOT_CLOSED before the day is closed.
 	GetPayables(context.Context, *connect.Request[v1.GetPayablesRequest]) (*connect.Response[v1.GetPayablesResponse], error)
+	// A driver's statement over from..to (slice E3c, PAY-BR-10, 11): what was owed at the
+	// start and the end, and what moved it. Caller: driver-bff.
+	GetDriverStatement(context.Context, *connect.Request[v1.GetDriverStatementRequest]) (*connect.Response[v1.GetDriverStatementResponse], error)
 }
 
 // NewLedgerServiceClient constructs a client for the rh.ledger.v1.LedgerService service. By
@@ -249,29 +255,36 @@ func NewLedgerServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(ledgerServiceMethods.ByName("GetPayables")),
 			connect.WithClientOptions(opts...),
 		),
+		getDriverStatement: connect.NewClient[v1.GetDriverStatementRequest, v1.GetDriverStatementResponse](
+			httpClient,
+			baseURL+LedgerServiceGetDriverStatementProcedure,
+			connect.WithSchema(ledgerServiceMethods.ByName("GetDriverStatement")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // ledgerServiceClient implements LedgerServiceClient.
 type ledgerServiceClient struct {
-	getBalances       *connect.Client[v1.GetBalancesRequest, v1.GetBalancesResponse]
-	getDriverPosition *connect.Client[v1.GetDriverPositionRequest, v1.GetDriverPositionResponse]
-	getEarnings       *connect.Client[v1.GetEarningsRequest, v1.GetEarningsResponse]
-	getJournal        *connect.Client[v1.GetJournalRequest, v1.GetJournalResponse]
-	proposeAdjustment *connect.Client[v1.ProposeAdjustmentRequest, v1.ProposeAdjustmentResponse]
-	approveAdjustment *connect.Client[v1.ApproveAdjustmentRequest, v1.ApproveAdjustmentResponse]
-	rejectAdjustment  *connect.Client[v1.RejectAdjustmentRequest, v1.RejectAdjustmentResponse]
-	listAdjustments   *connect.Client[v1.ListAdjustmentsRequest, v1.ListAdjustmentsResponse]
-	getTrialBalance   *connect.Client[v1.GetTrialBalanceRequest, v1.GetTrialBalanceResponse]
-	getStatements     *connect.Client[v1.GetStatementsRequest, v1.GetStatementsResponse]
-	getAccountHistory *connect.Client[v1.GetAccountHistoryRequest, v1.GetAccountHistoryResponse]
-	listDays          *connect.Client[v1.ListDaysRequest, v1.ListDaysResponse]
-	proposeMonthClose *connect.Client[v1.ProposeMonthCloseRequest, v1.ProposeMonthCloseResponse]
-	approveMonthClose *connect.Client[v1.ApproveMonthCloseRequest, v1.ApproveMonthCloseResponse]
-	listMonths        *connect.Client[v1.ListMonthsRequest, v1.ListMonthsResponse]
-	lookupJournals    *connect.Client[v1.LookupJournalsRequest, v1.LookupJournalsResponse]
-	reportReconStatus *connect.Client[v1.ReportReconStatusRequest, v1.ReportReconStatusResponse]
-	getPayables       *connect.Client[v1.GetPayablesRequest, v1.GetPayablesResponse]
+	getBalances        *connect.Client[v1.GetBalancesRequest, v1.GetBalancesResponse]
+	getDriverPosition  *connect.Client[v1.GetDriverPositionRequest, v1.GetDriverPositionResponse]
+	getEarnings        *connect.Client[v1.GetEarningsRequest, v1.GetEarningsResponse]
+	getJournal         *connect.Client[v1.GetJournalRequest, v1.GetJournalResponse]
+	proposeAdjustment  *connect.Client[v1.ProposeAdjustmentRequest, v1.ProposeAdjustmentResponse]
+	approveAdjustment  *connect.Client[v1.ApproveAdjustmentRequest, v1.ApproveAdjustmentResponse]
+	rejectAdjustment   *connect.Client[v1.RejectAdjustmentRequest, v1.RejectAdjustmentResponse]
+	listAdjustments    *connect.Client[v1.ListAdjustmentsRequest, v1.ListAdjustmentsResponse]
+	getTrialBalance    *connect.Client[v1.GetTrialBalanceRequest, v1.GetTrialBalanceResponse]
+	getStatements      *connect.Client[v1.GetStatementsRequest, v1.GetStatementsResponse]
+	getAccountHistory  *connect.Client[v1.GetAccountHistoryRequest, v1.GetAccountHistoryResponse]
+	listDays           *connect.Client[v1.ListDaysRequest, v1.ListDaysResponse]
+	proposeMonthClose  *connect.Client[v1.ProposeMonthCloseRequest, v1.ProposeMonthCloseResponse]
+	approveMonthClose  *connect.Client[v1.ApproveMonthCloseRequest, v1.ApproveMonthCloseResponse]
+	listMonths         *connect.Client[v1.ListMonthsRequest, v1.ListMonthsResponse]
+	lookupJournals     *connect.Client[v1.LookupJournalsRequest, v1.LookupJournalsResponse]
+	reportReconStatus  *connect.Client[v1.ReportReconStatusRequest, v1.ReportReconStatusResponse]
+	getPayables        *connect.Client[v1.GetPayablesRequest, v1.GetPayablesResponse]
+	getDriverStatement *connect.Client[v1.GetDriverStatementRequest, v1.GetDriverStatementResponse]
 }
 
 // GetBalances calls rh.ledger.v1.LedgerService.GetBalances.
@@ -364,6 +377,11 @@ func (c *ledgerServiceClient) GetPayables(ctx context.Context, req *connect.Requ
 	return c.getPayables.CallUnary(ctx, req)
 }
 
+// GetDriverStatement calls rh.ledger.v1.LedgerService.GetDriverStatement.
+func (c *ledgerServiceClient) GetDriverStatement(ctx context.Context, req *connect.Request[v1.GetDriverStatementRequest]) (*connect.Response[v1.GetDriverStatementResponse], error) {
+	return c.getDriverStatement.CallUnary(ctx, req)
+}
+
 // LedgerServiceHandler is an implementation of the rh.ledger.v1.LedgerService service.
 type LedgerServiceHandler interface {
 	// Balances of balance-maintained accounts (rider_receivable:*, driver_payable:*,
@@ -399,6 +417,9 @@ type LedgerServiceHandler interface {
 	// Every driver whose driver_payable closed day above zero: the closed day's balances and
 	// today's. DAY_NOT_CLOSED before the day is closed.
 	GetPayables(context.Context, *connect.Request[v1.GetPayablesRequest]) (*connect.Response[v1.GetPayablesResponse], error)
+	// A driver's statement over from..to (slice E3c, PAY-BR-10, 11): what was owed at the
+	// start and the end, and what moved it. Caller: driver-bff.
+	GetDriverStatement(context.Context, *connect.Request[v1.GetDriverStatementRequest]) (*connect.Response[v1.GetDriverStatementResponse], error)
 }
 
 // NewLedgerServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -516,6 +537,12 @@ func NewLedgerServiceHandler(svc LedgerServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(ledgerServiceMethods.ByName("GetPayables")),
 		connect.WithHandlerOptions(opts...),
 	)
+	ledgerServiceGetDriverStatementHandler := connect.NewUnaryHandler(
+		LedgerServiceGetDriverStatementProcedure,
+		svc.GetDriverStatement,
+		connect.WithSchema(ledgerServiceMethods.ByName("GetDriverStatement")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/rh.ledger.v1.LedgerService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case LedgerServiceGetBalancesProcedure:
@@ -554,6 +581,8 @@ func NewLedgerServiceHandler(svc LedgerServiceHandler, opts ...connect.HandlerOp
 			ledgerServiceReportReconStatusHandler.ServeHTTP(w, r)
 		case LedgerServiceGetPayablesProcedure:
 			ledgerServiceGetPayablesHandler.ServeHTTP(w, r)
+		case LedgerServiceGetDriverStatementProcedure:
+			ledgerServiceGetDriverStatementHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -633,4 +662,8 @@ func (UnimplementedLedgerServiceHandler) ReportReconStatus(context.Context, *con
 
 func (UnimplementedLedgerServiceHandler) GetPayables(context.Context, *connect.Request[v1.GetPayablesRequest]) (*connect.Response[v1.GetPayablesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.ledger.v1.LedgerService.GetPayables is not implemented"))
+}
+
+func (UnimplementedLedgerServiceHandler) GetDriverStatement(context.Context, *connect.Request[v1.GetDriverStatementRequest]) (*connect.Response[v1.GetDriverStatementResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.ledger.v1.LedgerService.GetDriverStatement is not implemented"))
 }

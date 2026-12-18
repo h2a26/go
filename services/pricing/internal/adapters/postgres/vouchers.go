@@ -69,9 +69,9 @@ func (s Vouchers) Issue(ctx context.Context, eventID string, v domain.Voucher) (
 			return err
 		}
 		var n int
-		if err := tx.QueryRow(ctx, "SELECT count(*) FROM vouchers WHERE refund_id = $1 AND parent_id IS NULL", v.RefundID).
-			Scan(&n); err != nil || n > 0 {
-			return err // a refund has one voucher, whatever event carried it
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM vouchers WHERE refund_id = $1 AND parent_id IS NULL
+			AND state <> 'CANCELLED'`, v.RefundID).Scan(&n); err != nil || n > 0 {
+			return err // a refund has one live voucher, whatever event carried it
 		}
 		issued = true
 		return issue(ctx, tx, v, v.CreatedAt)
@@ -214,6 +214,42 @@ func (s Vouchers) Expire(ctx context.Context, at time.Time, limit int) ([]string
 		return nil
 	})
 	return riders, err
+}
+
+// Cancel implements app.Vouchers. Only the refund's own voucher qualifies (not a remainder
+// of one part used).
+func (s Vouchers) Cancel(ctx context.Context, refundID, riderID string, at time.Time) (domain.Voucher, bool, error) {
+	var out domain.Voucher
+	ok := false
+	err := pgdb.InTx(ctx, s.Pool, func(tx pgx.Tx) error {
+		// The live voucher if there is one, else the one cancelled before.
+		vs, err := vouchers(tx.Query(ctx, "SELECT "+voucherCols+` FROM vouchers
+			WHERE refund_id = $1 AND rider_id = $2 AND parent_id IS NULL ORDER BY state = 'CANCELLED', created_at DESC
+			LIMIT 1 FOR UPDATE`, refundID, riderID))
+		if err != nil || len(vs) == 0 {
+			return err
+		}
+		v := vs[0]
+		var used bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM vouchers WHERE parent_id = $1)`, v.ID).Scan(&used); err != nil {
+			return err
+		}
+		switch {
+		case v.State == "CANCELLED":
+			out, ok = v, true
+			return nil
+		case v.State != "ISSUED" || used || !v.ExpiresAt.After(at):
+			return nil
+		}
+		if _, err := tx.Exec(ctx, "UPDATE vouchers SET state = 'CANCELLED', settled_at = $2 WHERE id = $1", v.ID, at); err != nil {
+			return err
+		}
+		v.State = "CANCELLED"
+		out, ok = v, true
+		return outbox.Write(ctx, tx, outbox.Message{Topic: TopicPromo, Key: v.RiderID, Payload: &pricingv1.VoucherCancelled{
+			VoucherId: v.ID, RefundId: v.RefundID, RiderId: v.RiderID, AmountMinor: v.Amount, AtMs: at.UnixMilli()}})
+	})
+	return out, ok, err
 }
 
 // Open implements app.Vouchers.

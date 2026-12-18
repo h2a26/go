@@ -109,6 +109,9 @@ const (
 	// PaymentsServiceListHoldsProcedure is the fully-qualified name of the PaymentsService's ListHolds
 	// RPC.
 	PaymentsServiceListHoldsProcedure = "/rh.payments.v1.PaymentsService/ListHolds"
+	// PaymentsServiceConvertRefundToBankProcedure is the fully-qualified name of the PaymentsService's
+	// ConvertRefundToBank RPC.
+	PaymentsServiceConvertRefundToBankProcedure = "/rh.payments.v1.PaymentsService/ConvertRefundToBank"
 )
 
 // PaymentsServiceClient is a client for the rh.payments.v1.PaymentsService service.
@@ -159,6 +162,9 @@ type PaymentsServiceClient interface {
 	RequestHoldRelease(context.Context, *connect.Request[v1.RequestHoldReleaseRequest]) (*connect.Response[v1.RequestHoldReleaseResponse], error)
 	ApproveHoldRelease(context.Context, *connect.Request[v1.ApproveHoldReleaseRequest]) (*connect.Response[v1.ApproveHoldReleaseResponse], error)
 	ListHolds(context.Context, *connect.Request[v1.ListHoldsRequest]) (*connect.Response[v1.ListHoldsResponse], error)
+	// Bank-transfer refunds (slice E3c, PAY-BR-31). The rider turns an unused refund voucher
+	// into a transfer to their active bank account (NO_BANK_ACCOUNT, VOUCHER_NOT_CONVERTIBLE).
+	ConvertRefundToBank(context.Context, *connect.Request[v1.ConvertRefundToBankRequest]) (*connect.Response[v1.ConvertRefundToBankResponse], error)
 }
 
 // NewPaymentsServiceClient constructs a client for the rh.payments.v1.PaymentsService service. By
@@ -316,6 +322,12 @@ func NewPaymentsServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(paymentsServiceMethods.ByName("ListHolds")),
 			connect.WithClientOptions(opts...),
 		),
+		convertRefundToBank: connect.NewClient[v1.ConvertRefundToBankRequest, v1.ConvertRefundToBankResponse](
+			httpClient,
+			baseURL+PaymentsServiceConvertRefundToBankProcedure,
+			connect.WithSchema(paymentsServiceMethods.ByName("ConvertRefundToBank")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -345,6 +357,7 @@ type paymentsServiceClient struct {
 	requestHoldRelease    *connect.Client[v1.RequestHoldReleaseRequest, v1.RequestHoldReleaseResponse]
 	approveHoldRelease    *connect.Client[v1.ApproveHoldReleaseRequest, v1.ApproveHoldReleaseResponse]
 	listHolds             *connect.Client[v1.ListHoldsRequest, v1.ListHoldsResponse]
+	convertRefundToBank   *connect.Client[v1.ConvertRefundToBankRequest, v1.ConvertRefundToBankResponse]
 }
 
 // CreateSetupSession calls rh.payments.v1.PaymentsService.CreateSetupSession.
@@ -467,6 +480,11 @@ func (c *paymentsServiceClient) ListHolds(ctx context.Context, req *connect.Requ
 	return c.listHolds.CallUnary(ctx, req)
 }
 
+// ConvertRefundToBank calls rh.payments.v1.PaymentsService.ConvertRefundToBank.
+func (c *paymentsServiceClient) ConvertRefundToBank(ctx context.Context, req *connect.Request[v1.ConvertRefundToBankRequest]) (*connect.Response[v1.ConvertRefundToBankResponse], error) {
+	return c.convertRefundToBank.CallUnary(ctx, req)
+}
+
 // PaymentsServiceHandler is an implementation of the rh.payments.v1.PaymentsService service.
 type PaymentsServiceHandler interface {
 	// Starts PSP-hosted card entry (PAY-FR-01): the app opens redirect_url, the PSP takes the
@@ -515,6 +533,9 @@ type PaymentsServiceHandler interface {
 	RequestHoldRelease(context.Context, *connect.Request[v1.RequestHoldReleaseRequest]) (*connect.Response[v1.RequestHoldReleaseResponse], error)
 	ApproveHoldRelease(context.Context, *connect.Request[v1.ApproveHoldReleaseRequest]) (*connect.Response[v1.ApproveHoldReleaseResponse], error)
 	ListHolds(context.Context, *connect.Request[v1.ListHoldsRequest]) (*connect.Response[v1.ListHoldsResponse], error)
+	// Bank-transfer refunds (slice E3c, PAY-BR-31). The rider turns an unused refund voucher
+	// into a transfer to their active bank account (NO_BANK_ACCOUNT, VOUCHER_NOT_CONVERTIBLE).
+	ConvertRefundToBank(context.Context, *connect.Request[v1.ConvertRefundToBankRequest]) (*connect.Response[v1.ConvertRefundToBankResponse], error)
 }
 
 // NewPaymentsServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -668,6 +689,12 @@ func NewPaymentsServiceHandler(svc PaymentsServiceHandler, opts ...connect.Handl
 		connect.WithSchema(paymentsServiceMethods.ByName("ListHolds")),
 		connect.WithHandlerOptions(opts...),
 	)
+	paymentsServiceConvertRefundToBankHandler := connect.NewUnaryHandler(
+		PaymentsServiceConvertRefundToBankProcedure,
+		svc.ConvertRefundToBank,
+		connect.WithSchema(paymentsServiceMethods.ByName("ConvertRefundToBank")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/rh.payments.v1.PaymentsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case PaymentsServiceCreateSetupSessionProcedure:
@@ -718,6 +745,8 @@ func NewPaymentsServiceHandler(svc PaymentsServiceHandler, opts ...connect.Handl
 			paymentsServiceApproveHoldReleaseHandler.ServeHTTP(w, r)
 		case PaymentsServiceListHoldsProcedure:
 			paymentsServiceListHoldsHandler.ServeHTTP(w, r)
+		case PaymentsServiceConvertRefundToBankProcedure:
+			paymentsServiceConvertRefundToBankHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -821,4 +850,8 @@ func (UnimplementedPaymentsServiceHandler) ApproveHoldRelease(context.Context, *
 
 func (UnimplementedPaymentsServiceHandler) ListHolds(context.Context, *connect.Request[v1.ListHoldsRequest]) (*connect.Response[v1.ListHoldsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.payments.v1.PaymentsService.ListHolds is not implemented"))
+}
+
+func (UnimplementedPaymentsServiceHandler) ConvertRefundToBank(context.Context, *connect.Request[v1.ConvertRefundToBankRequest]) (*connect.Response[v1.ConvertRefundToBankResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.payments.v1.PaymentsService.ConvertRefundToBank is not implemented"))
 }

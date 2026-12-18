@@ -214,3 +214,44 @@ message PayoutReturned {
   string value_date = 6;
   int64 at_ms = 7;
 }
+
+// RefundSent on payment.payout.lifecycle.v1, key refund_id: a refund is on its way to the
+// rider's bank account (PAY-BR-31). The ledger moves it from refund_payable to
+// payout_clearing (refund:{id}:sent).
+message RefundSent {
+  string refund_id = 1;
+  string rider_id = 2;
+  int64 amount_minor = 3;
+  string rail = 4;
+  int64 at_ms = 5;
+}
+
+// RefundTransferSettled: the rail paid the rider. The ledger moves the amount from
+// payout_clearing to the bank and books the fee (refund:{id}:paid).
+message RefundTransferSettled {
+  string refund_id = 1;
+  string rider_id = 2;
+  int64 amount_minor = 3;
+  int64 fee_minor = 4;
+  string rail = 5;
+  string provider_ref = 6;
+  string value_date = 7;
+  int64 at_ms = 8;
+}
+
+// RefundRedirected: a transfer failed, or was paid and came back, so the refund becomes a
+// voucher (PAY-BR-31: a refund is never lost). The ledger gives the amount back to
+// refund_payable (refund:{id}:redirected); pricing issues the voucher.
+message RefundRedirected {
+  string refund_id = 1;
+  string rider_id = 2;
+  int64 amount_minor = 3;
+  string reason = 4;
+  // True when the transfer was paid and came back: the money is in the bank again.
+  bool returned = 5;
+  // VOUCHER.
+  string destination = 6;
+  int64 voucher_expires_at_ms = 7;
+  string rail = 8;
+  int64 at_ms = 9;
+}

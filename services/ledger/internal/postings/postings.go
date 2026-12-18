@@ -44,6 +44,11 @@ const (
 	TypePayoutPaid     = "PAYOUT_PAID"
 	TypePayoutReversed = "PAYOUT_REVERSED"
 	TypePayoutReturned = "PAYOUT_RETURNED"
+	// Bank-transfer refunds and voucher conversion (slice E3c).
+	TypeRefundSent       = "REFUND_SENT"
+	TypeRefundPaid       = "REFUND_TRANSFER_PAID"
+	TypeRefundRedirected = "REFUND_REDIRECTED"
+	TypeVoucherCancelled = "VOUCHER_CANCELLED"
 )
 
 // Line kinds. KindCashCollected is a memo on the earnings read model only: what the driver
@@ -91,6 +96,10 @@ const (
 	KindNetting      = "NETTING"
 	KindPayoutFee    = "PAYOUT_FEE"
 	KindPayoutReturn = "PAYOUT_RETURN"
+	// KindRefundTransfer is a refund sent to a rider's bank account (slice E3c).
+	KindRefundTransfer = "REFUND_TRANSFER"
+	// KindVoucherCancelled is a voucher turned back into a refund owed (slice E3c).
+	KindVoucherCancelled = "VOUCHER_CANCELLED"
 )
 
 // Memo reports whether an earnings kind is information only, outside the driver's net.
@@ -770,4 +779,82 @@ func PayoutReturned(e *paymentsv1.PayoutReturned) (Journal, error) {
 	b.add(Bank(BankOperating), Debit, e.GetAmountMinor(), KindBank, id)
 	b.add(DriverPayable(drv), Credit, e.GetAmountMinor(), KindPayoutReturn, id)
 	return b.journal("payout:"+id+":returned", TypePayoutReturned, time.UnixMilli(e.GetAtMs()).UTC())
+}
+
+func refundIDs(refund, rider, rail string, amount int64) error {
+	if err := need("refund transfer", refund, rider); err != nil {
+		return err
+	}
+	if !validName(rail) {
+		return apperr.New(apperr.Invalid, "", fmt.Sprintf("refund %s: rail %q", refund, rail))
+	}
+	if amount <= 0 {
+		return apperr.New(apperr.Invalid, ReasonUnbalanced, fmt.Sprintf("refund %s: amount %d", refund, amount))
+	}
+	return nil
+}
+
+// RefundSent posts a RefundSent (ref refund:{id}:sent, TSD §5.14): the refund owed to the
+// rider waits in payout_clearing while the rail pays it.
+func RefundSent(e *paymentsv1.RefundSent) (Journal, error) {
+	id, rider := e.GetRefundId(), e.GetRiderId()
+	if err := refundIDs(id, rider, e.GetRail(), e.GetAmountMinor()); err != nil {
+		return Journal{}, err
+	}
+	b := &builder{}
+	b.add(RefundPayable(rider), Debit, e.GetAmountMinor(), KindRefundTransfer, id)
+	b.add(PayoutClearing, Credit, e.GetAmountMinor(), KindRefundTransfer, id)
+	return b.journal("refund:"+id+":sent", TypeRefundSent, time.UnixMilli(e.GetAtMs()).UTC())
+}
+
+// RefundTransferPaid posts a RefundTransferSettled (ref refund:{id}:paid): the money left
+// the operating account, with the rail's fee, which the platform bears.
+func RefundTransferPaid(e *paymentsv1.RefundTransferSettled) (Journal, error) {
+	id := e.GetRefundId()
+	if err := refundIDs(id, e.GetRiderId(), e.GetRail(), e.GetAmountMinor()); err != nil {
+		return Journal{}, err
+	}
+	if e.GetFeeMinor() < 0 {
+		return Journal{}, apperr.New(apperr.Invalid, ReasonUnbalanced, fmt.Sprintf("refund %s: fee %d", id, e.GetFeeMinor()))
+	}
+	b := &builder{}
+	b.add(PayoutClearing, Debit, e.GetAmountMinor(), KindRefundTransfer, id)
+	b.add(Bank(BankOperating), Credit, e.GetAmountMinor(), KindBank, id)
+	b.add(ExpensePayoutFees, Debit, e.GetFeeMinor(), KindPayoutFee, id)
+	b.add(Bank(BankOperating), Credit, e.GetFeeMinor(), KindPayoutFee, id)
+	return b.journal("refund:"+id+":paid", TypeRefundPaid, time.UnixMilli(e.GetAtMs()).UTC())
+}
+
+// RefundRedirect posts a RefundRedirected (ref refund:{id}:redirected): the refund is owed
+// to the rider again, from payout_clearing if the transfer failed or from the bank if it
+// came back; pricing's voucher then takes it from refund_payable.
+func RefundRedirect(e *paymentsv1.RefundRedirected) (Journal, error) {
+	id, rider := e.GetRefundId(), e.GetRiderId()
+	if err := refundIDs(id, rider, e.GetRail(), e.GetAmountMinor()); err != nil {
+		return Journal{}, err
+	}
+	from := PayoutClearing
+	if e.GetReturned() {
+		from = Bank(BankOperating)
+	}
+	b := &builder{}
+	b.add(from, Debit, e.GetAmountMinor(), KindRefundTransfer, id)
+	b.add(RefundPayable(rider), Credit, e.GetAmountMinor(), KindRefundTransfer, id)
+	return b.journal("refund:"+id+":redirected", TypeRefundRedirected, time.UnixMilli(e.GetAtMs()).UTC())
+}
+
+// VoucherCancel posts a VoucherCancelled (ref voucher:{id}:cancelled): the voucher's amount
+// is owed to the rider again, to be sent by bank transfer.
+func VoucherCancel(e *pricingv1.VoucherCancelled) (Journal, error) {
+	if err := need("VoucherCancelled", e.GetVoucherId(), e.GetRefundId(), e.GetRiderId()); err != nil {
+		return Journal{}, err
+	}
+	if e.GetAmountMinor() <= 0 {
+		return Journal{}, apperr.New(apperr.Invalid, "", "VoucherCancelled without an amount")
+	}
+	at := time.UnixMilli(e.GetAtMs()).UTC()
+	b := &builder{}
+	b.add(VoucherLiability(e.GetRefundId()), Debit, e.GetAmountMinor(), KindVoucherCancelled, e.GetRefundId())
+	b.add(RefundPayable(e.GetRiderId()), Credit, e.GetAmountMinor(), KindVoucherCancelled, e.GetRefundId())
+	return b.journal("voucher:"+e.GetVoucherId()+":cancelled", TypeVoucherCancelled, at)
 }

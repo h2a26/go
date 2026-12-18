@@ -31,6 +31,7 @@ const (
 	PricingService_GetSurgeMap_FullMethodName            = "/rh.pricing.v1.PricingService/GetSurgeMap"
 	PricingService_CheckPromo_FullMethodName             = "/rh.pricing.v1.PricingService/CheckPromo"
 	PricingService_ListVouchers_FullMethodName           = "/rh.pricing.v1.PricingService/ListVouchers"
+	PricingService_CancelVoucher_FullMethodName          = "/rh.pricing.v1.PricingService/CancelVoucher"
 	PricingService_GetCatalog_FullMethodName             = "/rh.pricing.v1.PricingService/GetCatalog"
 	PricingService_GetServiceTypeRegistry_FullMethodName = "/rh.pricing.v1.PricingService/GetServiceTypeRegistry"
 )
@@ -60,6 +61,10 @@ type PricingServiceClient interface {
 	CheckPromo(ctx context.Context, in *CheckPromoRequest, opts ...grpc.CallOption) (*CheckPromoResponse, error)
 	// The rider's refund vouchers (PAY-BR-18). Caller: rider-bff.
 	ListVouchers(ctx context.Context, in *ListVouchersRequest, opts ...grpc.CallOption) (*ListVouchersResponse, error)
+	// Cancels a refund's voucher so the refund can be paid by bank transfer (PAY-BR-31):
+	// only one issued, unused and unexpired (VOUCHER_NOT_CONVERTIBLE). A voucher already
+	// cancelled answers the same. Caller: payments.
+	CancelVoucher(ctx context.Context, in *CancelVoucherRequest, opts ...grpc.CallOption) (*CancelVoucherResponse, error)
 	// The service types a city offers, in order, with what the apps show (SVC-FR-01,
 	// ADR-0020). Callers: rider-bff, driver-bff.
 	GetCatalog(ctx context.Context, in *GetCatalogRequest, opts ...grpc.CallOption) (*GetCatalogResponse, error)
@@ -166,6 +171,16 @@ func (c *pricingServiceClient) ListVouchers(ctx context.Context, in *ListVoucher
 	return out, nil
 }
 
+func (c *pricingServiceClient) CancelVoucher(ctx context.Context, in *CancelVoucherRequest, opts ...grpc.CallOption) (*CancelVoucherResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CancelVoucherResponse)
+	err := c.cc.Invoke(ctx, PricingService_CancelVoucher_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *pricingServiceClient) GetCatalog(ctx context.Context, in *GetCatalogRequest, opts ...grpc.CallOption) (*GetCatalogResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetCatalogResponse)
@@ -211,6 +226,10 @@ type PricingServiceServer interface {
 	CheckPromo(context.Context, *CheckPromoRequest) (*CheckPromoResponse, error)
 	// The rider's refund vouchers (PAY-BR-18). Caller: rider-bff.
 	ListVouchers(context.Context, *ListVouchersRequest) (*ListVouchersResponse, error)
+	// Cancels a refund's voucher so the refund can be paid by bank transfer (PAY-BR-31):
+	// only one issued, unused and unexpired (VOUCHER_NOT_CONVERTIBLE). A voucher already
+	// cancelled answers the same. Caller: payments.
+	CancelVoucher(context.Context, *CancelVoucherRequest) (*CancelVoucherResponse, error)
 	// The service types a city offers, in order, with what the apps show (SVC-FR-01,
 	// ADR-0020). Callers: rider-bff, driver-bff.
 	GetCatalog(context.Context, *GetCatalogRequest) (*GetCatalogResponse, error)
@@ -253,6 +272,9 @@ func (UnimplementedPricingServiceServer) CheckPromo(context.Context, *CheckPromo
 }
 func (UnimplementedPricingServiceServer) ListVouchers(context.Context, *ListVouchersRequest) (*ListVouchersResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListVouchers not implemented")
+}
+func (UnimplementedPricingServiceServer) CancelVoucher(context.Context, *CancelVoucherRequest) (*CancelVoucherResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CancelVoucher not implemented")
 }
 func (UnimplementedPricingServiceServer) GetCatalog(context.Context, *GetCatalogRequest) (*GetCatalogResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetCatalog not implemented")
@@ -443,6 +465,24 @@ func _PricingService_ListVouchers_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _PricingService_CancelVoucher_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CancelVoucherRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PricingServiceServer).CancelVoucher(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PricingService_CancelVoucher_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PricingServiceServer).CancelVoucher(ctx, req.(*CancelVoucherRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _PricingService_GetCatalog_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetCatalogRequest)
 	if err := dec(in); err != nil {
@@ -521,6 +561,10 @@ var PricingService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListVouchers",
 			Handler:    _PricingService_ListVouchers_Handler,
+		},
+		{
+			MethodName: "CancelVoucher",
+			Handler:    _PricingService_CancelVoucher_Handler,
 		},
 		{
 			MethodName: "GetCatalog",

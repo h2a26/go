@@ -59,6 +59,19 @@ service PaymentsService {
   rpc RequestHoldRelease(RequestHoldReleaseRequest) returns (RequestHoldReleaseResponse);
   rpc ApproveHoldRelease(ApproveHoldReleaseRequest) returns (ApproveHoldReleaseResponse);
   rpc ListHolds(ListHoldsRequest) returns (ListHoldsResponse);
+
+  // Bank-transfer refunds (slice E3c, PAY-BR-31). The rider turns an unused refund voucher
+  // into a transfer to their active bank account (NO_BANK_ACCOUNT, VOUCHER_NOT_CONVERTIBLE).
+  rpc ConvertRefundToBank(ConvertRefundToBankRequest) returns (ConvertRefundToBankResponse);
+}
+
+message ConvertRefundToBankRequest {
+  string refund_id = 1;
+  string rider_id = 2;
+}
+
+message ConvertRefundToBankResponse {
+  Refund refund = 1;
 }
 
 message ListPayoutsRequest {

@@ -35,7 +35,7 @@ money, never a trip.
 | `GetBankAccount` / `SetBankAccount(bank_code, account_number)` | driver-bff, rider-bff | Slice E3a (§5.14): step-up token, rail name check, driver name match, cool-off (PAY-BR-08, 27) |
 | `ListPayouts(driver_id or day)` | driver-bff (own), ops-bff (Finance) | Slice E3b (§5.14): payouts and skips; a day's batch summary |
 | `PlaceHold`, `RequestHoldRelease`, `ApproveHoldRelease`, `ListHolds` | ops-bff (Finance; `PlaceHold` also the safety lead) | Slice E3b (§5.14): payout holds, release four-eyes (PAY-BR-29) |
-| `ConvertVoucher(refund_id)` | rider-bff | Slice E3c (§5.14): an unexpired refund voucher paid out by bank transfer (PAY-BR-31) |
+| `ConvertRefundToBank(refund_id, rider_id)` | rider-bff (own) | Slice E3c (§5.14): an unused, unexpired refund voucher paid out by bank transfer, once per refund (PAY-BR-31; `NO_BANK_ACCOUNT`, `VOUCHER_NOT_CONVERTIBLE`) |
 | `RequestEInvoice(trip_id, tax_id, details)` | rider-bff | Within `PAY-P-07` (PAY-BR-12) |
 | `GetAccountStatus(user_id)` | ops-bff | Unpaid balance, debt, blocks |
 | `ListInstructions`, `ListSettlementBatches`, `ListBreaks`, `ResolveBreak`, `RunReconciliation` | ops-bff (Finance) | Slice E2 (§5.13) |
@@ -281,9 +281,9 @@ exists the driver sees it in earnings), trust-safety (refund-abuse signals).
 | `safety.case.lifecycle.v1` `RiskFlagged{HOLD_PAYOUT}` | `pay-risk` | Set or clear a payout hold for the driver (SAF-BR-03) |
 | `trip.trip.lifecycle.v1` `FareFinalized`, `TripCancelled` | `led-trip` | Completion and fee journals (§5.6) |
 | `payment.charge.lifecycle.v1` | `led-pay` | Capture, refund, chargeback, write-off journals |
-| `payment.payout.lifecycle.v1` | `led-payout` | Payout journals: reserved, paid, reversed, returned (§5.14) |
+| `payment.payout.lifecycle.v1` | `led-payout` | Payout journals: reserved, paid, reversed, returned; refund transfers: sent, paid, redirected (§5.14) |
 | `payment.settlement.v1` | `led-settle` | Settlement batch and bank line journals (§5.13) |
-| `pricing.promo.lifecycle.v1` `VoucherIssued`, `VoucherExpired` | `led-voucher` | Refund payable → voucher liability; voucher liability released on expiry (§5.6) |
+| `pricing.promo.lifecycle.v1` `VoucherIssued`, `VoucherExpired`, `VoucherCancelled` | `led-voucher` | Refund payable → voucher liability; voucher liability released on expiry (§5.6); back to refund payable when the rider converts it (§5.14) |
 
 Consumers of `payment.account.status.v1`: **trip** keeps a local `rider_payment_blocks` copy (from `blocked`) and rejects
 `CreateTrip` with `UNPAID_BALANCE` (PAY-BR-05) without calling payments; **pricing** keeps the carried items per rider
@@ -820,29 +820,48 @@ behaves like DuitNow:
   shows only as `ON_HOLD`, without its reason), `NETTED`, `FAILED` or `RETURNED`.
 
 **Bank-transfer refunds (E3c, PAY-BR-31).**
-- `PAY-P-12`'s default for cash becomes `[VOUCHER, BANK_TRANSFER]`. `BANK_TRANSFER` is chosen only by an agent, or
-  by the rider converting a voucher, and only if the rider has an `ACTIVE` account (`NO_BANK_ACCOUNT`).
-- `PayRefund` for `BANK_TRANSFER` posts the refund as today (`Refunded`, destination `BANK_TRANSFER`, crediting
-  `refund_payable:{rider}`). It records a `REFUND` instruction on the payout rail (`CREATED`, party the rider).
-  `payments:payout-submit` sends it once the account's cool-off has passed.
-- Ledger postings:
+- `PAY-P-12`'s default for cash becomes `[VOUCHER, BANK_TRANSFER]`. `BANK_TRANSFER` is never the default: it is chosen
+  only by an agent, or by the rider converting a voucher, and only if the rider has an `ACTIVE` account
+  (`NO_BANK_ACCOUNT`). A card or e-wallet refund cannot go to a bank account.
+- An agent's approval to `BANK_TRANSFER` posts `Refunded` (destination `BANK_TRANSFER`, crediting
+  `refund_payable:{rider}`) and, in the same transaction, creates the transfer (`payouts.CreateRefundTransfer`):
+  a `REFUND` instruction on the payout rail (`CREATED`, party the rider, key `refund:{id}:transfer`, `from_account`
+  operating), a `refund_transfers` row (migration 0011; primary key the refund, so a refund is sent at most once) and
+  `RefundSent` on `payment.payout.lifecycle.v1`. The refund stays `APPROVED` while the transfer is on its way.
+- `payments:payout-submit` sends it once the account's cool-off has passed. A changed account is followed (its own
+  cool-off then applies); no active account any more redirects the refund to a voucher (`NO_BANK_ACCOUNT`).
+  `payments:payout-events` applies the rail's outcomes as for payouts.
+- Ledger postings (`led-payout`):
   - `refund:{id}:sent` (`REFUND_SENT`): Dr `refund_payable`, Cr `payout_clearing`.
-  - On PAID, `refund:{id}:paid`: Dr `payout_clearing`, Cr `bank:operating`; fee as for payouts.
-  - On FAILED or RETURNED, the money goes back to `refund_payable` and pricing issues a voucher for it
-    (`RefundRedirected{refund, VOUCHER}`). A refund is never lost.
-- **Voucher to transfer:** `ConvertVoucher(voucher_id)`, rider-bff `POST /v1/refunds/{id}/to-bank`. Pricing cancels
-  the unexpired, unused voucher (`VoucherCancelled`; the ledger moves `voucher_liability` back to `refund_payable`),
-  then the refund is paid as above.
+  - `RefundTransferSettled` → `refund:{id}:paid` (`REFUND_TRANSFER_PAID`): Dr `payout_clearing`, Cr `bank:operating`;
+    the fee Dr `expense:payout_fees`, Cr `bank:operating`, as for payouts. The refund becomes `PAID`.
+  - FAILED, or RETURNED after payment: the account is made `INVALID` and `RefundRedirected{destination VOUCHER,
+    returned}` → `refund:{id}:redirected` (`REFUND_REDIRECTED`): Dr `payout_clearing` (failed) or `bank:operating`
+    (returned), Cr `refund_payable`. The refund becomes `PAID` to `VOUCHER`, and pricing (`prc-voucher`, which now
+    also reads `payment.payout.lifecycle.v1`) issues the voucher, valid for `PAY-P-14`. A refund is never lost.
+  - Reconciliation expects `:sent`, `:paid` (bank credit amount + fee) and `:redirected` (bank debit when returned);
+    the transfer's bank lines are matched on the instruction as payouts' are.
+- **Voucher to transfer:** `ConvertRefundToBank(refund_id, rider_id)`, rider-bff `POST /v1/refunds/{id}/to-bank`.
+  Only a refund paid as a voucher and never sent to a bank (`VOUCHER_NOT_CONVERTIBLE`); a replay after the
+  conversion returns the refund as it is. Pricing's `CancelVoucher` cancels the voucher if it is issued, unused and
+  unexpired (`VOUCHER_NOT_CONVERTIBLE`; a part-used one stays a voucher) and writes `VoucherCancelled` (`led-voucher`:
+  `voucher:{id}:cancelled`, Dr `voucher_liability`, Cr `refund_payable`). The refund then becomes `APPROVED` to
+  `BANK_TRANSFER` and is sent as above. If that transfer fails it stays a voucher: there is no second conversion.
+  `VoucherCancelled` and `RefundSent` are posted by different consumer groups, so `refund_payable` may be below zero
+  for a moment; the invariant check allows an hour for that (§5.8).
 
-**Statements (E3c, PAY-BR-10, 11, D9).** `ledger.GetDriverStatement(driver, from, to)`:
-- the opening and closing net amount owed (payable minus receivable);
-- earnings by kind (trip earnings, incentives, adjustments, recoveries), from the earnings lines;
-- deductions: configurable lines in the ledger set (`statement_deductions`), empty until REG-06;
-- payouts: paid, returned;
-- the closing amount reconciles: `opening + earnings − deductions − payouts = closing`.
+**Statements (E3c, PAY-BR-10, 11, D9).** `ledger.GetDriverStatement(driver, from, to)`, at most 93 days, built from
+the lines on the driver's own two accounts (`driver_payable`, `driver_commission_receivable`):
+- the opening (end of the day before `from`) and closing net amount owed (payable minus receivable);
+- earnings by line kind (fares, commission, top-ups, refund recoveries, adjustments); netting moves money between
+  the two accounts and so nets to nothing;
+- deductions: empty until REG-06 (statutory deductions will be lines of their own);
+- payouts: paid (`PAYOUT` lines), returned (`PAYOUT_RETURN` lines);
+- so `opening + earnings − deductions − paid + returned = closing` holds by construction; `provisional` while a day
+  of the period is not closed.
 
-driver-bff `GET /v1/statements?period=WEEK|MONTH&start=` serves the week (Monday to Sunday) or month (MYT). A
-period that is not over is marked `provisional`. The PDF comes later.
+driver-bff `GET /v1/statements?period=WEEK|MONTH&start=` serves the week (Monday to Sunday) or month (MYT),
+`STATEMENT_PERIOD` otherwise. A period not over yet is `provisional` too. The PDF comes later.
 
 **Not in E3:** real payout rails; instant cash-out (PAY-FR-13); collections and disputes (E4); the notification of a
 bank-account change (logged until notification exists); the app screens (Figma first).
@@ -1022,6 +1041,25 @@ Built as two services, local only (`ENV=local`), on Temporal SDK v1.51.0 (ADR-00
     an instruction; a sandbox batch and an unannounced transfer; Finance runs reconciliation, the capture is
     `SETTLED` and the settlement and payout journals are posted; the transfer is an `UNEXPLAINED_BANK_LINE` that
     `NO_ACTION` cannot close, moved out of suspense by a four-eyes journal and resolved once; cs1 is refused.
+- **Bank-transfer refunds and statements, slice E3c (2026-12-18, §5.14; PAY-BR-10, 11, 31):**
+  - *ledger:* templates `REFUND_SENT`, `REFUND_TRANSFER_PAID`, `REFUND_REDIRECTED` (`led-payout`) and
+    `VOUCHER_CANCELLED` (`led-voucher`); `GetDriverStatement` (`store/statement.go`).
+  - *payments:* migration 0011 (`refund_transfers`); `PAY-P-12` cash default `[VOUCHER, BANK_TRANSFER]`, bank only
+    by name; an agent's `BANK_TRANSFER` approval creates the transfer; `payouts/refunds.go` (create, send with the
+    cool-off, outcomes, redirect to a voucher) inside `Send` and `Outcomes`; `ConvertRefundToBank`.
+  - *pricing:* `CancelVoucher` and `VoucherCancelled` (migration 0005: state `CANCELLED`, one live voucher per
+    refund); `prc-voucher` issues a voucher from `RefundRedirected` (DLQ `payment.payout.lifecycle.v1.dlq.pricing-voucher`).
+  - *BFFs:* rider-bff `POST /v1/refunds/{id}/to-bank`; driver-bff `GET /v1/statements`.
+  - *Tests:* the four new journals and their consumers (unit); bank only by name and never for cards (unit); the
+    statement reconciling for an earner and a debtor, a day's movement with a payout and its return, a bad period
+    (integration); refund transfers against the simulated rail (no account refused, paid with the fee, failed and
+    returned both becoming vouchers with the account made invalid, one waiting for its cool-off, the events and the
+    expected journals) (integration).
+  - *e2e steps "the rider turns a refund voucher into a bank transfer" and "the driver's week statement adds up":*
+    refused without an account; the rider steps up and adds one; converted, replayed, the voucher cancelled; the
+    ledger posts `voucher:{id}:cancelled` and `refund:{id}:sent`. The week's statement is provisional and adds up; a
+    week that does not start on a Monday is refused. The transfer's payment waits a day for the cool-off, so the
+    integration tests show it.
 - **Daily payouts, holds, failures and returns, slice E3b (2026-12-18, §5.14; PAY-BR-28..30):**
   - *ledger:* `GetPayables` (`store/payables.go`); templates `PAYOUT_RESERVED`, `PAYOUT_PAID`, `PAYOUT_REVERSED`,
     `PAYOUT_RETURNED`; consumer `led-payout` on `payment.payout.lifecycle.v1` (DLQ
@@ -1044,7 +1082,7 @@ Built as two services, local only (`ENV=local`), on Temporal SDK v1.51.0 (ADR-00
     empty list, a hold refused to CS and placed by the safety lead, release refused to the lead, `SAME_STAFF`, released
     by a second Finance user. Money paid out end to end needs a closed day with earnings, which a run on one day
     cannot have; the integration tests cover it.
-  - *Not yet (E3c):* bank-transfer refunds and voucher conversion; statements.
+  - *Since built (E3c):* bank-transfer refunds and voucher conversion; statements.
 - **Step-up, bank accounts and the payout rail, slice E3a (2026-12-18, §5.14; ADR-0021 D3, D8):**
   - *identity:* `StartStepUp` / `CompleteStepUp` for the purpose `BANK_ACCOUNT` (identity §5.5); `IDN-P-07` is 5 min.
   - *driver-supply:* `CheckLegalName` with `domain.SameName`.

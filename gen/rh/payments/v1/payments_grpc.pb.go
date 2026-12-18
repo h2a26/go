@@ -47,6 +47,7 @@ const (
 	PaymentsService_RequestHoldRelease_FullMethodName    = "/rh.payments.v1.PaymentsService/RequestHoldRelease"
 	PaymentsService_ApproveHoldRelease_FullMethodName    = "/rh.payments.v1.PaymentsService/ApproveHoldRelease"
 	PaymentsService_ListHolds_FullMethodName             = "/rh.payments.v1.PaymentsService/ListHolds"
+	PaymentsService_ConvertRefundToBank_FullMethodName   = "/rh.payments.v1.PaymentsService/ConvertRefundToBank"
 )
 
 // PaymentsServiceClient is the client API for PaymentsService service.
@@ -99,6 +100,9 @@ type PaymentsServiceClient interface {
 	RequestHoldRelease(ctx context.Context, in *RequestHoldReleaseRequest, opts ...grpc.CallOption) (*RequestHoldReleaseResponse, error)
 	ApproveHoldRelease(ctx context.Context, in *ApproveHoldReleaseRequest, opts ...grpc.CallOption) (*ApproveHoldReleaseResponse, error)
 	ListHolds(ctx context.Context, in *ListHoldsRequest, opts ...grpc.CallOption) (*ListHoldsResponse, error)
+	// Bank-transfer refunds (slice E3c, PAY-BR-31). The rider turns an unused refund voucher
+	// into a transfer to their active bank account (NO_BANK_ACCOUNT, VOUCHER_NOT_CONVERTIBLE).
+	ConvertRefundToBank(ctx context.Context, in *ConvertRefundToBankRequest, opts ...grpc.CallOption) (*ConvertRefundToBankResponse, error)
 }
 
 type paymentsServiceClient struct {
@@ -349,6 +353,16 @@ func (c *paymentsServiceClient) ListHolds(ctx context.Context, in *ListHoldsRequ
 	return out, nil
 }
 
+func (c *paymentsServiceClient) ConvertRefundToBank(ctx context.Context, in *ConvertRefundToBankRequest, opts ...grpc.CallOption) (*ConvertRefundToBankResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ConvertRefundToBankResponse)
+	err := c.cc.Invoke(ctx, PaymentsService_ConvertRefundToBank_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // PaymentsServiceServer is the server API for PaymentsService service.
 // All implementations must embed UnimplementedPaymentsServiceServer
 // for forward compatibility.
@@ -399,6 +413,9 @@ type PaymentsServiceServer interface {
 	RequestHoldRelease(context.Context, *RequestHoldReleaseRequest) (*RequestHoldReleaseResponse, error)
 	ApproveHoldRelease(context.Context, *ApproveHoldReleaseRequest) (*ApproveHoldReleaseResponse, error)
 	ListHolds(context.Context, *ListHoldsRequest) (*ListHoldsResponse, error)
+	// Bank-transfer refunds (slice E3c, PAY-BR-31). The rider turns an unused refund voucher
+	// into a transfer to their active bank account (NO_BANK_ACCOUNT, VOUCHER_NOT_CONVERTIBLE).
+	ConvertRefundToBank(context.Context, *ConvertRefundToBankRequest) (*ConvertRefundToBankResponse, error)
 	mustEmbedUnimplementedPaymentsServiceServer()
 }
 
@@ -480,6 +497,9 @@ func (UnimplementedPaymentsServiceServer) ApproveHoldRelease(context.Context, *A
 }
 func (UnimplementedPaymentsServiceServer) ListHolds(context.Context, *ListHoldsRequest) (*ListHoldsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListHolds not implemented")
+}
+func (UnimplementedPaymentsServiceServer) ConvertRefundToBank(context.Context, *ConvertRefundToBankRequest) (*ConvertRefundToBankResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ConvertRefundToBank not implemented")
 }
 func (UnimplementedPaymentsServiceServer) mustEmbedUnimplementedPaymentsServiceServer() {}
 func (UnimplementedPaymentsServiceServer) testEmbeddedByValue()                         {}
@@ -934,6 +954,24 @@ func _PaymentsService_ListHolds_Handler(srv interface{}, ctx context.Context, de
 	return interceptor(ctx, in, info, handler)
 }
 
+func _PaymentsService_ConvertRefundToBank_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ConvertRefundToBankRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PaymentsServiceServer).ConvertRefundToBank(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PaymentsService_ConvertRefundToBank_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PaymentsServiceServer).ConvertRefundToBank(ctx, req.(*ConvertRefundToBankRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // PaymentsService_ServiceDesc is the grpc.ServiceDesc for PaymentsService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1036,6 +1074,10 @@ var PaymentsService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListHolds",
 			Handler:    _PaymentsService_ListHolds_Handler,
+		},
+		{
+			MethodName: "ConvertRefundToBank",
+			Handler:    _PaymentsService_ConvertRefundToBank_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

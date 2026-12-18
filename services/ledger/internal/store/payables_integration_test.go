@@ -75,6 +75,29 @@ func TestPayablesAndPayouts(t *testing.T) {
 	if pos := must(s.DriverPosition(ctx, earner))(t); pos.Payable != 4500 {
 		t.Fatalf("earner after a failed payout: %+v", pos)
 	}
+	// Statements reconcile: opening + earnings − paid + returned = closing (PAY-BR-11).
+	for _, drv := range []string{earner, debtor} {
+		st := must(s.DriverStatement(ctx, drv, "2026-12-10", "2026-12-11"))(t)
+		sum := st.Opening - st.PaidOut + st.Returned
+		for _, l := range st.Earnings {
+			sum += l.Amount
+		}
+		if sum != st.Closing || !st.Provisional || st.Opening != 0 {
+			t.Fatalf("statement of %s does not add up: %+v", drv, st)
+		}
+	}
+	st := must(s.DriverStatement(ctx, debtor, "2026-12-10", "2026-12-11"))(t)
+	if st.Closing != 0 || st.PaidOut != 1100 || st.Returned != 0 {
+		t.Fatalf("debtor's statement: %+v", st)
+	}
+	st = must(s.DriverStatement(ctx, earner, "2026-12-11", "2026-12-11"))(t)
+	if st.Opening != 3000 || st.Closing != 4500 || st.PaidOut != 3000 || st.Returned != 3000 {
+		t.Fatalf("earner's statement of the 11th: %+v", st)
+	}
+	if _, err := s.DriverStatement(ctx, earner, "2026-12-11", "2026-12-01"); err == nil {
+		t.Fatal("a period that ends before it starts")
+	}
+
 	tb := must(s.TrialBalance(ctx, "2026-12-11"))(t)
 	bal := map[string]int64{}
 	for _, r := range tb.Rows {

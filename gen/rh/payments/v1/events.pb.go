@@ -1608,6 +1608,300 @@ func (x *PayoutReturned) GetAtMs() int64 {
 	return 0
 }
 
+// RefundSent on payment.payout.lifecycle.v1, key refund_id: a refund is on its way to the
+// rider's bank account (PAY-BR-31). The ledger moves it from refund_payable to
+// payout_clearing (refund:{id}:sent).
+type RefundSent struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RefundId      string                 `protobuf:"bytes,1,opt,name=refund_id,json=refundId,proto3" json:"refund_id,omitempty"`
+	RiderId       string                 `protobuf:"bytes,2,opt,name=rider_id,json=riderId,proto3" json:"rider_id,omitempty"`
+	AmountMinor   int64                  `protobuf:"varint,3,opt,name=amount_minor,json=amountMinor,proto3" json:"amount_minor,omitempty"`
+	Rail          string                 `protobuf:"bytes,4,opt,name=rail,proto3" json:"rail,omitempty"`
+	AtMs          int64                  `protobuf:"varint,5,opt,name=at_ms,json=atMs,proto3" json:"at_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RefundSent) Reset() {
+	*x = RefundSent{}
+	mi := &file_rh_payments_v1_events_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RefundSent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RefundSent) ProtoMessage() {}
+
+func (x *RefundSent) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_payments_v1_events_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RefundSent.ProtoReflect.Descriptor instead.
+func (*RefundSent) Descriptor() ([]byte, []int) {
+	return file_rh_payments_v1_events_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *RefundSent) GetRefundId() string {
+	if x != nil {
+		return x.RefundId
+	}
+	return ""
+}
+
+func (x *RefundSent) GetRiderId() string {
+	if x != nil {
+		return x.RiderId
+	}
+	return ""
+}
+
+func (x *RefundSent) GetAmountMinor() int64 {
+	if x != nil {
+		return x.AmountMinor
+	}
+	return 0
+}
+
+func (x *RefundSent) GetRail() string {
+	if x != nil {
+		return x.Rail
+	}
+	return ""
+}
+
+func (x *RefundSent) GetAtMs() int64 {
+	if x != nil {
+		return x.AtMs
+	}
+	return 0
+}
+
+// RefundTransferSettled: the rail paid the rider. The ledger moves the amount from
+// payout_clearing to the bank and books the fee (refund:{id}:paid).
+type RefundTransferSettled struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RefundId      string                 `protobuf:"bytes,1,opt,name=refund_id,json=refundId,proto3" json:"refund_id,omitempty"`
+	RiderId       string                 `protobuf:"bytes,2,opt,name=rider_id,json=riderId,proto3" json:"rider_id,omitempty"`
+	AmountMinor   int64                  `protobuf:"varint,3,opt,name=amount_minor,json=amountMinor,proto3" json:"amount_minor,omitempty"`
+	FeeMinor      int64                  `protobuf:"varint,4,opt,name=fee_minor,json=feeMinor,proto3" json:"fee_minor,omitempty"`
+	Rail          string                 `protobuf:"bytes,5,opt,name=rail,proto3" json:"rail,omitempty"`
+	ProviderRef   string                 `protobuf:"bytes,6,opt,name=provider_ref,json=providerRef,proto3" json:"provider_ref,omitempty"`
+	ValueDate     string                 `protobuf:"bytes,7,opt,name=value_date,json=valueDate,proto3" json:"value_date,omitempty"`
+	AtMs          int64                  `protobuf:"varint,8,opt,name=at_ms,json=atMs,proto3" json:"at_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RefundTransferSettled) Reset() {
+	*x = RefundTransferSettled{}
+	mi := &file_rh_payments_v1_events_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RefundTransferSettled) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RefundTransferSettled) ProtoMessage() {}
+
+func (x *RefundTransferSettled) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_payments_v1_events_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RefundTransferSettled.ProtoReflect.Descriptor instead.
+func (*RefundTransferSettled) Descriptor() ([]byte, []int) {
+	return file_rh_payments_v1_events_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *RefundTransferSettled) GetRefundId() string {
+	if x != nil {
+		return x.RefundId
+	}
+	return ""
+}
+
+func (x *RefundTransferSettled) GetRiderId() string {
+	if x != nil {
+		return x.RiderId
+	}
+	return ""
+}
+
+func (x *RefundTransferSettled) GetAmountMinor() int64 {
+	if x != nil {
+		return x.AmountMinor
+	}
+	return 0
+}
+
+func (x *RefundTransferSettled) GetFeeMinor() int64 {
+	if x != nil {
+		return x.FeeMinor
+	}
+	return 0
+}
+
+func (x *RefundTransferSettled) GetRail() string {
+	if x != nil {
+		return x.Rail
+	}
+	return ""
+}
+
+func (x *RefundTransferSettled) GetProviderRef() string {
+	if x != nil {
+		return x.ProviderRef
+	}
+	return ""
+}
+
+func (x *RefundTransferSettled) GetValueDate() string {
+	if x != nil {
+		return x.ValueDate
+	}
+	return ""
+}
+
+func (x *RefundTransferSettled) GetAtMs() int64 {
+	if x != nil {
+		return x.AtMs
+	}
+	return 0
+}
+
+// RefundRedirected: a transfer failed, or was paid and came back, so the refund becomes a
+// voucher (PAY-BR-31: a refund is never lost). The ledger gives the amount back to
+// refund_payable (refund:{id}:redirected); pricing issues the voucher.
+type RefundRedirected struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	RefundId    string                 `protobuf:"bytes,1,opt,name=refund_id,json=refundId,proto3" json:"refund_id,omitempty"`
+	RiderId     string                 `protobuf:"bytes,2,opt,name=rider_id,json=riderId,proto3" json:"rider_id,omitempty"`
+	AmountMinor int64                  `protobuf:"varint,3,opt,name=amount_minor,json=amountMinor,proto3" json:"amount_minor,omitempty"`
+	Reason      string                 `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
+	// True when the transfer was paid and came back: the money is in the bank again.
+	Returned bool `protobuf:"varint,5,opt,name=returned,proto3" json:"returned,omitempty"`
+	// VOUCHER.
+	Destination        string `protobuf:"bytes,6,opt,name=destination,proto3" json:"destination,omitempty"`
+	VoucherExpiresAtMs int64  `protobuf:"varint,7,opt,name=voucher_expires_at_ms,json=voucherExpiresAtMs,proto3" json:"voucher_expires_at_ms,omitempty"`
+	Rail               string `protobuf:"bytes,8,opt,name=rail,proto3" json:"rail,omitempty"`
+	AtMs               int64  `protobuf:"varint,9,opt,name=at_ms,json=atMs,proto3" json:"at_ms,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *RefundRedirected) Reset() {
+	*x = RefundRedirected{}
+	mi := &file_rh_payments_v1_events_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RefundRedirected) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RefundRedirected) ProtoMessage() {}
+
+func (x *RefundRedirected) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_payments_v1_events_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RefundRedirected.ProtoReflect.Descriptor instead.
+func (*RefundRedirected) Descriptor() ([]byte, []int) {
+	return file_rh_payments_v1_events_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *RefundRedirected) GetRefundId() string {
+	if x != nil {
+		return x.RefundId
+	}
+	return ""
+}
+
+func (x *RefundRedirected) GetRiderId() string {
+	if x != nil {
+		return x.RiderId
+	}
+	return ""
+}
+
+func (x *RefundRedirected) GetAmountMinor() int64 {
+	if x != nil {
+		return x.AmountMinor
+	}
+	return 0
+}
+
+func (x *RefundRedirected) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *RefundRedirected) GetReturned() bool {
+	if x != nil {
+		return x.Returned
+	}
+	return false
+}
+
+func (x *RefundRedirected) GetDestination() string {
+	if x != nil {
+		return x.Destination
+	}
+	return ""
+}
+
+func (x *RefundRedirected) GetVoucherExpiresAtMs() int64 {
+	if x != nil {
+		return x.VoucherExpiresAtMs
+	}
+	return 0
+}
+
+func (x *RefundRedirected) GetRail() string {
+	if x != nil {
+		return x.Rail
+	}
+	return ""
+}
+
+func (x *RefundRedirected) GetAtMs() int64 {
+	if x != nil {
+		return x.AtMs
+	}
+	return 0
+}
+
 var File_rh_payments_v1_events_proto protoreflect.FileDescriptor
 
 const file_rh_payments_v1_events_proto_rawDesc = "" +
@@ -1753,7 +2047,34 @@ const file_rh_payments_v1_events_proto_rawDesc = "" +
 	"\x04rail\x18\x05 \x01(\tR\x04rail\x12\x1d\n" +
 	"\n" +
 	"value_date\x18\x06 \x01(\tR\tvalueDate\x12\x13\n" +
-	"\x05at_ms\x18\a \x01(\x03R\x04atMsB\xae\x01\n" +
+	"\x05at_ms\x18\a \x01(\x03R\x04atMs\"\x90\x01\n" +
+	"\n" +
+	"RefundSent\x12\x1b\n" +
+	"\trefund_id\x18\x01 \x01(\tR\brefundId\x12\x19\n" +
+	"\brider_id\x18\x02 \x01(\tR\ariderId\x12!\n" +
+	"\famount_minor\x18\x03 \x01(\x03R\vamountMinor\x12\x12\n" +
+	"\x04rail\x18\x04 \x01(\tR\x04rail\x12\x13\n" +
+	"\x05at_ms\x18\x05 \x01(\x03R\x04atMs\"\xfa\x01\n" +
+	"\x15RefundTransferSettled\x12\x1b\n" +
+	"\trefund_id\x18\x01 \x01(\tR\brefundId\x12\x19\n" +
+	"\brider_id\x18\x02 \x01(\tR\ariderId\x12!\n" +
+	"\famount_minor\x18\x03 \x01(\x03R\vamountMinor\x12\x1b\n" +
+	"\tfee_minor\x18\x04 \x01(\x03R\bfeeMinor\x12\x12\n" +
+	"\x04rail\x18\x05 \x01(\tR\x04rail\x12!\n" +
+	"\fprovider_ref\x18\x06 \x01(\tR\vproviderRef\x12\x1d\n" +
+	"\n" +
+	"value_date\x18\a \x01(\tR\tvalueDate\x12\x13\n" +
+	"\x05at_ms\x18\b \x01(\x03R\x04atMs\"\x9f\x02\n" +
+	"\x10RefundRedirected\x12\x1b\n" +
+	"\trefund_id\x18\x01 \x01(\tR\brefundId\x12\x19\n" +
+	"\brider_id\x18\x02 \x01(\tR\ariderId\x12!\n" +
+	"\famount_minor\x18\x03 \x01(\x03R\vamountMinor\x12\x16\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\x12\x1a\n" +
+	"\breturned\x18\x05 \x01(\bR\breturned\x12 \n" +
+	"\vdestination\x18\x06 \x01(\tR\vdestination\x121\n" +
+	"\x15voucher_expires_at_ms\x18\a \x01(\x03R\x12voucherExpiresAtMs\x12\x12\n" +
+	"\x04rail\x18\b \x01(\tR\x04rail\x12\x13\n" +
+	"\x05at_ms\x18\t \x01(\x03R\x04atMsB\xae\x01\n" +
 	"\x12com.rh.payments.v1B\vEventsProtoP\x01Z1github.com/h2a26/go/gen/rh/payments/v1;paymentsv1\xa2\x02\x03RPX\xaa\x02\x0eRh.Payments.V1\xca\x02\x0eRh\\Payments\\V1\xe2\x02\x1aRh\\Payments\\V1\\GPBMetadata\xea\x02\x10Rh::Payments::V1b\x06proto3"
 
 var (
@@ -1768,7 +2089,7 @@ func file_rh_payments_v1_events_proto_rawDescGZIP() []byte {
 	return file_rh_payments_v1_events_proto_rawDescData
 }
 
-var file_rh_payments_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_rh_payments_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
 var file_rh_payments_v1_events_proto_goTypes = []any{
 	(*ChargeAuthorized)(nil),          // 0: rh.payments.v1.ChargeAuthorized
 	(*ChargeCaptured)(nil),            // 1: rh.payments.v1.ChargeCaptured
@@ -1787,6 +2108,9 @@ var file_rh_payments_v1_events_proto_goTypes = []any{
 	(*PayoutSettled)(nil),             // 14: rh.payments.v1.PayoutSettled
 	(*PayoutFailed)(nil),              // 15: rh.payments.v1.PayoutFailed
 	(*PayoutReturned)(nil),            // 16: rh.payments.v1.PayoutReturned
+	(*RefundSent)(nil),                // 17: rh.payments.v1.RefundSent
+	(*RefundTransferSettled)(nil),     // 18: rh.payments.v1.RefundTransferSettled
+	(*RefundRedirected)(nil),          // 19: rh.payments.v1.RefundRedirected
 }
 var file_rh_payments_v1_events_proto_depIdxs = []int32{
 	2, // 0: rh.payments.v1.ChargeCaptured.allocations:type_name -> rh.payments.v1.Allocation
@@ -1809,7 +2133,7 @@ func file_rh_payments_v1_events_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_rh_payments_v1_events_proto_rawDesc), len(file_rh_payments_v1_events_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   17,
+			NumMessages:   20,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

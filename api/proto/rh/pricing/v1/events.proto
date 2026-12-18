@@ -82,3 +82,13 @@ message VoucherExpired {
   int64 amount_minor = 4;
   int64 at_ms = 5;
 }
+
+// VoucherCancelled: the rider turned the voucher into a bank transfer (PAY-BR-31). The
+// ledger moves it back from the voucher liability to refund_payable.
+message VoucherCancelled {
+  string voucher_id = 1;
+  string refund_id = 2;
+  string rider_id = 3;
+  int64 amount_minor = 4;
+  int64 at_ms = 5;
+}

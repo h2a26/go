@@ -150,3 +150,26 @@ func (s *Service) ExpireVouchers(ctx context.Context) (int, error) {
 func (s *Service) ListVouchers(ctx context.Context, riderID string) ([]domain.Voucher, error) {
 	return s.Vouchers.List(ctx, riderID)
 }
+
+// ReasonVoucherNotConvertible: the refund has no voucher that is issued, unused and
+// unexpired, so it cannot become a bank transfer (PAY-BR-31).
+const ReasonVoucherNotConvertible = "VOUCHER_NOT_CONVERTIBLE"
+
+// CancelVoucher cancels a refund's voucher for payments, which then sends the refund by
+// bank transfer.
+func (s *Service) CancelVoucher(ctx context.Context, refundID, riderID string) (domain.Voucher, error) {
+	if uuid.Validate(refundID) != nil || uuid.Validate(riderID) != nil {
+		return domain.Voucher{}, apperr.New(apperr.Invalid, "", "refund_id and rider_id are UUIDs")
+	}
+	v, ok, err := s.Vouchers.Cancel(ctx, refundID, riderID, s.now())
+	if err != nil {
+		return v, err
+	}
+	if !ok {
+		return v, apperr.New(apperr.FailedPrecondition, ReasonVoucherNotConvertible,
+			"only an issued, unused and unexpired voucher can become a bank transfer")
+	}
+	slog.InfoContext(ctx, "voucher cancelled for a bank transfer", "refund_id", refundID, "voucher_id", v.ID)
+	s.refreshVouchers(ctx, riderID)
+	return v, nil
+}

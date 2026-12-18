@@ -51,6 +51,10 @@ var (
 	payoutPaid     = name(&paymentsv1.PayoutSettled{})
 	payoutFailed   = name(&paymentsv1.PayoutFailed{})
 	payoutReturned = name(&paymentsv1.PayoutReturned{})
+	refundSent     = name(&paymentsv1.RefundSent{})
+	refundPaid     = name(&paymentsv1.RefundTransferSettled{})
+	refundRedirect = name(&paymentsv1.RefundRedirected{})
+	voucherCancel  = name(&pricingv1.VoucherCancelled{})
 )
 
 func name(m proto.Message) string { return string(m.ProtoReflect().Descriptor().FullName()) }
@@ -186,6 +190,16 @@ func Vouchers(p Poster) kafkax.Handler {
 				return err
 			}
 			return post(ctx, p, j, "refund_id", e.GetRefundId(), "voucher_id", e.GetVoucherId())
+		case voucherCancel:
+			var e pricingv1.VoucherCancelled
+			if err := decode(r, &e); err != nil {
+				return err
+			}
+			j, err := postings.VoucherCancel(&e)
+			if err != nil {
+				return err
+			}
+			return post(ctx, p, j, "refund_id", e.GetRefundId(), "voucher_id", e.GetVoucherId())
 		}
 		return nil
 	}
@@ -220,8 +234,8 @@ func Settlement(p Poster) kafkax.Handler {
 	}
 }
 
-// Payouts handles payment.payout.lifecycle.v1 for group led-payout; BankAccountChanged is
-// skipped.
+// Payouts handles payment.payout.lifecycle.v1 for group led-payout: payouts and
+// bank-transfer refunds; BankAccountChanged is skipped.
 func Payouts(p Poster) kafkax.Handler {
 	return func(ctx context.Context, r *kgo.Record) error {
 		var j postings.Journal
@@ -256,11 +270,32 @@ func Payouts(p Poster) kafkax.Handler {
 			}
 			j, err = postings.PayoutReturned(&e)
 			driver = e.GetDriverId()
+		case refundSent:
+			var e paymentsv1.RefundSent
+			if err := decode(r, &e); err != nil {
+				return err
+			}
+			j, err = postings.RefundSent(&e)
+		case refundPaid:
+			var e paymentsv1.RefundTransferSettled
+			if err := decode(r, &e); err != nil {
+				return err
+			}
+			j, err = postings.RefundTransferPaid(&e)
+		case refundRedirect:
+			var e paymentsv1.RefundRedirected
+			if err := decode(r, &e); err != nil {
+				return err
+			}
+			j, err = postings.RefundRedirect(&e)
 		default:
 			return nil
 		}
 		if err != nil {
 			return err
+		}
+		if driver == "" {
+			return post(ctx, p, j)
 		}
 		return post(ctx, p, j, obs.DriverID(driver))
 	}

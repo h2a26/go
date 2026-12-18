@@ -50,6 +50,36 @@ service LedgerService {
   // Every driver whose driver_payable closed day above zero: the closed day's balances and
   // today's. DAY_NOT_CLOSED before the day is closed.
   rpc GetPayables(GetPayablesRequest) returns (GetPayablesResponse);
+
+  // A driver's statement over from..to (slice E3c, PAY-BR-10, 11): what was owed at the
+  // start and the end, and what moved it. Caller: driver-bff.
+  rpc GetDriverStatement(GetDriverStatementRequest) returns (GetDriverStatementResponse);
+}
+
+message GetDriverStatementRequest {
+  string driver_id = 1;
+  // Business dates (MYT), YYYY-MM-DD, at most 93 days.
+  string from = 2;
+  string to = 3;
+}
+
+message GetDriverStatementResponse {
+  // What the platform owed the driver, net of what they owed it, at the start and the end.
+  int64 opening_minor = 1;
+  int64 closing_minor = 2;
+  // By line kind (FARE, COMMISSION, TOPUP, REFUND_RECOVERY, ADJUSTMENT, ...), signed.
+  repeated DriverStatementLine earnings = 3;
+  // Statutory deductions (REG-06); none yet.
+  repeated DriverStatementLine deductions = 4;
+  int64 payouts_paid_minor = 5;
+  int64 payouts_returned_minor = 6;
+  // Not every day of the period is closed yet: the figures may still change.
+  bool provisional = 7;
+}
+
+message DriverStatementLine {
+  string kind = 1;
+  int64 amount_minor = 2;
 }
 
 message GetPayablesRequest {

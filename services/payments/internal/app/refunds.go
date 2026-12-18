@@ -299,6 +299,11 @@ func (s *Service) approve(ctx context.Context, f *store.Refund, charge *store.Ch
 		}
 		f.ChargeID, f.PSP = charge.ID, charge.PSP
 	}
+	if f.Destination == domain.DestBank {
+		if err := s.bankReady(ctx, f.RiderID); err != nil {
+			return nil, err
+		}
+	}
 	f.Commission = min(max(commission, 0), f.Amount)
 	f.ParamsVersion = p.Ref
 	f.State = domain.RefundApproved
@@ -311,6 +316,13 @@ func (s *Service) approve(ctx context.Context, f *store.Refund, charge *store.Ch
 		if err := store.SaveRefund(ctx, tx, f, now); err != nil {
 			return err
 		}
+		if f.Destination == domain.DestBank {
+			// Owed to the rider at once (Refunded), then sent on the payout rail.
+			ev = append(ev, s.refunded(f, time.Time{}, now))
+			if err := s.Transfers.CreateRefundTransfer(ctx, tx, f.ID, f.RiderID, f.Amount, "AGENT", now); err != nil {
+				return err
+			}
+		}
 		return outbox.Write(ctx, tx, ev...)
 	})
 	if err != nil {
@@ -318,7 +330,7 @@ func (s *Service) approve(ctx context.Context, f *store.Refund, charge *store.Ch
 	}
 	slog.InfoContext(ctx, "refund approved", obs.TripID(f.TripID), "refund_id", f.ID, "destination", f.Destination,
 		"liable_party", f.Liable, "amount_minor", f.Amount)
-	if f.State == domain.RefundApproved {
+	if f.State == domain.RefundApproved && f.Destination == domain.DestOriginal {
 		if err := s.RefundRuns.Refund(ctx, f.ID); err != nil {
 			return nil, err
 		}

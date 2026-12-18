@@ -172,6 +172,10 @@ type Vouchers interface {
 	Settle(ctx context.Context, eventID, tripID string, consume bool, used int64, at time.Time) (string, error)
 	// ReleaseOrphans returns reservations no trip named before cutoff to ISSUED.
 	ReleaseOrphans(ctx context.Context, cutoff, at time.Time) ([]string, error)
+	// Cancel cancels a refund's voucher, issued, unused and unexpired at at, with
+	// VoucherCancelled; one already cancelled answers the same. ok is false when the
+	// refund's voucher cannot be cancelled (none, used, reserved or expired).
+	Cancel(ctx context.Context, refundID, riderID string, at time.Time) (v domain.Voucher, ok bool, err error)
 	// Expire moves ISSUED vouchers past their expiry to EXPIRED with VoucherExpired.
 	Expire(ctx context.Context, at time.Time, limit int) ([]string, error)
 	// Open is a rider's ISSUED vouchers, first to expire first.

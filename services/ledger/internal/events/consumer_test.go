@@ -8,6 +8,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
+	pricingv1 "github.com/h2a26/go/gen/rh/pricing/v1"
 	"github.com/h2a26/go/internal/apperr"
 	"github.com/h2a26/go/internal/kafkax"
 	"github.com/h2a26/go/services/ledger/internal/postings"
@@ -60,5 +61,36 @@ func TestPayouts(t *testing.T) {
 	err := h(ctx, record(t, &paymentsv1.PayoutSettled{PayoutId: "nope", DriverId: drv, Rail: "simrail", AmountMinor: 1}))
 	if apperr.KindOf(err) != apperr.Invalid {
 		t.Fatalf("a bad payout event: %v", err)
+	}
+}
+
+// TestRefundTransfers is led-payout for bank-transfer refunds and led-voucher for a
+// voucher turned into one (TSD §5.14, E3c).
+func TestRefundTransfers(t *testing.T) {
+	id, rider := "0193f1a2-0000-7000-8000-000000000003", "0193f1a2-0000-7000-8000-000000000004"
+	p := &poster{}
+	h := Payouts(p)
+	ctx := context.Background()
+	for _, m := range []proto.Message{
+		&paymentsv1.RefundSent{RefundId: id, RiderId: rider, Rail: "simrail", AmountMinor: 700},
+		&paymentsv1.RefundTransferSettled{RefundId: id, RiderId: rider, Rail: "simrail", AmountMinor: 700, FeeMinor: 20},
+		&paymentsv1.RefundRedirected{RefundId: id, RiderId: rider, Rail: "simrail", AmountMinor: 700, Returned: true},
+	} {
+		if err := h(ctx, record(t, m)); err != nil {
+			t.Fatalf("%T: %v", m, err)
+		}
+	}
+	v := "0193f1a2-0000-7000-8000-000000000005"
+	if err := Vouchers(p)(ctx, record(t, &pricingv1.VoucherCancelled{VoucherId: v, RefundId: id, RiderId: rider, AmountMinor: 700})); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"refund:" + id + ":sent", "refund:" + id + ":paid", "refund:" + id + ":redirected", "voucher:" + v + ":cancelled"}
+	if len(p.refs) != len(want) {
+		t.Fatalf("posted %v", p.refs)
+	}
+	for i := range want {
+		if p.refs[i] != want[i] {
+			t.Fatalf("posted %v, want %v", p.refs, want)
+		}
 	}
 }

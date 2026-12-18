@@ -364,6 +364,16 @@ paths:
       responses:
         '200': { description: The days, content: { application/json: { schema: { $ref: '#/components/schemas/Earnings' } } } }
         default: { $ref: '#/components/responses/Problem' }
+  /statements:
+    get:
+      operationId: getStatement
+      summary: "A week (Monday to Sunday) or month statement: owed at the start and end, earnings by kind, payouts (PAY-BR-10, 11)"
+      parameters:
+        - { name: period, in: query, required: true, schema: { type: string, enum: [WEEK, MONTH] } }
+        - { name: start, in: query, required: true, description: 'A Monday for WEEK, the 1st for MONTH', schema: { type: string, format: date } }
+      responses:
+        '200': { description: The statement, content: { application/json: { schema: { $ref: '#/components/schemas/Statement' } } } }
+        default: { $ref: '#/components/responses/Problem' }
   /balance:
     get:
       operationId: getBalance
@@ -557,6 +567,26 @@ components:
         why_not: { type: string, description: 'For NOT_PAID: BELOW_MINIMUM, NO_ACCOUNT, COOL_OFF or ON_HOLD' }
         last4: { type: string }
         value_date: { type: string }
+    StatementLine:
+      type: object
+      required: [kind, amount_minor]
+      properties:
+        kind: { type: string }
+        amount_minor: { type: integer, format: int64 }
+    Statement:
+      type: object
+      required: [period, start, end, opening_minor, closing_minor, earnings, deductions, payouts_paid_minor, payouts_returned_minor, provisional]
+      properties:
+        period: { type: string }
+        start: { type: string, format: date }
+        end: { type: string, format: date }
+        opening_minor: { type: integer, format: int64, description: 'Owed to the driver at the start, net of what they owed' }
+        closing_minor: { type: integer, format: int64 }
+        earnings: { type: array, items: { $ref: '#/components/schemas/StatementLine' } }
+        deductions: { type: array, items: { $ref: '#/components/schemas/StatementLine' } }
+        payouts_paid_minor: { type: integer, format: int64 }
+        payouts_returned_minor: { type: integer, format: int64 }
+        provisional: { type: boolean, description: The period is not over or not closed yet }
     PayoutList:
       type: object
       required: [payouts]

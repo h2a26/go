@@ -25,6 +25,7 @@ import (
 
 	paramsv1 "github.com/h2a26/go/gen/rh/params/v1"
 	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
+	pricingv1 "github.com/h2a26/go/gen/rh/pricing/v1"
 	"github.com/h2a26/go/internal/authn"
 	"github.com/h2a26/go/internal/clock"
 	"github.com/h2a26/go/internal/config"
@@ -301,6 +302,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	payoutRail := sim.PayoutRail{Store: rails, Name: "simrail"}
 	payoutSvc := &payouts.Service{Pool: pool, Crypto: crypto, Rail: payoutRail, Names: supplyclient.New(supplyConn),
 		Params: func() domain.Params { p, _ := paramSet.Get(); return p }, Ledger: ledgerclient.New(ledgerConn)}
+	svc.Transfers, svc.Vouchers = payoutSvc, pricingclient.Vouchers{C: pricingv1.NewPricingServiceClient(pricingConn)}
 	riskConsumer, err := kafkax.NewConsumer(ctx, s.kafka, kafkax.ConsumerOptions{
 		Group: "pay-risk", Topics: []string{events.TopicSafety}, Name: service,
 	}, events.Risk(payoutSvc))

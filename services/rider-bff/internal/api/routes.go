@@ -45,6 +45,7 @@ func Routes() bffkit.Routes {
 		"GET /v1/refund-reasons":                  {},
 		"POST /v1/trips/{tripId}/refund-requests": {Mutating: true},
 		"GET /v1/refunds/{refundId}":              {},
+		"POST /v1/refunds/{refundId}/to-bank":     {Mutating: true},
 		"GET /v1/me/vouchers":                     {},
 		"GET /v1/outstanding":                     {},
 		"POST /v1/outstanding/pay":                {Mutating: true, Deadline: 10 * time.Second},
