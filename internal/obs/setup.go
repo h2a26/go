@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"go.opentelemetry.io/contrib/instrumentation/runtime"
 	"io"
 	"log/slog"
 	"net/url"
@@ -82,6 +83,10 @@ func setup(ctx context.Context, c Config, out io.Writer) (*Telemetry, error) {
 			sdkmetric.WithReader(sdkmetric.NewPeriodicReader(me, sdkmetric.WithInterval(15*time.Second))))
 		otel.SetMeterProvider(mp)
 		t.shutdown = append(t.shutdown, mp.Shutdown)
+		// Go runtime: goroutines, heap, GC and scheduler latency (go.* metrics).
+		if err := runtime.Start(runtime.WithMeterProvider(mp)); err != nil {
+			return nil, fmt.Errorf("obs: runtime metrics: %w", err)
+		}
 
 		if c.LogsOTLP {
 			le, err := otlploggrpc.New(ctx, logOpts(endpoint, insecure)...)

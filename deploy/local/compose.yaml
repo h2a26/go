@@ -8,6 +8,9 @@ services:
     # arm64 and amd64. postgis/postgis is amd64-only and would run emulated on Apple Silicon.
     build: ./postgres
     image: rh-local/postgres:17.11-postgis-3.7.0
+    # Nine services with pools of up to 10 each, their leader-election sessions, e2e or dev tools and the
+    # collector's scrape go past the default 100 (seen 2026-12-18 as SQLSTATE 53300 in payments).
+    command: ["postgres", "-c", "max_connections=300"]
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres # local only
@@ -62,7 +65,8 @@ services:
 
   temporal: # Temporal dev server (in-memory; workflows are lost on restart), UI on :8233
     image: temporalio/temporal:1.10.0
-    command: ["server", "start-dev", "--ip", "0.0.0.0", "--ui-ip", "0.0.0.0", "--namespace", "rh"]
+    # Prometheus metrics on :9233 inside the network, scraped by the lgtm collector.
+    command: ["server", "start-dev", "--ip", "0.0.0.0", "--ui-ip", "0.0.0.0", "--namespace", "rh", "--metrics-port", "9233"]
     ports: ["7233:7233", "8233:8233"]
 
   valhalla: # one Valhalla for both pools (routing and matching, maps TSD §1); tiles from `make maps-tiles`
@@ -78,9 +82,38 @@ services:
   lgtm: # OpenTelemetry collector + Loki (logs) + Tempo (traces) + Prometheus (metrics) + Grafana on :3000
     image: grafana/otel-lgtm:0.40.0
     ports: ["3000:3000", "4317:4317", "4318:4318"]
-    volumes: [lgtmdata:/data]
+    # The collector also scrapes Postgres, Kafka, Valkey and Temporal; Grafana gets the "Go" dashboards
+    # (observability/, docs/06-delivery/local-stack.md).
+    volumes:
+      - lgtmdata:/data
+      - ./observability/otelcol-config.yaml:/otel-lgtm/otelcol-config.yaml:ro
+      - ./observability/grafana/provisioning.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/go.yaml:ro
+      - ./observability/grafana/dashboards:/otel-lgtm/go-dashboards:ro
+
+  # Tools for looking inside the stack from a browser (docs/06-delivery/local-stack.md). Local only.
+  kafka-ui: # Kafka UI (kafbat, Apache-2.0) on :8080: topics, messages, consumer groups and their lag
+    image: kafbat/kafka-ui:v1.5.1@sha256:c0585fdfed6a9b8adedc3b0965113d4a84f292d61e58a2c7dcc603394defb7d1
+    depends_on:
+      kafka: { condition: service_healthy }
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
+      DYNAMIC_CONFIG_ENABLED: "false"
+    ports: ["8080:8080"]
+
+  redisinsight: # Redis Insight on :5540, connected to Valkey; it asks you to accept its terms on first open
+    image: redis/redisinsight:3.10.2@sha256:2c4684628233e6f3aee1d8279b54cd19f420afb64b8ce6d9cc477919c234373d
+    depends_on:
+      valkey: { condition: service_healthy }
+    environment:
+      RI_REDIS_HOST: valkey
+      RI_REDIS_PORT: "6379"
+      RI_REDIS_ALIAS: valkey (local)
+    ports: ["5540:5540"]
+    volumes: [redisinsight:/data]
 
 volumes:
   pgdata:
   kafkadata:
   lgtmdata:
+  redisinsight:

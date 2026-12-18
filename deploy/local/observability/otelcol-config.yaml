@@ -1,0 +1,86 @@
+# The lgtm image's collector configuration (grafana/otel-lgtm 0.40.0, /otel-lgtm/otelcol-config.yaml) plus
+# receivers for the local stack's infrastructure, so Grafana shows it beside the services
+# (docs/06-delivery/local-stack.md). Mounted by compose.yaml. Local only: the passwords are the stack's own.
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+        cors:
+          allowed_origins:
+            - http://*
+  prometheus/collector:
+    config:
+      scrape_configs:
+        - job_name: "opentelemetry-collector"
+          scrape_interval: 1s
+          static_configs:
+            - targets: ["127.0.0.1:8888"]
+        - job_name: "temporal" # the dev server's --metrics-port
+          scrape_interval: 15s
+          static_configs:
+            - targets: ["temporal:9233"]
+  postgresql: # Aurora's stand-in: connections, commits, rows, size, locks, per database
+    endpoint: postgres:5432
+    transport: tcp
+    username: postgres
+    password: postgres
+    databases: [accounts, platform, trip, ledger]
+    collection_interval: 15s
+    tls:
+      insecure: true
+  kafka_metrics: # MSK's stand-in: brokers, topics and partitions, consumer groups and their lag
+    brokers: ["kafka:29092"]
+    protocol_version: 3.0.0
+    scrapers: [brokers, topics, consumers]
+    collection_interval: 15s
+  redis: # Valkey (speaks the Redis protocol): commands, memory, clients, keys
+    endpoint: valkey:6379
+    collection_interval: 15s
+
+extensions:
+  health_check:
+    endpoint: 0.0.0.0:13133
+    path: "/ready"
+
+processors:
+  batch:
+
+exporters:
+  otlp_http/metrics:
+    endpoint: http://127.0.0.1:9090/api/v1/otlp
+    tls:
+      insecure: true
+  otlp_http/traces:
+    endpoint: http://127.0.0.1:4418
+    tls:
+      insecure: true
+  otlp_http/logs:
+    endpoint: http://127.0.0.1:3100/otlp
+    tls:
+      insecure: true
+  otlp_grpc/profiles:
+    endpoint: http://127.0.0.1:4040
+    tls:
+      insecure: true
+
+service:
+  extensions: [health_check]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlp_http/traces]
+    metrics:
+      receivers: [otlp, prometheus/collector, postgresql, kafka_metrics, redis]
+      processors: [batch]
+      exporters: [otlp_http/metrics]
+    logs:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlp_http/logs]
+    profiles:
+      receivers: [otlp]
+      exporters: [otlp_grpc/profiles]

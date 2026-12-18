@@ -1,0 +1,124 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "postgres (superuser, all databases)",
+      "Group": "Go local",
+      "Host": "localhost",
+      "Port": 5432,
+      "MaintenanceDB": "postgres",
+      "Username": "postgres",
+      "SSLMode": "disable",
+      "DBRestrictionType": "databases",
+      "DBRestriction": "accounts platform trip ledger",
+      "Comment": "Local superuser; password postgres. Sees every schema in the four databases."
+    },
+    "2": {
+      "Name": "identity (as the service)",
+      "Group": "Go local",
+      "Host": "localhost",
+      "Port": 5432,
+      "MaintenanceDB": "accounts",
+      "Username": "identity",
+      "SSLMode": "disable",
+      "DBRestrictionType": "databases",
+      "DBRestriction": "accounts",
+      "Comment": "The identity service's own role; password identity. Sees what the service can."
+    },
+    "3": {
+      "Name": "driver_supply (as the service)",
+      "Group": "Go local",
+      "Host": "localhost",
+      "Port": 5432,
+      "MaintenanceDB": "accounts",
+      "Username": "driver_supply",
+      "SSLMode": "disable",
+      "DBRestrictionType": "databases",
+      "DBRestriction": "accounts",
+      "Comment": "The driver-supply service's own role; password driver_supply. Sees what the service can."
+    },
+    "4": {
+      "Name": "trip (as the service)",
+      "Group": "Go local",
+      "Host": "localhost",
+      "Port": 5432,
+      "MaintenanceDB": "trip",
+      "Username": "trip",
+      "SSLMode": "disable",
+      "DBRestrictionType": "databases",
+      "DBRestriction": "trip",
+      "Comment": "The trip service's own role; password trip. Sees what the service can."
+    },
+    "5": {
+      "Name": "dispatch (as the service)",
+      "Group": "Go local",
+      "Host": "localhost",
+      "Port": 5432,
+      "MaintenanceDB": "trip",
+      "Username": "dispatch",
+      "SSLMode": "disable",
+      "DBRestrictionType": "databases",
+      "DBRestriction": "trip",
+      "Comment": "The dispatch service's own role; password dispatch. Sees what the service can."
+    },
+    "6": {
+      "Name": "pricing (as the service)",
+      "Group": "Go local",
+      "Host": "localhost",
+      "Port": 5432,
+      "MaintenanceDB": "platform",
+      "Username": "pricing",
+      "SSLMode": "disable",
+      "DBRestrictionType": "databases",
+      "DBRestriction": "platform",
+      "Comment": "The pricing service's own role; password pricing. Sees what the service can."
+    },
+    "7": {
+      "Name": "maps (as the service)",
+      "Group": "Go local",
+      "Host": "localhost",
+      "Port": 5432,
+      "MaintenanceDB": "platform",
+      "Username": "maps",
+      "SSLMode": "disable",
+      "DBRestrictionType": "databases",
+      "DBRestriction": "platform",
+      "Comment": "The maps service's own role; password maps. Sees what the service can."
+    },
+    "8": {
+      "Name": "trust_safety (as the service)",
+      "Group": "Go local",
+      "Host": "localhost",
+      "Port": 5432,
+      "MaintenanceDB": "platform",
+      "Username": "trust_safety",
+      "SSLMode": "disable",
+      "DBRestrictionType": "databases",
+      "DBRestriction": "platform",
+      "Comment": "The trust-safety service's own role; password trust_safety. Sees what the service can."
+    },
+    "9": {
+      "Name": "ledger (as the service)",
+      "Group": "Go local",
+      "Host": "localhost",
+      "Port": 5432,
+      "MaintenanceDB": "ledger",
+      "Username": "ledger",
+      "SSLMode": "disable",
+      "DBRestrictionType": "databases",
+      "DBRestriction": "ledger",
+      "Comment": "The ledger service's own role; password ledger. Sees what the service can."
+    },
+    "10": {
+      "Name": "payments (as the service)",
+      "Group": "Go local",
+      "Host": "localhost",
+      "Port": 5432,
+      "MaintenanceDB": "ledger",
+      "Username": "payments",
+      "SSLMode": "disable",
+      "DBRestrictionType": "databases",
+      "DBRestriction": "ledger",
+      "Comment": "The payments service's own role; password payments. Sees what the service can."
+    }
+  }
+}
