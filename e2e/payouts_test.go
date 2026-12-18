@@ -162,7 +162,7 @@ func (r *run) statement(t *testing.T) {
 	monday := mon.Format(time.DateOnly)
 	var s driverapi.Statement
 	r.driver.do(t, http.MethodGet, "/statements?period=WEEK&start="+monday, nil).expect(t, http.StatusOK, &s)
-	sum := s.OpeningMinor - s.PayoutsPaidMinor + s.PayoutsReturnedMinor
+	sum := s.OpeningMinor - s.PayoutsPaidMinor + s.PayoutsReturnedMinor + s.DebtPaidMinor
 	for _, l := range s.Earnings {
 		sum += l.AmountMinor
 	}
@@ -175,4 +175,11 @@ func (r *run) statement(t *testing.T) {
 	tuesday := mon.AddDate(0, 0, 1).Format(time.DateOnly)
 	r.driver.do(t, http.MethodGet, "/statements?period=WEEK&start="+tuesday, nil).
 		refused(t, http.StatusUnprocessableEntity, "https://errors.driver-bff.rh/STATEMENT_PERIOD")
+}
+
+// debtCheckout is slice E4a (PAY-BR-32) for a driver without debt: nothing to pay. A
+// driver's payment is the integration tests' (a run has no cash trips).
+func (r *run) debtCheckout(t *testing.T) {
+	r.driver.do(t, http.MethodPost, "/debt/checkout", driverapi.DebtCheckoutRequest{Method: driverapi.FPX}).
+		refused(t, http.StatusConflict, "https://errors.payments.rh/NOTHING_DUE")
 }

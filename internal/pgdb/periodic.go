@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/h2a26/go/internal/apperr"
 	"github.com/h2a26/go/internal/obs"
 )
 
@@ -47,7 +48,12 @@ func lead(ctx context.Context, pool *pgxpool.Pool, name string, interval time.Du
 	for {
 		_ = obs.RunJob(ctx, name, func(ctx context.Context) error {
 			err := fn(ctx)
-			if err != nil && ctx.Err() == nil {
+			switch {
+			case err == nil || ctx.Err() != nil:
+			case apperr.KindOf(err) == apperr.Unavailable:
+				// A dependency still starting or briefly down: the next tick retries.
+				slog.WarnContext(ctx, "periodic job deferred", "job", name, obs.Err(err))
+			default:
 				slog.ErrorContext(ctx, "periodic job failed", "job", name, obs.Err(err))
 			}
 			return err

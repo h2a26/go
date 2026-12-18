@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/valkey-io/valkey-go"
 
+	"github.com/h2a26/go/internal/apperr"
 	"github.com/h2a26/go/internal/obs"
 )
 
@@ -91,7 +92,12 @@ func Periodic(ctx context.Context, cl valkey.Client, name string, interval time.
 		}
 		_ = obs.RunJob(ctx, name, func(ctx context.Context) error {
 			err := fn(ctx)
-			if err != nil && ctx.Err() == nil {
+			switch {
+			case err == nil || ctx.Err() != nil:
+			case apperr.KindOf(err) == apperr.Unavailable:
+				// A dependency still starting or briefly down: the next tick retries.
+				slog.WarnContext(ctx, "periodic job deferred", "job", name, obs.Err(err))
+			default:
 				slog.ErrorContext(ctx, "periodic job failed", "job", name, obs.Err(err))
 			}
 			return err

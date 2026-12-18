@@ -118,3 +118,27 @@ func (a *API) PayOutstanding(ctx context.Context, r riderapi.PayOutstandingReque
 	return riderapi.PayOutstanding200JSONResponse{ChargeId: res.GetChargeId(), State: res.GetState(), PaidMinor: res.GetPaidMinor(),
 		FailureCode: opt(res.GetFailureCode())}, nil
 }
+
+func checkoutView(c *paymentsv1.Checkout) riderapi.Checkout {
+	return riderapi.Checkout{CheckoutId: c.GetCheckoutId(), Purpose: c.GetPurpose(), Method: c.GetMethod(), AmountMinor: c.GetAmountMinor(),
+		State: c.GetState(), Url: opt(c.GetUrl()), ExpiresAtMs: c.GetExpiresAtMs(), FailureCode: opt(c.GetFailureCode())}
+}
+
+// CreateOutstandingCheckout opens an FPX or DuitNow payment of the whole balance (PAY-BR-32).
+func (a *API) CreateOutstandingCheckout(ctx context.Context, r riderapi.CreateOutstandingCheckoutRequestObject) (riderapi.CreateOutstandingCheckoutResponseObject, error) {
+	res, err := a.Payments.CreateCheckout(ctx, &paymentsv1.CreateCheckoutRequest{OwnerType: "RIDER", OwnerId: who(ctx).UserID,
+		Method: string(r.Body.Method), RequestId: bffkit.RequestID(ctx)})
+	if err != nil {
+		return nil, err
+	}
+	return riderapi.CreateOutstandingCheckout201JSONResponse(checkoutView(res.GetCheckout())), nil
+}
+
+// GetCheckout is a checkout's state once the rider is back from the provider's page.
+func (a *API) GetCheckout(ctx context.Context, r riderapi.GetCheckoutRequestObject) (riderapi.GetCheckoutResponseObject, error) {
+	res, err := a.Payments.GetCheckout(ctx, &paymentsv1.GetCheckoutRequest{CheckoutId: r.CheckoutId.String()})
+	if err != nil {
+		return nil, err
+	}
+	return riderapi.GetCheckout200JSONResponse(checkoutView(res.GetCheckout())), nil
+}

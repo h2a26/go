@@ -584,7 +584,9 @@ spec:
       to:
         - operation:
             paths:
+              - "/rh.payments.v1.PaymentsService/CreateCheckout"
               - "/rh.payments.v1.PaymentsService/GetBankAccount"
+              - "/rh.payments.v1.PaymentsService/GetCheckout"
               - "/rh.payments.v1.PaymentsService/ListPayouts"
               - "/rh.payments.v1.PaymentsService/SetBankAccount"
     - from:
@@ -621,8 +623,10 @@ spec:
             paths:
               - "/rh.payments.v1.PaymentsService/ConfirmMethod"
               - "/rh.payments.v1.PaymentsService/ConvertRefundToBank"
+              - "/rh.payments.v1.PaymentsService/CreateCheckout"
               - "/rh.payments.v1.PaymentsService/CreateSetupSession"
               - "/rh.payments.v1.PaymentsService/GetBankAccount"
+              - "/rh.payments.v1.PaymentsService/GetCheckout"
               - "/rh.payments.v1.PaymentsService/GetOutstanding"
               - "/rh.payments.v1.PaymentsService/GetRefund"
               - "/rh.payments.v1.PaymentsService/GetTripPayment"

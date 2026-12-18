@@ -244,7 +244,7 @@ func wants(lineKind, insKind string) bool {
 	if lineKind == rails.Refund {
 		return insKind == store.InsRefund
 	}
-	return insKind == store.InsCapture || insKind == store.InsMIT
+	return insKind == store.InsCapture || insKind == store.InsMIT || insKind == store.InsCollection
 }
 
 // importBatch matches one batch's lines to instructions and writes its journal's event,

@@ -63,6 +63,51 @@ service PaymentsService {
   // Bank-transfer refunds (slice E3c, PAY-BR-31). The rider turns an unused refund voucher
   // into a transfer to their active bank account (NO_BANK_ACCOUNT, VOUCHER_NOT_CONVERTIBLE).
   rpc ConvertRefundToBank(ConvertRefundToBankRequest) returns (ConvertRefundToBankResponse);
+
+  // Paying what is owed by FPX or DuitNow (slice E4a, PAY-BR-32): a rider's whole blocking
+  // balance, or a driver's commission debt (any part of at least PAY-P-22). Idempotent by
+  // request_id. Reasons: NOTHING_DUE, DEBT_AMOUNT, CHECKOUT_METHOD.
+  rpc CreateCheckout(CreateCheckoutRequest) returns (CreateCheckoutResponse);
+  // A checkout's state, after asking the provider. Own only (CHECKOUT_NOT_FOUND).
+  rpc GetCheckout(GetCheckoutRequest) returns (GetCheckoutResponse);
+}
+
+message Checkout {
+  string checkout_id = 1;
+  // RIDER_OUTSTANDING or DRIVER_DEBT.
+  string purpose = 2;
+  // FPX or DUITNOW.
+  string method = 3;
+  int64 amount_minor = 4;
+  // OPEN, PAID, FAILED or EXPIRED.
+  string state = 5;
+  // The provider's hosted page, while OPEN.
+  string url = 6;
+  int64 expires_at_ms = 7;
+  // The provider's reason when FAILED.
+  string failure_code = 8;
+}
+
+message CreateCheckoutRequest {
+  // RIDER or DRIVER.
+  string owner_type = 1;
+  string owner_id = 2;
+  string method = 3;
+  // A driver's payment; 0 is the whole debt. Ignored for a rider.
+  int64 amount_minor = 4;
+  string request_id = 5;
+}
+
+message CreateCheckoutResponse {
+  Checkout checkout = 1;
+}
+
+message GetCheckoutRequest {
+  string checkout_id = 1;
+}
+
+message GetCheckoutResponse {
+  Checkout checkout = 1;
 }
 
 message ConvertRefundToBankRequest {

@@ -99,7 +99,9 @@ type GetDriverStatementResponse struct {
 	PayoutsPaidMinor     int64                  `protobuf:"varint,5,opt,name=payouts_paid_minor,json=payoutsPaidMinor,proto3" json:"payouts_paid_minor,omitempty"`
 	PayoutsReturnedMinor int64                  `protobuf:"varint,6,opt,name=payouts_returned_minor,json=payoutsReturnedMinor,proto3" json:"payouts_returned_minor,omitempty"`
 	// Not every day of the period is closed yet: the figures may still change.
-	Provisional   bool `protobuf:"varint,7,opt,name=provisional,proto3" json:"provisional,omitempty"`
+	Provisional bool `protobuf:"varint,7,opt,name=provisional,proto3" json:"provisional,omitempty"`
+	// What the driver paid toward their debt by FPX or DuitNow (E4a).
+	DebtPaidMinor int64 `protobuf:"varint,8,opt,name=debt_paid_minor,json=debtPaidMinor,proto3" json:"debt_paid_minor,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -181,6 +183,13 @@ func (x *GetDriverStatementResponse) GetProvisional() bool {
 		return x.Provisional
 	}
 	return false
+}
+
+func (x *GetDriverStatementResponse) GetDebtPaidMinor() int64 {
+	if x != nil {
+		return x.DebtPaidMinor
+	}
+	return 0
 }
 
 type DriverStatementLine struct {
@@ -3456,7 +3465,7 @@ const file_rh_ledger_v1_ledger_proto_rawDesc = "" +
 	"\x19GetDriverStatementRequest\x12\x1b\n" +
 	"\tdriver_id\x18\x01 \x01(\tR\bdriverId\x12\x12\n" +
 	"\x04from\x18\x02 \x01(\tR\x04from\x12\x0e\n" +
-	"\x02to\x18\x03 \x01(\tR\x02to\"\xee\x02\n" +
+	"\x02to\x18\x03 \x01(\tR\x02to\"\x96\x03\n" +
 	"\x1aGetDriverStatementResponse\x12#\n" +
 	"\ropening_minor\x18\x01 \x01(\x03R\fopeningMinor\x12#\n" +
 	"\rclosing_minor\x18\x02 \x01(\x03R\fclosingMinor\x12=\n" +
@@ -3466,7 +3475,8 @@ const file_rh_ledger_v1_ledger_proto_rawDesc = "" +
 	"deductions\x12,\n" +
 	"\x12payouts_paid_minor\x18\x05 \x01(\x03R\x10payoutsPaidMinor\x124\n" +
 	"\x16payouts_returned_minor\x18\x06 \x01(\x03R\x14payoutsReturnedMinor\x12 \n" +
-	"\vprovisional\x18\a \x01(\bR\vprovisional\"L\n" +
+	"\vprovisional\x18\a \x01(\bR\vprovisional\x12&\n" +
+	"\x0fdebt_paid_minor\x18\b \x01(\x03R\rdebtPaidMinor\"L\n" +
 	"\x13DriverStatementLine\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12!\n" +
 	"\famount_minor\x18\x02 \x01(\x03R\vamountMinor\"N\n" +

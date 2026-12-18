@@ -22,6 +22,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/resource"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
+	"google.golang.org/grpc"
 )
 
 // Telemetry holds what Setup built. Shutdown flushes and stops the exporters; call it
@@ -141,8 +142,12 @@ func grpcEndpoint(raw string) (string, bool, error) {
 	return u.Host, u.Scheme == "http", nil
 }
 
+// noDNSConfig skips grpc-go's _grpc_config TXT lookup: a slow resolver otherwise spends
+// the export timeout before the collector's address is used.
+var noDNSConfig = grpc.WithDisableServiceConfig()
+
 func traceOpts(ep string, insecure bool) []otlptracegrpc.Option {
-	o := []otlptracegrpc.Option{otlptracegrpc.WithEndpoint(ep)}
+	o := []otlptracegrpc.Option{otlptracegrpc.WithEndpoint(ep), otlptracegrpc.WithDialOption(noDNSConfig)}
 	if insecure {
 		o = append(o, otlptracegrpc.WithInsecure())
 	}
@@ -150,7 +155,7 @@ func traceOpts(ep string, insecure bool) []otlptracegrpc.Option {
 }
 
 func metricOpts(ep string, insecure bool) []otlpmetricgrpc.Option {
-	o := []otlpmetricgrpc.Option{otlpmetricgrpc.WithEndpoint(ep)}
+	o := []otlpmetricgrpc.Option{otlpmetricgrpc.WithEndpoint(ep), otlpmetricgrpc.WithDialOption(noDNSConfig)}
 	if insecure {
 		o = append(o, otlpmetricgrpc.WithInsecure())
 	}
@@ -158,7 +163,7 @@ func metricOpts(ep string, insecure bool) []otlpmetricgrpc.Option {
 }
 
 func logOpts(ep string, insecure bool) []otlploggrpc.Option {
-	o := []otlploggrpc.Option{otlploggrpc.WithEndpoint(ep)}
+	o := []otlploggrpc.Option{otlploggrpc.WithEndpoint(ep), otlploggrpc.WithDialOption(noDNSConfig)}
 	if insecure {
 		o = append(o, otlploggrpc.WithInsecure())
 	}

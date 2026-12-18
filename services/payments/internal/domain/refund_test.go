@@ -69,3 +69,18 @@ func TestCommissionShare(t *testing.T) {
 		}
 	}
 }
+
+func TestDebtPayment(t *testing.T) {
+	p := domain.CollectionParams{}
+	for _, c := range []struct {
+		debt, want, got int64
+		ok              bool
+	}{
+		{12_000, 0, 12_000, true}, {12_000, 3_000, 3_000, true}, {12_000, 500, 0, false}, {12_000, 13_000, 0, false},
+		{700, 0, 700, true}, {700, 700, 700, true}, {700, 300, 0, false}, {0, 0, 0, false}, {12_000, -5, 0, false},
+	} {
+		if got, ok := p.DebtPayment(c.debt, c.want); got != c.got || ok != c.ok {
+			t.Errorf("debt %d want %d: %d %v", c.debt, c.want, got, ok)
+		}
+	}
+}

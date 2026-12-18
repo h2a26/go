@@ -49,6 +49,8 @@ func Routes() bffkit.Routes {
 		"GET /v1/me/vouchers":                     {},
 		"GET /v1/outstanding":                     {},
 		"POST /v1/outstanding/pay":                {Mutating: true, Deadline: 10 * time.Second},
+		"POST /v1/outstanding/checkout":           {Mutating: true},
+		"GET /v1/checkouts/{checkoutId}":          {},
 		// Step-up and the payout account (identity TSD §5.5, payments TSD §5.14): the PUT
 		// needs the step-up token as its bearer token, and never accepts a token only valid
 		// under incident grace.

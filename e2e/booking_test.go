@@ -128,7 +128,7 @@ func TestBookingPath(t *testing.T) {
 	step(t, "driver arrives, starts and completes", r.driverCompletes)
 	step(t, "the card is charged and the driver earns", r.paidAndEarned)
 	step(t, "a refund goes back to the card and the driver bears it", r.refunded)
-	step(t, "a failed capture blocks the rider until paid", r.unpaidBlocks)
+	step(t, "a failed capture blocks the rider until paid by DuitNow", r.unpaidBlocks)
 	step(t, "ops suspends and reactivates the driver", r.opsEnforces)
 	step(t, "a parameter change needs a second admin", r.paramsFourEyes)
 	step(t, "a refund as a voucher comes off the next quote", r.voucherRefund)
@@ -139,6 +139,7 @@ func TestBookingPath(t *testing.T) {
 	step(t, "the day's payout batch is made and a hold takes two to release", r.payouts)
 	step(t, "the rider turns a refund voucher into a bank transfer", r.refundToBank)
 	step(t, "the driver's week statement adds up", r.statement)
+	step(t, "a driver without debt has nothing to pay by FPX", r.debtCheckout)
 	step(t, "an SOS holds the driver until the safety lead clears it", r.sosCase)
 	step(t, "the case keeps its evidence and a legal hold stops its purge", r.caseEvidence)
 	step(t, "reports, a lost item and a block reach the safety team and dispatch", r.reportsAndBlocks)
@@ -477,6 +478,28 @@ func (r *run) book(t *testing.T, from, to [2]float64, method string) result {
 // authorises but declines every capture ends UNPAID once the schedule runs out; payments
 // blocks the rider, trip refuses the next booking, and paying with the good card settles
 // the trip and lifts the block.
+// checkout pays the rider's balance on the provider's hosted page and reads it back.
+func (r *run) checkout(t *testing.T, method, bank string) riderapi.Checkout {
+	t.Helper()
+	var c riderapi.Checkout
+	r.rider.do(t, http.MethodPost, "/outstanding/checkout", riderapi.CheckoutRequest{Method: riderapi.CheckoutRequestMethod(method)},
+		withKey(uuid.NewString())).expect(t, http.StatusCreated, &c)
+	if c.State != "OPEN" || c.Url == nil {
+		t.Fatalf("checkout: %+v", c)
+	}
+	res, err := plain.PostForm(*c.Url, url.Values{"bank": {bank}, "action": {"pay"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("checkout page: %s", res.Status)
+	}
+	var got riderapi.Checkout
+	r.rider.do(t, http.MethodGet, "/checkouts/"+c.CheckoutId, nil).expect(t, http.StatusOK, &got)
+	return got
+}
+
 func (r *run) unpaidBlocks(t *testing.T) {
 	broke := r.addCard(t, "4000000000009995")
 	r.dropoff2 = [2]float64{round6(r.dropoff[0] + 0.0006), round6(r.dropoff[1] - 0.0006)}
@@ -514,11 +537,18 @@ func (r *run) unpaidBlocks(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	var paid riderapi.OutstandingPayment
-	r.rider.do(t, http.MethodPost, "/outstanding/pay", riderapi.PayOutstandingRequest{MethodId: uuid.MustParse(r.cardID)},
-		withKey(uuid.NewString())).expect(t, http.StatusOK, &paid)
-	if paid.State != "CAPTURED" || paid.PaidMinor != fare {
-		t.Fatalf("pay outstanding %d: %+v", fare, paid)
+	// PAY-BR-32 (slice E4a): FPX at a bank that declines leaves the balance owed; DuitNow
+	// pays it. Paying with a saved card is the integration tests'.
+	declined := r.checkout(t, "FPX", "TESTFAIL")
+	if declined.State != "FAILED" || declined.AmountMinor != fare {
+		t.Fatalf("FPX at a declining bank: %+v", declined)
+	}
+	r.rider.do(t, http.MethodGet, "/outstanding", nil).expect(t, http.StatusOK, &o)
+	if !o.Blocked {
+		t.Fatal("a declined checkout lifted the block")
+	}
+	if paid := r.checkout(t, "DUITNOW", ""); paid.State != "PAID" || paid.AmountMinor != fare {
+		t.Fatalf("pay outstanding %d by DuitNow: %+v", fare, paid)
 	}
 	r.rider.do(t, http.MethodGet, "/trips/"+b.TripId+"/payment", nil).expect(t, http.StatusOK, &p)
 	if p.Status != "SETTLED" {

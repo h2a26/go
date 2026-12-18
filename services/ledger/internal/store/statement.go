@@ -23,12 +23,13 @@ type StatementLine struct {
 // DriverStatement is what the platform owed a driver, net of what they owed it, at the
 // start and end of a period, and what moved it (TSD §5.14, PAY-BR-10, 11). It is built from
 // the lines on the driver's own two accounts, so opening + earnings − deductions − paid +
-// returned = closing always holds.
+// returned + debt paid = closing always holds.
 type DriverStatement struct {
 	Opening, Closing  int64
 	Earnings          []StatementLine
 	Deductions        []StatementLine
 	PaidOut, Returned int64
+	DebtPaid          int64
 	Provisional       bool
 }
 
@@ -78,6 +79,8 @@ func (s Store) DriverStatement(ctx context.Context, driverID, from, to string) (
 			st.PaidOut = -amount
 		case kind == postings.KindPayoutReturn:
 			st.Returned = amount
+		case kind == postings.KindDebtPayment:
+			st.DebtPaid = amount
 		default:
 			st.Earnings = append(st.Earnings, StatementLine{Kind: kind, Amount: amount})
 		}

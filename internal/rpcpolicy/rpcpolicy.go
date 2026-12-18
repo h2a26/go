@@ -194,6 +194,8 @@ var tables = map[string]grpcx.Policy{
 		paymentsv1.PaymentsService_GetTripPayment_FullMethodName:     callers(RiderBFF),
 		paymentsv1.PaymentsService_GetOutstanding_FullMethodName:     callers(RiderBFF),
 		paymentsv1.PaymentsService_PayOutstanding_FullMethodName:     callers(RiderBFF),
+		paymentsv1.PaymentsService_CreateCheckout_FullMethodName:     callers(RiderBFF, DriverBFF),
+		paymentsv1.PaymentsService_GetCheckout_FullMethodName:        callers(RiderBFF, DriverBFF),
 		// Refunds (OPS-FR-04): limits by role are payments' check, not the mesh's.
 		paymentsv1.PaymentsService_RequestRefund_FullMethodName:         {Callers: []string{RiderBFF}, Staff: refunders},
 		paymentsv1.PaymentsService_ReviewRefund_FullMethodName:          {Staff: refunders},
@@ -344,9 +346,12 @@ var subjects = map[string]authn.Subjects{
 		paymentsv1.PaymentsService_ListRefunds_FullMethodName:        rider("", "REFUND_NOT_FOUND"),
 		paymentsv1.PaymentsService_GetOutstanding_FullMethodName:     rider("rider_id", "CHARGE_NOT_FOUND"),
 		paymentsv1.PaymentsService_PayOutstanding_FullMethodName:     rider("rider_id", "CHARGE_NOT_FOUND"),
-		paymentsv1.PaymentsService_RequestRefund_FullMethodName:      rider("rider_id", "TRIP_NOT_REFUNDABLE"),
-		paymentsv1.PaymentsService_GetRefund_FullMethodName:          rider("", "REFUND_NOT_FOUND"),
-		paymentsv1.PaymentsService_ListRefundReasons_FullMethodName:  {Role: Rider},
+		// Riders and drivers alike; payments checks owner_type against the role.
+		paymentsv1.PaymentsService_CreateCheckout_FullMethodName:    {Field: "owner_id", NotFound: "CHECKOUT_NOT_FOUND"},
+		paymentsv1.PaymentsService_GetCheckout_FullMethodName:       {NotFound: "CHECKOUT_NOT_FOUND"},
+		paymentsv1.PaymentsService_RequestRefund_FullMethodName:     rider("rider_id", "TRIP_NOT_REFUNDABLE"),
+		paymentsv1.PaymentsService_GetRefund_FullMethodName:         rider("", "REFUND_NOT_FOUND"),
+		paymentsv1.PaymentsService_ListRefundReasons_FullMethodName: {Role: Rider},
 		// The owner is the token's subject, rider or driver (TSD §5.14).
 		paymentsv1.PaymentsService_GetBankAccount_FullMethodName:      {NotFound: "BANK_ACCOUNT_NOT_FOUND"},
 		paymentsv1.PaymentsService_SetBankAccount_FullMethodName:      {NotFound: "BANK_ACCOUNT_NOT_FOUND"},

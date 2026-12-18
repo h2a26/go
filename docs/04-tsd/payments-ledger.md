@@ -866,6 +866,59 @@ driver-bff `GET /v1/statements?period=WEEK|MONTH&start=` serves the week (Monday
 **Not in E3:** real payout rails; instant cash-out (PAY-FR-13); collections and disputes (E4); the notification of a
 bank-account change (logged until notification exists); the app screens (Figma first).
 
+### 5.15 Collections and chargebacks (slice E4, ADR-0021 D2, D3; PAY-FR-08, 11, PAY-BR-32..34)
+
+Owner decisions 2026-12-18: a driver pays any part of their debt of at least `PAY-P-22` (RM 10); riders use the same
+checkout for a blocking balance; a lost chargeback is the platform's and the card is removed; disputes are contested
+automatically unless Finance accepts first. Built in two parts: **E4a** the checkout, **E4b** chargebacks.
+
+**Checkout (E4a, PAY-BR-32).** The PSP port gains an optional `psp.Checkouts`:
+`CreateCheckout(method FPX|DUITNOW, amount, key) → {id, url, expires_at}` and `CheckoutResult(id) → (Result, done)`.
+The stand-in serves the hosted page (`GET /checkout/{id}`; the payer picks a bank or scans, then pays or cancels;
+the bank `TESTFAIL` declines) and books a paid checkout for settlement like any payment.
+- `CreateCheckout(owner_type, owner_id, method, amount_minor?, request_id)` (rider-bff, driver-bff, own):
+  - a **rider** pays the whole blocking balance: the open items are claimed by a `SETTLEMENT` charge (as
+    `PayOutstanding` does) and released if the checkout lapses (`NOTHING_DUE` when nothing blocks);
+  - a **driver** pays `amount_minor` (default the whole net debt from `ledger.GetDriverPosition`), at least
+    `PAY-P-22` unless the debt is smaller and at most the debt (`DEBT_AMOUNT`; `NOTHING_DUE` without debt);
+  - table `checkouts` (migration 0012): owner, purpose `RIDER_OUTSTANDING` or `DRIVER_DEBT`, method, amount, PSP and
+    its session, the rider's charge, state `OPEN → PAID | FAILED | EXPIRED`, `expires_at` (`PAY-P-23`); idempotent on
+    `request_id`; one open checkout per owner (a new one cancels the old at the PSP's side by letting it lapse).
+- `GetCheckout(id)` (own) asks the PSP and applies the outcome; job `payments:checkout-sweep` (every minute) does
+  the same for every open checkout, and expires those past `expires_at`. Applying is one transaction, once:
+  - instruction kind `COLLECTION` (`IN`, `ACCEPTED`, the PSP reference), so settlement matches it as a capture;
+  - a rider's payment: the charge `CAPTURED`, items settled, `ChargeCaptured{purpose SETTLEMENT}` and
+    `RiderOutstandingChanged`, exactly as a card payment of the balance;
+  - a driver's payment: `DriverDebtPaid{checkout_id, driver_id, amount, psp, psp_ref}` on
+    `payment.charge.lifecycle.v1`; the ledger (`led-pay`) posts `debt:{checkout}:paid` (`DEBT_PAID`): Dr
+    `psp_clearing:{psp}`, Cr `driver_commission_receivable:{d}`, line kind `DEBT_PAYMENT`. `pay-debt` then recomputes
+    `driver_debt_status` from the journal and driver-supply lifts the cash and online blocks (§5.5). The statement
+    shows it as `debt_paid` (`opening + earnings − deductions − paid + returned + debt_paid = closing`).
+  - a decline or a lapse releases a rider's items; nothing is posted.
+- BFFs: rider-bff `POST /v1/outstanding/checkout {method}`, driver-bff `POST /v1/debt/checkout {method,
+  amount_minor?}`, both answering `{checkout_id, url, amount_minor, expires_at_ms}`; `GET /v1/checkouts/{id}` on both.
+
+**Chargebacks (E4b, PAY-BR-33, 34).** The PSP port gains an optional `psp.Disputes`: `Disputes(after) → events
+{seq, case_id, payment_ref, amount, fee, reason, state OPENED|WON|LOST, due_at}`, `SubmitEvidence(case_id, pack)` and
+`AcceptDispute(case_id)`. The stand-in opens one from its sandbox (`POST /sandbox/disputes {payment_ref, reason,
+outcome}`), decides a contested case one business day after the evidence (by `outcome`; an uncontested one is
+lost at its deadline) and books the debit, fee and any reversal in its settlement batches.
+- Job `payments:dispute-events` (every minute) reads the feed from `dispute_cursor` and applies each event once:
+  - **OPENED**: a `chargebacks` row (migration 0013: case, charge, trip, amount, fee, reason, state
+    `OPEN → SUBMITTED → WON | LOST`, or `ACCEPTED → LOST`, `due_at`, the pack as JSON); instruction kind
+    `CHARGEBACK` (`OUT`); `ChargebackOpened`; ledger `cb:{case}:debit`: Dr `dispute_clearing:{psp}`, Cr
+    `psp_clearing:{psp}` (amount), and Dr `expense:chargebacks`, Cr `psp_clearing:{psp}` (fee).
+  - **WON**: `cb:{case}:won`: Dr `psp_clearing:{psp}`, Cr `dispute_clearing:{psp}`.
+  - **LOST**: `cb:{case}:lost`: Dr `expense:chargebacks`, Cr `dispute_clearing:{psp}`; the card is removed (state
+    `REMOVED`, reason `CHARGEBACK`). `ChargebackClosed{outcome}` either way. Trust-safety's `ts-pay` (slice T5b) reads
+    both events as risk signals. The driver's earnings never change.
+- The evidence pack (PAY-BR-34) is built at OPENED from trip (`GetTrip`: timestamps, distance, duration), the
+  receipt lines, refunds paid and whether the card was authenticated (3-D Secure); never raw locations.
+- Job `payments:dispute-submit` submits each `OPEN` case's pack once `due_at − PAY-P-24` has passed. ops-bff
+  (Finance): `GET /v1/chargebacks`, `GET /v1/chargebacks/{id}` (with the pack), `POST /v1/chargebacks/{id}/submit`
+  and `POST /v1/chargebacks/{id}/accept`, both audited (`chargeback.submit`, `chargeback.accept`).
+- Reconciliation matches the dispute lines of a settlement batch to the `CHARGEBACK` instruction.
+
 ## 6. Failure modes
 
 | Failure | Behaviour |
@@ -1041,6 +1094,30 @@ Built as two services, local only (`ENV=local`), on Temporal SDK v1.51.0 (ADR-00
     an instruction; a sandbox batch and an unannounced transfer; Finance runs reconciliation, the capture is
     `SETTLED` and the settlement and payout journals are posted; the transfer is an `UNEXPLAINED_BANK_LINE` that
     `NO_ACTION` cannot close, moved out of suspense by a four-eyes journal and resolved once; cs1 is refused.
+- **Checkout for unpaid balances and commission debt, slice E4a (2026-12-18, §5.15; PAY-FR-08, PAY-BR-32):**
+  - *payments:* `psp.Checkouts` and the stand-in's hosted page `/checkout/{id}` (bank `TESTFAIL` declines,
+    `action=cancel` abandons); migration 0012 (`checkouts`; instruction kind `COLLECTION`, source `CHECKOUT`);
+    `CollectionParams` (`PAY-P-22` RM 10, `PAY-P-23` 30 min, `PAY-P-24` 1 day); `CreateCheckout` (a rider's whole
+    balance, its items claimed on a `RIDER_SETTLEMENT` charge; a driver's whole debt or a part of at least
+    `PAY-P-22`), `GetCheckout`, which settles a checkout the provider answered, and the `payments:checkout-sweep` job
+    (every minute) for the rest and the lapsed. A paid checkout is one `COLLECTION` instruction; a rider's captures
+    like `PayOutstanding`, a driver's emits `DriverDebtPaid`. Reconciliation matches `COLLECTION` lines.
+  - *ledger:* template `DEBT_PAID` (`debt:{checkout}:paid`, kind `DEBT_PAYMENT`) in `led-pay`; the statement gains
+    `debt_paid_minor`.
+  - *BFFs:* rider-bff `POST /v1/outstanding/checkout`, driver-bff `POST /v1/debt/checkout`, `GET /v1/checkouts/{id}`
+    on both.
+  - *Tests:* `DebtPayment` bounds (unit); the `DEBT_PAID` journal and its consumer (unit); a rider's checkout declined,
+    lapsed, then paid and settled once with its instruction and `ChargeCaptured`, another rider refused; a driver's
+    nothing due, too small, too large, whole, part, replay, paid once with `DriverDebtPaid`, a rider's token refused
+    (integration).
+  - *e2e:* "a failed capture blocks the rider until paid by DuitNow" now pays by checkout: FPX at a declining bank
+    leaves the block, DuitNow lifts it; "a driver without debt has nothing to pay by FPX". A driver's paid checkout is
+    the integration tests' (a run has no cash trips to owe commission on).
+  - *Found on the way (platform):* grpc-go looked up a `_grpc_config` TXT record before using any address; a slow
+    resolver spent the Temporal SDK's 5 s connect timeout and the OTLP export timeout. `grpcx` clients, the payments
+    Temporal client and the OTLP exporters now disable DNS service config (the round-robin config is set in code);
+    `grpcx` caps reconnect backoff at 2 s; leader-elected jobs log a dependency's `Unavailable` as a WARN and retry on
+    the next tick.
 - **Bank-transfer refunds and statements, slice E3c (2026-12-18, §5.14; PAY-BR-10, 11, 31):**
   - *ledger:* templates `REFUND_SENT`, `REFUND_TRANSFER_PAID`, `REFUND_REDIRECTED` (`led-payout`) and
     `VOUCHER_CANCELLED` (`led-voucher`); `GetDriverStatement` (`store/statement.go`).

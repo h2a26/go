@@ -75,6 +75,8 @@ message GetDriverStatementResponse {
   int64 payouts_returned_minor = 6;
   // Not every day of the period is closed yet: the figures may still change.
   bool provisional = 7;
+  // What the driver paid toward their debt by FPX or DuitNow (E4a).
+  int64 debt_paid_minor = 8;
 }
 
 message DriverStatementLine {

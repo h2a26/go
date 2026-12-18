@@ -21,6 +21,7 @@ import (
 	"go.temporal.io/sdk/client"
 	tlog "go.temporal.io/sdk/log"
 	"go.temporal.io/sdk/worker"
+	"google.golang.org/grpc"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
 	paramsv1 "github.com/h2a26/go/gen/rh/params/v1"
@@ -192,8 +193,11 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 			return err
 		}
 	}
+	// No DNS service config: grpc-go would first look up a _grpc_config TXT record, and a
+	// slow resolver then spends the SDK's whole connect timeout.
 	tc, err := client.Dial(client.Options{HostPort: s.temporalHost, Namespace: s.temporalNS,
-		Logger: tlog.NewStructuredLogger(workflows.QuietLogger())})
+		Logger:            tlog.NewStructuredLogger(workflows.QuietLogger()),
+		ConnectionOptions: client.ConnectionOptions{DialOptions: []grpc.DialOption{grpc.WithDisableServiceConfig()}}})
 	if err != nil {
 		return fmt.Errorf("temporal: %w", err)
 	}
@@ -389,6 +393,12 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	lc.Go("payout-events", func(ctx context.Context) error {
 		return pgdb.Periodic(ctx, pool, "payments:payout-events", time.Minute, func(ctx context.Context) error {
 			_, err := payoutSvc.Outcomes(ctx)
+			return err
+		})
+	})
+	lc.Go("checkout-sweep", func(ctx context.Context) error {
+		return pgdb.Periodic(ctx, pool, "payments:checkout-sweep", time.Minute, func(ctx context.Context) error {
+			_, err := svc.SweepCheckouts(ctx)
 			return err
 		})
 	})

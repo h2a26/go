@@ -112,6 +112,12 @@ const (
 	// PaymentsServiceConvertRefundToBankProcedure is the fully-qualified name of the PaymentsService's
 	// ConvertRefundToBank RPC.
 	PaymentsServiceConvertRefundToBankProcedure = "/rh.payments.v1.PaymentsService/ConvertRefundToBank"
+	// PaymentsServiceCreateCheckoutProcedure is the fully-qualified name of the PaymentsService's
+	// CreateCheckout RPC.
+	PaymentsServiceCreateCheckoutProcedure = "/rh.payments.v1.PaymentsService/CreateCheckout"
+	// PaymentsServiceGetCheckoutProcedure is the fully-qualified name of the PaymentsService's
+	// GetCheckout RPC.
+	PaymentsServiceGetCheckoutProcedure = "/rh.payments.v1.PaymentsService/GetCheckout"
 )
 
 // PaymentsServiceClient is a client for the rh.payments.v1.PaymentsService service.
@@ -165,6 +171,12 @@ type PaymentsServiceClient interface {
 	// Bank-transfer refunds (slice E3c, PAY-BR-31). The rider turns an unused refund voucher
 	// into a transfer to their active bank account (NO_BANK_ACCOUNT, VOUCHER_NOT_CONVERTIBLE).
 	ConvertRefundToBank(context.Context, *connect.Request[v1.ConvertRefundToBankRequest]) (*connect.Response[v1.ConvertRefundToBankResponse], error)
+	// Paying what is owed by FPX or DuitNow (slice E4a, PAY-BR-32): a rider's whole blocking
+	// balance, or a driver's commission debt (any part of at least PAY-P-22). Idempotent by
+	// request_id. Reasons: NOTHING_DUE, DEBT_AMOUNT, CHECKOUT_METHOD.
+	CreateCheckout(context.Context, *connect.Request[v1.CreateCheckoutRequest]) (*connect.Response[v1.CreateCheckoutResponse], error)
+	// A checkout's state, after asking the provider. Own only (CHECKOUT_NOT_FOUND).
+	GetCheckout(context.Context, *connect.Request[v1.GetCheckoutRequest]) (*connect.Response[v1.GetCheckoutResponse], error)
 }
 
 // NewPaymentsServiceClient constructs a client for the rh.payments.v1.PaymentsService service. By
@@ -328,6 +340,18 @@ func NewPaymentsServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(paymentsServiceMethods.ByName("ConvertRefundToBank")),
 			connect.WithClientOptions(opts...),
 		),
+		createCheckout: connect.NewClient[v1.CreateCheckoutRequest, v1.CreateCheckoutResponse](
+			httpClient,
+			baseURL+PaymentsServiceCreateCheckoutProcedure,
+			connect.WithSchema(paymentsServiceMethods.ByName("CreateCheckout")),
+			connect.WithClientOptions(opts...),
+		),
+		getCheckout: connect.NewClient[v1.GetCheckoutRequest, v1.GetCheckoutResponse](
+			httpClient,
+			baseURL+PaymentsServiceGetCheckoutProcedure,
+			connect.WithSchema(paymentsServiceMethods.ByName("GetCheckout")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -358,6 +382,8 @@ type paymentsServiceClient struct {
 	approveHoldRelease    *connect.Client[v1.ApproveHoldReleaseRequest, v1.ApproveHoldReleaseResponse]
 	listHolds             *connect.Client[v1.ListHoldsRequest, v1.ListHoldsResponse]
 	convertRefundToBank   *connect.Client[v1.ConvertRefundToBankRequest, v1.ConvertRefundToBankResponse]
+	createCheckout        *connect.Client[v1.CreateCheckoutRequest, v1.CreateCheckoutResponse]
+	getCheckout           *connect.Client[v1.GetCheckoutRequest, v1.GetCheckoutResponse]
 }
 
 // CreateSetupSession calls rh.payments.v1.PaymentsService.CreateSetupSession.
@@ -485,6 +511,16 @@ func (c *paymentsServiceClient) ConvertRefundToBank(ctx context.Context, req *co
 	return c.convertRefundToBank.CallUnary(ctx, req)
 }
 
+// CreateCheckout calls rh.payments.v1.PaymentsService.CreateCheckout.
+func (c *paymentsServiceClient) CreateCheckout(ctx context.Context, req *connect.Request[v1.CreateCheckoutRequest]) (*connect.Response[v1.CreateCheckoutResponse], error) {
+	return c.createCheckout.CallUnary(ctx, req)
+}
+
+// GetCheckout calls rh.payments.v1.PaymentsService.GetCheckout.
+func (c *paymentsServiceClient) GetCheckout(ctx context.Context, req *connect.Request[v1.GetCheckoutRequest]) (*connect.Response[v1.GetCheckoutResponse], error) {
+	return c.getCheckout.CallUnary(ctx, req)
+}
+
 // PaymentsServiceHandler is an implementation of the rh.payments.v1.PaymentsService service.
 type PaymentsServiceHandler interface {
 	// Starts PSP-hosted card entry (PAY-FR-01): the app opens redirect_url, the PSP takes the
@@ -536,6 +572,12 @@ type PaymentsServiceHandler interface {
 	// Bank-transfer refunds (slice E3c, PAY-BR-31). The rider turns an unused refund voucher
 	// into a transfer to their active bank account (NO_BANK_ACCOUNT, VOUCHER_NOT_CONVERTIBLE).
 	ConvertRefundToBank(context.Context, *connect.Request[v1.ConvertRefundToBankRequest]) (*connect.Response[v1.ConvertRefundToBankResponse], error)
+	// Paying what is owed by FPX or DuitNow (slice E4a, PAY-BR-32): a rider's whole blocking
+	// balance, or a driver's commission debt (any part of at least PAY-P-22). Idempotent by
+	// request_id. Reasons: NOTHING_DUE, DEBT_AMOUNT, CHECKOUT_METHOD.
+	CreateCheckout(context.Context, *connect.Request[v1.CreateCheckoutRequest]) (*connect.Response[v1.CreateCheckoutResponse], error)
+	// A checkout's state, after asking the provider. Own only (CHECKOUT_NOT_FOUND).
+	GetCheckout(context.Context, *connect.Request[v1.GetCheckoutRequest]) (*connect.Response[v1.GetCheckoutResponse], error)
 }
 
 // NewPaymentsServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -695,6 +737,18 @@ func NewPaymentsServiceHandler(svc PaymentsServiceHandler, opts ...connect.Handl
 		connect.WithSchema(paymentsServiceMethods.ByName("ConvertRefundToBank")),
 		connect.WithHandlerOptions(opts...),
 	)
+	paymentsServiceCreateCheckoutHandler := connect.NewUnaryHandler(
+		PaymentsServiceCreateCheckoutProcedure,
+		svc.CreateCheckout,
+		connect.WithSchema(paymentsServiceMethods.ByName("CreateCheckout")),
+		connect.WithHandlerOptions(opts...),
+	)
+	paymentsServiceGetCheckoutHandler := connect.NewUnaryHandler(
+		PaymentsServiceGetCheckoutProcedure,
+		svc.GetCheckout,
+		connect.WithSchema(paymentsServiceMethods.ByName("GetCheckout")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/rh.payments.v1.PaymentsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case PaymentsServiceCreateSetupSessionProcedure:
@@ -747,6 +801,10 @@ func NewPaymentsServiceHandler(svc PaymentsServiceHandler, opts ...connect.Handl
 			paymentsServiceListHoldsHandler.ServeHTTP(w, r)
 		case PaymentsServiceConvertRefundToBankProcedure:
 			paymentsServiceConvertRefundToBankHandler.ServeHTTP(w, r)
+		case PaymentsServiceCreateCheckoutProcedure:
+			paymentsServiceCreateCheckoutHandler.ServeHTTP(w, r)
+		case PaymentsServiceGetCheckoutProcedure:
+			paymentsServiceGetCheckoutHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -854,4 +912,12 @@ func (UnimplementedPaymentsServiceHandler) ListHolds(context.Context, *connect.R
 
 func (UnimplementedPaymentsServiceHandler) ConvertRefundToBank(context.Context, *connect.Request[v1.ConvertRefundToBankRequest]) (*connect.Response[v1.ConvertRefundToBankResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.payments.v1.PaymentsService.ConvertRefundToBank is not implemented"))
+}
+
+func (UnimplementedPaymentsServiceHandler) CreateCheckout(context.Context, *connect.Request[v1.CreateCheckoutRequest]) (*connect.Response[v1.CreateCheckoutResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.payments.v1.PaymentsService.CreateCheckout is not implemented"))
+}
+
+func (UnimplementedPaymentsServiceHandler) GetCheckout(context.Context, *connect.Request[v1.GetCheckoutRequest]) (*connect.Response[v1.GetCheckoutResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.payments.v1.PaymentsService.GetCheckout is not implemented"))
 }

@@ -94,3 +94,16 @@ func TestRefundTransfers(t *testing.T) {
 		}
 	}
 }
+
+// TestDebtPaidConsumer is led-pay posting a driver's debt payment.
+func TestDebtPaidConsumer(t *testing.T) {
+	p := &poster{}
+	co := "0193f1a2-0000-7000-8000-000000000006"
+	if err := Payments(p)(context.Background(), record(t, &paymentsv1.DriverDebtPaid{CheckoutId: co,
+		DriverId: "0193f1a2-0000-7000-8000-000000000007", AmountMinor: 3_000, Psp: "devpsp"})); err != nil {
+		t.Fatal(err)
+	}
+	if len(p.refs) != 1 || p.refs[0] != "debt:"+co+":paid" {
+		t.Fatalf("posted %v", p.refs)
+	}
+}

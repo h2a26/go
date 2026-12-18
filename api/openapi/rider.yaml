@@ -444,6 +444,36 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/OutstandingPayment' }
         default: { $ref: '#/components/responses/Problem' }
+  /outstanding/checkout:
+    post:
+      operationId: createOutstandingCheckout
+      summary: "Pay the whole blocking balance by FPX or DuitNow on the provider's page (PAY-BR-32)"
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CheckoutRequest' }
+      responses:
+        '201':
+          description: The checkout; open its url
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Checkout' }
+        default: { $ref: '#/components/responses/Problem' }
+  /checkouts/{checkoutId}:
+    get:
+      operationId: getCheckout
+      summary: A checkout's state, after the rider returns from the provider's page
+      parameters:
+        - { name: checkoutId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The checkout
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Checkout' }
+        default: { $ref: '#/components/responses/Problem' }
   /refund-reasons:
     get:
       operationId: getRefundReasons
@@ -885,6 +915,23 @@ components:
       properties:
         reason: { type: string, description: A code from GET /refund-reasons }
         note: { type: string, maxLength: 500 }
+    CheckoutRequest:
+      type: object
+      required: [method]
+      properties:
+        method: { type: string, enum: [FPX, DUITNOW] }
+    Checkout:
+      type: object
+      required: [checkout_id, purpose, method, amount_minor, state, expires_at_ms]
+      properties:
+        checkout_id: { type: string }
+        purpose: { type: string, description: 'RIDER_OUTSTANDING or DRIVER_DEBT' }
+        method: { type: string }
+        amount_minor: { type: integer, format: int64 }
+        state: { type: string, description: 'OPEN, PAID, FAILED or EXPIRED' }
+        url: { type: string, description: "The provider's page, while OPEN" }
+        expires_at_ms: { type: integer, format: int64 }
+        failure_code: { type: string }
     Refund:
       type: object
       required: [refund_id, trip_id, reason, amount_minor, state, created_at_ms]

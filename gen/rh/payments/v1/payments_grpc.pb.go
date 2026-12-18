@@ -48,6 +48,8 @@ const (
 	PaymentsService_ApproveHoldRelease_FullMethodName    = "/rh.payments.v1.PaymentsService/ApproveHoldRelease"
 	PaymentsService_ListHolds_FullMethodName             = "/rh.payments.v1.PaymentsService/ListHolds"
 	PaymentsService_ConvertRefundToBank_FullMethodName   = "/rh.payments.v1.PaymentsService/ConvertRefundToBank"
+	PaymentsService_CreateCheckout_FullMethodName        = "/rh.payments.v1.PaymentsService/CreateCheckout"
+	PaymentsService_GetCheckout_FullMethodName           = "/rh.payments.v1.PaymentsService/GetCheckout"
 )
 
 // PaymentsServiceClient is the client API for PaymentsService service.
@@ -103,6 +105,12 @@ type PaymentsServiceClient interface {
 	// Bank-transfer refunds (slice E3c, PAY-BR-31). The rider turns an unused refund voucher
 	// into a transfer to their active bank account (NO_BANK_ACCOUNT, VOUCHER_NOT_CONVERTIBLE).
 	ConvertRefundToBank(ctx context.Context, in *ConvertRefundToBankRequest, opts ...grpc.CallOption) (*ConvertRefundToBankResponse, error)
+	// Paying what is owed by FPX or DuitNow (slice E4a, PAY-BR-32): a rider's whole blocking
+	// balance, or a driver's commission debt (any part of at least PAY-P-22). Idempotent by
+	// request_id. Reasons: NOTHING_DUE, DEBT_AMOUNT, CHECKOUT_METHOD.
+	CreateCheckout(ctx context.Context, in *CreateCheckoutRequest, opts ...grpc.CallOption) (*CreateCheckoutResponse, error)
+	// A checkout's state, after asking the provider. Own only (CHECKOUT_NOT_FOUND).
+	GetCheckout(ctx context.Context, in *GetCheckoutRequest, opts ...grpc.CallOption) (*GetCheckoutResponse, error)
 }
 
 type paymentsServiceClient struct {
@@ -363,6 +371,26 @@ func (c *paymentsServiceClient) ConvertRefundToBank(ctx context.Context, in *Con
 	return out, nil
 }
 
+func (c *paymentsServiceClient) CreateCheckout(ctx context.Context, in *CreateCheckoutRequest, opts ...grpc.CallOption) (*CreateCheckoutResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateCheckoutResponse)
+	err := c.cc.Invoke(ctx, PaymentsService_CreateCheckout_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *paymentsServiceClient) GetCheckout(ctx context.Context, in *GetCheckoutRequest, opts ...grpc.CallOption) (*GetCheckoutResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetCheckoutResponse)
+	err := c.cc.Invoke(ctx, PaymentsService_GetCheckout_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // PaymentsServiceServer is the server API for PaymentsService service.
 // All implementations must embed UnimplementedPaymentsServiceServer
 // for forward compatibility.
@@ -416,6 +444,12 @@ type PaymentsServiceServer interface {
 	// Bank-transfer refunds (slice E3c, PAY-BR-31). The rider turns an unused refund voucher
 	// into a transfer to their active bank account (NO_BANK_ACCOUNT, VOUCHER_NOT_CONVERTIBLE).
 	ConvertRefundToBank(context.Context, *ConvertRefundToBankRequest) (*ConvertRefundToBankResponse, error)
+	// Paying what is owed by FPX or DuitNow (slice E4a, PAY-BR-32): a rider's whole blocking
+	// balance, or a driver's commission debt (any part of at least PAY-P-22). Idempotent by
+	// request_id. Reasons: NOTHING_DUE, DEBT_AMOUNT, CHECKOUT_METHOD.
+	CreateCheckout(context.Context, *CreateCheckoutRequest) (*CreateCheckoutResponse, error)
+	// A checkout's state, after asking the provider. Own only (CHECKOUT_NOT_FOUND).
+	GetCheckout(context.Context, *GetCheckoutRequest) (*GetCheckoutResponse, error)
 	mustEmbedUnimplementedPaymentsServiceServer()
 }
 
@@ -500,6 +534,12 @@ func (UnimplementedPaymentsServiceServer) ListHolds(context.Context, *ListHoldsR
 }
 func (UnimplementedPaymentsServiceServer) ConvertRefundToBank(context.Context, *ConvertRefundToBankRequest) (*ConvertRefundToBankResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ConvertRefundToBank not implemented")
+}
+func (UnimplementedPaymentsServiceServer) CreateCheckout(context.Context, *CreateCheckoutRequest) (*CreateCheckoutResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateCheckout not implemented")
+}
+func (UnimplementedPaymentsServiceServer) GetCheckout(context.Context, *GetCheckoutRequest) (*GetCheckoutResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetCheckout not implemented")
 }
 func (UnimplementedPaymentsServiceServer) mustEmbedUnimplementedPaymentsServiceServer() {}
 func (UnimplementedPaymentsServiceServer) testEmbeddedByValue()                         {}
@@ -972,6 +1012,42 @@ func _PaymentsService_ConvertRefundToBank_Handler(srv interface{}, ctx context.C
 	return interceptor(ctx, in, info, handler)
 }
 
+func _PaymentsService_CreateCheckout_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateCheckoutRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PaymentsServiceServer).CreateCheckout(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PaymentsService_CreateCheckout_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PaymentsServiceServer).CreateCheckout(ctx, req.(*CreateCheckoutRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PaymentsService_GetCheckout_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetCheckoutRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PaymentsServiceServer).GetCheckout(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PaymentsService_GetCheckout_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PaymentsServiceServer).GetCheckout(ctx, req.(*GetCheckoutRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // PaymentsService_ServiceDesc is the grpc.ServiceDesc for PaymentsService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1078,6 +1154,14 @@ var PaymentsService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ConvertRefundToBank",
 			Handler:    _PaymentsService_ConvertRefundToBank_Handler,
+		},
+		{
+			MethodName: "CreateCheckout",
+			Handler:    _PaymentsService_CreateCheckout_Handler,
+		},
+		{
+			MethodName: "GetCheckout",
+			Handler:    _PaymentsService_GetCheckout_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

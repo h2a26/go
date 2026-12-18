@@ -43,7 +43,7 @@ func (a *API) GetStatement(ctx context.Context, r driverapi.GetStatementRequestO
 	out := driverapi.GetStatement200JSONResponse{Period: string(r.Params.Period), Start: openapi_types.Date{Time: from},
 		End: openapi_types.Date{Time: to}, OpeningMinor: res.GetOpeningMinor(), ClosingMinor: res.GetClosingMinor(),
 		Earnings: []driverapi.StatementLine{}, Deductions: []driverapi.StatementLine{},
-		PayoutsPaidMinor: res.GetPayoutsPaidMinor(), PayoutsReturnedMinor: res.GetPayoutsReturnedMinor(),
+		PayoutsPaidMinor: res.GetPayoutsPaidMinor(), PayoutsReturnedMinor: res.GetPayoutsReturnedMinor(), DebtPaidMinor: res.GetDebtPaidMinor(),
 		Provisional: res.GetProvisional() || !to.Before(today)}
 	for _, l := range res.GetEarnings() {
 		out.Earnings = append(out.Earnings, driverapi.StatementLine{Kind: l.GetKind(), AmountMinor: l.GetAmountMinor()})

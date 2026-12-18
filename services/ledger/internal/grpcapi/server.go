@@ -343,7 +343,7 @@ func (s *Server) GetDriverStatement(ctx context.Context, r *ledgerv1.GetDriverSt
 		return nil, err
 	}
 	out := &ledgerv1.GetDriverStatementResponse{OpeningMinor: st.Opening, ClosingMinor: st.Closing,
-		PayoutsPaidMinor: st.PaidOut, PayoutsReturnedMinor: st.Returned, Provisional: st.Provisional}
+		PayoutsPaidMinor: st.PaidOut, PayoutsReturnedMinor: st.Returned, DebtPaidMinor: st.DebtPaid, Provisional: st.Provisional}
 	for _, l := range st.Earnings {
 		out.Earnings = append(out.Earnings, &ledgerv1.DriverStatementLine{Kind: l.Kind, AmountMinor: l.Amount})
 	}

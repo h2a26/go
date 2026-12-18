@@ -384,3 +384,17 @@ func TestRefundTransferJournals(t *testing.T) {
 		t.Fatal("a refund of nothing was posted")
 	}
 }
+
+// TestDebtPaid is E4a: a driver's FPX payment of debt.
+func TestDebtPaid(t *testing.T) {
+	co, drv := "0193f1a2-0000-7000-8000-000000000006", "0193f1a2-0000-7000-8000-000000000007"
+	j, err := DebtPaid(&paymentsv1.DriverDebtPaid{CheckoutId: co, DriverId: drv, AmountMinor: 3_000, Psp: "devpsp"})
+	if err != nil || j.Ref != "debt:"+co+":paid" || j.Type != TypeDebtPaid || len(j.Lines) != 2 ||
+		j.Lines[0].Account != "psp_clearing:devpsp" || j.Lines[1].Account != DriverCommissionReceivable(drv) ||
+		j.Lines[1].Side != Credit || j.Lines[1].Amount != 3_000 {
+		t.Fatalf("%+v %v", j, err)
+	}
+	if _, err := DebtPaid(&paymentsv1.DriverDebtPaid{CheckoutId: co, DriverId: drv, Psp: "devpsp"}); err == nil {
+		t.Fatal("a payment of nothing")
+	}
+}

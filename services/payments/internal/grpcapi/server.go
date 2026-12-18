@@ -123,6 +123,22 @@ func (s *Server) ConvertRefundToBank(ctx context.Context, r *paymentsv1.ConvertR
 	return &paymentsv1.ConvertRefundToBankResponse{Refund: app.RefundProto(f)}, nil
 }
 
+func (s *Server) CreateCheckout(ctx context.Context, r *paymentsv1.CreateCheckoutRequest) (*paymentsv1.CreateCheckoutResponse, error) {
+	c, err := s.App.CreateCheckout(ctx, r)
+	if err != nil {
+		return nil, err
+	}
+	return &paymentsv1.CreateCheckoutResponse{Checkout: app.CheckoutProto(c)}, nil
+}
+
+func (s *Server) GetCheckout(ctx context.Context, r *paymentsv1.GetCheckoutRequest) (*paymentsv1.GetCheckoutResponse, error) {
+	c, err := s.App.GetCheckout(ctx, r.GetCheckoutId())
+	if err != nil {
+		return nil, err
+	}
+	return &paymentsv1.GetCheckoutResponse{Checkout: app.CheckoutProto(c)}, nil
+}
+
 func (s *Server) ListRefunds(ctx context.Context, r *paymentsv1.ListRefundsRequest) (*paymentsv1.ListRefundsResponse, error) {
 	fs, err := s.App.ListRefunds(ctx, r.GetTripId(), int(r.GetLimit()))
 	if err != nil {

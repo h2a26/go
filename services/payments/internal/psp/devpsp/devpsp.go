@@ -64,6 +64,9 @@ type PSP struct {
 	captured map[string]bool       // holds already captured or voided
 	paid     map[string]int64      // money taken, by hold or payment ref
 	refunded map[string]int64      // money given back, by the same refs
+
+	checkouts    map[string]*checkout // hosted FPX and DuitNow payments (checkout.go)
+	checkoutKeys map[string]string    // by idempotency key
 }
 
 type setup struct {
@@ -240,6 +243,7 @@ func (p *PSP) Refund(ctx context.Context, ref string, amount int64, key string) 
 // Handler serves the hosted card page: GET /setup/{id} shows the form, POST saves the card.
 func (p *PSP) Handler() http.Handler {
 	mux := http.NewServeMux()
+	p.checkoutHandlers(mux)
 	mux.HandleFunc("GET /setup/{id}", func(w http.ResponseWriter, r *http.Request) {
 		p.page(w, r.PathValue("id"), "", http.StatusOK)
 	})

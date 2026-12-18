@@ -77,3 +77,19 @@ func (r Registry) Get(name string) (PSP, bool) {
 	p, ok := r[name]
 	return p, ok
 }
+
+// Checkout is a hosted FPX or DuitNow payment page (TSD §5.15, slice E4a).
+type Checkout struct {
+	ID        string
+	URL       string
+	ExpiresAt time.Time
+}
+
+// Checkouts is the optional hosted-payment part of a provider: the payer pays on its page,
+// and the result is read back. Creating with the same key returns the same checkout.
+type Checkouts interface {
+	CreateCheckout(ctx context.Context, method string, amount int64, key string, ttl time.Duration) (Checkout, error)
+	// CheckoutResult is the outcome once the payer finished: OK with the payment's ref, or
+	// declined with a code; done is false while they have not.
+	CheckoutResult(ctx context.Context, id string) (res Result, done bool, err error)
+}

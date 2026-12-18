@@ -72,6 +72,9 @@ rules below check flags, not method names.
 | PAY-BR-29 | **Payout holds** (owner, 2026-12-18). A Finance user or the safety lead can hold a driver's payouts at once, with a reason; trust-safety's `HOLD_PAYOUT` signal holds them automatically. Releasing a hold needs two Finance users: one asks, a different one approves. The earnings stay owed while held. Every hold and release is audited. |
 | PAY-BR-30 | **Failed and returned payouts.** A payout the rail refuses, or that the bank returns after paying it, goes back to the driver's balance and is paid again in a later batch. The account is marked invalid and the driver is asked to add one again (with step-up and cool-off). |
 | PAY-BR-31 | **Refunds by bank transfer** (PAY-BR-18, E3). Once riders can add an account, `BANK_TRANSFER` is an allowed destination for cash trips in `PAY-P-12`. The refund is paid to the rider's account through the payout rail once the account's cool-off has passed. A rider may ask for an unexpired refund voucher to be paid out this way instead; the voucher is then cancelled. A transfer that fails or is returned becomes a voucher again. |
+| PAY-BR-32 | **Paying what is owed by FPX or DuitNow** (PAY-FR-08, E4). A rider with a blocking outstanding balance (PAY-BR-05), or a driver with commission debt (PAY-BR-09), pays through the provider's hosted FPX or DuitNow page. A rider pays the whole blocking balance. A driver pays any amount of at least `PAY-P-22` (or the whole debt, if smaller) up to the whole debt; the default is the whole debt. A checkout is valid for `PAY-P-23`; one not paid by then lapses and nothing is owed for it. Once the provider confirms the payment, a rider can book again at once, and a driver's cash trips and going online come back as soon as the debt is at or under `PAY-P-05`. A payment confirmed twice is applied once. |
+| PAY-BR-33 | **Chargebacks** (PAY-FR-11, E4). When a cardholder disputes a card payment, the provider takes the amount and its dispute fee from the platform at once. A chargeback the platform loses (or accepts) is a platform expense, as is the fee; the driver keeps their earnings for the trip. The disputed card is then removed from the rider's account and trust-safety is told, as a risk signal; the rider owes nothing more because of it. A chargeback the platform wins gives the amount back (the fee stays an expense). |
+| PAY-BR-34 | **Answering a chargeback** (PAY-FR-11, E4). The system builds an evidence pack for each dispute: the trip's timeline (requested, accepted, arrived, started, completed), distance and duration, the receipt, any refunds already paid and whether the card was authenticated with 3-D Secure. It never contains raw locations. Unless a Finance user accepts the chargeback first, the pack is submitted `PAY-P-24` before the provider's deadline. A Finance user may also submit it at once. A trip already refunded is contested with the refund as evidence. |
 | PAY-BR-26 | **A month closes only when its reconciliation is clean:** no open break dated in or before the month above `PAY-P-19` in total, and reconciliation has run since the month ended. |
 | PAY-BR-12 | E-invoices: riders can request an individual e-invoice (with tax ID) within `PAY-P-07`; other rider receipts are handled per REG-08 (e.g. consolidated). Driver payout documents per REG-08. |
 
@@ -100,6 +103,9 @@ rules below check flags, not method names.
 | PAY-P-19 | Break tolerance for month close (PAY-BR-26): open breaks allowed, in total | RM 0 | global |
 | PAY-P-20 | Business-day calendar: weekends and public holidays when rails do not settle | Saturday and Sunday; holidays empty until Finance lists them | global |
 | PAY-P-21 | Payout batch time (PAY-BR-28): how long after a day closes its payouts are made | 02:00 MYT, after the day close | global |
+| PAY-P-22 | Smallest driver debt payment (PAY-BR-32), unless the whole debt is smaller | RM 10 | global |
+| PAY-P-23 | How long an FPX or DuitNow checkout stays open (PAY-BR-32) | 30 min | global |
+| PAY-P-24 | How long before the provider's deadline a chargeback's evidence is submitted (PAY-BR-34) | 1 day | global |
 
 ## 5. Acceptance criteria (examples)
 - **Given** a capture that fails three times, **then** the rider has an unpaid balance, cannot book, and the driver's earnings are unaffected.
@@ -132,6 +138,14 @@ rules below check flags, not method names.
 - **Given** an approved RM 8 refund on a cash trip for a rider with a bank account, **when** the agent picks
   `BANK_TRANSFER`, **then** RM 8 is paid to that account once and no voucher is issued.
 
+- **Given** a driver with RM 120 commission debt, **when** they pay RM 30 by FPX, **then** the debt is RM 90, cash
+  trips are offered again and the online block lifts; a payment of RM 5 is refused.
+- **Given** a rider blocked by a failed capture, **when** they pay by DuitNow, **then** they can book again, and a
+  checkout they abandon lapses after `PAY-P-23` owing nothing more.
+- **Given** a disputed card payment, **then** the amount and fee leave the platform's provider balance at once; if
+  no Finance user accepts it, the evidence pack is submitted `PAY-P-24` before the deadline; if it is lost, the
+  card is removed, the driver's earnings are unchanged and the loss is a platform expense.
+
 ## 6. Open questions
 1. ~~Marketplace split vs. merchant of record~~ — proposed 2026-12-15: PAY-BR-20 (collection agent, as Grab and Uber);
    counsel to confirm under REG-05. Still open: **which PSP** (Finance), and e-wallet auto-debit coverage; the vendor
@@ -155,7 +169,7 @@ replaced by:
 | **E1 Ledger of record** | Chart-of-accounts registry (four-eyes, Finance), accounting date and daily close, reversals, manual journals (four-eyes, Finance), trial balance, balance sheet, P&L, account history | **Built 2026-12-17** (TSD §5.12, §12) |
 | **E2 Instructions, settlement, reconciliation** | Payment instructions (today's captures and refunds mapped, PAY-BR-24), simulated PSP settlement reports and bank statements, three-way reconciliation (PAY-FR-10), breaks and suspense (PAY-BR-25), month close gated on reconciliation (PAY-BR-26) | **Built** 2026-12-18 (TSD §5.13, §12) |
 | **E3 Payouts** | Bank accounts with OTP step-up, name check and cool-off (PAY-BR-08, PAY-BR-27), daily payouts with netting and holds (PAY-FR-07, PAY-BR-07, PAY-BR-28..30), simulated payout rail with failures and returns, `BANK_TRANSFER` refunds (PAY-BR-31), earnings statements as data (PAY-BR-10/11). Decided 2026-12-18: riders' bank transfers are in E3; one person holds, two release; the platform bears the payout fee. Built in parts: **E3a** step-up, bank accounts and the payout rail; **E3b** daily payouts, holds, failures and returns, payout reconciliation; **E3c** bank-transfer refunds and statements | **Built** 2026-12-18: E3a, E3b and E3c (TSD §5.14, §12) |
-| E4 Collections and disputes | Drivers settling debt by a simulated FPX/DuitNow checkout (PAY-FR-08), chargebacks with evidence packs (PAY-FR-11) | After E3 |
+| **E4 Collections and disputes** | Riders and drivers paying what they owe by a simulated FPX/DuitNow checkout (PAY-FR-08, PAY-BR-32), chargebacks with evidence packs (PAY-FR-11, PAY-BR-33, 34). Decided 2026-12-18: a driver pays any part of at least RM 10; riders use the same checkout; a lost chargeback is the platform's, and the card is removed; disputes are contested automatically unless Finance accepts first. Built in parts: **E4a** the checkout (**built 2026-12-18**); **E4b** chargebacks | **In build** |
 | Future | Real PSP, bank and payout-rail adapters (PAY-1, PAY-2); e-wallets; tax and e-invoices (slice D, REG-08/09) | Waits |
 
 The original slicing, kept for reference:

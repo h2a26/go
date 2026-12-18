@@ -87,6 +87,8 @@ type Params struct {
 	Recon ReconParams
 	// Payouts are PAY-P-03, PAY-P-04 and PAY-P-21 (TSD §5.14).
 	Payouts PayoutParams
+	// Collections are PAY-P-22..24 (TSD §5.15).
+	Collections CollectionParams
 	// Ref is the active version's reference (payments@/v3), filled in by the parameter
 	// store and never stored in the set's body.
 	Ref string `json:"-"`
@@ -275,6 +277,9 @@ func (p Params) Validate() error {
 		return errors.New("DebtLimit and DebtBlock must be positive")
 	case p.WriteOffAge < 30*24*time.Hour:
 		return errors.New("WriteOffAge (PAY-P-10) below 30 days would write off balances still being collected")
+	}
+	if err := p.Collections.Validate(); err != nil {
+		return err
 	}
 	if err := p.Payouts.Validate(); err != nil {
 		return err

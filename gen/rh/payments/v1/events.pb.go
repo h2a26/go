@@ -1902,6 +1902,102 @@ func (x *RefundRedirected) GetAtMs() int64 {
 	return 0
 }
 
+// DriverDebtPaid on payment.charge.lifecycle.v1, key driver_id: a driver paid commission
+// debt by FPX or DuitNow (PAY-BR-32). The ledger posts debt:{checkout_id}:paid: Dr
+// psp_clearing:{psp}, Cr driver_commission_receivable:{driver}.
+type DriverDebtPaid struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	CheckoutId  string                 `protobuf:"bytes,1,opt,name=checkout_id,json=checkoutId,proto3" json:"checkout_id,omitempty"`
+	DriverId    string                 `protobuf:"bytes,2,opt,name=driver_id,json=driverId,proto3" json:"driver_id,omitempty"`
+	AmountMinor int64                  `protobuf:"varint,3,opt,name=amount_minor,json=amountMinor,proto3" json:"amount_minor,omitempty"`
+	Psp         string                 `protobuf:"bytes,4,opt,name=psp,proto3" json:"psp,omitempty"`
+	PspRef      string                 `protobuf:"bytes,5,opt,name=psp_ref,json=pspRef,proto3" json:"psp_ref,omitempty"`
+	// FPX or DUITNOW.
+	Method        string `protobuf:"bytes,6,opt,name=method,proto3" json:"method,omitempty"`
+	AtMs          int64  `protobuf:"varint,7,opt,name=at_ms,json=atMs,proto3" json:"at_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DriverDebtPaid) Reset() {
+	*x = DriverDebtPaid{}
+	mi := &file_rh_payments_v1_events_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DriverDebtPaid) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DriverDebtPaid) ProtoMessage() {}
+
+func (x *DriverDebtPaid) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_payments_v1_events_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DriverDebtPaid.ProtoReflect.Descriptor instead.
+func (*DriverDebtPaid) Descriptor() ([]byte, []int) {
+	return file_rh_payments_v1_events_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *DriverDebtPaid) GetCheckoutId() string {
+	if x != nil {
+		return x.CheckoutId
+	}
+	return ""
+}
+
+func (x *DriverDebtPaid) GetDriverId() string {
+	if x != nil {
+		return x.DriverId
+	}
+	return ""
+}
+
+func (x *DriverDebtPaid) GetAmountMinor() int64 {
+	if x != nil {
+		return x.AmountMinor
+	}
+	return 0
+}
+
+func (x *DriverDebtPaid) GetPsp() string {
+	if x != nil {
+		return x.Psp
+	}
+	return ""
+}
+
+func (x *DriverDebtPaid) GetPspRef() string {
+	if x != nil {
+		return x.PspRef
+	}
+	return ""
+}
+
+func (x *DriverDebtPaid) GetMethod() string {
+	if x != nil {
+		return x.Method
+	}
+	return ""
+}
+
+func (x *DriverDebtPaid) GetAtMs() int64 {
+	if x != nil {
+		return x.AtMs
+	}
+	return 0
+}
+
 var File_rh_payments_v1_events_proto protoreflect.FileDescriptor
 
 const file_rh_payments_v1_events_proto_rawDesc = "" +
@@ -2074,7 +2170,16 @@ const file_rh_payments_v1_events_proto_rawDesc = "" +
 	"\vdestination\x18\x06 \x01(\tR\vdestination\x121\n" +
 	"\x15voucher_expires_at_ms\x18\a \x01(\x03R\x12voucherExpiresAtMs\x12\x12\n" +
 	"\x04rail\x18\b \x01(\tR\x04rail\x12\x13\n" +
-	"\x05at_ms\x18\t \x01(\x03R\x04atMsB\xae\x01\n" +
+	"\x05at_ms\x18\t \x01(\x03R\x04atMs\"\xc9\x01\n" +
+	"\x0eDriverDebtPaid\x12\x1f\n" +
+	"\vcheckout_id\x18\x01 \x01(\tR\n" +
+	"checkoutId\x12\x1b\n" +
+	"\tdriver_id\x18\x02 \x01(\tR\bdriverId\x12!\n" +
+	"\famount_minor\x18\x03 \x01(\x03R\vamountMinor\x12\x10\n" +
+	"\x03psp\x18\x04 \x01(\tR\x03psp\x12\x17\n" +
+	"\apsp_ref\x18\x05 \x01(\tR\x06pspRef\x12\x16\n" +
+	"\x06method\x18\x06 \x01(\tR\x06method\x12\x13\n" +
+	"\x05at_ms\x18\a \x01(\x03R\x04atMsB\xae\x01\n" +
 	"\x12com.rh.payments.v1B\vEventsProtoP\x01Z1github.com/h2a26/go/gen/rh/payments/v1;paymentsv1\xa2\x02\x03RPX\xaa\x02\x0eRh.Payments.V1\xca\x02\x0eRh\\Payments\\V1\xe2\x02\x1aRh\\Payments\\V1\\GPBMetadata\xea\x02\x10Rh::Payments::V1b\x06proto3"
 
 var (
@@ -2089,7 +2194,7 @@ func file_rh_payments_v1_events_proto_rawDescGZIP() []byte {
 	return file_rh_payments_v1_events_proto_rawDescData
 }
 
-var file_rh_payments_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_rh_payments_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_rh_payments_v1_events_proto_goTypes = []any{
 	(*ChargeAuthorized)(nil),          // 0: rh.payments.v1.ChargeAuthorized
 	(*ChargeCaptured)(nil),            // 1: rh.payments.v1.ChargeCaptured
@@ -2111,6 +2216,7 @@ var file_rh_payments_v1_events_proto_goTypes = []any{
 	(*RefundSent)(nil),                // 17: rh.payments.v1.RefundSent
 	(*RefundTransferSettled)(nil),     // 18: rh.payments.v1.RefundTransferSettled
 	(*RefundRedirected)(nil),          // 19: rh.payments.v1.RefundRedirected
+	(*DriverDebtPaid)(nil),            // 20: rh.payments.v1.DriverDebtPaid
 }
 var file_rh_payments_v1_events_proto_depIdxs = []int32{
 	2, // 0: rh.payments.v1.ChargeCaptured.allocations:type_name -> rh.payments.v1.Allocation
@@ -2133,7 +2239,7 @@ func file_rh_payments_v1_events_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_rh_payments_v1_events_proto_rawDesc), len(file_rh_payments_v1_events_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   20,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

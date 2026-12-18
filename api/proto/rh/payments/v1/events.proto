@@ -255,3 +255,17 @@ message RefundRedirected {
   string rail = 8;
   int64 at_ms = 9;
 }
+
+// DriverDebtPaid on payment.charge.lifecycle.v1, key driver_id: a driver paid commission
+// debt by FPX or DuitNow (PAY-BR-32). The ledger posts debt:{checkout_id}:paid: Dr
+// psp_clearing:{psp}, Cr driver_commission_receivable:{driver}.
+message DriverDebtPaid {
+  string checkout_id = 1;
+  string driver_id = 2;
+  int64 amount_minor = 3;
+  string psp = 4;
+  string psp_ref = 5;
+  // FPX or DUITNOW.
+  string method = 6;
+  int64 at_ms = 7;
+}

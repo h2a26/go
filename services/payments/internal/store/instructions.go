@@ -14,15 +14,17 @@ import (
 
 // Instruction kinds, directions and states (TSD §5.13, PAY-BR-24).
 const (
-	InsCapture   = "CAPTURE"
-	InsMIT       = "MIT_CHARGE"
-	InsRefund    = "REFUND"
-	DirIn        = "IN"
-	DirOut       = "OUT"
-	InsSubmitted = "SUBMITTED"
-	InsAccepted  = "ACCEPTED"
-	InsSettled   = "SETTLED"
-	InsFailed    = "FAILED"
+	InsCapture = "CAPTURE"
+	InsMIT     = "MIT_CHARGE"
+	InsRefund  = "REFUND"
+	// InsCollection is a payment the payer made on the provider's hosted page (E4a).
+	InsCollection = "COLLECTION"
+	DirIn         = "IN"
+	DirOut        = "OUT"
+	InsSubmitted  = "SUBMITTED"
+	InsAccepted   = "ACCEPTED"
+	InsSettled    = "SETTLED"
+	InsFailed     = "FAILED"
 )
 
 // Instruction is one money call to a rail.

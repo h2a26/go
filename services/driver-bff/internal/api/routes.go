@@ -59,11 +59,13 @@ func Routes() bffkit.Routes {
 		// Step-up and the payout account (identity TSD §5.5, payments TSD §5.14): the PUT
 		// needs the step-up token as its bearer token, and never accepts a token only valid
 		// under incident grace.
-		"POST /v1/step-up":        {Mutating: true, Class: "otp"},
-		"POST /v1/step-up/verify": {Mutating: true, Class: "otp"},
-		"GET /v1/bank-account":    {},
-		"PUT /v1/bank-account":    {Mutating: true, StepUp: true, Sensitive: true},
-		"GET /v1/payouts":         {},
-		"GET /v1/statements":      {},
+		"POST /v1/step-up":               {Mutating: true, Class: "otp"},
+		"POST /v1/step-up/verify":        {Mutating: true, Class: "otp"},
+		"GET /v1/bank-account":           {},
+		"PUT /v1/bank-account":           {Mutating: true, StepUp: true, Sensitive: true},
+		"GET /v1/payouts":                {},
+		"GET /v1/statements":             {},
+		"POST /v1/debt/checkout":         {Mutating: true},
+		"GET /v1/checkouts/{checkoutId}": {},
 	}
 }

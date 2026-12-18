@@ -49,6 +49,8 @@ const (
 	TypeRefundPaid       = "REFUND_TRANSFER_PAID"
 	TypeRefundRedirected = "REFUND_REDIRECTED"
 	TypeVoucherCancelled = "VOUCHER_CANCELLED"
+	// TypeDebtPaid is a driver paying commission debt by FPX or DuitNow (slice E4a).
+	TypeDebtPaid = "DEBT_PAID"
 )
 
 // Line kinds. KindCashCollected is a memo on the earnings read model only: what the driver
@@ -100,6 +102,8 @@ const (
 	KindRefundTransfer = "REFUND_TRANSFER"
 	// KindVoucherCancelled is a voucher turned back into a refund owed (slice E3c).
 	KindVoucherCancelled = "VOUCHER_CANCELLED"
+	// KindDebtPayment is what a driver paid toward their debt (slice E4a).
+	KindDebtPayment = "DEBT_PAYMENT"
 )
 
 // Memo reports whether an earnings kind is information only, outside the driver's net.
@@ -857,4 +861,20 @@ func VoucherCancel(e *pricingv1.VoucherCancelled) (Journal, error) {
 	b.add(VoucherLiability(e.GetRefundId()), Debit, e.GetAmountMinor(), KindVoucherCancelled, e.GetRefundId())
 	b.add(RefundPayable(e.GetRiderId()), Credit, e.GetAmountMinor(), KindVoucherCancelled, e.GetRefundId())
 	return b.journal("voucher:"+e.GetVoucherId()+":cancelled", TypeVoucherCancelled, at)
+}
+
+// DebtPaid posts a DriverDebtPaid (ref debt:{checkout}:paid, TSD §5.15): the provider holds
+// the money until it settles, and the driver owes that much less.
+func DebtPaid(e *paymentsv1.DriverDebtPaid) (Journal, error) {
+	if err := need("DriverDebtPaid", e.GetCheckoutId(), e.GetDriverId()); err != nil {
+		return Journal{}, err
+	}
+	if !validName(e.GetPsp()) || e.GetAmountMinor() <= 0 {
+		return Journal{}, apperr.New(apperr.Invalid, "", fmt.Sprintf("debt payment %d through %q", e.GetAmountMinor(), e.GetPsp()))
+	}
+	at := time.UnixMilli(e.GetAtMs()).UTC()
+	b := &builder{drv: e.GetDriverId(), date: BusinessDate(at)}
+	b.add(PSPClearing(e.GetPsp()), Debit, e.GetAmountMinor(), KindDebtPayment, e.GetCheckoutId())
+	b.add(DriverCommissionReceivable(e.GetDriverId()), Credit, e.GetAmountMinor(), KindDebtPayment, e.GetCheckoutId())
+	return b.journal("debt:"+e.GetCheckoutId()+":paid", TypeDebtPaid, at)
 }
