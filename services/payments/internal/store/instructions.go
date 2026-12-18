@@ -19,12 +19,16 @@ const (
 	InsRefund  = "REFUND"
 	// InsCollection is a payment the payer made on the provider's hosted page (E4a).
 	InsCollection = "COLLECTION"
-	DirIn         = "IN"
-	DirOut        = "OUT"
-	InsSubmitted  = "SUBMITTED"
-	InsAccepted   = "ACCEPTED"
-	InsSettled    = "SETTLED"
-	InsFailed     = "FAILED"
+	// InsChargeback is money the provider took for a dispute (its fee rides on the
+	// same settlement line); InsChargebackReversal gives the amount back when it is won (E4b).
+	InsChargeback         = "CHARGEBACK"
+	InsChargebackReversal = "CHARGEBACK_REVERSAL"
+	DirIn                 = "IN"
+	DirOut                = "OUT"
+	InsSubmitted          = "SUBMITTED"
+	InsAccepted           = "ACCEPTED"
+	InsSettled            = "SETTLED"
+	InsFailed             = "FAILED"
 )
 
 // Instruction is one money call to a rail.

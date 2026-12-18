@@ -952,6 +952,10 @@ type SettlementBatchReconciled struct {
 	UnexplainedMinor int64 `protobuf:"varint,7,opt,name=unexplained_minor,json=unexplainedMinor,proto3" json:"unexplained_minor,omitempty"`
 	NetMinor         int64 `protobuf:"varint,8,opt,name=net_minor,json=netMinor,proto3" json:"net_minor,omitempty"`
 	AtMs             int64 `protobuf:"varint,9,opt,name=at_ms,json=atMs,proto3" json:"at_ms,omitempty"`
+	// What the batch's chargeback lines took from psp_clearing: debits with their dispute
+	// fees, less reversals of chargebacks won (slice E4b). net = payments - refunds - fees -
+	// chargebacks + unexplained.
+	ChargebacksMinor int64 `protobuf:"varint,10,opt,name=chargebacks_minor,json=chargebacksMinor,proto3" json:"chargebacks_minor,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -1045,6 +1049,13 @@ func (x *SettlementBatchReconciled) GetNetMinor() int64 {
 func (x *SettlementBatchReconciled) GetAtMs() int64 {
 	if x != nil {
 		return x.AtMs
+	}
+	return 0
+}
+
+func (x *SettlementBatchReconciled) GetChargebacksMinor() int64 {
+	if x != nil {
+		return x.ChargebacksMinor
 	}
 	return 0
 }
@@ -1905,6 +1916,246 @@ func (x *RefundRedirected) GetAtMs() int64 {
 // DriverDebtPaid on payment.charge.lifecycle.v1, key driver_id: a driver paid commission
 // debt by FPX or DuitNow (PAY-BR-32). The ledger posts debt:{checkout_id}:paid: Dr
 // psp_clearing:{psp}, Cr driver_commission_receivable:{driver}.
+// ChargebackOpened on payment.charge.lifecycle.v1, key rider_id (or the case when no rider
+// is known): the provider took a disputed payment and its fee (PAY-BR-33). The ledger posts
+// cb:{chargeback_id}:debit: Dr dispute_clearing:{psp} (amount), Dr expense:chargebacks (fee),
+// Cr psp_clearing:{psp} (both). Trust-safety reads it as a risk signal.
+type ChargebackOpened struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ChargebackId  string                 `protobuf:"bytes,1,opt,name=chargeback_id,json=chargebackId,proto3" json:"chargeback_id,omitempty"`
+	CaseId        string                 `protobuf:"bytes,2,opt,name=case_id,json=caseId,proto3" json:"case_id,omitempty"`
+	Psp           string                 `protobuf:"bytes,3,opt,name=psp,proto3" json:"psp,omitempty"`
+	ChargeId      string                 `protobuf:"bytes,4,opt,name=charge_id,json=chargeId,proto3" json:"charge_id,omitempty"`
+	TripId        string                 `protobuf:"bytes,5,opt,name=trip_id,json=tripId,proto3" json:"trip_id,omitempty"`
+	RiderId       string                 `protobuf:"bytes,6,opt,name=rider_id,json=riderId,proto3" json:"rider_id,omitempty"`
+	MethodId      string                 `protobuf:"bytes,7,opt,name=method_id,json=methodId,proto3" json:"method_id,omitempty"`
+	AmountMinor   int64                  `protobuf:"varint,8,opt,name=amount_minor,json=amountMinor,proto3" json:"amount_minor,omitempty"`
+	FeeMinor      int64                  `protobuf:"varint,9,opt,name=fee_minor,json=feeMinor,proto3" json:"fee_minor,omitempty"`
+	Reason        string                 `protobuf:"bytes,10,opt,name=reason,proto3" json:"reason,omitempty"`
+	DueAtMs       int64                  `protobuf:"varint,11,opt,name=due_at_ms,json=dueAtMs,proto3" json:"due_at_ms,omitempty"`
+	AtMs          int64                  `protobuf:"varint,12,opt,name=at_ms,json=atMs,proto3" json:"at_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChargebackOpened) Reset() {
+	*x = ChargebackOpened{}
+	mi := &file_rh_payments_v1_events_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChargebackOpened) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChargebackOpened) ProtoMessage() {}
+
+func (x *ChargebackOpened) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_payments_v1_events_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChargebackOpened.ProtoReflect.Descriptor instead.
+func (*ChargebackOpened) Descriptor() ([]byte, []int) {
+	return file_rh_payments_v1_events_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *ChargebackOpened) GetChargebackId() string {
+	if x != nil {
+		return x.ChargebackId
+	}
+	return ""
+}
+
+func (x *ChargebackOpened) GetCaseId() string {
+	if x != nil {
+		return x.CaseId
+	}
+	return ""
+}
+
+func (x *ChargebackOpened) GetPsp() string {
+	if x != nil {
+		return x.Psp
+	}
+	return ""
+}
+
+func (x *ChargebackOpened) GetChargeId() string {
+	if x != nil {
+		return x.ChargeId
+	}
+	return ""
+}
+
+func (x *ChargebackOpened) GetTripId() string {
+	if x != nil {
+		return x.TripId
+	}
+	return ""
+}
+
+func (x *ChargebackOpened) GetRiderId() string {
+	if x != nil {
+		return x.RiderId
+	}
+	return ""
+}
+
+func (x *ChargebackOpened) GetMethodId() string {
+	if x != nil {
+		return x.MethodId
+	}
+	return ""
+}
+
+func (x *ChargebackOpened) GetAmountMinor() int64 {
+	if x != nil {
+		return x.AmountMinor
+	}
+	return 0
+}
+
+func (x *ChargebackOpened) GetFeeMinor() int64 {
+	if x != nil {
+		return x.FeeMinor
+	}
+	return 0
+}
+
+func (x *ChargebackOpened) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *ChargebackOpened) GetDueAtMs() int64 {
+	if x != nil {
+		return x.DueAtMs
+	}
+	return 0
+}
+
+func (x *ChargebackOpened) GetAtMs() int64 {
+	if x != nil {
+		return x.AtMs
+	}
+	return 0
+}
+
+// ChargebackClosed on payment.charge.lifecycle.v1, same key: WON posts cb:{id}:won (Dr
+// psp_clearing, Cr dispute_clearing); LOST posts cb:{id}:lost (Dr expense:chargebacks, Cr
+// dispute_clearing) and the card was removed. The driver's earnings never change.
+type ChargebackClosed struct {
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	ChargebackId string                 `protobuf:"bytes,1,opt,name=chargeback_id,json=chargebackId,proto3" json:"chargeback_id,omitempty"`
+	CaseId       string                 `protobuf:"bytes,2,opt,name=case_id,json=caseId,proto3" json:"case_id,omitempty"`
+	Psp          string                 `protobuf:"bytes,3,opt,name=psp,proto3" json:"psp,omitempty"`
+	RiderId      string                 `protobuf:"bytes,4,opt,name=rider_id,json=riderId,proto3" json:"rider_id,omitempty"`
+	MethodId     string                 `protobuf:"bytes,5,opt,name=method_id,json=methodId,proto3" json:"method_id,omitempty"`
+	AmountMinor  int64                  `protobuf:"varint,6,opt,name=amount_minor,json=amountMinor,proto3" json:"amount_minor,omitempty"`
+	// WON or LOST.
+	Outcome       string `protobuf:"bytes,7,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	AtMs          int64  `protobuf:"varint,8,opt,name=at_ms,json=atMs,proto3" json:"at_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChargebackClosed) Reset() {
+	*x = ChargebackClosed{}
+	mi := &file_rh_payments_v1_events_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChargebackClosed) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChargebackClosed) ProtoMessage() {}
+
+func (x *ChargebackClosed) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_payments_v1_events_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChargebackClosed.ProtoReflect.Descriptor instead.
+func (*ChargebackClosed) Descriptor() ([]byte, []int) {
+	return file_rh_payments_v1_events_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *ChargebackClosed) GetChargebackId() string {
+	if x != nil {
+		return x.ChargebackId
+	}
+	return ""
+}
+
+func (x *ChargebackClosed) GetCaseId() string {
+	if x != nil {
+		return x.CaseId
+	}
+	return ""
+}
+
+func (x *ChargebackClosed) GetPsp() string {
+	if x != nil {
+		return x.Psp
+	}
+	return ""
+}
+
+func (x *ChargebackClosed) GetRiderId() string {
+	if x != nil {
+		return x.RiderId
+	}
+	return ""
+}
+
+func (x *ChargebackClosed) GetMethodId() string {
+	if x != nil {
+		return x.MethodId
+	}
+	return ""
+}
+
+func (x *ChargebackClosed) GetAmountMinor() int64 {
+	if x != nil {
+		return x.AmountMinor
+	}
+	return 0
+}
+
+func (x *ChargebackClosed) GetOutcome() string {
+	if x != nil {
+		return x.Outcome
+	}
+	return ""
+}
+
+func (x *ChargebackClosed) GetAtMs() int64 {
+	if x != nil {
+		return x.AtMs
+	}
+	return 0
+}
+
 type DriverDebtPaid struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	CheckoutId  string                 `protobuf:"bytes,1,opt,name=checkout_id,json=checkoutId,proto3" json:"checkout_id,omitempty"`
@@ -1921,7 +2172,7 @@ type DriverDebtPaid struct {
 
 func (x *DriverDebtPaid) Reset() {
 	*x = DriverDebtPaid{}
-	mi := &file_rh_payments_v1_events_proto_msgTypes[20]
+	mi := &file_rh_payments_v1_events_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1933,7 +2184,7 @@ func (x *DriverDebtPaid) String() string {
 func (*DriverDebtPaid) ProtoMessage() {}
 
 func (x *DriverDebtPaid) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_payments_v1_events_proto_msgTypes[20]
+	mi := &file_rh_payments_v1_events_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1946,7 +2197,7 @@ func (x *DriverDebtPaid) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DriverDebtPaid.ProtoReflect.Descriptor instead.
 func (*DriverDebtPaid) Descriptor() ([]byte, []int) {
-	return file_rh_payments_v1_events_proto_rawDescGZIP(), []int{20}
+	return file_rh_payments_v1_events_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *DriverDebtPaid) GetCheckoutId() string {
@@ -2080,7 +2331,7 @@ const file_rh_payments_v1_events_proto_rawDesc = "" +
 	"\vdestination\x18\f \x01(\tR\vdestination\x121\n" +
 	"\x15voucher_expires_at_ms\x18\r \x01(\x03R\x12voucherExpiresAtMs\x12%\n" +
 	"\x0eparams_version\x18\x0e \x01(\tR\rparamsVersion\x12\x13\n" +
-	"\x05at_ms\x18\x0f \x01(\x03R\x04atMs\"\xb3\x02\n" +
+	"\x05at_ms\x18\x0f \x01(\x03R\x04atMs\"\xe0\x02\n" +
 	"\x19SettlementBatchReconciled\x12\x12\n" +
 	"\x04rail\x18\x01 \x01(\tR\x04rail\x12\x19\n" +
 	"\bbatch_id\x18\x02 \x01(\tR\abatchId\x12\x1d\n" +
@@ -2092,7 +2343,9 @@ const file_rh_payments_v1_events_proto_rawDesc = "" +
 	"fees_minor\x18\x06 \x01(\x03R\tfeesMinor\x12+\n" +
 	"\x11unexplained_minor\x18\a \x01(\x03R\x10unexplainedMinor\x12\x1b\n" +
 	"\tnet_minor\x18\b \x01(\x03R\bnetMinor\x12\x13\n" +
-	"\x05at_ms\x18\t \x01(\x03R\x04atMs\"\xcf\x01\n" +
+	"\x05at_ms\x18\t \x01(\x03R\x04atMs\x12+\n" +
+	"\x11chargebacks_minor\x18\n" +
+	" \x01(\x03R\x10chargebacksMinor\"\xcf\x01\n" +
 	"\x12BankLineReconciled\x12\x18\n" +
 	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x19\n" +
 	"\bbank_ref\x18\x02 \x01(\tR\abankRef\x12\x1d\n" +
@@ -2170,7 +2423,30 @@ const file_rh_payments_v1_events_proto_rawDesc = "" +
 	"\vdestination\x18\x06 \x01(\tR\vdestination\x121\n" +
 	"\x15voucher_expires_at_ms\x18\a \x01(\x03R\x12voucherExpiresAtMs\x12\x12\n" +
 	"\x04rail\x18\b \x01(\tR\x04rail\x12\x13\n" +
-	"\x05at_ms\x18\t \x01(\x03R\x04atMs\"\xc9\x01\n" +
+	"\x05at_ms\x18\t \x01(\x03R\x04atMs\"\xd9\x02\n" +
+	"\x10ChargebackOpened\x12#\n" +
+	"\rchargeback_id\x18\x01 \x01(\tR\fchargebackId\x12\x17\n" +
+	"\acase_id\x18\x02 \x01(\tR\x06caseId\x12\x10\n" +
+	"\x03psp\x18\x03 \x01(\tR\x03psp\x12\x1b\n" +
+	"\tcharge_id\x18\x04 \x01(\tR\bchargeId\x12\x17\n" +
+	"\atrip_id\x18\x05 \x01(\tR\x06tripId\x12\x19\n" +
+	"\brider_id\x18\x06 \x01(\tR\ariderId\x12\x1b\n" +
+	"\tmethod_id\x18\a \x01(\tR\bmethodId\x12!\n" +
+	"\famount_minor\x18\b \x01(\x03R\vamountMinor\x12\x1b\n" +
+	"\tfee_minor\x18\t \x01(\x03R\bfeeMinor\x12\x16\n" +
+	"\x06reason\x18\n" +
+	" \x01(\tR\x06reason\x12\x1a\n" +
+	"\tdue_at_ms\x18\v \x01(\x03R\adueAtMs\x12\x13\n" +
+	"\x05at_ms\x18\f \x01(\x03R\x04atMs\"\xec\x01\n" +
+	"\x10ChargebackClosed\x12#\n" +
+	"\rchargeback_id\x18\x01 \x01(\tR\fchargebackId\x12\x17\n" +
+	"\acase_id\x18\x02 \x01(\tR\x06caseId\x12\x10\n" +
+	"\x03psp\x18\x03 \x01(\tR\x03psp\x12\x19\n" +
+	"\brider_id\x18\x04 \x01(\tR\ariderId\x12\x1b\n" +
+	"\tmethod_id\x18\x05 \x01(\tR\bmethodId\x12!\n" +
+	"\famount_minor\x18\x06 \x01(\x03R\vamountMinor\x12\x18\n" +
+	"\aoutcome\x18\a \x01(\tR\aoutcome\x12\x13\n" +
+	"\x05at_ms\x18\b \x01(\x03R\x04atMs\"\xc9\x01\n" +
 	"\x0eDriverDebtPaid\x12\x1f\n" +
 	"\vcheckout_id\x18\x01 \x01(\tR\n" +
 	"checkoutId\x12\x1b\n" +
@@ -2194,7 +2470,7 @@ func file_rh_payments_v1_events_proto_rawDescGZIP() []byte {
 	return file_rh_payments_v1_events_proto_rawDescData
 }
 
-var file_rh_payments_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
+var file_rh_payments_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_rh_payments_v1_events_proto_goTypes = []any{
 	(*ChargeAuthorized)(nil),          // 0: rh.payments.v1.ChargeAuthorized
 	(*ChargeCaptured)(nil),            // 1: rh.payments.v1.ChargeCaptured
@@ -2216,7 +2492,9 @@ var file_rh_payments_v1_events_proto_goTypes = []any{
 	(*RefundSent)(nil),                // 17: rh.payments.v1.RefundSent
 	(*RefundTransferSettled)(nil),     // 18: rh.payments.v1.RefundTransferSettled
 	(*RefundRedirected)(nil),          // 19: rh.payments.v1.RefundRedirected
-	(*DriverDebtPaid)(nil),            // 20: rh.payments.v1.DriverDebtPaid
+	(*ChargebackOpened)(nil),          // 20: rh.payments.v1.ChargebackOpened
+	(*ChargebackClosed)(nil),          // 21: rh.payments.v1.ChargebackClosed
+	(*DriverDebtPaid)(nil),            // 22: rh.payments.v1.DriverDebtPaid
 }
 var file_rh_payments_v1_events_proto_depIdxs = []int32{
 	2, // 0: rh.payments.v1.ChargeCaptured.allocations:type_name -> rh.payments.v1.Allocation
@@ -2239,7 +2517,7 @@ func file_rh_payments_v1_events_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_rh_payments_v1_events_proto_rawDesc), len(file_rh_payments_v1_events_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   21,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

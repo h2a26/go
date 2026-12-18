@@ -76,7 +76,7 @@ generated from the same files (ADR-0006). All paths under `/v1`.
 | Safety | case queue, `GET /cases/{id}/live` (P1 view), assign, resolve, actions | trust-safety, location, notification (dial-out) |
 | Config | `GET /params/{service}`, `GET …/{name}/versions/{v}`, `POST …/{name}/proposals`, `…/versions/{v}/approve`, `…/reject`; zones and pickup-point editor; emergency cap | every owning service through `rh.params.v1.ParamsService` (ADR-0018); maps; pricing |
 | Live ops map | `GET /ops-map?city=&tier=` | location (supply), pricing (surge, demand) |
-| Finance | payout batches, holds, recon breaks, chargebacks | payments, ledger |
+| Finance | payout batches, holds, recon breaks; `GET /chargebacks`, `GET /chargebacks/{id}` (with the evidence pack), `POST /chargebacks/{id}/submit`, `/accept` (audited `chargeback.submit`, `chargeback.accept`; built in E4b) | payments, ledger |
 | Broadcasts | `POST /broadcasts` | notification |
 | Audit and reports | `GET /audit?…`, `POST /exports` | Athena over the audit table and the lake |
 

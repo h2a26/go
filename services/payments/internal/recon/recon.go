@@ -234,15 +234,20 @@ func (e *Engine) importBatches(ctx context.Context, src rails.Settlements, now t
 }
 
 func sign(kind string, amount int64) int64 {
-	if kind == rails.Refund {
+	if kind == rails.Refund || kind == rails.Chargeback {
 		return -amount
 	}
 	return amount
 }
 
 func wants(lineKind, insKind string) bool {
-	if lineKind == rails.Refund {
+	switch lineKind {
+	case rails.Refund:
 		return insKind == store.InsRefund
+	case rails.Chargeback:
+		return insKind == store.InsChargeback
+	case rails.ChargebackReversal:
+		return insKind == store.InsChargebackReversal
 	}
 	return insKind == store.InsCapture || insKind == store.InsMIT || insKind == store.InsCollection
 }
@@ -262,10 +267,12 @@ func (e *Engine) importBatch(ctx context.Context, rail string, b rails.Batch, no
 			return err
 		}
 		imported = true
-		var payments, refunds, fees, net, gross int64
+		var payments, refunds, fees, chargebacks, net, gross int64
 		matched := 0
 		for i, l := range b.Lines {
-			fees += l.Fee
+			if l.Kind != rails.Chargeback {
+				fees += l.Fee // a dispute's fee is the chargeback's, below
+			}
 			net += l.Net
 			gross += sign(l.Kind, l.Gross)
 			var id, kind string
@@ -282,9 +289,14 @@ func (e *Engine) importBatch(ctx context.Context, rail string, b rails.Batch, no
 				if amount != l.Gross {
 					match = "AMOUNT_MISMATCH"
 				}
-				if l.Kind == rails.Refund {
+				switch l.Kind {
+				case rails.Refund:
 					refunds += amount
-				} else {
+				case rails.Chargeback:
+					chargebacks += amount + l.Fee
+				case rails.ChargebackReversal:
+					chargebacks -= amount
+				default:
 					payments += amount
 				}
 				matched++
@@ -315,13 +327,13 @@ func (e *Engine) importBatch(ctx context.Context, rail string, b rails.Batch, no
 		}
 		// Whatever the matched instructions and fees do not explain is suspense, so the
 		// journal always balances against what the rail actually paid.
-		unexplained := net - (payments - refunds - fees)
+		unexplained := net - (payments - refunds - fees - chargebacks)
 		if _, err := tx.Exec(ctx, `UPDATE settlement_batches SET gross_minor = $3, fee_minor = $4, net_minor = $5,
 			unexplained_minor = $6, lines = $7, matched_lines = $8 WHERE rail = $1 AND batch_id = $2`,
 			rail, b.ID, gross, fees, net, unexplained, len(b.Lines), matched); err != nil {
 			return err
 		}
-		if payments == 0 && refunds == 0 && fees == 0 && unexplained == 0 {
+		if payments == 0 && refunds == 0 && fees == 0 && chargebacks == 0 && unexplained == 0 {
 			return nil
 		}
 		debit, credit := max(net, 0), max(-net, 0)
@@ -331,7 +343,7 @@ func (e *Engine) importBatch(ctx context.Context, rail string, b rails.Batch, no
 		}
 		return outbox.Write(ctx, tx, outbox.Message{Topic: Topic, Key: rail, Payload: &paymentsv1.SettlementBatchReconciled{
 			Rail: rail, BatchId: b.ID, ValueDate: b.ValueDate, PaymentsMinor: payments, RefundsMinor: refunds, FeesMinor: fees,
-			UnexplainedMinor: unexplained, NetMinor: net, AtMs: now.UnixMilli()}})
+			UnexplainedMinor: unexplained, NetMinor: net, ChargebacksMinor: chargebacks, AtMs: now.UnixMilli()}})
 	})
 	if err == nil && imported {
 		slog.InfoContext(ctx, "settlement batch reconciled", "rail", rail, "batch_id", b.ID, "lines", len(b.Lines))

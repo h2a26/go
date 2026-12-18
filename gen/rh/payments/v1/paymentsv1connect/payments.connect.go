@@ -118,6 +118,18 @@ const (
 	// PaymentsServiceGetCheckoutProcedure is the fully-qualified name of the PaymentsService's
 	// GetCheckout RPC.
 	PaymentsServiceGetCheckoutProcedure = "/rh.payments.v1.PaymentsService/GetCheckout"
+	// PaymentsServiceListChargebacksProcedure is the fully-qualified name of the PaymentsService's
+	// ListChargebacks RPC.
+	PaymentsServiceListChargebacksProcedure = "/rh.payments.v1.PaymentsService/ListChargebacks"
+	// PaymentsServiceGetChargebackProcedure is the fully-qualified name of the PaymentsService's
+	// GetChargeback RPC.
+	PaymentsServiceGetChargebackProcedure = "/rh.payments.v1.PaymentsService/GetChargeback"
+	// PaymentsServiceSubmitChargebackProcedure is the fully-qualified name of the PaymentsService's
+	// SubmitChargeback RPC.
+	PaymentsServiceSubmitChargebackProcedure = "/rh.payments.v1.PaymentsService/SubmitChargeback"
+	// PaymentsServiceAcceptChargebackProcedure is the fully-qualified name of the PaymentsService's
+	// AcceptChargeback RPC.
+	PaymentsServiceAcceptChargebackProcedure = "/rh.payments.v1.PaymentsService/AcceptChargeback"
 )
 
 // PaymentsServiceClient is a client for the rh.payments.v1.PaymentsService service.
@@ -177,6 +189,15 @@ type PaymentsServiceClient interface {
 	CreateCheckout(context.Context, *connect.Request[v1.CreateCheckoutRequest]) (*connect.Response[v1.CreateCheckoutResponse], error)
 	// A checkout's state, after asking the provider. Own only (CHECKOUT_NOT_FOUND).
 	GetCheckout(context.Context, *connect.Request[v1.GetCheckoutRequest]) (*connect.Response[v1.GetCheckoutResponse], error)
+	// Chargebacks (slice E4b, TSD §5.15; PAY-BR-33, 34), Finance through ops-bff. A case is
+	// answered automatically PAY-P-24 before its deadline unless Finance acts first.
+	ListChargebacks(context.Context, *connect.Request[v1.ListChargebacksRequest]) (*connect.Response[v1.ListChargebacksResponse], error)
+	// One case with its evidence pack (CHARGEBACK_NOT_FOUND).
+	GetChargeback(context.Context, *connect.Request[v1.GetChargebackRequest]) (*connect.Response[v1.GetChargebackResponse], error)
+	// Sends the evidence pack now (CHARGEBACK_NOT_OPEN once answered).
+	SubmitChargeback(context.Context, *connect.Request[v1.SubmitChargebackRequest]) (*connect.Response[v1.SubmitChargebackResponse], error)
+	// Accepts the chargeback without contesting it: it is lost (CHARGEBACK_NOT_OPEN).
+	AcceptChargeback(context.Context, *connect.Request[v1.AcceptChargebackRequest]) (*connect.Response[v1.AcceptChargebackResponse], error)
 }
 
 // NewPaymentsServiceClient constructs a client for the rh.payments.v1.PaymentsService service. By
@@ -352,6 +373,30 @@ func NewPaymentsServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(paymentsServiceMethods.ByName("GetCheckout")),
 			connect.WithClientOptions(opts...),
 		),
+		listChargebacks: connect.NewClient[v1.ListChargebacksRequest, v1.ListChargebacksResponse](
+			httpClient,
+			baseURL+PaymentsServiceListChargebacksProcedure,
+			connect.WithSchema(paymentsServiceMethods.ByName("ListChargebacks")),
+			connect.WithClientOptions(opts...),
+		),
+		getChargeback: connect.NewClient[v1.GetChargebackRequest, v1.GetChargebackResponse](
+			httpClient,
+			baseURL+PaymentsServiceGetChargebackProcedure,
+			connect.WithSchema(paymentsServiceMethods.ByName("GetChargeback")),
+			connect.WithClientOptions(opts...),
+		),
+		submitChargeback: connect.NewClient[v1.SubmitChargebackRequest, v1.SubmitChargebackResponse](
+			httpClient,
+			baseURL+PaymentsServiceSubmitChargebackProcedure,
+			connect.WithSchema(paymentsServiceMethods.ByName("SubmitChargeback")),
+			connect.WithClientOptions(opts...),
+		),
+		acceptChargeback: connect.NewClient[v1.AcceptChargebackRequest, v1.AcceptChargebackResponse](
+			httpClient,
+			baseURL+PaymentsServiceAcceptChargebackProcedure,
+			connect.WithSchema(paymentsServiceMethods.ByName("AcceptChargeback")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -384,6 +429,10 @@ type paymentsServiceClient struct {
 	convertRefundToBank   *connect.Client[v1.ConvertRefundToBankRequest, v1.ConvertRefundToBankResponse]
 	createCheckout        *connect.Client[v1.CreateCheckoutRequest, v1.CreateCheckoutResponse]
 	getCheckout           *connect.Client[v1.GetCheckoutRequest, v1.GetCheckoutResponse]
+	listChargebacks       *connect.Client[v1.ListChargebacksRequest, v1.ListChargebacksResponse]
+	getChargeback         *connect.Client[v1.GetChargebackRequest, v1.GetChargebackResponse]
+	submitChargeback      *connect.Client[v1.SubmitChargebackRequest, v1.SubmitChargebackResponse]
+	acceptChargeback      *connect.Client[v1.AcceptChargebackRequest, v1.AcceptChargebackResponse]
 }
 
 // CreateSetupSession calls rh.payments.v1.PaymentsService.CreateSetupSession.
@@ -521,6 +570,26 @@ func (c *paymentsServiceClient) GetCheckout(ctx context.Context, req *connect.Re
 	return c.getCheckout.CallUnary(ctx, req)
 }
 
+// ListChargebacks calls rh.payments.v1.PaymentsService.ListChargebacks.
+func (c *paymentsServiceClient) ListChargebacks(ctx context.Context, req *connect.Request[v1.ListChargebacksRequest]) (*connect.Response[v1.ListChargebacksResponse], error) {
+	return c.listChargebacks.CallUnary(ctx, req)
+}
+
+// GetChargeback calls rh.payments.v1.PaymentsService.GetChargeback.
+func (c *paymentsServiceClient) GetChargeback(ctx context.Context, req *connect.Request[v1.GetChargebackRequest]) (*connect.Response[v1.GetChargebackResponse], error) {
+	return c.getChargeback.CallUnary(ctx, req)
+}
+
+// SubmitChargeback calls rh.payments.v1.PaymentsService.SubmitChargeback.
+func (c *paymentsServiceClient) SubmitChargeback(ctx context.Context, req *connect.Request[v1.SubmitChargebackRequest]) (*connect.Response[v1.SubmitChargebackResponse], error) {
+	return c.submitChargeback.CallUnary(ctx, req)
+}
+
+// AcceptChargeback calls rh.payments.v1.PaymentsService.AcceptChargeback.
+func (c *paymentsServiceClient) AcceptChargeback(ctx context.Context, req *connect.Request[v1.AcceptChargebackRequest]) (*connect.Response[v1.AcceptChargebackResponse], error) {
+	return c.acceptChargeback.CallUnary(ctx, req)
+}
+
 // PaymentsServiceHandler is an implementation of the rh.payments.v1.PaymentsService service.
 type PaymentsServiceHandler interface {
 	// Starts PSP-hosted card entry (PAY-FR-01): the app opens redirect_url, the PSP takes the
@@ -578,6 +647,15 @@ type PaymentsServiceHandler interface {
 	CreateCheckout(context.Context, *connect.Request[v1.CreateCheckoutRequest]) (*connect.Response[v1.CreateCheckoutResponse], error)
 	// A checkout's state, after asking the provider. Own only (CHECKOUT_NOT_FOUND).
 	GetCheckout(context.Context, *connect.Request[v1.GetCheckoutRequest]) (*connect.Response[v1.GetCheckoutResponse], error)
+	// Chargebacks (slice E4b, TSD §5.15; PAY-BR-33, 34), Finance through ops-bff. A case is
+	// answered automatically PAY-P-24 before its deadline unless Finance acts first.
+	ListChargebacks(context.Context, *connect.Request[v1.ListChargebacksRequest]) (*connect.Response[v1.ListChargebacksResponse], error)
+	// One case with its evidence pack (CHARGEBACK_NOT_FOUND).
+	GetChargeback(context.Context, *connect.Request[v1.GetChargebackRequest]) (*connect.Response[v1.GetChargebackResponse], error)
+	// Sends the evidence pack now (CHARGEBACK_NOT_OPEN once answered).
+	SubmitChargeback(context.Context, *connect.Request[v1.SubmitChargebackRequest]) (*connect.Response[v1.SubmitChargebackResponse], error)
+	// Accepts the chargeback without contesting it: it is lost (CHARGEBACK_NOT_OPEN).
+	AcceptChargeback(context.Context, *connect.Request[v1.AcceptChargebackRequest]) (*connect.Response[v1.AcceptChargebackResponse], error)
 }
 
 // NewPaymentsServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -749,6 +827,30 @@ func NewPaymentsServiceHandler(svc PaymentsServiceHandler, opts ...connect.Handl
 		connect.WithSchema(paymentsServiceMethods.ByName("GetCheckout")),
 		connect.WithHandlerOptions(opts...),
 	)
+	paymentsServiceListChargebacksHandler := connect.NewUnaryHandler(
+		PaymentsServiceListChargebacksProcedure,
+		svc.ListChargebacks,
+		connect.WithSchema(paymentsServiceMethods.ByName("ListChargebacks")),
+		connect.WithHandlerOptions(opts...),
+	)
+	paymentsServiceGetChargebackHandler := connect.NewUnaryHandler(
+		PaymentsServiceGetChargebackProcedure,
+		svc.GetChargeback,
+		connect.WithSchema(paymentsServiceMethods.ByName("GetChargeback")),
+		connect.WithHandlerOptions(opts...),
+	)
+	paymentsServiceSubmitChargebackHandler := connect.NewUnaryHandler(
+		PaymentsServiceSubmitChargebackProcedure,
+		svc.SubmitChargeback,
+		connect.WithSchema(paymentsServiceMethods.ByName("SubmitChargeback")),
+		connect.WithHandlerOptions(opts...),
+	)
+	paymentsServiceAcceptChargebackHandler := connect.NewUnaryHandler(
+		PaymentsServiceAcceptChargebackProcedure,
+		svc.AcceptChargeback,
+		connect.WithSchema(paymentsServiceMethods.ByName("AcceptChargeback")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/rh.payments.v1.PaymentsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case PaymentsServiceCreateSetupSessionProcedure:
@@ -805,6 +907,14 @@ func NewPaymentsServiceHandler(svc PaymentsServiceHandler, opts ...connect.Handl
 			paymentsServiceCreateCheckoutHandler.ServeHTTP(w, r)
 		case PaymentsServiceGetCheckoutProcedure:
 			paymentsServiceGetCheckoutHandler.ServeHTTP(w, r)
+		case PaymentsServiceListChargebacksProcedure:
+			paymentsServiceListChargebacksHandler.ServeHTTP(w, r)
+		case PaymentsServiceGetChargebackProcedure:
+			paymentsServiceGetChargebackHandler.ServeHTTP(w, r)
+		case PaymentsServiceSubmitChargebackProcedure:
+			paymentsServiceSubmitChargebackHandler.ServeHTTP(w, r)
+		case PaymentsServiceAcceptChargebackProcedure:
+			paymentsServiceAcceptChargebackHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -920,4 +1030,20 @@ func (UnimplementedPaymentsServiceHandler) CreateCheckout(context.Context, *conn
 
 func (UnimplementedPaymentsServiceHandler) GetCheckout(context.Context, *connect.Request[v1.GetCheckoutRequest]) (*connect.Response[v1.GetCheckoutResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.payments.v1.PaymentsService.GetCheckout is not implemented"))
+}
+
+func (UnimplementedPaymentsServiceHandler) ListChargebacks(context.Context, *connect.Request[v1.ListChargebacksRequest]) (*connect.Response[v1.ListChargebacksResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.payments.v1.PaymentsService.ListChargebacks is not implemented"))
+}
+
+func (UnimplementedPaymentsServiceHandler) GetChargeback(context.Context, *connect.Request[v1.GetChargebackRequest]) (*connect.Response[v1.GetChargebackResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.payments.v1.PaymentsService.GetChargeback is not implemented"))
+}
+
+func (UnimplementedPaymentsServiceHandler) SubmitChargeback(context.Context, *connect.Request[v1.SubmitChargebackRequest]) (*connect.Response[v1.SubmitChargebackResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.payments.v1.PaymentsService.SubmitChargeback is not implemented"))
+}
+
+func (UnimplementedPaymentsServiceHandler) AcceptChargeback(context.Context, *connect.Request[v1.AcceptChargebackRequest]) (*connect.Response[v1.AcceptChargebackResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.payments.v1.PaymentsService.AcceptChargeback is not implemented"))
 }

@@ -27,6 +27,23 @@ const (
 	ReasonCheckoutUnavailable = "CHECKOUT_UNAVAILABLE"
 )
 
+// Chargeback states (PAY-BR-33): OPEN → SUBMITTED → WON | LOST, or OPEN → ACCEPTED → LOST.
+const (
+	ChargebackOpen      = "OPEN"
+	ChargebackSubmitted = "SUBMITTED"
+	ChargebackAccepted  = "ACCEPTED"
+	ChargebackWon       = "WON"
+	ChargebackLost      = "LOST"
+	// AnsweredBySystem marks a pack the dispute-submit job sent.
+	AnsweredBySystem = "SYSTEM"
+	// RemovedChargeback is why a card was removed after a lost dispute.
+	RemovedChargeback = "CHARGEBACK"
+	// ReasonChargebackNotFound: no such chargeback.
+	ReasonChargebackNotFound = "CHARGEBACK_NOT_FOUND"
+	// ReasonChargebackNotOpen: the case was already answered or closed.
+	ReasonChargebackNotOpen = "CHARGEBACK_NOT_OPEN"
+)
+
 // CollectionParams are PAY-P-22..24. A version stored before E4 reads as zero, which means
 // the defaults.
 type CollectionParams struct {

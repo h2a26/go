@@ -70,6 +70,79 @@ service PaymentsService {
   rpc CreateCheckout(CreateCheckoutRequest) returns (CreateCheckoutResponse);
   // A checkout's state, after asking the provider. Own only (CHECKOUT_NOT_FOUND).
   rpc GetCheckout(GetCheckoutRequest) returns (GetCheckoutResponse);
+
+  // Chargebacks (slice E4b, TSD §5.15; PAY-BR-33, 34), Finance through ops-bff. A case is
+  // answered automatically PAY-P-24 before its deadline unless Finance acts first.
+  rpc ListChargebacks(ListChargebacksRequest) returns (ListChargebacksResponse);
+  // One case with its evidence pack (CHARGEBACK_NOT_FOUND).
+  rpc GetChargeback(GetChargebackRequest) returns (GetChargebackResponse);
+  // Sends the evidence pack now (CHARGEBACK_NOT_OPEN once answered).
+  rpc SubmitChargeback(SubmitChargebackRequest) returns (SubmitChargebackResponse);
+  // Accepts the chargeback without contesting it: it is lost (CHARGEBACK_NOT_OPEN).
+  rpc AcceptChargeback(AcceptChargebackRequest) returns (AcceptChargebackResponse);
+}
+
+// Chargeback is one dispute a cardholder raised against a card payment.
+message Chargeback {
+  string chargeback_id = 1;
+  // The provider's case.
+  string case_id = 2;
+  string psp = 3;
+  // The disputed payment's provider reference; the charge, trip, rider and card when known.
+  string payment_ref = 4;
+  string charge_id = 5;
+  string trip_id = 6;
+  string rider_id = 7;
+  string method_id = 8;
+  int64 amount_minor = 9;
+  int64 fee_minor = 10;
+  // The provider's reason code, e.g. FRAUD, NOT_RECEIVED, DUPLICATE.
+  string reason = 11;
+  // OPEN, SUBMITTED, ACCEPTED, WON, LOST.
+  string state = 12;
+  int64 due_at_ms = 13;
+  // When the pack is sent automatically: due_at less PAY-P-24.
+  int64 submit_at_ms = 14;
+  // Who answered: SYSTEM or a staff ID.
+  string answered_by = 15;
+  int64 opened_at_ms = 16;
+  int64 closed_at_ms = 17;
+  // The evidence pack (JSON), only from GetChargeback. Never raw locations.
+  string evidence_json = 18;
+}
+
+message ListChargebacksRequest {
+  // Empty: every state.
+  string state = 1;
+  int32 limit = 2;
+}
+
+message ListChargebacksResponse {
+  repeated Chargeback chargebacks = 1;
+}
+
+message GetChargebackRequest {
+  string chargeback_id = 1;
+}
+
+message GetChargebackResponse {
+  Chargeback chargeback = 1;
+}
+
+message SubmitChargebackRequest {
+  string chargeback_id = 1;
+}
+
+message SubmitChargebackResponse {
+  Chargeback chargeback = 1;
+}
+
+message AcceptChargebackRequest {
+  string chargeback_id = 1;
+}
+
+message AcceptChargebackResponse {
+  Chargeback chargeback = 1;
 }
 
 message Checkout {

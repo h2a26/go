@@ -50,6 +50,10 @@ const (
 	PaymentsService_ConvertRefundToBank_FullMethodName   = "/rh.payments.v1.PaymentsService/ConvertRefundToBank"
 	PaymentsService_CreateCheckout_FullMethodName        = "/rh.payments.v1.PaymentsService/CreateCheckout"
 	PaymentsService_GetCheckout_FullMethodName           = "/rh.payments.v1.PaymentsService/GetCheckout"
+	PaymentsService_ListChargebacks_FullMethodName       = "/rh.payments.v1.PaymentsService/ListChargebacks"
+	PaymentsService_GetChargeback_FullMethodName         = "/rh.payments.v1.PaymentsService/GetChargeback"
+	PaymentsService_SubmitChargeback_FullMethodName      = "/rh.payments.v1.PaymentsService/SubmitChargeback"
+	PaymentsService_AcceptChargeback_FullMethodName      = "/rh.payments.v1.PaymentsService/AcceptChargeback"
 )
 
 // PaymentsServiceClient is the client API for PaymentsService service.
@@ -111,6 +115,15 @@ type PaymentsServiceClient interface {
 	CreateCheckout(ctx context.Context, in *CreateCheckoutRequest, opts ...grpc.CallOption) (*CreateCheckoutResponse, error)
 	// A checkout's state, after asking the provider. Own only (CHECKOUT_NOT_FOUND).
 	GetCheckout(ctx context.Context, in *GetCheckoutRequest, opts ...grpc.CallOption) (*GetCheckoutResponse, error)
+	// Chargebacks (slice E4b, TSD §5.15; PAY-BR-33, 34), Finance through ops-bff. A case is
+	// answered automatically PAY-P-24 before its deadline unless Finance acts first.
+	ListChargebacks(ctx context.Context, in *ListChargebacksRequest, opts ...grpc.CallOption) (*ListChargebacksResponse, error)
+	// One case with its evidence pack (CHARGEBACK_NOT_FOUND).
+	GetChargeback(ctx context.Context, in *GetChargebackRequest, opts ...grpc.CallOption) (*GetChargebackResponse, error)
+	// Sends the evidence pack now (CHARGEBACK_NOT_OPEN once answered).
+	SubmitChargeback(ctx context.Context, in *SubmitChargebackRequest, opts ...grpc.CallOption) (*SubmitChargebackResponse, error)
+	// Accepts the chargeback without contesting it: it is lost (CHARGEBACK_NOT_OPEN).
+	AcceptChargeback(ctx context.Context, in *AcceptChargebackRequest, opts ...grpc.CallOption) (*AcceptChargebackResponse, error)
 }
 
 type paymentsServiceClient struct {
@@ -391,6 +404,46 @@ func (c *paymentsServiceClient) GetCheckout(ctx context.Context, in *GetCheckout
 	return out, nil
 }
 
+func (c *paymentsServiceClient) ListChargebacks(ctx context.Context, in *ListChargebacksRequest, opts ...grpc.CallOption) (*ListChargebacksResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListChargebacksResponse)
+	err := c.cc.Invoke(ctx, PaymentsService_ListChargebacks_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *paymentsServiceClient) GetChargeback(ctx context.Context, in *GetChargebackRequest, opts ...grpc.CallOption) (*GetChargebackResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetChargebackResponse)
+	err := c.cc.Invoke(ctx, PaymentsService_GetChargeback_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *paymentsServiceClient) SubmitChargeback(ctx context.Context, in *SubmitChargebackRequest, opts ...grpc.CallOption) (*SubmitChargebackResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SubmitChargebackResponse)
+	err := c.cc.Invoke(ctx, PaymentsService_SubmitChargeback_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *paymentsServiceClient) AcceptChargeback(ctx context.Context, in *AcceptChargebackRequest, opts ...grpc.CallOption) (*AcceptChargebackResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AcceptChargebackResponse)
+	err := c.cc.Invoke(ctx, PaymentsService_AcceptChargeback_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // PaymentsServiceServer is the server API for PaymentsService service.
 // All implementations must embed UnimplementedPaymentsServiceServer
 // for forward compatibility.
@@ -450,6 +503,15 @@ type PaymentsServiceServer interface {
 	CreateCheckout(context.Context, *CreateCheckoutRequest) (*CreateCheckoutResponse, error)
 	// A checkout's state, after asking the provider. Own only (CHECKOUT_NOT_FOUND).
 	GetCheckout(context.Context, *GetCheckoutRequest) (*GetCheckoutResponse, error)
+	// Chargebacks (slice E4b, TSD §5.15; PAY-BR-33, 34), Finance through ops-bff. A case is
+	// answered automatically PAY-P-24 before its deadline unless Finance acts first.
+	ListChargebacks(context.Context, *ListChargebacksRequest) (*ListChargebacksResponse, error)
+	// One case with its evidence pack (CHARGEBACK_NOT_FOUND).
+	GetChargeback(context.Context, *GetChargebackRequest) (*GetChargebackResponse, error)
+	// Sends the evidence pack now (CHARGEBACK_NOT_OPEN once answered).
+	SubmitChargeback(context.Context, *SubmitChargebackRequest) (*SubmitChargebackResponse, error)
+	// Accepts the chargeback without contesting it: it is lost (CHARGEBACK_NOT_OPEN).
+	AcceptChargeback(context.Context, *AcceptChargebackRequest) (*AcceptChargebackResponse, error)
 	mustEmbedUnimplementedPaymentsServiceServer()
 }
 
@@ -540,6 +602,18 @@ func (UnimplementedPaymentsServiceServer) CreateCheckout(context.Context, *Creat
 }
 func (UnimplementedPaymentsServiceServer) GetCheckout(context.Context, *GetCheckoutRequest) (*GetCheckoutResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetCheckout not implemented")
+}
+func (UnimplementedPaymentsServiceServer) ListChargebacks(context.Context, *ListChargebacksRequest) (*ListChargebacksResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListChargebacks not implemented")
+}
+func (UnimplementedPaymentsServiceServer) GetChargeback(context.Context, *GetChargebackRequest) (*GetChargebackResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetChargeback not implemented")
+}
+func (UnimplementedPaymentsServiceServer) SubmitChargeback(context.Context, *SubmitChargebackRequest) (*SubmitChargebackResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SubmitChargeback not implemented")
+}
+func (UnimplementedPaymentsServiceServer) AcceptChargeback(context.Context, *AcceptChargebackRequest) (*AcceptChargebackResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method AcceptChargeback not implemented")
 }
 func (UnimplementedPaymentsServiceServer) mustEmbedUnimplementedPaymentsServiceServer() {}
 func (UnimplementedPaymentsServiceServer) testEmbeddedByValue()                         {}
@@ -1048,6 +1122,78 @@ func _PaymentsService_GetCheckout_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _PaymentsService_ListChargebacks_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListChargebacksRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PaymentsServiceServer).ListChargebacks(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PaymentsService_ListChargebacks_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PaymentsServiceServer).ListChargebacks(ctx, req.(*ListChargebacksRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PaymentsService_GetChargeback_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetChargebackRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PaymentsServiceServer).GetChargeback(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PaymentsService_GetChargeback_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PaymentsServiceServer).GetChargeback(ctx, req.(*GetChargebackRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PaymentsService_SubmitChargeback_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SubmitChargebackRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PaymentsServiceServer).SubmitChargeback(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PaymentsService_SubmitChargeback_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PaymentsServiceServer).SubmitChargeback(ctx, req.(*SubmitChargebackRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PaymentsService_AcceptChargeback_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(AcceptChargebackRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PaymentsServiceServer).AcceptChargeback(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PaymentsService_AcceptChargeback_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PaymentsServiceServer).AcceptChargeback(ctx, req.(*AcceptChargebackRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // PaymentsService_ServiceDesc is the grpc.ServiceDesc for PaymentsService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -1162,6 +1308,22 @@ var PaymentsService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetCheckout",
 			Handler:    _PaymentsService_GetCheckout_Handler,
+		},
+		{
+			MethodName: "ListChargebacks",
+			Handler:    _PaymentsService_ListChargebacks_Handler,
+		},
+		{
+			MethodName: "GetChargeback",
+			Handler:    _PaymentsService_GetChargeback_Handler,
+		},
+		{
+			MethodName: "SubmitChargeback",
+			Handler:    _PaymentsService_SubmitChargeback_Handler,
+		},
+		{
+			MethodName: "AcceptChargeback",
+			Handler:    _PaymentsService_AcceptChargeback_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

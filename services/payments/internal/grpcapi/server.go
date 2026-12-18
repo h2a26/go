@@ -160,3 +160,39 @@ func (s *Server) ListRefundReasons(_ context.Context, r *paymentsv1.ListRefundRe
 	}
 	return out, nil
 }
+
+func (s *Server) ListChargebacks(ctx context.Context, r *paymentsv1.ListChargebacksRequest) (*paymentsv1.ListChargebacksResponse, error) {
+	cs, err := s.App.ListChargebacks(ctx, r.GetState(), int(r.GetLimit()))
+	if err != nil {
+		return nil, err
+	}
+	out := &paymentsv1.ListChargebacksResponse{}
+	for _, c := range cs {
+		out.Chargebacks = append(out.Chargebacks, s.App.ChargebackProto(c, false))
+	}
+	return out, nil
+}
+
+func (s *Server) GetChargeback(ctx context.Context, r *paymentsv1.GetChargebackRequest) (*paymentsv1.GetChargebackResponse, error) {
+	c, err := s.App.GetChargeback(ctx, r.GetChargebackId())
+	if err != nil {
+		return nil, err
+	}
+	return &paymentsv1.GetChargebackResponse{Chargeback: s.App.ChargebackProto(c, true)}, nil
+}
+
+func (s *Server) SubmitChargeback(ctx context.Context, r *paymentsv1.SubmitChargebackRequest) (*paymentsv1.SubmitChargebackResponse, error) {
+	c, err := s.App.SubmitChargeback(ctx, r.GetChargebackId())
+	if err != nil {
+		return nil, err
+	}
+	return &paymentsv1.SubmitChargebackResponse{Chargeback: s.App.ChargebackProto(c, false)}, nil
+}
+
+func (s *Server) AcceptChargeback(ctx context.Context, r *paymentsv1.AcceptChargebackRequest) (*paymentsv1.AcceptChargebackResponse, error) {
+	c, err := s.App.AcceptChargeback(ctx, r.GetChargebackId())
+	if err != nil {
+		return nil, err
+	}
+	return &paymentsv1.AcceptChargebackResponse{Chargeback: s.App.ChargebackProto(c, false)}, nil
+}

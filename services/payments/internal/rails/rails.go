@@ -14,6 +14,10 @@ import (
 const (
 	Payment = "PAYMENT"
 	Refund  = "REFUND"
+	// Chargeback is a dispute's debit: Gross the amount, Fee the dispute fee, Net minus both.
+	Chargeback = "CHARGEBACK"
+	// ChargebackReversal gives a won dispute's amount back: Net is Gross.
+	ChargebackReversal = "CHARGEBACK_REVERSAL"
 )
 
 // BatchHeader names a settlement batch and the day its net is paid.

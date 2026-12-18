@@ -101,18 +101,22 @@ func (s *Store) Cut(ctx context.Context, rail string, before time.Time, valueDat
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('sim:cut:' || $1))`, rail); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT ref, kind, amount_minor FROM sim_psp_operations
+		rows, err := tx.Query(ctx, `SELECT ref, kind, amount_minor, fee_minor FROM sim_psp_operations
 			WHERE rail = $1 AND batch_id IS NULL AND at < $2 ORDER BY at, ref`, rail, before.UTC())
 		if err != nil {
 			return err
 		}
 		var lines []rails.Line
 		var ref, kind string
-		var amount int64
-		if _, err := pgx.ForEachRow(rows, []any{&ref, &kind, &amount}, func() error {
+		var amount, opFee int64
+		if _, err := pgx.ForEachRow(rows, []any{&ref, &kind, &amount, &opFee}, func() error {
 			l := rails.Line{Ref: ref, Kind: kind, Gross: amount, Fee: s.fee(kind, amount)}
 			l.Net = l.Gross - l.Fee
-			if kind == rails.Refund {
+			switch kind {
+			case rails.Refund:
+				l.Net = -l.Gross - l.Fee
+			case rails.Chargeback:
+				l.Fee = opFee
 				l.Net = -l.Gross - l.Fee
 			}
 			lines = append(lines, l)
@@ -258,6 +262,9 @@ func (b Bank) Statement(ctx context.Context, account, day string) (rails.Stateme
 //	POST /sandbox/bank/credits   {"amount_minor": 1234, "reference": "..."}: an unannounced transfer
 //	POST /sandbox/payees         {"bank_code", "account_number", "holder_name"}: an account the
 //	                             payout rail's name check knows
+//	POST /sandbox/disputes       {"payment_ref", "reason", "outcome": "WIN"|"LOSE", "amount_minor"?}:
+//	                             a cardholder disputes a payment (disputes.go)
+//	POST /sandbox/disputes/{id}/decide   decide a contested case now
 func (s *Store) Sandbox(rail string) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /sandbox/settlements", func(w http.ResponseWriter, r *http.Request) {
@@ -266,6 +273,7 @@ func (s *Store) Sandbox(rail string) http.Handler {
 		reply(w, map[string]string{"batch_id": id}, err)
 	})
 	mux.HandleFunc("POST /sandbox/payees", s.payeeSandbox)
+	s.disputeSandbox(rail, mux)
 	mux.HandleFunc("POST /sandbox/bank/credits", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			Amount    int64  `json:"amount_minor"`

@@ -44,6 +44,8 @@ var (
 	refunded       = name(&paymentsv1.Refunded{})
 	writtenOff     = name(&paymentsv1.ItemWrittenOff{})
 	debtPaid       = name(&paymentsv1.DriverDebtPaid{})
+	cbOpened       = name(&paymentsv1.ChargebackOpened{})
+	cbClosed       = name(&paymentsv1.ChargebackClosed{})
 	voucherIssued  = name(&pricingv1.VoucherIssued{})
 	voucherExpired = name(&pricingv1.VoucherExpired{})
 	batchSettled   = name(&paymentsv1.SettlementBatchReconciled{})
@@ -150,6 +152,28 @@ func Payments(p Poster) kafkax.Handler {
 				return err
 			}
 			return post(ctx, p, j, obs.TripID(e.GetTripId()))
+		}
+		switch kafkax.Header(r, kafkax.HeaderType) {
+		case cbOpened:
+			var e paymentsv1.ChargebackOpened
+			if err := decode(r, &e); err != nil {
+				return err
+			}
+			j, err := postings.ChargebackOpened(&e)
+			if err != nil {
+				return err
+			}
+			return post(ctx, p, j, "chargeback_id", e.GetChargebackId())
+		case cbClosed:
+			var e paymentsv1.ChargebackClosed
+			if err := decode(r, &e); err != nil {
+				return err
+			}
+			j, err := postings.ChargebackClosed(&e)
+			if err != nil {
+				return err
+			}
+			return post(ctx, p, j, "chargeback_id", e.GetChargebackId())
 		}
 		if kafkax.Header(r, kafkax.HeaderType) == debtPaid {
 			var e paymentsv1.DriverDebtPaid

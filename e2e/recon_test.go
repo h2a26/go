@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -137,5 +138,81 @@ func (r *run) reconciled(t *testing.T) {
 	fin.do(t, http.MethodGet, "/ledger/trial-balance?date="+today, nil).expect(t, http.StatusOK, &tb)
 	if tb.DebitTotalMinor != tb.CreditTotalMinor {
 		t.Fatalf("trial balance: %+v", tb)
+	}
+}
+
+// chargeback is slice E4b (PAY-BR-33, 34): the cardholder disputes the trip's payment; the
+// case reaches Finance with its evidence pack (no locations), Finance contests it at once,
+// the scheme decides it won, and the ledger posts the debit and the win. A lost case (the
+// card removed) is the integration tests', so the rider keeps their card for later steps.
+func (r *run) chargeback(t *testing.T) {
+	fin := r.staff(t, "finance")
+	var p riderapi.TripPayment
+	r.rider.do(t, http.MethodGet, "/trips/"+r.tripID+"/payment", nil).expect(t, http.StatusOK, &p)
+	var ins opsapi.InstructionList
+	fin.do(t, http.MethodGet, "/recon/instructions?source_id="+p.Charges[0].ChargeId, nil).expect(t, http.StatusOK, &ins)
+	if len(ins.Instructions) == 0 || ins.Instructions[0].ProviderRef == nil {
+		t.Fatalf("instruction: %+v", ins)
+	}
+	var opened struct {
+		CaseID string `json:"case_id"`
+	}
+	r.sandbox(t, "/sandbox/disputes", map[string]any{"payment_ref": *ins.Instructions[0].ProviderRef, "reason": "FRAUD",
+		"outcome": "WIN"}, &opened)
+
+	r.staff(t, "cs1").do(t, http.MethodGet, "/chargebacks", nil).
+		refused(t, http.StatusForbidden, "https://errors.ops-bff.rh/ROLE_REQUIRED")
+	var cb opsapi.Chargeback
+	if err := eventually(context.Background(), 30*time.Second, func() error {
+		var list opsapi.ChargebackList
+		fin.do(t, http.MethodGet, "/chargebacks?state=OPEN", nil).expect(t, http.StatusOK, &list)
+		i := slices.IndexFunc(list.Chargebacks, func(c opsapi.Chargeback) bool { return c.CaseId == opened.CaseID })
+		if i < 0 {
+			return fmt.Errorf("case %s not open yet", opened.CaseID)
+		}
+		cb = list.Chargebacks[i]
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if cb.TripId == nil || *cb.TripId != r.tripID || cb.AmountMinor != r.fare || cb.FeeMinor <= 0 || cb.SubmitAtMs >= cb.DueAtMs {
+		t.Fatalf("chargeback: %+v", cb)
+	}
+	res := fin.do(t, http.MethodGet, "/chargebacks/"+cb.ChargebackId, nil)
+	res.expect(t, http.StatusOK, &cb)
+	if cb.Evidence == nil || (*cb.Evidence)["trip"] == nil || (*cb.Evidence)["card"] == nil {
+		t.Fatalf("evidence: %s", res)
+	}
+	for _, banned := range []string{"pickup", "dropoff", "polyline", "lat"} {
+		if strings.Contains(string(res.body), banned) {
+			t.Fatalf("the evidence pack carries %q: %s", banned, res)
+		}
+	}
+
+	fin.do(t, http.MethodPost, "/chargebacks/"+cb.ChargebackId+"/submit", nil).expect(t, http.StatusOK, &cb)
+	if cb.State != "SUBMITTED" || cb.AnsweredBy == nil {
+		t.Fatalf("submitted: %+v", cb)
+	}
+	fin.do(t, http.MethodPost, "/chargebacks/"+cb.ChargebackId+"/accept", nil).
+		refused(t, http.StatusConflict, "https://errors.payments.rh/CHARGEBACK_NOT_OPEN")
+	r.sandbox(t, "/sandbox/disputes/"+opened.CaseID+"/decide", struct{}{}, &struct{}{})
+	if err := eventually(context.Background(), 30*time.Second, func() error {
+		fin.do(t, http.MethodGet, "/chargebacks/"+cb.ChargebackId, nil).expect(t, http.StatusOK, &cb)
+		if cb.State != "WON" {
+			return fmt.Errorf("chargeback %s", cb.State)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, ref := range []string{"cb:" + cb.ChargebackId + ":debit", "cb:" + cb.ChargebackId + ":won"} {
+		if err := eventually(context.Background(), 15*time.Second, func() error {
+			if res := fin.do(t, http.MethodGet, "/ledger/journal?ref="+url.QueryEscape(ref), nil); res.status != http.StatusOK {
+				return fmt.Errorf("%s: %s", ref, res)
+			}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

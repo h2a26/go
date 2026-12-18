@@ -398,3 +398,56 @@ func TestDebtPaid(t *testing.T) {
 		t.Fatal("a payment of nothing")
 	}
 }
+
+// TestChargebackTemplates is slice E4b (PAY-BR-33): the debit with its fee, then won or lost,
+// and the settlement line that takes both from psp_clearing.
+func TestChargebackTemplates(t *testing.T) {
+	id := "0193f1a2-0000-7000-8000-000000000009"
+	lines := func(j Journal) string {
+		got := map[string]string{}
+		for _, l := range j.Lines {
+			got[l.Account+"/"+string(l.Side)] = fmt.Sprint(l.Amount)
+		}
+		return fmt.Sprint(got)
+	}
+	j, err := ChargebackOpened(&paymentsv1.ChargebackOpened{ChargebackId: id, Psp: "devpsp", AmountMinor: 2_000, FeeMinor: 1_500})
+	want := map[string]string{"dispute_clearing:devpsp/D": "2000", "expense:chargebacks/D": "1500", "psp_clearing:devpsp/C": "3500"}
+	if err != nil || j.Ref != "cb:"+id+":debit" || j.Type != TypeChargeback || lines(j) != fmt.Sprint(want) {
+		t.Fatalf("debit %+v %v", j, err)
+	}
+	j, err = ChargebackClosed(&paymentsv1.ChargebackClosed{ChargebackId: id, Psp: "devpsp", AmountMinor: 2_000, Outcome: "WON"})
+	want = map[string]string{"psp_clearing:devpsp/D": "2000", "dispute_clearing:devpsp/C": "2000"}
+	if err != nil || j.Ref != "cb:"+id+":won" || lines(j) != fmt.Sprint(want) {
+		t.Fatalf("won %+v %v", j, err)
+	}
+	j, err = ChargebackClosed(&paymentsv1.ChargebackClosed{ChargebackId: id, Psp: "devpsp", AmountMinor: 2_000, Outcome: "LOST"})
+	want = map[string]string{"expense:chargebacks/D": "2000", "dispute_clearing:devpsp/C": "2000"}
+	if err != nil || j.Ref != "cb:"+id+":lost" || j.Type != TypeChargebackLost || lines(j) != fmt.Sprint(want) {
+		t.Fatalf("lost %+v %v", j, err)
+	}
+	if _, err := ChargebackClosed(&paymentsv1.ChargebackClosed{ChargebackId: id, Psp: "devpsp", AmountMinor: 2_000, Outcome: "MAYBE"}); err == nil {
+		t.Fatal("an unknown outcome")
+	}
+	if _, err := ChargebackOpened(&paymentsv1.ChargebackOpened{ChargebackId: id, Psp: "devpsp", FeeMinor: 1_500}); err == nil {
+		t.Fatal("a chargeback of nothing")
+	}
+	// A batch with a payment, its fee and the chargeback's debit.
+	j, err = Settlement(&paymentsv1.SettlementBatchReconciled{Rail: "devpsp", BatchId: "b2", ValueDate: "2026-12-11",
+		PaymentsMinor: 3_000, FeesMinor: 45, ChargebacksMinor: 3_500, NetMinor: 3_000 - 45 - 3_500})
+	want = map[string]string{"settlement_clearing:devpsp/C": "545", "expense:psp_fees/D": "45", "psp_clearing:devpsp/D": "3500",
+		"psp_clearing:devpsp/C": "3000"}
+	if err != nil || lines(j) != fmt.Sprint(want) {
+		t.Fatalf("settlement %+v %v", j, err)
+	}
+	// A batch that gives a won chargeback back.
+	j, err = Settlement(&paymentsv1.SettlementBatchReconciled{Rail: "devpsp", BatchId: "b3", ValueDate: "2026-12-12",
+		ChargebacksMinor: -2_000, NetMinor: 2_000})
+	want = map[string]string{"settlement_clearing:devpsp/D": "2000", "psp_clearing:devpsp/C": "2000"}
+	if err != nil || lines(j) != fmt.Sprint(want) {
+		t.Fatalf("reversal settlement %+v %v", j, err)
+	}
+	if _, err := Settlement(&paymentsv1.SettlementBatchReconciled{Rail: "devpsp", BatchId: "b4", ValueDate: "2026-12-12",
+		ChargebacksMinor: 100, NetMinor: 0}); err == nil {
+		t.Fatal("an unbalanced batch")
+	}
+}

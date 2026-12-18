@@ -214,7 +214,12 @@ var tables = map[string]grpcx.Policy{
 		paymentsv1.PaymentsService_RequestHoldRelease_FullMethodName:    {Staff: finance},
 		paymentsv1.PaymentsService_ApproveHoldRelease_FullMethodName:    {Staff: finance},
 		paymentsv1.PaymentsService_ListHolds_FullMethodName:             {Staff: holders},
-		paymentsv1.PaymentsService_ConvertRefundToBank_FullMethodName:   callers(RiderBFF),
+		// Chargebacks are Finance's (PAY-BR-33, 34).
+		paymentsv1.PaymentsService_ListChargebacks_FullMethodName:     {Staff: finance},
+		paymentsv1.PaymentsService_GetChargeback_FullMethodName:       {Staff: finance},
+		paymentsv1.PaymentsService_SubmitChargeback_FullMethodName:    {Staff: finance},
+		paymentsv1.PaymentsService_AcceptChargeback_FullMethodName:    {Staff: finance},
+		paymentsv1.PaymentsService_ConvertRefundToBank_FullMethodName: callers(RiderBFF),
 	},
 }
 

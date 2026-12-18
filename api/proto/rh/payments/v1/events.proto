@@ -139,6 +139,10 @@ message SettlementBatchReconciled {
   int64 unexplained_minor = 7;
   int64 net_minor = 8;
   int64 at_ms = 9;
+  // What the batch's chargeback lines took from psp_clearing: debits with their dispute
+  // fees, less reversals of chargebacks won (slice E4b). net = payments - refunds - fees -
+  // chargebacks + unexplained.
+  int64 chargebacks_minor = 10;
 }
 
 // payment.settlement.v1, key account. One line of a platform bank account's statement:
@@ -259,6 +263,40 @@ message RefundRedirected {
 // DriverDebtPaid on payment.charge.lifecycle.v1, key driver_id: a driver paid commission
 // debt by FPX or DuitNow (PAY-BR-32). The ledger posts debt:{checkout_id}:paid: Dr
 // psp_clearing:{psp}, Cr driver_commission_receivable:{driver}.
+// ChargebackOpened on payment.charge.lifecycle.v1, key rider_id (or the case when no rider
+// is known): the provider took a disputed payment and its fee (PAY-BR-33). The ledger posts
+// cb:{chargeback_id}:debit: Dr dispute_clearing:{psp} (amount), Dr expense:chargebacks (fee),
+// Cr psp_clearing:{psp} (both). Trust-safety reads it as a risk signal.
+message ChargebackOpened {
+  string chargeback_id = 1;
+  string case_id = 2;
+  string psp = 3;
+  string charge_id = 4;
+  string trip_id = 5;
+  string rider_id = 6;
+  string method_id = 7;
+  int64 amount_minor = 8;
+  int64 fee_minor = 9;
+  string reason = 10;
+  int64 due_at_ms = 11;
+  int64 at_ms = 12;
+}
+
+// ChargebackClosed on payment.charge.lifecycle.v1, same key: WON posts cb:{id}:won (Dr
+// psp_clearing, Cr dispute_clearing); LOST posts cb:{id}:lost (Dr expense:chargebacks, Cr
+// dispute_clearing) and the card was removed. The driver's earnings never change.
+message ChargebackClosed {
+  string chargeback_id = 1;
+  string case_id = 2;
+  string psp = 3;
+  string rider_id = 4;
+  string method_id = 5;
+  int64 amount_minor = 6;
+  // WON or LOST.
+  string outcome = 7;
+  int64 at_ms = 8;
+}
+
 message DriverDebtPaid {
   string checkout_id = 1;
   string driver_id = 2;

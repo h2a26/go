@@ -99,6 +99,8 @@ type Service struct {
 	Vouchers  Vouchers
 	// PSPs are the registered adapters by name (PAY-P-15); PSP is the one new charges use.
 	PSPs psp.Registry
+	// Disputes is the provider's chargeback feed and answers (slice E4b); nil reads none.
+	Disputes psp.Disputes
 	// Risk is trust-safety's CheckRisk for card setups and refund requests (SAF-BR-06/16);
 	// nil allows everything (tests).
 	Risk Risk

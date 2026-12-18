@@ -87,6 +87,38 @@ type Checkout struct {
 
 // Checkouts is the optional hosted-payment part of a provider: the payer pays on its page,
 // and the result is read back. Creating with the same key returns the same checkout.
+// DisputeEvent is one step of a cardholder's dispute in the provider's feed (E4b).
+type DisputeEvent struct {
+	Seq        int64
+	CaseID     string
+	PaymentRef string
+	// OPENED (the amount and fee were taken), WON (the amount came back) or LOST.
+	State       string
+	Amount, Fee int64
+	Reason      string
+	DueAt, At   time.Time
+}
+
+// Dispute feed states.
+const (
+	DisputeOpened = "OPENED"
+	DisputeWon    = "WON"
+	DisputeLost   = "LOST"
+)
+
+// Disputes is a provider's chargeback interface (PAY-BR-33, 34): a feed of dispute events
+// in order, and the two answers to a case.
+type Disputes interface {
+	// Rail is the provider's name, as on its payments.
+	Rail() string
+	// Disputes returns the events after seq, oldest first.
+	Disputes(ctx context.Context, after int64) ([]DisputeEvent, error)
+	// SubmitEvidence contests the case with pack (JSON); repeating it is harmless.
+	SubmitEvidence(ctx context.Context, caseID string, pack []byte) error
+	// AcceptDispute concedes the case; repeating it is harmless.
+	AcceptDispute(ctx context.Context, caseID string) error
+}
+
 type Checkouts interface {
 	CreateCheckout(ctx context.Context, method string, amount int64, key string, ttl time.Duration) (Checkout, error)
 	// CheckoutResult is the outcome once the payer finished: OK with the payment's ref, or

@@ -135,6 +135,7 @@ func TestBookingPath(t *testing.T) {
 	step(t, "the receipt adds up and shows the refunds", r.receipt)
 	step(t, "Finance adjusts the books four-eyes and the statements balance", r.ledgerOfRecord)
 	step(t, "the card payment settles three ways and Finance clears unexplained money", r.reconciled)
+	step(t, "a disputed card payment is contested with its evidence and won", r.chargeback)
 	step(t, "the driver steps up and adds a payout account in their own name", r.bankAccount)
 	step(t, "the day's payout batch is made and a hold takes two to release", r.payouts)
 	step(t, "the rider turns a refund voucher into a bank transfer", r.refundToBank)

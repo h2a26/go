@@ -2,6 +2,7 @@ package events
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"github.com/twmb/franz-go/pkg/kgo"
@@ -104,6 +105,23 @@ func TestDebtPaidConsumer(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(p.refs) != 1 || p.refs[0] != "debt:"+co+":paid" {
+		t.Fatalf("posted %v", p.refs)
+	}
+}
+
+// TestChargebackConsumer is led-pay posting a chargeback's debit and outcome.
+func TestChargebackConsumer(t *testing.T) {
+	p := &poster{}
+	id := "0193f1a2-0000-7000-8000-000000000009"
+	for _, m := range []proto.Message{
+		&paymentsv1.ChargebackOpened{ChargebackId: id, Psp: "devpsp", AmountMinor: 2_000, FeeMinor: 1_500},
+		&paymentsv1.ChargebackClosed{ChargebackId: id, Psp: "devpsp", AmountMinor: 2_000, Outcome: "LOST"},
+	} {
+		if err := Payments(p)(context.Background(), record(t, m)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if fmt.Sprint(p.refs) != fmt.Sprint([]string{"cb:" + id + ":debit", "cb:" + id + ":lost"}) {
 		t.Fatalf("posted %v", p.refs)
 	}
 }

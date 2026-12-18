@@ -400,7 +400,8 @@ fees** (those are already receivable from the earlier trip), `K` = carried fees,
 | Payment received after write-off | `psp_clearing:{psp}` | `revenue:bad_debt_recovery` | `charge:{id}:recovery` |
 | Driver debt write-off (deactivated driver) | `expense:driver_bad_debt` | `driver_commission_receivable:{d}` | `driver:{d}:writeoff:{date}` |
 | PSP settlement | `bank:{acct}` net; `expense:psp_fees` fee | `psp_clearing:{psp}` gross | `settle:{psp}:{date}:{ref}` |
-| Chargeback debited / won | `expense:chargebacks` / `psp_clearing` | `psp_clearing` / `expense:chargebacks` | `cb:{case}:debit` / `:won` |
+| Chargeback debited (§5.15) | `dispute_clearing:{psp}` amount; `expense:chargebacks` fee | `psp_clearing:{psp}` both | `cb:{id}:debit` |
+| Chargeback won / lost | `psp_clearing:{psp}` / `expense:chargebacks` | `dispute_clearing:{psp}` | `cb:{id}:won` / `:lost` |
 | Payout netting | `driver_payable:{d}` n | `driver_commission_receivable:{d}` n | `payout:{batch}:{d}:net` |
 | Payout reserve / settled / failed | `driver_payable` / `payout_clearing` / `payout_clearing` | `payout_clearing` / `bank` / `driver_payable` | `payout:{batch}:{d}:{step}` |
 
@@ -906,18 +907,26 @@ lost at its deadline) and books the debit, fee and any reversal in its settlemen
 - Job `payments:dispute-events` (every minute) reads the feed from `dispute_cursor` and applies each event once:
   - **OPENED**: a `chargebacks` row (migration 0013: case, charge, trip, amount, fee, reason, state
     `OPEN → SUBMITTED → WON | LOST`, or `ACCEPTED → LOST`, `due_at`, the pack as JSON); instruction kind
-    `CHARGEBACK` (`OUT`); `ChargebackOpened`; ledger `cb:{case}:debit`: Dr `dispute_clearing:{psp}`, Cr
+    `CHARGEBACK` (`OUT`); `ChargebackOpened`; ledger `cb:{id}:debit` (`{id}` the chargeback's, not the provider's case): Dr `dispute_clearing:{psp}`, Cr
     `psp_clearing:{psp}` (amount), and Dr `expense:chargebacks`, Cr `psp_clearing:{psp}` (fee).
-  - **WON**: `cb:{case}:won`: Dr `psp_clearing:{psp}`, Cr `dispute_clearing:{psp}`.
-  - **LOST**: `cb:{case}:lost`: Dr `expense:chargebacks`, Cr `dispute_clearing:{psp}`; the card is removed (state
+  - **WON**: `cb:{id}:won`: Dr `psp_clearing:{psp}`, Cr `dispute_clearing:{psp}`.
+  - **LOST**: `cb:{id}:lost`: Dr `expense:chargebacks`, Cr `dispute_clearing:{psp}`; the card is removed (state
     `REMOVED`, reason `CHARGEBACK`). `ChargebackClosed{outcome}` either way. Trust-safety's `ts-pay` (slice T5b) reads
     both events as risk signals. The driver's earnings never change.
-- The evidence pack (PAY-BR-34) is built at OPENED from trip (`GetTrip`: timestamps, distance, duration), the
-  receipt lines, refunds paid and whether the card was authenticated (3-D Secure); never raw locations.
+- The evidence pack (PAY-BR-34) is built at OPENED, before the transaction: from trip (`GetTrip`: code, state, city,
+  tier, requested and completed times, the final fare and rider total; `GetFareInputs`: matched distance and
+  duration, whether the arrival was geofence-checked), the trip's refunds, and the card (brand, last four, whether it
+  passed 3-D Secure when added); never raw locations. `Trip` carries no accepted, arrived or started times, so the
+  pack has only the request and completion times until trip exposes the rest.
 - Job `payments:dispute-submit` submits each `OPEN` case's pack once `due_at − PAY-P-24` has passed. ops-bff
   (Finance): `GET /v1/chargebacks`, `GET /v1/chargebacks/{id}` (with the pack), `POST /v1/chargebacks/{id}/submit`
   and `POST /v1/chargebacks/{id}/accept`, both audited (`chargeback.submit`, `chargeback.accept`).
-- Reconciliation matches the dispute lines of a settlement batch to the `CHARGEBACK` instruction.
+- Reconciliation matches the dispute lines of a settlement batch: `CHARGEBACK` (gross the amount, fee the dispute
+  fee, net minus both) to the `CHARGEBACK` instruction, `CHARGEBACK_REVERSAL` (`{case}:reversal`) to the reversal
+  instruction recorded at WON. `SettlementBatchReconciled.chargebacks_minor` carries what they took from
+  `psp_clearing` (debits with their fees, less reversals); a dispute's fee is not a PSP fee.
+- The stand-in's scheme decides due cases in the dispute-events job; `POST /sandbox/disputes/{case}/decide` decides a
+  contested one at once (tests). Both jobs run every `PAYMENTS_DISPUTE_EVERY` (1 minute).
 
 ## 6. Failure modes
 
@@ -1094,6 +1103,27 @@ Built as two services, local only (`ENV=local`), on Temporal SDK v1.51.0 (ADR-00
     an instruction; a sandbox batch and an unannounced transfer; Finance runs reconciliation, the capture is
     `SETTLED` and the settlement and payout journals are posted; the transfer is an `UNEXPLAINED_BANK_LINE` that
     `NO_ACTION` cannot close, moved out of suspense by a four-eyes journal and resolved once; cs1 is refused.
+- **Chargebacks, slice E4b (2026-12-18, §5.15; PAY-FR-11, PAY-BR-33, 34):**
+  - *payments:* `psp.Disputes`; the stand-in's disputes in the simulated rail (`devrails_0003`: `sim_disputes`, its
+    feed, `CHARGEBACK` and `CHARGEBACK_REVERSAL` operations with the dispute fee); migration 0013 (`chargebacks`,
+    `dispute_cursor`, instruction kinds `CHARGEBACK` and `CHARGEBACK_REVERSAL`, `payment_methods.removed_reason`);
+    `ApplyDisputes` (job `payments:dispute-events`), `SubmitDueEvidence` (job `payments:dispute-submit`),
+    `List/Get/Submit/AcceptChargeback` (Finance); events `ChargebackOpened`, `ChargebackClosed`; reconciliation
+    matches the dispute lines and reports `chargebacks_minor`.
+  - *ledger:* templates `CHARGEBACK`, `CHARGEBACK_WON`, `CHARGEBACK_LOST` in `led-pay`; the settlement journal takes
+    `chargebacks_minor` from `psp_clearing`.
+  - *ops-bff:* `GET /v1/chargebacks`, `GET /v1/chargebacks/{id}`, `POST /v1/chargebacks/{id}/submit` and `/accept`
+    (Finance; audited `chargeback.submit`, `chargeback.accept`).
+  - *Tests:* the three journals, the settlement with a debit and with a reversal, an unbalanced batch, the consumer
+    (unit); the stand-in refusing unknown payments, too large and repeated disputes; a debit and its fee settling on
+    one line, contested and won a day later with its reversal settled, accepted and lost at once, each line matched
+    with nothing unexplained (integration); on a trip's payment, the case knows the charge, trip, rider and card, the
+    pack has no locations, goes `PAY-P-24` before the deadline once, and a lost case removes the card with the rider
+    owing nothing (integration).
+  - *e2e step "a disputed card payment is contested with its evidence and won":* the stand-in opens a dispute on the
+    trip's capture; cs1 is refused; Finance sees it with its pack (no locations), submits it (accepting after is
+    refused), the scheme decides it won, and the ledger posts `cb:{id}:debit` and `:won`.
+  - *Not yet:* trust-safety reading the chargeback events (`ts-pay`, slice T5b); real PSP dispute feeds (slice D).
 - **Checkout for unpaid balances and commission debt, slice E4a (2026-12-18, §5.15; PAY-FR-08, PAY-BR-32):**
   - *payments:* `psp.Checkouts` and the stand-in's hosted page `/checkout/{id}` (bank `TESTFAIL` declines,
     `action=cancel` abandons); migration 0012 (`checkouts`; instruction kind `COLLECTION`, source `CHECKOUT`);

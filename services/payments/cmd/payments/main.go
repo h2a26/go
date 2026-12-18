@@ -106,6 +106,7 @@ type settings struct {
 	debtSweep      time.Duration
 	writeOffEvery  time.Duration
 	reconEvery     time.Duration
+	disputeEvery   time.Duration
 	devPSPFeeBps   int
 	devRailFee     int
 	supplyAddr     string
@@ -134,6 +135,7 @@ func load() (settings, error) {
 		writeOffEvery: e.Duration("PAYMENTS_WRITEOFF_EVERY", 24*time.Hour),
 		// TSD §5.13: each run takes whatever is new; Finance can also run it at once.
 		reconEvery:   e.Duration("PAYMENTS_RECON_EVERY", 15*time.Minute),
+		disputeEvery: e.Duration("PAYMENTS_DISPUTE_EVERY", time.Minute),
 		devPSPFeeBps: e.Int("DEVPSP_FEE_BPS", sim.DefaultFeeBps),
 		devRailFee:   e.Int("DEVRAIL_FEE_MINOR", sim.DefaultPayoutFee),
 		supplyAddr:   e.String("PAYMENTS_SUPPLY_ADDR", "localhost:9300"),
@@ -307,6 +309,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	payoutSvc := &payouts.Service{Pool: pool, Crypto: crypto, Rail: payoutRail, Names: supplyclient.New(supplyConn),
 		Params: func() domain.Params { p, _ := paramSet.Get(); return p }, Ledger: ledgerclient.New(ledgerConn)}
 	svc.Transfers, svc.Vouchers = payoutSvc, pricingclient.Vouchers{C: pricingv1.NewPricingServiceClient(pricingConn)}
+	svc.Disputes = sim.Disputes{Store: rails, Name: psp.Name()}
 	riskConsumer, err := kafkax.NewConsumer(ctx, s.kafka, kafkax.ConsumerOptions{
 		Group: "pay-risk", Topics: []string{events.TopicSafety}, Name: service,
 	}, events.Risk(payoutSvc))
@@ -399,6 +402,23 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	lc.Go("checkout-sweep", func(ctx context.Context) error {
 		return pgdb.Periodic(ctx, pool, "payments:checkout-sweep", time.Minute, func(ctx context.Context) error {
 			_, err := svc.SweepCheckouts(ctx)
+			return err
+		})
+	})
+	lc.Go("dispute-events", func(ctx context.Context) error {
+		// The stand-in's scheme decides due disputes; then their outcomes are applied (E4b).
+		return pgdb.Periodic(ctx, pool, "payments:dispute-events", s.disputeEvery, func(ctx context.Context) error {
+			if err := rails.DecideDisputes(ctx); err != nil {
+				return err
+			}
+			_, err := svc.ApplyDisputes(ctx)
+			return err
+		})
+	})
+	lc.Go("dispute-submit", func(ctx context.Context) error {
+		// Evidence goes PAY-P-24 before a case's deadline unless Finance answered (PAY-BR-34).
+		return pgdb.Periodic(ctx, pool, "payments:dispute-submit", s.disputeEvery, func(ctx context.Context) error {
+			_, err := svc.SubmitDueEvidence(ctx)
 			return err
 		})
 	})

@@ -51,6 +51,10 @@ const (
 	TypeVoucherCancelled = "VOUCHER_CANCELLED"
 	// TypeDebtPaid is a driver paying commission debt by FPX or DuitNow (slice E4a).
 	TypeDebtPaid = "DEBT_PAID"
+	// Chargebacks (slice E4b): the debit when a dispute opens, then won or lost.
+	TypeChargeback     = "CHARGEBACK"
+	TypeChargebackWon  = "CHARGEBACK_WON"
+	TypeChargebackLost = "CHARGEBACK_LOST"
 )
 
 // Line kinds. KindCashCollected is a memo on the earnings read model only: what the driver
@@ -104,6 +108,9 @@ const (
 	KindVoucherCancelled = "VOUCHER_CANCELLED"
 	// KindDebtPayment is what a driver paid toward their debt (slice E4a).
 	KindDebtPayment = "DEBT_PAYMENT"
+	// KindChargeback is disputed money; KindChargebackFee the provider's fee for the dispute.
+	KindChargeback    = "CHARGEBACK"
+	KindChargebackFee = "CHARGEBACK_FEE"
 )
 
 // Memo reports whether an earnings kind is information only, outside the driver's net.
@@ -206,6 +213,9 @@ func Bank(name string) string { return "bank:" + name }
 
 // SettlementClearing is what a rail has settled to us and the bank has not yet shown.
 func SettlementClearing(rail string) string { return "settlement_clearing:" + rail }
+
+// DisputeClearing holds disputed money until the dispute is decided (slice E4b).
+func DisputeClearing(psp string) string { return "dispute_clearing:" + psp }
 
 // Classes of account.
 const (
@@ -665,15 +675,18 @@ func Settlement(e *paymentsv1.SettlementBatchReconciled) (Journal, error) {
 		return Journal{}, apperr.New(apperr.Invalid, "", fmt.Sprintf("settlement batch %q of rail %q", batch, rail))
 	}
 	pay, ref, fee, unexp, net := e.GetPaymentsMinor(), e.GetRefundsMinor(), e.GetFeesMinor(), e.GetUnexplainedMinor(), e.GetNetMinor()
-	if pay < 0 || ref < 0 || fee < 0 || net != pay-ref-fee+unexp {
+	cb := e.GetChargebacksMinor()
+	if pay < 0 || ref < 0 || fee < 0 || net != pay-ref-fee-cb+unexp {
 		return Journal{}, apperr.New(apperr.Invalid, ReasonUnbalanced,
-			fmt.Sprintf("settlement %s: net %d is not payments %d - refunds %d - fees %d + unexplained %d", batch, net, pay, ref, fee, unexp))
+			fmt.Sprintf("settlement %s: net %d is not payments %d - refunds %d - fees %d - chargebacks %d + unexplained %d",
+				batch, net, pay, ref, fee, cb, unexp))
 	}
 	at := time.UnixMilli(e.GetAtMs()).UTC()
 	b := &builder{}
 	b.add(SettlementClearing(rail), Debit, net, KindSettlement, "")
 	b.add(ExpensePSPFees, Debit, fee, KindPSPFee, "")
 	b.add(PSPClearing(rail), Debit, ref, KindRefund, "")
+	b.add(PSPClearing(rail), Debit, cb, KindChargeback, "") // negative when reversals outweigh debits
 	b.add(PSPClearing(rail), Credit, pay, KindCapture, "")
 	b.add(Suspense, Credit, unexp, KindUnexplained, "")
 	return b.journal("settle:"+rail+":"+batch, TypeSettlement, at)
@@ -877,4 +890,49 @@ func DebtPaid(e *paymentsv1.DriverDebtPaid) (Journal, error) {
 	b.add(PSPClearing(e.GetPsp()), Debit, e.GetAmountMinor(), KindDebtPayment, e.GetCheckoutId())
 	b.add(DriverCommissionReceivable(e.GetDriverId()), Credit, e.GetAmountMinor(), KindDebtPayment, e.GetCheckoutId())
 	return b.journal("debt:"+e.GetCheckoutId()+":paid", TypeDebtPaid, at)
+}
+
+// ChargebackOpened posts cb:{id}:debit (PAY-BR-33): the provider took the disputed amount
+// and its fee from what it owes the platform. The amount waits in dispute_clearing for the
+// outcome; the fee is an expense either way.
+func ChargebackOpened(e *paymentsv1.ChargebackOpened) (Journal, error) {
+	if err := need("ChargebackOpened", e.GetChargebackId()); err != nil {
+		return Journal{}, err
+	}
+	psp, amount, fee := e.GetPsp(), e.GetAmountMinor(), e.GetFeeMinor()
+	if !validName(psp) || amount <= 0 || fee < 0 {
+		return Journal{}, apperr.New(apperr.Invalid, "", fmt.Sprintf("chargeback %d with fee %d through %q", amount, fee, psp))
+	}
+	at := time.UnixMilli(e.GetAtMs()).UTC()
+	b := &builder{date: BusinessDate(at)}
+	b.add(DisputeClearing(psp), Debit, amount, KindChargeback, e.GetChargebackId())
+	b.add(ExpenseChargebacks, Debit, fee, KindChargebackFee, e.GetChargebackId())
+	b.add(PSPClearing(psp), Credit, amount+fee, KindChargeback, e.GetChargebackId())
+	return b.journal("cb:"+e.GetChargebackId()+":debit", TypeChargeback, at)
+}
+
+// ChargebackClosed posts cb:{id}:won (the amount owed back by the provider) or cb:{id}:lost
+// (the amount is the platform's expense; the driver's earnings never change).
+func ChargebackClosed(e *paymentsv1.ChargebackClosed) (Journal, error) {
+	if err := need("ChargebackClosed", e.GetChargebackId()); err != nil {
+		return Journal{}, err
+	}
+	psp, amount := e.GetPsp(), e.GetAmountMinor()
+	if !validName(psp) || amount <= 0 {
+		return Journal{}, apperr.New(apperr.Invalid, "", fmt.Sprintf("chargeback %d through %q", amount, psp))
+	}
+	at := time.UnixMilli(e.GetAtMs()).UTC()
+	b := &builder{date: BusinessDate(at)}
+	id := e.GetChargebackId()
+	switch e.GetOutcome() {
+	case "WON":
+		b.add(PSPClearing(psp), Debit, amount, KindChargeback, id)
+		b.add(DisputeClearing(psp), Credit, amount, KindChargeback, id)
+		return b.journal("cb:"+id+":won", TypeChargebackWon, at)
+	case "LOST":
+		b.add(ExpenseChargebacks, Debit, amount, KindChargeback, id)
+		b.add(DisputeClearing(psp), Credit, amount, KindChargeback, id)
+		return b.journal("cb:"+id+":lost", TypeChargebackLost, at)
+	}
+	return Journal{}, apperr.New(apperr.Invalid, "", fmt.Sprintf("chargeback outcome %q", e.GetOutcome()))
 }

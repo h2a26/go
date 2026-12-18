@@ -600,9 +600,12 @@ spec:
               - "/rh.params.v1.ParamsService/ListSets"
               - "/rh.params.v1.ParamsService/Propose"
               - "/rh.params.v1.ParamsService/Reject"
+              - "/rh.payments.v1.PaymentsService/AcceptChargeback"
               - "/rh.payments.v1.PaymentsService/ApproveHoldRelease"
+              - "/rh.payments.v1.PaymentsService/GetChargeback"
               - "/rh.payments.v1.PaymentsService/GetRefund"
               - "/rh.payments.v1.PaymentsService/ListBreaks"
+              - "/rh.payments.v1.PaymentsService/ListChargebacks"
               - "/rh.payments.v1.PaymentsService/ListHolds"
               - "/rh.payments.v1.PaymentsService/ListInstructions"
               - "/rh.payments.v1.PaymentsService/ListPayouts"
@@ -615,6 +618,7 @@ spec:
               - "/rh.payments.v1.PaymentsService/ResolveBreak"
               - "/rh.payments.v1.PaymentsService/ReviewRefund"
               - "/rh.payments.v1.PaymentsService/RunReconciliation"
+              - "/rh.payments.v1.PaymentsService/SubmitChargeback"
     - from:
         - source:
             principals: ["cluster.local/ns/rh/sa/rider-bff"]
