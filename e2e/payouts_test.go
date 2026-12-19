@@ -65,18 +65,20 @@ func (r *run) bankAccount(t *testing.T) {
 }
 
 // payouts is slice E3b (PAY-BR-28, 29; payments TSD §5.14). Today's earnings are paid once
-// the day is closed, after this run; what it shows is yesterday's batch made once the
-// ledger answered for that day, the driver's own list, and a hold that one person places
+// the day is closed, after this run; what it shows is the latest due day's batch, made once
+// the ledger answered for that day, the driver's own list, and a hold that one person places
 // and two Finance users release.
 func (r *run) payouts(t *testing.T) {
 	fin, fin2, lead := r.staff(t, "finance"), r.staff(t, "finance2"), r.staff(t, "safetylead")
-	yesterday := time.Now().In(time.FixedZone("MYT", 8*60*60)).AddDate(0, 0, -1).Format(time.DateOnly)
+	// A day's batch is due at 02:00 MYT on the next day (PAY-P-21, 26 h after its midnight),
+	// so between midnight and 02:00 the latest due day is the one before yesterday.
+	due := time.Now().Add(-26 * time.Hour).In(time.FixedZone("MYT", 8*60*60)).Format(time.DateOnly)
 	var list opsapi.PayoutList
 	if err := eventually(context.Background(), 90*time.Second, func() error {
 		list = opsapi.PayoutList{}
-		fin.do(t, http.MethodGet, "/payouts?day="+yesterday, nil).expect(t, http.StatusOK, &list)
+		fin.do(t, http.MethodGet, "/payouts?day="+due, nil).expect(t, http.StatusOK, &list)
 		if list.Batch == nil {
-			return fmt.Errorf("no batch for %s yet", yesterday)
+			return fmt.Errorf("no batch for %s yet", due)
 		}
 		return nil
 	}); err != nil {
@@ -84,7 +86,7 @@ func (r *run) payouts(t *testing.T) {
 	}
 	for _, p := range list.Payouts {
 		if p.DriverId == r.driverID {
-			t.Fatalf("today's earnings in yesterday's batch: %+v", p)
+			t.Fatalf("today's earnings in the batch for %s: %+v", due, p)
 		}
 	}
 	var mine driverapi.PayoutList
