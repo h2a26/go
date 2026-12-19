@@ -30,7 +30,7 @@ records the AWS-bound rest as the deployment phase's work.
 | H6 | **RPC limits**: message size, deadlines | TM-20 (blast radius), NFR §7 | grpcx sets receive limits and a default deadline for calls without one | Unchanged |
 | H7 | **Client IP to identity** for OTP limits | TM-02 | BFFs forward the client IP (from the trusted proxy hop) in metadata; identity enforces per-IP and per-prefix limits | CloudFront/ALB set the forwarded header |
 | H8 | **Parameter store** with four-eyes | TM-41, OPS-BR-01, NFR §3 inv. 5 | `internal/params`: versioned sets per owning service, lifecycle, approval by a second person, activation event, every decision records the version (ADR-0018) | Unchanged |
-| H9 | **CI and supply chain** | TM-50, TM-51, TM-52 | GitHub Actions: build, vet, lint, unit and integration tests, `buf breaking`, `govulncheck`, secret scan; Renovate with a 14-day minimum release age; distroless non-root images with SBOM (ADR-0019) | Plus image signing, ECR push through GitHub OIDC, ArgoCD |
+| H9 | **CI and supply chain** | TM-50, TM-51, TM-52 | GitHub Actions: build, vet, lint, unit and integration tests, `buf breaking`, `govulncheck`, secret scan; Renovate (built with a 14-day minimum release age, removed 2026-12-19); distroless non-root images with SBOM (ADR-0019) | Plus image signing, ECR push through GitHub OIDC, ArgoCD |
 
 ## 3. Left for the AWS deployment phase
 Recorded so they are not lost; each needs AWS or a vendor:

@@ -17,7 +17,7 @@ import (
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/propagation"
-	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
+	semconv "go.opentelemetry.io/otel/semconv/v1.45.0"
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/h2a26/go/internal/kafkax"
@@ -196,7 +196,7 @@ func (r *Relay) round(ctx context.Context) (int, time.Duration, error) {
 		_ = json.Unmarshal(b.headers, &carrier)
 		pctx := otel.GetTextMapPropagator().Extract(ctx, carrier)
 		pctx, spans[i] = tracer.Start(pctx, "send "+b.topic, trace.WithSpanKind(trace.SpanKindProducer),
-			trace.WithAttributes(semconv.MessagingSystemKafka, semconv.MessagingOperationTypeSend,
+			trace.WithAttributes(semconv.MessagingSystemNameKafka, semconv.MessagingOperationTypeSend,
 				semconv.MessagingDestinationName(b.topic), semconv.MessagingMessageID(b.id.String())))
 		kafkax.Inject(pctx, rec)
 		recs[i] = rec

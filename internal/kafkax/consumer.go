@@ -16,7 +16,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/metric"
-	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
+	semconv "go.opentelemetry.io/otel/semconv/v1.45.0"
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/h2a26/go/internal/apperr"
@@ -198,10 +198,10 @@ func (c *Consumer) Stop(ctx context.Context) error {
 func (c *Consumer) handle(ctx context.Context, r *kgo.Record) error {
 	ctx = Extract(ctx, r)
 	ctx, span := c.tracer.Start(ctx, "process "+r.Topic, trace.WithSpanKind(trace.SpanKindConsumer),
-		trace.WithAttributes(semconv.MessagingSystemKafka, semconv.MessagingOperationTypeProcess,
+		trace.WithAttributes(semconv.MessagingSystemNameKafka, semconv.MessagingOperationTypeProcess,
 			semconv.MessagingDestinationName(r.Topic), semconv.MessagingConsumerGroupName(c.o.Group),
 			semconv.MessagingDestinationPartitionID(strconv.Itoa(int(r.Partition))),
-			semconv.MessagingKafkaOffset(int(r.Offset)), semconv.MessagingMessageID(Header(r, HeaderID)),
+			semconv.KafkaOffset(int(r.Offset)), semconv.MessagingMessageID(Header(r, HeaderID)),
 			attribute.String("cloudevents.event_type", Header(r, HeaderType))))
 	defer span.End()
 

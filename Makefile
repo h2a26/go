@@ -75,10 +75,10 @@ tools:    ## install the pinned code generators into bin/
 	GOBIN=$(BIN) go install github.com/bufbuild/buf/cmd/buf@v1.74.0
 	GOBIN=$(BIN) go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12
 	GOBIN=$(BIN) go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.6.2
-	GOBIN=$(BIN) go install connectrpc.com/connect/cmd/protoc-gen-connect-go@v1.21.0
+	GOBIN=$(BIN) go install connectrpc.com/connect/cmd/protoc-gen-connect-go@v1.21.1
 	GOBIN=$(BIN) go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.8.2
 
-ci-tools: ## install the pinned CI checkers into bin/ (ADR-0019; each release at least 14 days old)
+ci-tools: ## install the pinned CI checkers into bin/ (ADR-0019)
 	GOBIN=$(BIN) go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
 	GOBIN=$(BIN) go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
 	GOBIN=$(BIN) go install github.com/zricethezav/gitleaks/v8@v8.30.1

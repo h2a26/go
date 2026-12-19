@@ -22,7 +22,7 @@ import (
 	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/resource"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
-	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
+	semconv "go.opentelemetry.io/otel/semconv/v1.45.0"
 	"google.golang.org/grpc"
 )
 
@@ -50,7 +50,9 @@ func setup(ctx context.Context, c Config, out io.Writer) (*Telemetry, error) {
 	t := &Telemetry{Level: new(slog.LevelVar)}
 	t.Level.Set(c.Level)
 
-	res, err := resource.Merge(resource.Default(), resource.NewWithAttributes(semconv.SchemaURL,
+	// Schemaless, so the SDK's own schema version applies: two different ones are an error, and
+	// an SDK update would stop every service at startup.
+	res, err := resource.Merge(resource.Default(), resource.NewSchemaless(
 		semconv.ServiceName(c.Service), semconv.ServiceVersion(c.Version), semconv.DeploymentEnvironmentNameKey.String(c.Env)))
 	if err != nil {
 		return nil, fmt.Errorf("obs: resource: %w", err)

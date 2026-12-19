@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Status | **Accepted** for CI (workflows built in hardening round 1, not yet run on GitHub); CD **Proposed** until the AWS deployment phase |
-| Date | 2026-12-05 |
+| Date | 2026-12-05; revised 2026-12-19 (the 14-day minimum release age is removed) |
 | Deciders | Principal Architect |
 | Related | ADR-0016 (repositories, CI builds only affected services), ADR-0015, threat model TM-50..53, test strategy |
 
@@ -14,7 +14,7 @@ end-to-end test needs Valhalla's 620 MB of tiles. CD has nowhere to deploy until
 
 ## Decision drivers
 1. Every change is checked the same way, locally and in CI (`make ci` runs what CI runs).
-2. Dependencies are at least 14 days old when adopted (team rule), updated by bot with review.
+2. Dependencies stay current, so security fixes land as soon as they are released; updated by bot with review.
 3. Spend stays inside the free quota while the repository is private; the expensive jobs run only when needed.
 4. CD is designed now, so images and manifests built today are what AWS will run.
 
@@ -27,8 +27,8 @@ end-to-end test needs Valhalla's 620 MB of tiles. CD has nowhere to deploy until
 | `e2e.yaml` | nightly and on demand | Builds or restores the Valhalla tiles (cached by extract date), starts the stack, `make e2e` |
 | `images.yaml` | pushes to `main`, tags | Builds distroless, non-root arm64 images for changed services with an SBOM; push is off until a registry exists |
 
-Renovate (`renovate.json`) groups updates weekly with `minimumReleaseAge: 14 days`; Go module checksums come from
-the default proxy and sum database. Actions are pinned by commit SHA, base images by digest, and the tools by
+Renovate (`renovate.json`) groups updates weekly, with no minimum release age; Go module checksums come from the
+default proxy and sum database. Actions are pinned by commit SHA, base images by digest, and the tools by
 version in the Makefile (`make tools ci-tools`). Only GitHub's own actions are used (checkout, setup-go, cache);
 linters, scanners and image builds run as pinned binaries, so no third-party action runs with the repository token.
 Every workflow has `permissions: contents: read`.
@@ -39,9 +39,15 @@ with `.golangci.yml`, `buf lint`, `buf breaking` against `origin/main`, `make ge
 test fixtures). Images: `deploy/docker/service.Dockerfile`, one static binary on `distroless/static:nonroot`,
 cross-compiled for arm64. The Go version is pinned by the `go` line in `go.mod` (no separate `toolchain` line):
 `actions/setup-go` reads only that line, so CI, local builds and Renovate see one version, and `GOTOOLCHAIN=local`
-in CI refuses to download another. It moves to the newest patch at least 14 days old when `govulncheck` reports a
-standard-library fix (1.26.3 → 1.26.11 in round 1: 23 reachable stdlib vulnerabilities, now 0). The first run on
+in CI refuses to download another. It moves to the newest patch as soon as `govulncheck` reports a
+standard-library fix (1.26.3 → 1.26.11 in round 1: 23 reachable stdlib vulnerabilities; 1.26.12 on 2026-12-19: five). The first run on
 GitHub caught a `toolchain` line that setup-go ignored: CI ran 1.26.0 until the `go` line itself said 1.26.11.
+
+**Revision (2026-12-19): no minimum release age.** Until now a release had to be 14 days old before we adopted it.
+The rule had no exception for security fixes, so it kept `ci` red on five standard-library vulnerabilities that
+go1.26.12 had already fixed. The owner removed it: any released version may be adopted. What still guards an update is
+the sum database (the same bytes for everyone), pins by version, SHA or digest, `govulncheck`, the full test suite and
+review of each update PR.
 
 **Cost.** With path filters and the e2e job nightly, a normal week stays inside the private free quota. If it does
 not, the options are making the repository public (free minutes, but the code and docs become public) or a
@@ -63,8 +69,9 @@ of its time compiling the pinned tools.
 - Database migrations run as a pre-sync job per service (`<svc> migrate`), forward-only.
 
 ## Consequences
-**Positive** — the same checks locally and in CI; dependencies age before use; images are ready for AWS.
-**Negative / risks** — the e2e test is nightly, so a change can break it for up to a day; branch protection needs a
+**Positive** — the same checks locally and in CI; fixes are adopted on release day; images are ready for AWS.
+**Negative / risks** — a compromised release can reach us before anyone has noticed it (the minimum age used to
+guard against that); the e2e test is nightly, so a change can break it for up to a day; branch protection needs a
 paid plan on private repositories (rulesets on Free apply only to public ones).
 
 ## Validation

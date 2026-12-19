@@ -206,7 +206,7 @@ rest are recorded there (§3) for the deployment phase.
 | TM-23 | Staff metadata refused unless the caller is ops-bff; staff roles checked per RPC in the service | — (mesh mode adds a waypoint DENY policy) |
 | TM-31 | Ledger insert-only by trigger and by grants (`UPDATE`, `DELETE`, `TRUNCATE` revoked) | Daily hash chain to S3 Object Lock |
 | TM-41 | Four-eyes parameter changes through ops-bff, audited before they are sent | Role limits, JIT elevation, bulk-action four-eyes |
-| TM-50 | `govulncheck` in CI (Go 1.26.11: 0 reachable vulnerabilities), Renovate with a 14-day minimum age, distroless images with SBOM | SCA beyond Go; the workflows have not run on GitHub yet |
+| TM-50 | `govulncheck` in CI (Go 1.26.12: 0 reachable vulnerabilities), Renovate (no minimum release age since 2026-12-19, ADR-0019), distroless images with SBOM | SCA beyond Go; the workflows have not run on GitHub yet |
 | TM-51 | Actions pinned by SHA, read-only workflow tokens | Branch protection (paid on private repositories), cosign and Kyverno, ArgoCD |
 | TM-52 | gitleaks on every push (`make secrets`) | GitHub OIDC to AWS |
 

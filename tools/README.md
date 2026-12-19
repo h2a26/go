@@ -37,7 +37,7 @@ go build -o bin/ ./tools/...
 ```
 
 Regenerate protocol code after changing `/api/proto` (needs `buf`, `protoc-gen-go` v1.36.12 and `protoc-gen-connect-go`
-v1.21.0 on `PATH`):
+v1.21.1 on `PATH`):
 
 ```bash
 make proto

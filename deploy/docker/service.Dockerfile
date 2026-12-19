@@ -1,11 +1,11 @@
 # syntax=docker/dockerfile:1
 # One image per service (ADR-0019): a static Go binary on distroless, non-root, built for
 # arm64 (Graviton, ADR-0015) by cross-compiling, so no emulation. Base images are pinned
-# by digest; Renovate updates them after 14 days.
+# by digest; Renovate updates them.
 #
 #   docker buildx build -f deploy/docker/service.Dockerfile --build-arg SERVICE=trip \
 #     --platform linux/arm64 .
-FROM --platform=$BUILDPLATFORM golang:1.26.11-bookworm@sha256:ea47ee45f1284d60f9cc09cb2c3bb4f508c256b640bd8bb30342ff13d1adcb52 AS build
+FROM --platform=$BUILDPLATFORM golang:1.26.12-bookworm@sha256:3b99e9aac875be108f84977411858dff8155b1ee26f154a4c025139f7b3353ff AS build
 ARG SERVICE
 ARG TARGETOS TARGETARCH
 WORKDIR /src

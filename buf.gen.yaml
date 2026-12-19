@@ -1,7 +1,7 @@
 # Generate Go code from api/proto into gen/ (make proto). Plugins are local binaries pinned in the Makefile
 # (make tools), matching the runtime versions in go.mod:
 #   protoc-gen-go v1.36.12, protoc-gen-go-grpc v1.6.2 (internal gRPC, ADR-0005),
-#   protoc-gen-connect-go v1.21.0 (device protocol and the spike tools).
+#   protoc-gen-connect-go v1.21.1 (device protocol and the spike tools).
 version: v2
 managed:
   enabled: true

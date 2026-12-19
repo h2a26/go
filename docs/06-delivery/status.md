@@ -74,7 +74,7 @@ inert outside `ENV=local`.
 - **`make ci` (ADR-0019):**
   - runs gofmt, vet, golangci-lint, generated code, `buf lint` and `buf breaking`, unit tests, govulncheck and
     gitleaks;
-  - passes except `vuln` until Go 1.26.12 (§3.1).
+  - passes in full since Go 1.26.12 (2026-12-19).
 - **On GitHub:**
   - the `ci`, `integration` and `images` workflows run on every push;
   - the nightly `e2e` workflow is scheduled for 02:00 MYT (GitHub starts it hours late at times).
@@ -89,7 +89,8 @@ inert outside `ENV=local`.
 - The contract tag `api/v1.0.0` for `go-android`, then `api/v1.0.1`.
 - The repository on GitHub, now **public**. On 2026-12-18 the 33 local commits were pushed, with tool state
   (`.omc/`) left out and the GitHub noreply address as author.
-- The nightly e2e has run on GitHub every night since 2026-12-05 (13 runs), and none has passed yet:
+- The nightly e2e has run on GitHub every night since 2026-12-05; the first 13 runs failed, and the first
+  green one was 2026-12-19:
   - **2026-12-05 to 2026-12-09:** the tests ran and failed the log check on one ERROR, from pricing's surge job when
     a dependency was not ready yet at startup. Since E4a such a failure logs WARN ("periodic job deferred").
   - **From 2026-12-10:** the runs failed while starting the stack, because PGDG had dropped the pinned PostGIS
@@ -97,12 +98,12 @@ inert outside `ENV=local`.
     build, with unchanged checksums (2026-12-18).
   - **2026-12-11:** one run failed while building the tiles.
 
+- Go 1.26.12 and every Go module at its latest release (2026-12-19). It fixes the five standard-library advisories
+  that kept `govulncheck` red (GO-2026-7037, 7039, 7049, 7051, 7052). The 14-day minimum release age that had held it
+  back is removed (ADR-0019, revision of 2026-12-19).
+
 **Left:**
-1. **Go 1.26.12.** `govulncheck` fails on five standard-library advisories (GO-2026-7037, 7039, 7049, 7051, 7052)
-   fixed in go1.26.12 (released 2026-12-08). Under the 14-day rule the `go` line moves to it on 2026-12-22.
-2. **The nightly e2e's first green run on GitHub**, once the PostGIS fix is pushed; it can be started by hand.
-   Actions minutes are free on a public repository.
-3. **Branch protection on `main`.** It is free now that the repository is public; whether to require reviews and
+1. **Branch protection on `main`.** It is free now that the repository is public; whether to require reviews and
    checks is the owner's call.
 
 ### 3.2 Queue: product features not yet built

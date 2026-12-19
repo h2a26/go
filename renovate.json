@@ -1,11 +1,9 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "ADR-0019: weekly, grouped updates; nothing younger than 14 days; actions and images pinned by digest.",
+  "description": "ADR-0019: weekly, grouped updates, with no minimum release age; actions and images pinned by digest.",
   "extends": ["config:recommended", "helpers:pinGitHubActionDigests", "docker:pinDigests"],
   "timezone": "Asia/Kuala_Lumpur",
   "schedule": ["before 9am on monday"],
-  "minimumReleaseAge": "14 days",
-  "internalChecksFilter": "strict",
   "prConcurrentLimit": 5,
   "postUpdateOptions": ["gomodTidy"],
   "labels": ["dependencies"],
