@@ -298,7 +298,10 @@ func (d *device) run(ctx context.Context) {
 		go d.pinger(ctx)
 	}
 	if d.s.cfg.MigrateEvery > 0 {
-		go d.migrator(ctx)
+		// The report is read once every device is done, so the last check must be too.
+		var migrating sync.WaitGroup
+		defer migrating.Wait()
+		migrating.Go(func() { d.migrator(ctx) })
 	}
 	backoff := 500 * time.Millisecond
 	for ctx.Err() == nil {
@@ -482,6 +485,8 @@ func (d *device) move(r *rand.Rand, dt time.Duration) {
 
 // migrator moves the QUIC connection to a new local address and port every interval,
 // then checks that the connection survived on the same pod (S-01 connection-ID routing).
+// A migration counts once its check has an answer: one cut off by the end of the run says
+// nothing about the connection.
 func (d *device) migrator(ctx context.Context) {
 	r := rand.New(rand.NewPCG(d.seed, 2))
 	every := d.s.cfg.MigrateEvery
@@ -493,21 +498,30 @@ func (d *device) migrator(ctx context.Context) {
 		if c == nil || c.Context().Err() != nil {
 			continue
 		}
-		d.s.st.Migrations.Add(1)
-		if err := d.switchPath(ctx, c); err != nil {
-			d.s.st.MigrationsFailed.Add(1)
-			continue
+		kept := d.migrate(ctx, c)
+		if !kept && ctx.Err() != nil {
+			return
 		}
-		dials := d.dials.Load()
-		cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-		res, err := d.cl().Sync(cctx, req(d, &devicev1.SyncRequest{}))
-		cancel()
-		if err == nil && d.dials.Load() == dials && !d.setPod(res.Header()) {
+		d.s.st.Migrations.Add(1)
+		if kept {
 			d.s.st.MigrationsKept.Add(1)
 		} else {
 			d.s.st.MigrationsFailed.Add(1)
 		}
 	}
+}
+
+// migrate switches c to another path and reports whether a call then used the same
+// connection and the same pod.
+func (d *device) migrate(ctx context.Context, c *quic.Conn) bool {
+	if d.switchPath(ctx, c) != nil {
+		return false
+	}
+	dials := d.dials.Load()
+	cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	res, err := d.cl().Sync(cctx, req(d, &devicev1.SyncRequest{}))
+	return err == nil && d.dials.Load() == dials && !d.setPod(res.Header())
 }
 
 // switchPath alternates the connection between two extra UDP sockets. quic-go cannot
