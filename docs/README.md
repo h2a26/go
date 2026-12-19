@@ -16,7 +16,7 @@ Everything that matters before the first line of production code lives here and 
 | 6 | Validation spikes (region check, connection plane, Valhalla, Valkey+H3, dispatch sim) | **Planned** — 5 spike plans in [spikes/](spikes/README.md); harnesses built in [/tools](../tools/README.md); AWS runs happen in short measurement windows after the local build ([ADR-0015](adr/0015-local-development-docker.md) D3) |
 | 7 | Build: platform kit and services on the local Docker stack | **Built** — 14 deployables end to end (`make e2e`): booking, service types (ADR-0020 r2), trust and safety (T1–T5b), the payment engine on simulated rails (ADR-0021: ledger of record, reconciliation, payouts, checkout, chargebacks); gaps per TSD §12; exploring the stack locally in [06-delivery/local-stack.md](06-delivery/local-stack.md) |
 | 8 | Delivery: hardening, status, CI/CD | **Round 1 done** — [06-delivery/hardening.md](06-delivery/hardening.md); what is built and what is left in [06-delivery/status.md](06-delivery/status.md) |
-| 9 | Mobile: `go-android` (Kotlin, Jetpack Compose) | **Skeleton runs, prototype next** — docs, spikes A-1, A-2, A-4 and the walking skeleton are done in the `go-android` repository; a Figma prototype of both apps comes before more app code ([plan](06-delivery/app-prototype.md), [status.md §6](06-delivery/status.md#6-next-the-android-apps-go-android)) |
+| 9 | Mobile: `go-android` (Kotlin, Jetpack Compose) | **Skeleton runs, prototype next** — docs, spikes A-1, A-2, A-4 and the walking skeleton are done in the `go-android` repository; a Figma prototype of both apps comes before more app code ([design](design/README.md), [plan](06-delivery/app-prototype.md), [status.md §6](06-delivery/status.md#6-next-the-android-apps-go-android)) |
 
 **Source of truth.** The core documents are ADRs, `00-business`, `01-requirements`, `02-hla`, `03-fsd` and `04-tsd`.
 ADRs decide and NFRs set targets; HLA, FSDs and TSDs must agree with them, and a change to a decision starts with
@@ -57,8 +57,9 @@ docs/
 ├── 03-fsd/                       (Phase 3)
 ├── 04-tsd/                       (Phase 4) service conventions and one TSD per service
 ├── 05-cross-cutting/             (Phase 5, deferred) threat model, observability, DR, cost, tests
+├── design/                       App design shared by Android and iOS: research, UX rules, screen list
 ├── spikes/                       (Phase 6) S-00 to S-04 plans, later their results
-└── 06-delivery/                  hardening, delivery status, app UX and prototype plans
+└── 06-delivery/                  hardening, delivery status, local stack, app prototype plan
 ```
 
 ## Guiding principles

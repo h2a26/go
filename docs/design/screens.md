@@ -1,0 +1,154 @@
+# Screens of both apps
+
+| | |
+|---|---|
+| Status | Draft, for the owner's review |
+| Date | 2026-12-19 |
+| Scope | Every MVP screen of Go and Go Driver. Moved here from the prototype plan, and checked against the backend on 2026-12-19 |
+
+This is the only list. A Figma frame is named after its row, such as `R07 Choose a ride / surge`, and the app specs use
+the same IDs. An ID is never reused.
+
+**Core** screens form the first clickable version (stage 2). **Backend** says what the API can serve today:
+
+- **Ready**: every value and action exists.
+- **Part**: it works, but something named is missing.
+- **Gap**: the main thing it needs does not exist. The screen is drawn, and built later.
+
+Endpoints are those of `api/openapi/rider.yaml` and `driver.yaml`. "Stream" is the device gateway.
+
+## 1. Rider (Go): 33 screens
+
+| # | Screen | Requirement | Core | Endpoints | Backend |
+|---|---|---|---|---|---|
+| R01 | Phone number | RID-FR-01 | Core | `POST /auth/otp` | Ready |
+| R02 | Code | RID-FR-01 | Core | `POST /auth/verify` | Ready |
+| R03 | Name and consents | RID-FR-02, RID-FR-03 | | – | Gap: no profile or consent endpoints |
+| R04 | Home map with nearby cars | RID-FR-07 | Core | `GET /nearby-vehicles`, `GET /trips/active` | Ready |
+| R05 | Where to? | RID-FR-08 | Core | – | Gap: no place search or recent places; a dropped pin works |
+| R06 | Confirm pickup, note to driver | RID-FR-09, RID-FR-10, RID-FR-11, RID-FR-12 | Core | `POST /trips` (`note`) | Part: no pickup points or restricted zones; the note is stored but the driver does not receive it |
+| R07 | Choose a ride | RID-FR-13, RID-FR-14, RID-FR-16, SVC-FR-02 | Core | `GET /service-types`, `POST /quotes`, `POST /trips` | Ready |
+| R08 | Payment method (sheet) | RID-FR-15 | Core | `GET /payment-methods` | Ready |
+| R09 | Searching for a driver | RID-FR-17 | Core | Stream, `GET /trips/{tripId}` | Ready |
+| R10 | No driver found | RID-FR-17 | | `POST /quotes` | Ready |
+| R11 | Driver on the way | RID-FR-18, SAF-FR-01, SVC-FR-08 | Core | Stream, `GET /trips/{tripId}` | Part: no driver photo, rating or live arrival time |
+| R12 | Driver arrived | RID-FR-18 | Core | Stream, `GET /trips/{tripId}` | Part: as R11, and no arrival time for the waiting clock |
+| R13 | On the trip | RID-FR-20 | Core | Stream, `GET /trips/{tripId}` | Part: no route line or live arrival time |
+| R14 | Cancel, with the fee shown first (sheet) | RID-FR-22 | | `GET /trips/{tripId}/cancel-preview`, `POST /trips/{tripId}/cancel` | Part: the free cancel when the driver asked (TRP-BR-12) is not applied |
+| R15 | Safety: SOS, share trip, trip PIN (sheet) | RID-FR-20, SAF-FR-02, SAF-FR-03, SAF-FR-04 | | `POST /trips/{tripId}/sos`, `POST /trips/{tripId}/share-link`, `DELETE /trips/{tripId}/share-link` | Part: no trip PIN or emergency contacts |
+| R16 | Call and chat | RID-FR-19, SAF-FR-06 | | – | Gap: no masked calls or chat |
+| R17 | Change destination | RID-FR-21 | | – | Gap |
+| R18 | Trip summary and fare | RID-FR-23 | Core | `GET /trips/{tripId}/receipt`, `GET /trips/{tripId}/payment` | Ready |
+| R19 | Rate, report and block | RID-FR-23, SAF-FR-07, SAF-FR-08 | | `POST /trips/{tripId}/safety-report`, `POST /trips/{tripId}/block-driver` | Part: no ratings |
+| R20 | Account menu | RID-FR-25 | | `POST /auth/logout` | Ready |
+| R21 | Payment methods, add a card | RID-FR-15 | | `POST /payment-methods/setup`, `POST /payment-methods/confirm`, `DELETE /payment-methods/{methodId}` | Ready |
+| R22 | Outstanding balance | RID-FR-27 | | `GET /outstanding`, `POST /outstanding/pay` | Ready |
+| R23 | Trip history and receipt | RID-FR-24, RID-FR-25 | | `GET /trips/{tripId}/receipt` | Part: no trip list, email receipt or e-invoice |
+| R24 | Trip help: refund, lost item | RID-FR-26, RID-FR-29, SAF-FR-09 | | `GET /refund-reasons`, `POST /trips/{tripId}/refund-requests`, `POST /trips/{tripId}/lost-item` | Part: no masked call to the driver |
+| R25 | Saved places | RID-FR-08 | | – | Gap |
+| R26 | Settings: profile, language, delete account | RID-FR-02, RID-FR-04, RID-FR-05 | | – | Gap, except language, which is on the phone |
+| R27 | Update required | ADR-0006 | | Any call answering 426 | Ready |
+| R28 | About a service type (sheet) | SVC-FR-03 | | `GET /service-types` | Ready |
+| R29 | Ride check: "Are you OK?" | SAF-FR-05 | | `POST /ride-checks/{checkId}/answer` | Ready |
+| R30 | Refund status | RID-FR-29 | | `GET /refunds/{refundId}`, `POST /refunds/{refundId}/to-bank` | Ready |
+| R31 | Vouchers | RID-FR-29 | | `GET /me/vouchers` | Ready |
+| R32 | Pay a balance by FPX or DuitNow | RID-FR-27 | | `POST /outstanding/checkout`, `GET /checkouts/{checkoutId}` | Ready |
+| R33 | Bank account for refunds, confirmed by a code | RID-FR-29 | | `POST /step-up`, `POST /step-up/verify`, `PUT /bank-account` | Ready |
+
+The page a shared link opens (`GET /s/{token}`) is a web page, not an app screen. It needs its own small design before
+launch.
+
+## 2. Driver (Go Driver): 35 screens
+
+| # | Screen | Requirement | Core | Endpoints | Backend |
+|---|---|---|---|---|---|
+| D01 | Phone number | DRV-BR-04 | Core | `POST /auth/otp` | Ready |
+| D02 | Code | DRV-BR-04 | Core | `POST /auth/verify` | Ready |
+| D03 | Selfie check | DRV-BR-03, DRV-BR-04 | Core | `POST /liveness`, `POST /liveness/{sessionId}/complete` | Part: a stand-in; the vendor is not chosen |
+| D04 | Onboarding tracker | DRV-FR-01, DRV-FR-02 | | `GET /me`, `POST /onboarding/submit` | Ready |
+| D05 | Profile | DRV-FR-01 | | `PUT /me/profile` | Ready |
+| D06 | Vehicle | DRV-FR-04, SVC-FR-04 | | `GET /vehicle-models`, `GET /colours`, `POST /vehicles` | Ready |
+| D07 | Document capture | DRV-FR-01 | | `POST /documents` | Part: details only, no photo upload |
+| D08 | Training, quiz and terms | DRV-FR-03 | | `POST /training`, `POST /terms` | Part: the content is not served |
+| D09 | Suspended or rejected: why, and how to appeal | DRV-BR-08 | | `GET /me` | Part: no appeal |
+| D10 | Home, offline | DRV-FR-05 | Core | `GET /me`, `POST /online` | Ready |
+| D11 | Home, online and waiting | DRV-FR-05 | Core | Stream, `POST /offline` | Ready |
+| D12 | Vehicle and cash preference (sheet) | DRV-FR-04, DRV-FR-05 | | `GET /vehicles`, `PUT /preferences` | Ready |
+| D13 | Cannot go online: why, and what to do | DRV-BR-01 | | `POST /online` | Ready |
+| D14 | Demand map | DRV-FR-12 | | `GET /surge-map` | Ready |
+| D15 | Offer with countdown | DRV-FR-06 | Core | Stream, `GET /offers/active`, `POST /offers/{offerId}/accept` | Part: areas come as coordinates, without names |
+| D16 | Decline reason (sheet) | DRV-FR-06 | | `POST /offers/{offerId}/decline` | Ready |
+| D17 | Offer as a notification, app behind another | DRV-FR-06 | Core | Stream | Part: no push to wake a frozen app |
+| D18 | To the pickup | DRV-FR-07 | Core | `GET /trips/active`, `POST /trips/{tripId}/arrived` | Part: no rider name, note or meeting place |
+| D19 | Arrived, waiting | DRV-FR-07 | Core | `POST /trips/{tripId}/start` | Part: no arrival time for the waiting clock |
+| D20 | Trip PIN | SAF-FR-02 | | `POST /trips/{tripId}/start` | Gap: a PIN is accepted but never checked |
+| D21 | On the trip | DRV-FR-07 | Core | `POST /trips/{tripId}/complete` | Ready |
+| D22 | Cancel reason (sheet) | TRP-FR-10 | | `POST /trips/{tripId}/cancel` | Ready |
+| D23 | Trip done: card fare, or cash to collect | DRV-FR-08 | Core | `POST /trips/{tripId}/complete`, `GET /earnings` | Part: no "rider didn't pay" |
+| D24 | Call, chat and SOS | DRV-FR-07, SAF-FR-03 | | `POST /trips/{tripId}/sos` | Part: SOS is ready; no calls or chat |
+| D25 | Earnings: day, week, per trip | DRV-FR-09 | | `GET /earnings` | Part: by day, not by trip |
+| D26 | Balance, payouts, refund recoveries | DRV-FR-09, DRV-FR-15 | | `GET /balance`, `GET /payouts` | Part: no recovery evidence or appeal |
+| D27 | Account menu | DRV-FR-04 | | `GET /me`, `POST /auth/logout` | Ready |
+| D28 | Documents and vehicles, renewal | DRV-FR-04, DRV-FR-10 | | `GET /me`, `POST /documents` | Part: no photo upload or reminders |
+| D29 | Ratings and acceptance rate | DRV-FR-11, DRV-BR-05 | | – | Gap |
+| D30 | Update required, or signed in elsewhere | ADR-0006, DRV-BR-04 | | Any call answering 426; stream ends | Ready |
+| D31 | Your service types | SVC-FR-05, SVC-FR-06 | | `GET /service-types`, `PUT /service-types/{tier}` | Ready |
+| D32 | Ride check, and reporting a safety issue | SAF-FR-05, SAF-FR-07 | | `POST /ride-checks/{checkId}/answer`, `POST /trips/{tripId}/safety-report` | Ready |
+| D33 | Statements: weekly and monthly | DRV-FR-09 | | `GET /statements` | Ready; no PDF |
+| D34 | Pay what you owe by FPX or DuitNow | DRV-FR-09 | | `GET /balance`, `POST /debt/checkout`, `GET /checkouts/{checkoutId}` | Ready |
+| D35 | Bank account, confirmed by a code | DRV-FR-01, DRV-FR-09 | | `GET /bank-account`, `POST /step-up`, `POST /step-up/verify`, `PUT /bank-account` | Ready |
+
+**Renumbered on 2026-12-19.** Stage 1 in Figma used R08 and D30 twice. "About a service type" is now **R28** and "Your
+service types" is **D31**; the two frames are renamed in the stage 1 audit. R29 to R33 and D32 to D35 are new: the
+backend gained these features after the list was first written.
+
+## 3. What the core flow still needs
+
+These are backend gaps that change what a core screen can say. Design draws the full version; until the gap closes, the
+app uses the fallback.
+
+| # | Missing | Screens | Until then |
+|---|---|---|---|
+| N1 | Place search, and names for areas | R05, D15 | Drop a pin; the offer shows areas on a small map, without names |
+| N2 | Pickup points with instructions, sent to both people | R06, R11, D18 | A pin, and the rider's own note |
+| N3 | Live arrival time to the pickup and the destination | R11, R13 | The car moves on the map. The quote's pickup time is shown as an estimate at booking, not counted down |
+| N4 | Driver photo and rating on the trip | R11, R12 | Name, plate, model, colour and car picture |
+| N5 | The rider's first name and note on the driver's trip | D18, D19 | The trip code both people can read out |
+| N6 | The time the driver arrived | R12, D19 | The state, without a clock. `updated_at_ms` is the last change of any kind, so it is not safe for a time that affects a fee |
+| N7 | Free cancel when the driver asked (TRP-BR-12), or when their arrival slipped badly (TRP-BR-04) | R14 | **Do not show "this is free".** Show the fee from the cancel preview |
+| N8 | Masked call or chat | R11, D19 | None. TRP-BR-06 asks the driver to call or message before a no-show, which they cannot yet do |
+| N9 | Push notifications | R09, R11, D17 | Works only while the app is running |
+
+N6 and N7 are small and affect money, so they should come first. N8 is a rule the apps cannot follow: it needs either
+the feature or a decision.
+
+## 4. States every core screen is drawn with
+
+| State | Applies to | What it shows |
+|---|---|---|
+| Loading | All | The layout with placeholders, after 300 ms; never a full-screen spinner |
+| Offline | All | A banner with the time of the last update; actions that need the server say so |
+| Error | All that call the server | What happened, whether money moved, what to do |
+| Large text (200 %) | All | Main button pinned, the rest scrolls |
+| Location denied | R04, R06, D10 | Rider: set the pickup by hand. Driver: why it is needed, and a button to settings |
+| Fewer cars nearby | R07 | The type stays bookable, marked "few cars nearby" |
+| Surge | R07, D15 | The extra in ringgit |
+| Fare as a range | R07 | "RM 14 to RM 17, never more than RM 17" |
+| Carried fee or voucher | R07, R18 | Its own line in the fare |
+| Quote expired | R07 | The new price, confirmed again before booking |
+| Balance blocks booking | R07 | The amount, and a button to pay |
+| Wrong or expired code | R02, D02 | What is left to try, and when a new code can be sent |
+| Trip restored | R09, R11 to R13, D18 to D21 | The right screen, straight away |
+| Driver cancelled | R11, R12 | "Finding you another driver. You are not charged" |
+| Offer taken or timed out | D15 | One line, no penalty, back to waiting |
+| Moved offline by the server | D11 | Why, and one button to go online again |
+| Action waiting to send | D18, D19, D21 | "Sending…", and the trip continues |
+| Not at the pickup yet | D18 | How far away they still are |
+| Fare finalising | R18, D23 | The upfront fare, or estimated earnings, marked "finalising" |
+
+## 5. Requirements without a screen
+
+| Requirement | Why |
+|---|---|
+| RID-FR-06, RID-FR-28, DRV-FR-13, DRV-FR-14, SVC-FR-10, SAF-FR-10, SAF-FR-11 | Priority is Later |
+| SVC-FR-01, SVC-FR-07, SVC-FR-09, SVC-FR-11 | Server rules; the screens show their result |

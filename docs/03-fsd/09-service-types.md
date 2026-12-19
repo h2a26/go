@@ -4,7 +4,7 @@
 |---|---|
 | Status | Draft. Names, rules and car lists are proposals for Product, Ops and Legal to confirm (REG-02) |
 | Owner services | `pricing` (what is offered where), `driver-supply` (who may serve it), `dispatch`, `rider-bff`, `driver-bff` |
-| Related | [ADR-0020](../adr/0020-service-types-and-vehicle-catalog.md), [Pricing](02-pricing.md), [Driver](06-driver.md), [Dispatch](03-dispatch.md), [app UX](../06-delivery/app-ux.md) |
+| Related | [ADR-0020](../adr/0020-service-types-and-vehicle-catalog.md), [Pricing](02-pricing.md), [Driver](06-driver.md), [Dispatch](03-dispatch.md), [app UX](../design/ux.md) |
 
 A **service type** is what a rider chooses before booking (Just Go, 6 Seats, Plus). It makes the rider a promise about
 seats, comfort or the driver, and so it carries rules that a car and a driver must meet. In code and on the wire it is

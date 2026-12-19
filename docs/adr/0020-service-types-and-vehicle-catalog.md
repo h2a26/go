@@ -81,7 +81,7 @@ Option 3, with the type registry as configuration (revision 2).
 - Offer, names, order, fares, rules and model lists change by approved configuration; a new model's picture by
   publishing a file.
 - Each decision records the version it used (the rule set and catalog versions on the driver's held types).
-- Drivers see why they lack a type, which the [app UX](../06-delivery/app-ux.md) rules ask for.
+- Drivers see why they lack a type, which the [app UX](../design/ux.md) rules ask for.
 
 **Negative / risks**
 - Three parameter sets name the same IDs (registry, catalog, rules); each validator refuses IDs not in the registry,

@@ -215,7 +215,12 @@ pricing allows; a minute later quotes worked.
 
 **Next: the Figma prototype** ([plan](app-prototype.md)). The owner decided on 2026-12-09 to design both apps in Figma
 before building their screens, then chose the look and asked for the UX to be explored first
-([app UX](app-ux.md), approved). Stage 1, colours, text styles and components, is built and awaits review, now with three service types and nine pictured car models.
+([app UX](../design/ux.md), approved). Stage 1, colours, text styles and components, is built, with three service types and nine pictured
+car models. Since 2026-12-19 the shared design documents are in [design/](../design/README.md): research on Grab, Bolt and
+inDrive, the UX rules and journeys, and one screen list checked against the backend. Stage 1 is audited against them
+before the owner reviews it. What the core screens still need from the backend is in
+[screens.md §3](../design/screens.md#3-what-the-core-flow-still-needs); two items affect money (the arrival time, and the
+free cancel of TRP-BR-12).
 
 **Service types** ([SVC](../03-fsd/09-service-types.md), ADR-0020 revision 2, `Proposed` until counsel answers S3 on
 vehicle age; owner decisions S1, S2, S4 taken 2026-12-15). Built locally and committed (`b39e30a`): the service type

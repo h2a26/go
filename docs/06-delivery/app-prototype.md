@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| Status | Stage 0 approved. Stage 1 built, waiting for the owner's review |
-| Date | 2026-12-09 |
+| Status | Stage 0 approved. Stage 1 built; being audited against [App design](../design/README.md) before the owner's review |
+| Date | 2026-12-09, revised 2026-12-19 |
 | Decided by | Owner: a Figma prototype of both apps comes before their feature code |
 | Figma file | [Go apps](https://www.figma.com/design/7BIEJcBogU7bPBqLKFgzFn) (in the owner's drafts) |
 | Inputs | [Rider](../03-fsd/05-rider.md), [Driver](../03-fsd/06-driver.md) and [Safety](../03-fsd/07-safety.md) FSDs; go-android's rider and driver TSDs |
@@ -15,90 +15,17 @@ This page lives here, not in `go-android`, because the iOS apps will use the sam
 - **No new app screens in code until their flow is approved in Figma** (§5). Fixes to what exists carry on.
 - **The walking skeleton stays.** It proved the hard parts: sign-in, the stream, offers, location, release builds.
   Its screens are placeholders and get replaced, flow by flow.
-- **Backend work is not blocked.** Trust and safety can go on meanwhile; its SOS and share-trip screens are in the
-  prototype.
+- **Backend work is not blocked** by the prototype.
 
 The FSDs still say what the apps do. Figma says how it looks and flows. If a design needs different behaviour, the
 FSD changes first.
 
 ## 2. Scope
 
-Every MVP screen, including those the backend cannot serve yet, so that the design is whole. Screens marked
-**gap** wait for a backend feature ([status §6.4](status.md)); they are drawn in the prototype, and built when the
-backend is ready. Screens marked **core** are the first clickable version.
-
-### 2.1 Rider (Go): 27 screens
-
-| # | Screen | FSD | |
-|---|---|---|---|
-| R01 | Phone number | RID-FR-01 | core |
-| R02 | Code | RID-FR-01 | core |
-| R03 | Name and consents | RID-FR-02, 03 | gap |
-| R04 | Home map with nearby cars | RID-FR-07 | core |
-| R05 | Where to? (search; dropping a pin until search exists) | RID-FR-08 | core, search is a gap |
-| R06 | Confirm pickup, note to driver | RID-FR-09 to 12 | core, pickup points and note are gaps |
-| R07 | Choose a ride: tiers, fares, surge, promo | RID-FR-13, 14 | core |
-| R08 | Payment method (sheet) | RID-FR-15 | core |
-| R09 | Searching for a driver | RID-FR-17 | core |
-| R10 | No driver found | RID-FR-17 | |
-| R11 | Driver on the way | RID-FR-18, SAF-FR-01 | core |
-| R12 | Driver arrived | RID-FR-18 | core |
-| R13 | On the trip | RID-FR-20 | core |
-| R14 | Cancel, with the fee shown first (sheet) | RID-FR-22 | |
-| R15 | Safety: SOS, share trip, trip PIN (sheet) | RID-FR-20, SAF-FR-02 to 05 | gap |
-| R16 | Call and chat | RID-FR-19 | gap |
-| R17 | Change destination | RID-FR-21 | gap |
-| R18 | Trip summary and fare | RID-FR-23 | core |
-| R19 | Rate and report | RID-FR-23, SAF-FR-07, 08 | gap |
-| R20 | Account menu | | |
-| R21 | Payment methods, add a card | RID-FR-15 | |
-| R22 | Outstanding balance | RID-FR-27 | |
-| R23 | Trip history and receipt | RID-FR-24, 25 | gap |
-| R24 | Trip help: refund, lost item | RID-FR-26, 29 | gap |
-| R25 | Saved places | RID-FR-08 | gap |
-| R26 | Settings: profile, language, delete account | RID-FR-02, 04, 05 | gap |
-| R27 | Update required | ADR-0006 | |
-
-States drawn as variants of these: offline banner, location denied, trip restored after the app was closed, surge,
-quote expired, card needs 3-D Secure, booking blocked by a balance.
-
-### 2.2 Driver (Go Driver): 30 screens
-
-| # | Screen | FSD | |
-|---|---|---|---|
-| D01 | Phone number | ADR-0013 | core |
-| D02 | Code | ADR-0013 | core |
-| D03 | Selfie check | DRV-BR-03, 04 | core, vendor is a gap |
-| D04 | Onboarding tracker | DRV-FR-01 | |
-| D05 | Profile and bank account | DRV-FR-01, PAY-BR-08 | bank account is a gap |
-| D06 | Vehicle | DRV-FR-04 | |
-| D07 | Document capture | DRV-FR-01 | upload is a gap |
-| D08 | Training, quiz and terms | DRV-FR-03 | |
-| D09 | Suspended or rejected: why, and how to appeal | DRV-BR-08 | appeal is a gap |
-| D10 | Home, offline | DRV-FR-05 | core |
-| D11 | Home, online and waiting | DRV-FR-05 | core |
-| D12 | Vehicle and cash preference (sheet) | DRV-FR-04, 05 | |
-| D13 | Cannot go online: why, and what to do | DRV-BR-01 | |
-| D14 | Demand map | DRV-FR-12 | |
-| D15 | Offer with countdown | DRV-FR-06, DSP §4 | core |
-| D16 | Decline reason (sheet) | DRV-FR-06 | |
-| D17 | Offer as a notification, app behind another | DRV-FR-06 | core |
-| D18 | To the pickup | DRV-FR-07 | core |
-| D19 | Arrived, waiting | DRV-FR-07 | core |
-| D20 | Trip PIN | SAF-FR-02 | gap |
-| D21 | On the trip | DRV-FR-07 | core |
-| D22 | Cancel reason (sheet) | Trip FSD | |
-| D23 | Trip done: card fare, or cash to collect | DRV-FR-08 | core |
-| D24 | Call, chat and SOS | DRV-FR-07, SAF-FR-03 | gap |
-| D25 | Earnings: day, week, per trip | DRV-FR-09 | |
-| D26 | Balance, payouts, refund recoveries | DRV-FR-09, 15 | payouts and recoveries are gaps |
-| D27 | Account menu | | |
-| D28 | Documents and vehicles, renewal | DRV-FR-04, 10 | renewal upload is a gap |
-| D29 | Ratings and acceptance rate | DRV-FR-11, DRV-BR-05 | gap |
-| D30 | Update required, or signed in elsewhere | ADR-0006, DRV-BR-04 | |
-
-States drawn as variants: network lost (available, and on a trip), action waiting to send, fare finalising, offer
-taken by someone else, moved offline by the server, low battery.
+Every MVP screen, including those the backend cannot serve yet, so that the design is whole: 33 for riders and 35 for
+drivers. The list, with each screen's requirement, endpoints, backend status and states, is
+[design/screens.md](../design/screens.md). Screens marked **Core** there are the first clickable version: 12 for riders
+and 11 for drivers.
 
 ## 3. Design rules
 
@@ -111,7 +38,8 @@ taken by someone else, moved offline by the server, low battery.
 - **Real data:** Klang Valley places, RM fares, Malaysian plates and names. Never real people's details.
 - **The map is drawn**, not a screenshot of Google Maps, whose imagery has its own licence terms.
 - **Our own look.** Nothing copied from Grab or any other app.
-- **UX rules** for both apps, with the evidence behind them: [app UX](app-ux.md) §3. They win over the look.
+- **UX rules** for both apps, with the evidence behind them: [app UX](../design/ux.md) §3. They win over
+  the look. What other apps do, and what we take from it: [research](../design/research.md).
 
 ## 4. How it is built
 
@@ -123,10 +51,23 @@ and prototype links with Figma's own plugin API, in the page. Tested on 2026-12-
 components, variables, prototype links and extra pages all work. The result is ordinary Figma layers the owner can
 edit by hand; if both edit, agree who holds the file, since a script run could overwrite a manual change.
 
-**Free-plan limit:** one variable mode, so Figma cannot switch light and dark by itself. The rider app is drawn
-light and the driver's online, offer and trip screens dark; stage 4 checks the dark ones in sunlight.
+**The free plan** (checked 2026-12-19) shapes how we work:
 
-**Names carry the link to this page:** a frame is `R07 Choose a ride / surge`, so a frame, its FSD row and later its
+| Limit | What we do |
+|---|---|
+| Files in a team folder hold 3 pages each, and a team 3 files ([pages][f-pages], [plans][f-plans]) | The file stays in the owner's drafts and is **never moved to a team folder**. Figma's pages do not state a page limit for drafts; ours already has more than three |
+| No shared libraries | One file for both apps |
+| No variable modes listed | Light and dark have their own named colours. Rider screens are light; the driver's online, offer and trip screens are dark, and stage 4 checks those in sunlight |
+| No variables or conditions in prototypes | Each state is its own frame, linked by taps, delays and overlays |
+| Version history lasts 30 days | At each approval, the design tokens and screen images are saved in `design/figma/`, and the owner saves a local `.fig` copy |
+| No Dev Mode | Sizes and token names are in the docs and in layer names |
+| 20 read calls a month through Figma's MCP server ([limits][f-mcp]) | Built through Chrome; MCP only for spot checks |
+
+[f-pages]: https://help.figma.com/hc/en-us/articles/360038511293-Create-and-manage-pages
+[f-plans]: https://help.figma.com/hc/en-us/articles/360040328273
+[f-mcp]: https://developers.figma.com/docs/figma-mcp-server/rate-limits-access/
+
+**Names carry the link to the screen list:** a frame is `R07 Choose a ride / surge`, so a frame, its FSD row and later its
 composable can be matched.
 
 ## 5. Stages
@@ -135,10 +76,10 @@ Each stage ends with the owner's review in Figma. The next one starts on approva
 
 | Stage | Produces | Done when |
 |---|---|---|
-| **0. Look** | Two visual directions, each on the same three screens: R04 home, R07 choose a ride, D15 offer | The owner picks one, or a mix, and approves the [UX](app-ux.md) on nine key screens |
+| **0. Look** | Two visual directions, each on the same three screens: R04 home, R07 choose a ride, D15 offer | The owner picks one, or a mix, and approves the [UX](../design/ux.md) on nine key screens |
 | **1. Foundations** | Colours, type, spacing and icons as variables and styles; the shared components (buttons, fields, sheets, banners, fare line, driver card, map pieces) | The nine screens of stage 0 are rebuilt from components only, and contrast and 200 % text pass |
 | **2. Core flow** | The **core** screens of both apps, linked: a rider books and finishes a trip, a driver goes online and drives it | Both run start to end on a phone in the Figma app |
-| **3. The rest** | Every other screen, and the states in §2 | Every row in §2 has its frames |
+| **3. The rest** | Every other screen and state in [screens.md](../design/screens.md) | Every row there has its frames |
 | **4. Test** | Five riders and five drivers try it; what confused them gets fixed | Each finishes the core flow without help, or the cause is fixed |
 | **5. Hand-off** | Colours, type and spacing copied into the app theme; frame links added to the TSDs | go-android can start building |
 
@@ -146,7 +87,7 @@ Each stage ends with the owner's review in Figma. The next one starts on approva
 
 **Chosen by the owner on 2026-12-09: a mix.** Look A's layouts for riders, look B's layout for the driver's offer, and
 look B's ink and tangerine in both apps. Roboto throughout: no extra font to ship, and one that works in all three
-languages. The owner also asked for the UX to be explored before going on: that is [app UX](app-ux.md), drawn on page
+languages. The owner also asked for the UX to be explored before going on: that is [app UX](../design/ux.md), drawn on page
 "0 UX". It replaces the six frames below, which stay as a record.
 
 #### The two looks (drawn 2026-12-09, page "0 Look")
@@ -179,7 +120,7 @@ point where they are driving.
 after studying Grab's: Just Go, Standard | 6 Seats and Standard | Plus, each pictured with three real models (Bezza,
 Myvi, Saga; Alza, Veloz, Xpander; Civic, Corolla, Mazda 3) plus four body fallbacks. The `Car` and `Map car`
 components have a `Model` variant per entry in `design/cars/models.json`, so Figma, both apps and the backend's vehicle
-model catalog use the same keys. New frames: R08 "About a service type" and D30 "Your service types", which shows
+model catalog use the same keys. New frames: R28 "About a service type" and D31 "Your service types" (first drawn as R08 and D30), which shows
 the driver what they hold and what is missing.
 
 **Measured on all 18 frames:** text contrast at least 6:1 on solid backgrounds; touch targets at least 48 dp, and
@@ -205,5 +146,5 @@ may still change it.
 | 2 | Booking for someone else at launch? (Rider FSD §6) | Leave out of the prototype |
 | 3 | Fleet operators at launch? (Driver FSD §6) | Leave out of the prototype |
 | 4 | Who are the ten testers? | Needed by stage 4 |
-| 5 | Who pays when a driver asks the rider to cancel? | Decided: nobody ([app UX](app-ux.md) §5) |
-| 6 | Pay drivers for long pickups? | Settle before launch ([app UX](app-ux.md) §5) |
+| 5 | Who pays when a driver asks the rider to cancel? | Decided: nobody ([app UX](../design/ux.md) §5) |
+| 6 | Pay drivers for long pickups? | Settle before launch ([app UX](../design/ux.md) §5) |
