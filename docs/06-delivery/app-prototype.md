@@ -30,7 +30,7 @@ and 11 for drivers.
 ## 3. Design rules
 
 - **Android first:** Material 3, frames of 412 × 915 dp, system font (Roboto), 48 dp minimum touch targets.
-- **Accessible:** WCAG 2.2 AA contrast, and layouts that hold at 200 % text (proposed in go-android's rider TSD §10).
+- **Accessible:** WCAG 2.2 AA contrast, and layouts that hold at 200 % text (proposed as AND-N-13 and 14 in go-android).
 - **Driver screens are read at arm's length, in sunlight and at night:** one main action per screen, large type, and
   nothing that needs typing while moving.
 - **Three languages:** drawn in English; every button and title is checked with its Bahasa Malaysia text, usually
@@ -43,8 +43,8 @@ and 11 for drivers.
 
 ## 4. How it is built
 
-**One file, six pages:** Cover, Foundations, Components, Rider, Driver, Flows. One file because both apps share the
-components, and sharing them between files needs a paid Figma plan.
+**One file:** Foundations, Components, Rider and Driver, with the car pictures and stage 0's drawings on pages of
+their own, and a Flows page from stage 2. One file because both apps share the components, and sharing them between files needs a paid Figma plan.
 
 **Built by script, from Chrome.** Claude opens the file through the Chrome extension and creates frames, components
 and prototype links with Figma's own plugin API, in the page. Tested on 2026-12-09: frames, text, auto layout,

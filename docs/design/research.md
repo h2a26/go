@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Draft, for the owner's review |
+| Status | Approved by the owner on 2026-12-19 |
 | Date | 2026-12-19 |
 | Feeds | [ux.md](ux.md), [screens.md](screens.md) |
 
@@ -68,6 +68,8 @@ price before booking; one large button. Being different here only makes people t
 | Dragging | Needs an alternative without dragging (2.5.7) | The pickup pin can also be set from a list or by search; no "swipe to accept" |
 | Time limits | Must be extendable, except for real-time events (2.2.1) | We treat the 15-second offer as a real-time event. Quotes last 10 minutes and renew in one tap |
 | Driving | 76 dp targets, 23 dp between them, 24 to 32 dp text, light on dark at night ([Google, for car screens][cars]) | Adopted for driver screens used while moving. Written for car displays, not phones |
+| Location on Android 17 | Apps must ask for the least location they need, and use Android's own location button for one-time or infrequent requests, from 27 January 2027 ([Play policy][p-loc], [location button][p-btn]) | R04 and R06 are drawn with that button; go-android decides how |
+| Foldables | From April 2027, apps must fill the screen and keep their state when folded or turned ([Android][p-fold]) | Two core screens are also drawn at foldable width |
 
 ## 6. Still to learn
 
@@ -90,6 +92,9 @@ price before booking; one large button. Being different here only makes people t
 [b-store]: https://apps.apple.com/app/id675033630
 [i-my]: https://paultan.org/2021/10/01/indriver-ride-hailing-service-debuts-in-malaysia-passengers-get-to-negotiate-ride-fare-with-drivers
 [i-store]: https://apps.apple.com/app/780125801
+[p-loc]: https://support.google.com/googleplay/android-developer/answer/18100766?hl=en
+[p-btn]: https://developer.android.com/guide/topics/permissions/private-alternatives/location-button
+[p-fold]: https://developer.android.com/blog/posts/google-play-adaptive-quality-standards
 [wcag]: https://www.w3.org/TR/WCAG22/
 [a11y]: https://developer.android.com/design/ui/mobile/guides/foundations/accessibility
 [cars]: https://developers.google.com/cars/design/design-foundations/visual-principles

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Draft, for the owner's review |
+| Status | Approved by the owner on 2026-12-19 |
 | Date | 2026-12-19 |
 | Scope | Every MVP screen of Go and Go Driver. Moved here from the prototype plan, and checked against the backend on 2026-12-19 |
 
@@ -49,7 +49,7 @@ Endpoints are those of `api/openapi/rider.yaml` and `driver.yaml`. "Stream" is t
 | R26 | Settings: profile, language, delete account | RID-FR-02, RID-FR-04, RID-FR-05 | | – | Gap, except language, which is on the phone |
 | R27 | Update required | ADR-0006 | | Any call answering 426 | Ready |
 | R28 | About a service type (sheet) | SVC-FR-03 | | `GET /service-types` | Ready |
-| R29 | Ride check: "Are you OK?" | SAF-FR-05 | | `POST /ride-checks/{checkId}/answer` | Ready |
+| R29 | Ride check: "Are you OK?" | SAF-FR-05 | | `POST /ride-checks/{checkId}/answer` | Part: the app contract lacks the prompt (N10) |
 | R30 | Refund status | RID-FR-29 | | `GET /refunds/{refundId}`, `POST /refunds/{refundId}/to-bank` | Ready |
 | R31 | Vouchers | RID-FR-29 | | `GET /me/vouchers` | Ready |
 | R32 | Pay a balance by FPX or DuitNow | RID-FR-27 | | `POST /outstanding/checkout`, `GET /checkouts/{checkoutId}` | Ready |
@@ -93,7 +93,7 @@ launch.
 | D29 | Ratings and acceptance rate | DRV-FR-11, DRV-BR-05 | | – | Gap |
 | D30 | Update required, or signed in elsewhere | ADR-0006, DRV-BR-04 | | Any call answering 426; stream ends | Ready |
 | D31 | Your service types | SVC-FR-05, SVC-FR-06 | | `GET /service-types`, `PUT /service-types/{tier}` | Ready |
-| D32 | Ride check, and reporting a safety issue | SAF-FR-05, SAF-FR-07 | | `POST /ride-checks/{checkId}/answer`, `POST /trips/{tripId}/safety-report` | Ready |
+| D32 | Ride check, and reporting a safety issue | SAF-FR-05, SAF-FR-07 | | `POST /ride-checks/{checkId}/answer`, `POST /trips/{tripId}/safety-report` | Part: as R29 (N10) |
 | D33 | Statements: weekly and monthly | DRV-FR-09 | | `GET /statements` | Ready; no PDF |
 | D34 | Pay what you owe by FPX or DuitNow | DRV-FR-09 | | `GET /balance`, `POST /debt/checkout`, `GET /checkouts/{checkoutId}` | Ready |
 | D35 | Bank account, confirmed by a code | DRV-FR-01, DRV-FR-09 | | `GET /bank-account`, `POST /step-up`, `POST /step-up/verify`, `PUT /bank-account` | Ready |
@@ -118,6 +118,7 @@ app uses the fallback.
 | N7 | Free cancel when the driver asked (TRP-BR-12), or when their arrival slipped badly (TRP-BR-04) | R14 | **Do not show "this is free".** Show the fee from the cancel preview |
 | N8 | Masked call or chat | R11, D19 | None. TRP-BR-06 asks the driver to call or message before a no-show, which they cannot yet do |
 | N9 | Push notifications | R09, R11, D17 | Works only while the app is running |
+| N10 | The ride-check prompt. It is sent to phones, but defined in `safety/v1/events.proto`, not in the `device.proto` the apps copy. Not needed for the core flow | R29, D32 | The app cannot read the prompt, so the screen cannot appear |
 
 N6 and N7 are small and affect money, so they should come first. N8 is a rule the apps cannot follow: it needs either
 the feature or a decision.
@@ -130,7 +131,7 @@ the feature or a decision.
 | Offline | All | A banner with the time of the last update; actions that need the server say so |
 | Error | All that call the server | What happened, whether money moved, what to do |
 | Large text (200 %) | All | Main button pinned, the rest scrolls |
-| Location denied | R04, R06, D10 | Rider: set the pickup by hand. Driver: why it is needed, and a button to settings |
+| Location not shared | R04, R06, D10 | Rider: the map opens on the last or rough area, with Android's location button; the pickup can be set by hand. Driver: why it is needed, and a button to settings |
 | Fewer cars nearby | R07 | The type stays bookable, marked "few cars nearby" |
 | Surge | R07, D15 | The extra in ringgit |
 | Fare as a range | R07 | "RM 14 to RM 17, never more than RM 17" |

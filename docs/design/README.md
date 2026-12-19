@@ -6,10 +6,10 @@ platform and links here.
 
 | Document | Owns | Status |
 |---|---|---|
-| [research.md](research.md) | What Grab, Bolt and inDrive do, what platform guidance asks, and what we take from it | Draft, 2026-12-19 |
-| [ux.md](ux.md) | The UX rules and the journeys both apps follow | Rules 1–9 approved 2026-12-09; rules 10–16 and §7–8 proposed 2026-12-19 |
-| [screens.md](screens.md) | The only list of screens: ID, requirement, endpoints, whether the backend can serve it, states | Draft, 2026-12-19 |
-| `design-system.md` | Colour roles, type, spacing, components, motion and writing style | Next |
+| [research.md](research.md) | What Grab, Bolt and inDrive do, what platform guidance asks, and what we take from it | Approved 2026-12-19 |
+| [ux.md](ux.md) | The UX rules and the journeys both apps follow | Approved: rules 1–9 on 2026-12-09, the rest on 2026-12-19 |
+| [screens.md](screens.md) | The only list of screens: ID, requirement, endpoints, whether the backend can serve it, states | Approved 2026-12-19 |
+| [design-system.md](design-system.md) | Colour roles, type, spacing, components, map, motion and wording | Approved 2026-12-19 |
 | [App prototype](../06-delivery/app-prototype.md) | The Figma file, how it is built and its stages | Stage 1 waits for an audit and the owner's review |
 
 ## Which document wins

@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| As of | 2026-12-18. Everything below is on `main` at `github.com/h2a26/go` (public) |
+| As of | 2026-12-19 |
 | Sources | Each TSD's implementation-status section (the detail lives there), [ADR index](../adr/README.md), [threat model §9](../05-cross-cutting/threat-model.md) |
-| Next | Backend: the owner picks from the queue (§3.2). Apps: the owner reviews the [Figma prototype](app-prototype.md) stage 1 before more app code (§6). Local tooling to explore the stack: [local-stack.md](local-stack.md) (§7) |
+| Next | Backend: the owner picks from the queue (§3.2). Apps: the [Figma prototype](app-prototype.md) stage 1 is audited, then the owner reviews it (§6). Local tooling to explore the stack: [local-stack.md](local-stack.md) (§7) |
 
 This page is the one place that says where the system stands. It summarises; when it disagrees with a TSD's
 implementation-status section, the TSD is right and this page is stale.
@@ -86,7 +86,7 @@ inert outside `ENV=local`.
 - `make ci` with every checker.
 - The service image (distroless, `nonroot`).
 - Parameter sets recorded on decision rows (ADR-0018).
-- The contract tag `api/v1.0.0` for `go-android`, then `api/v1.0.1`.
+- The contract tags for `go-android`: `api/v1.0.0`, `api/v1.0.1` and, on 2026-12-19, `api/v1.1.0`.
 - The repository on GitHub, now **public**. On 2026-12-18 the 33 local commits were pushed, with tool state
   (`.omc/`) left out and the GitHub noreply address as author.
 - The nightly e2e has run on GitHub every night since 2026-12-05; the first 13 runs failed, and the first
@@ -162,10 +162,13 @@ simulation) have harnesses in `tools/` and run on AWS in short windows (ADR-0015
   Google Maps SDK (ADR-0002 D1); BFF HTTP/JSON APIs from `api/openapi` (ADR-0006); W3C trace context on every call
   (ADR-0014); attestation through Play Integrity (TM-03); contracts pinned to a backend tag (ADR-0016 D1).
 
-### 6.2 Docs (written 2026-12-06, in `go-android/docs/`)
-Like the backend: decisions as ADRs before code, one technical spec per app, each linking to the platform FSDs and
-ADRs rather than copying them. Android records are numbered `AND-NNNN` so they never collide with these. All are
-`Proposed`; their gates are spikes A-1 to A-4 and a walking skeleton (go-android's ADR index).
+### 6.2 Docs (in `go-android/docs/`)
+Since 2026-12-19 they follow the same sequence as these, from `00-business` to `06-delivery`, and hold only what is
+specific to Android: phones and Play rules, quality targets with IDs, architecture and flows, which requirement
+arrives in which release, and how the apps implement the shared [design system](../design/design-system.md). What
+both platforms share is in [design/](../design/README.md). Android's own status page says what is next there.
+
+Records are numbered `AND-NNNN` so they never collide with these. All are `Proposed`.
 
 | Doc | Decides |
 |---|---|
@@ -177,11 +180,13 @@ ADRs rather than copying them. Android records are numbered `AND-NNNN` so they n
 | AND-0006 Driver background work | A `location` foreground service exactly while online; while-in-use permission only (Driver FSD §5 amended to match, with product's agreement); server-tuned intervals; battery and data budgets (spike A-3) |
 | AND-0007 Security | Access token in memory, refresh token under Tink and the Keystore; Play Integrity standard requests; SPKI pins on Cronet and OkHttp; no PII in logs; R8; Play App Signing |
 | AND-0008 Observability | OpenTelemetry spans per user action with `traceparent`; offer accept continues the offer's trace; Crashlytics with `trace_id`; cold start, jank and ANR budgets |
-| AND-0009 Testing and CI | JVM-first tests (unit, Room, Compose, Roborazzi screenshots), instrumented and end-to-end on an emulator against the local stack; GitHub-owned actions only; Renovate 14 days; minutes shared with this repository's quota |
-| `tsd/rider.md`, `tsd/driver.md` | Screens and navigation, flows mapped to FSD IDs and BFF calls, stream handling, state, offline and error behaviour, permissions, the M1 scope and the backend gaps per screen |
+| AND-0009 Testing and CI | JVM-first tests (unit, Room, Compose, Roborazzi screenshots), instrumented and end-to-end on an emulator against the local stack; GitHub-owned actions only; Renovate weekly |
+| AND-0010 Design source | Figma is where screens are designed; colours, type and spacing reach the code through a versioned file here in `design/figma/`; no screen is coded before its flow is approved |
+| AND-0011 Rider location | Android's location button instead of the location prompt, for Play's policy of 27 January 2027; agreed by the owner |
+| `04-tsd/rider.md`, `driver.md` | Screens and navigation, flows mapped to FSD IDs and BFF calls, stream handling, state, offline and error behaviour, permissions and the backend gaps |
 
-The repository is on GitHub (`h2a26/go-android`, private). The owner approved read-only CI access from it to this
-repository for the apps' end-to-end run (a deploy key, created with that workflow; AND-0009 D3).
+The repository is on GitHub (`h2a26/go-android`, private). Its end-to-end workflow
+can check out this repository without a key, since this one is public.
 
 ### 6.3 Spikes (run 2026-12-06; results in `go-android/docs/spikes/`)
 - **A-1** Cronet and connect-kotlin: unary calls, the device stream, the drain trailer `reconnect-after-ms` and the
@@ -215,9 +220,10 @@ pricing allows; a minute later quotes worked.
 
 **Next: the Figma prototype** ([plan](app-prototype.md)). The owner decided on 2026-12-09 to design both apps in Figma
 before building their screens, then chose the look and asked for the UX to be explored first
-([app UX](../design/ux.md), approved). Stage 1, colours, text styles and components, is built, with three service types and nine pictured
-car models. Since 2026-12-19 the shared design documents are in [design/](../design/README.md): research on Grab, Bolt and
-inDrive, the UX rules and journeys, and one screen list checked against the backend. Stage 1 is audited against them
+([app UX](../design/ux.md), approved). Stage 1, colours, text styles and components, is built, with three service
+types and nine pictured car models. Since 2026-12-19 the shared design documents are in
+[design/](../design/README.md): research on Grab, Bolt and inDrive, the UX rules and journeys, one screen list checked
+against the backend, and the design system. Stage 1 is audited against them
 before the owner reviews it. What the core screens still need from the backend is in
 [screens.md §3](../design/screens.md#3-what-the-core-flow-still-needs); two items affect money (the arrival time, and the
 free cancel of TRP-BR-12).
@@ -229,8 +235,8 @@ schedule; the model catalog, held types and the weekly run in driver-supply; the
 the BFF endpoints. Not yet: a ratings feed into Plus, ops editing of models, the notice on a rule change, a picture CDN. App code for the core flow starts once stage 2 of that plan is approved.
 
 ### 6.4 Backend gaps the apps will meet
-Places and autocomplete, pickup points, receipts, push notifications (notification service), in-app chat and masked
-calls, SOS (trust and safety), and the real attestation verifiers. The first app milestones can use what exists
+Places and autocomplete, pickup points, push notifications (notification service), in-app chat and masked calls,
+account deletion (Google Play requires it, in the app and on the web), and the real attestation verifiers. The first app milestones can use what exists
 (sign-in, nearby cars, quote, book, track, pay by card or cash, driver onboarding, online, offers, trip, earnings);
 each gap gets a backend task when an app screen needs it.
 

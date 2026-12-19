@@ -1,0 +1,169 @@
+# Design system
+
+| | |
+|---|---|
+| Status | Approved by the owner on 2026-12-19 |
+| Date | 2026-12-19 |
+| Built from | The variables, text styles and 26 components in the [Figma file](../06-delivery/app-prototype.md), read on 2026-12-19 |
+| Used by | Both apps on Android and iOS. How Android implements it is in go-android's `docs/04-tsd/design-system.md` |
+
+Figma is where the look is designed. This page says what each piece is **for**, which Figma cannot. Rows marked
+**new** are not in Figma yet; the stage 1 audit adds them.
+
+## 1. Colour
+
+Screens use **roles**, never raw colours. A role says what the colour means, so one can change without redrawing
+screens.
+
+| Role | Rider (light) | Driver at work (dark) | For |
+|---|---|---|---|
+| `surface` | white `#FFFFFF` | ink `#1B1430` | Screens and sheets |
+| `surface-raised` | lilac `#F2EFFA` | ink-raised `#30264F` | Cards, fields, banners |
+| `text` | ink `#1B1430` | white `#FFFFFF` | Everything people must read |
+| `text-quiet` | `#5D5674` | `#CFC8E4` | Supporting text |
+| `action` | tangerine `#FF7A3D` | tangerine `#FF7A3D` | The one main action, and what is selected |
+| `on-action` | ink `#1B1430` | ink `#1B1430` | Text and icons on tangerine |
+| `divider` | line `#DAD4EA` | ink-raised `#30264F` | Separating content only, never the edge of a control |
+| `outline` **changed** | ink-line `#8C80B3` | ink-line `#8C80B3` | Edges of buttons, fields and choices |
+| `surge` | `#FFE9DE` with ink text | ink-raised with tangerine icon | Higher fares |
+| `danger` **new** | `#B3261E` | `#FFB4AB` | Errors, SOS, things that cannot be undone |
+| `success` **new** | `#1B6E3C` | `#8FE0AD` | Paid, done, online |
+| `disabled` **new** | text-quiet on divider | text-quiet on raised | Controls that cannot be used yet |
+| `plate` | `#0B0B0D` with white text | the same | Number plates only |
+| `location` | `#2E6BE6` | `#2E6BE6` with a white ring | "You are here" only |
+
+**Measured contrast**
+
+| Pair | Ratio | Needs |
+|---|---|---|
+| Ink on tangerine | 6.8 | 4.5 |
+| Quiet text on lilac; on ink-raised | 6.1; 8.6 | 4.5 |
+| Danger on lilac; on ink-raised | 5.8; 8.2 | 4.5 |
+| Success on lilac; on ink-raised | 5.5; 8.9 | 4.5 |
+| Disabled text on its background | 4.8 | none required |
+| Outline on white; on ink-raised | 3.6; 3.9 | 3 |
+| **Divider on white** | **1.4** | 3 if it marks a control |
+| **White on tangerine; tangerine on white** | **2.6** | 4.5 for text |
+
+Two rules follow. **Never put white text on tangerine, or tangerine text on white.** And the pale line that edges
+buttons and unselected choices today is too faint, so controls use `outline` instead.
+
+Rider screens are light and driver work screens are dark, whatever the phone's setting. Driver screens used while
+parked (earnings, documents, account) are light.
+
+## 2. Type
+
+Roboto everywhere; the phone supplies matching Chinese characters. Sizes are `sp`, so they follow the person's setting.
+
+| Style | Size / line | Weight | For |
+|---|---|---|---|
+| Rider/Headline | 26 / 32 | Medium | The question a screen asks |
+| Rider/Title | 20 / 26 | Bold | Sheet and card titles, prices |
+| Rider/Subtitle | 18 / 24 | Bold | Section titles |
+| Rider/Body, Body strong | 16 / 22 | Regular, Medium | Text, buttons |
+| Rider/Label, Label strong | 14 / 20 | Regular, Medium | The smallest text we use |
+| Rider/Plate | 48 / 56 | Bold | Number plate |
+| Driver/Clock | 104 / 112 | Bold | Offer countdown |
+| Driver/Amount | 72 / 84 | Bold | What they keep; cash to collect |
+| Driver/Button | 36 / 44 | Bold | Main action while working |
+| Driver/Head | 32 / 38 | Medium | Where to, what next |
+| Driver/Body, Body strong | 24 / 30 | Regular, Medium | The smallest text while moving |
+| Driver/Note, Note strong | 18 / 24 | Regular, Medium | The smallest text while stopped |
+
+Numbers that change (countdown, fare, distance) use fixed-width digits so they do not jump.
+
+**At 200 %:** the main button stays pinned and the rest scrolls; prices move under names; button rows wrap to two per
+line; the driver's map shrinks, then goes; map labels keep their size; "RM" never separates from its number.
+
+## 3. Space, shape and depth
+
+| Token | Value |
+|---|---|
+| Spacing | 4, 8, 12, 16, 20, 24, 36 dp. Screen edge 20 |
+| Card corner; sheet corner | 20; 28 |
+| Touch target | Rider 48; driver at work 76, at least 23 apart |
+| Raised; Sheet shadow | 4 down, 12 blur, 16 %; 4 up, 24 blur, 14 % |
+
+**Larger screens and foldables.** Frames are drawn at 412 × 915 dp. Content fills the screen; sheets and forms stop at
+600 dp wide and stay centred while the map fills the rest. Above 840 dp wide, the map and sheet sit side by side.
+Folding or turning the phone never loses what was typed or which step it was.
+
+## 4. Components
+
+| Group | Components | Rule |
+|---|---|---|
+| Actions | Button, Driver button, Round button, Action tile | One Main button per screen, at the bottom. Its label says what happens |
+| Choosing | Tier, Choice, Place row, List row | Selected has a tick **and** a tangerine edge |
+| Entering | Search field; **new:** Text field, Code field | Label always visible; the error sits under the field |
+| Telling | Banner, Info card, Map label, Step; **new:** Inline error, Empty state, Placeholder | A banner for something lasting; a short message for something that just happened |
+| Money | Money row, Offer fact | The total is last and bold. Discounts show a minus sign and a word |
+| People and cars | Driver card, Plate, Car, Map car | The plate is the largest item until the ride starts |
+| Trip | Trip leg, Map, Handle | Pickup is a circle, drop-off a square: shape as well as colour |
+| System | Status bar, Gesture bar | Drawn for realism; the phone supplies them |
+| **New** for Android 17 | Location button | Drawn by Android with fixed wording and icon; we choose only its colours and shape |
+
+Every component that can be pressed has: normal, pressed, focused, disabled and busy. Stage 1 has only some of these.
+
+## 5. The map
+
+- Our light and dark map styles show roads, water, and the few places that help people meet.
+- Order on top: you, the car, the pickup, the drop-off, the route. Never more than one label at a time on a moving
+  screen.
+- The camera keeps both the car and the meeting place in view. If the person moves the map, it stops following, and a
+  button brings it back.
+- Nearby cars are white and unlabelled. The assigned car has its real colour.
+
+## 6. Motion, sound and touch
+
+| Event | Motion | Sound and vibration |
+|---|---|---|
+| Press | Under 100 ms | Light tap |
+| Sheet or step changes | 250 ms, slowing at the end | None |
+| Car moves on the map | Smooth between positions, never faster than the data | None |
+| Driver found, driver arrived | Sheet rises | Short sound and vibration |
+| **New offer** | Full screen at once, no delay | Its own repeating sound and strong vibration until answered |
+| Last 5 seconds of an offer | The number pulses once a second | A tick each second |
+| SOS sent | None | Strong vibration |
+
+When the phone asks for less motion, movement becomes a fade. Nothing depends on sound alone.
+
+## 7. Words
+
+**Voice:** calm, short and exact. Say "you". No exclamation marks, no jokes about money or safety, no blame.
+
+| Instead of | Write |
+|---|---|
+| "Confirm" | "Book for RM 16.00" |
+| "Error 409" | "This booking is still going through. You won't be charged twice." |
+| "Payment failed" | "Your bank declined the card. You have not been charged. Try another way to pay." |
+| "You missed the offer" | "Offer ended. You're still online." |
+
+**Core words.** The Malay and Chinese are drafts; a native reader of each must approve them before launch.
+
+| English | Bahasa Malaysia | 简体中文 |
+|---|---|---|
+| Where to? | Hendak ke mana? | 想去哪里？ |
+| Pickup | Tempat ambil | 上车地点 |
+| Drop-off | Destinasi | 目的地 |
+| Book | Tempah | 预订 |
+| Cancel ride | Batalkan perjalanan | 取消行程 |
+| Your driver is here | Pemandu anda sudah tiba | 司机已到达 |
+| Safety | Keselamatan | 安全 |
+| Share trip | Kongsi perjalanan | 分享行程 |
+| Go online; Go offline | Mula terima kerja; Berhenti terima kerja | 开始接单；停止接单 |
+| You keep | Anda terima | 您的收入 |
+| Collect cash | Kutip tunai | 收取现金 |
+
+Amounts are "RM 16.00", times are 24-hour on receipts and "3 min" for waits, distances are km with one decimal.
+
+## 8. What stage 1 must change
+
+| # | Change |
+|---|---|
+| 1 | Name colours by role; add danger, success and disabled |
+| 2 | Use `outline` on every control edge |
+| 3 | Add text field, code field, inline error, empty state, placeholder and location button |
+| 4 | Add pressed, focused, disabled and busy states |
+| 5 | Rename the second R08 to R28 and the second D30 to D31, with their 200 % versions |
+| 6 | Show 15 seconds on D15; move R14's "free" promise behind gap N7 |
+| 7 | Draw R04 and R07 at foldable width, and D15 in Malay and Chinese |

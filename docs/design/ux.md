@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Approved by the owner on 2026-12-09. Rules 10–16, §7 and §8 proposed on 2026-12-19 |
+| Status | Approved by the owner: the first version on 2026-12-09, rules 10–16, §7 and §8 on 2026-12-19 |
 | Date | 2026-12-09, revised 2026-12-19 |
 | Part of | [App design](README.md); Figma page "0 UX". Evidence on other apps: [research.md](research.md) |
 
@@ -53,7 +53,7 @@ We are new, drivers will run us next to Grab, and cash is a launch payment metho
 9. **What you keep, not what the rider pays**, is the big number on an offer. At the end of a cash trip it is the cash
    to collect.
 
-**Both apps, proposed 2026-12-19**
+**Both apps, added 2026-12-19**
 
 10. **Every tap answers at once.** The button shows it was pressed within 100 ms. If the server takes longer than a
     second, the screen says what it is doing. A second tap never books, pays or accepts twice.

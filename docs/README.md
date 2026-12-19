@@ -57,7 +57,7 @@ docs/
 ├── 03-fsd/                       (Phase 3)
 ├── 04-tsd/                       (Phase 4) service conventions and one TSD per service
 ├── 05-cross-cutting/             (Phase 5, deferred) threat model, observability, DR, cost, tests
-├── design/                       App design shared by Android and iOS: research, UX rules, screen list
+├── design/                       App design shared by Android and iOS: research, UX rules, screens, design system
 ├── spikes/                       (Phase 6) S-00 to S-04 plans, later their results
 └── 06-delivery/                  hardening, delivery status, local stack, app prototype plan
 ```
@@ -85,8 +85,12 @@ next starts:
 3. HLA: context map, container view, and a flow when services interact in a new way.
 4. ADR when a contested choice is made, with its gate written before the work.
 5. TSD: API, data, events, algorithms, failure modes, tests.
-6. Contracts (`api/proto`, `api/openapi`), then code and tests, then the TSD's implementation status (§12).
-7. [06-delivery/status.md](06-delivery/status.md).
+6. For an app screen: its row in the [screen list](design/screens.md), then its flow **approved in Figma**
+   ([steps](design/README.md#order-of-work-for-a-screen)).
+7. Contracts (`api/proto`, `api/openapi`), then code and tests, then the TSD's implementation status (§12).
+8. [06-delivery/status.md](06-delivery/status.md).
+
+The app repositories follow the same order in their own `docs/`, for what is specific to their platform.
 
 No code starts while the governing ADR's gate or the FSD's owner decisions are open. The next feature comes from
 the queue in [status.md §3.2](06-delivery/status.md): trust and safety, then payments phase 2 (scoping first), with

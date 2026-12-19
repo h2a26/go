@@ -49,7 +49,8 @@ go1.26.12 had already fixed. The owner removed it: any released version may be a
 the sum database (the same bytes for everyone), pins by version, SHA or digest, `govulncheck`, the full test suite and
 review of each update PR.
 
-**Cost.** With path filters and the e2e job nightly, a normal week stays inside the private free quota. If it does
+**Cost.** Since 2026-12-18 this repository is public, so standard runners are free and the quota below applies only to
+`go-android`. The rest of this paragraph is as first decided, for a private repository. With path filters and the e2e job nightly, a normal week stays inside the private free quota. If it does
 not, the options are making the repository public (free minutes, but the code and docs become public) or a
 self-hosted runner; that choice is the owner's.
 
