@@ -18,6 +18,10 @@ type Policy struct {
 	// Browser routes are opened in a browser, not the app (the trip share page): no app
 	// version gate; rate limits still apply.
 	Browser bool
+	// TripInProgress routes finish a trip already under way, so the version gate lets an
+	// outdated app call them (ADR-0006). Unlike Safety routes they keep everything else:
+	// the app headers, rate limits and idempotency.
+	TripInProgress bool
 	// Mutating routes require an Idempotency-Key and replay the first answer on retries.
 	Mutating bool
 	// Class names the rate-limit class (Config.Classes); "" is "default".

@@ -184,8 +184,18 @@ func TestFailedCaptureBlocksUntilPaid(t *testing.T) {
 	}
 
 	pay := &paymentsv1.PayOutstandingRequest{RequestId: uuid.NewString(), RiderId: rider, MethodId: broke}
-	if r, err := e.svc.PayOutstanding(ctx, pay); err != nil || r.State != "DECLINED" {
-		t.Fatalf("broke card paid: %v %v", r, err)
+	started := len(e.wf.collects)
+	declined, err := e.svc.PayOutstanding(ctx, pay)
+	if err != nil || declined.State != "DECLINED" {
+		t.Fatalf("broke card paid: %v %v", declined, err)
+	}
+	// The app tells the rider they were not charged, so nothing may try that card again by
+	// itself: no collection starts, and asking again returns the same answer.
+	if again, err := e.svc.PayOutstanding(ctx, pay); err != nil || again.ChargeId != declined.ChargeId || again.State != "DECLINED" {
+		t.Fatalf("declined payment repeated: %v %v", again, err)
+	}
+	if tries, err := store.Instructions(ctx, e.pool, "", declined.ChargeId, 5); err != nil || len(tries) != 1 || len(e.wf.collects) != started {
+		t.Fatalf("a declined balance payment is retried: %d tries, %d collections started, %v", len(tries), len(e.wf.collects)-started, err)
 	}
 	good := e.addCard(t, rider, "5555 5555 5555 4444")
 	pay = &paymentsv1.PayOutstandingRequest{RequestId: uuid.NewString(), RiderId: rider, MethodId: good}

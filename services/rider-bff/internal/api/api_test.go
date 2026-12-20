@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -295,5 +296,30 @@ func TestReceipt(t *testing.T) {
 	}
 	if strings.Join(lines, ",") != "FARE,WAITING,PROMO,CARRIED_FEES,VOUCHER" || sum != 1660 {
 		t.Fatalf("lines %v sum %v", lines, sum)
+	}
+}
+
+// What an app below the minimum version may still call: enough to finish a trip, never to
+// begin one (ADR-0006). A route added here needs that reason.
+func TestOutdatedAppRoutes(t *testing.T) {
+	want := []string{
+		"GET /v1/trips/active",
+		"GET /v1/trips/{tripId}",
+		"GET /v1/trips/{tripId}/cancel-preview",
+		"GET /v1/trips/{tripId}/payment",
+		"GET /v1/trips/{tripId}/receipt",
+		"POST /v1/auth/logout",
+		"POST /v1/auth/refresh",
+		"POST /v1/trips/{tripId}/cancel",
+	}
+	var got []string
+	for route, p := range Routes() {
+		if p.TripInProgress {
+			got = append(got, route)
+		}
+	}
+	slices.Sort(got)
+	if !slices.Equal(got, want) {
+		t.Fatalf("routes open to an outdated app:\n got %v\nwant %v", got, want)
 	}
 }

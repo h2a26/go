@@ -118,7 +118,7 @@ func (k *Kit) Gate(next http.Handler) http.Handler {
 		}
 		// 2. App version gate.
 		if !pol.Safety && !pol.Browser && len(k.cfg.MinVersions) > 0 {
-			if p := k.versionGate(r); p != nil {
+			if p := k.versionGate(r, pol); p != nil {
 				WriteProblem(w, r, p)
 				return
 			}
@@ -182,7 +182,9 @@ func (k *Kit) Gate(next http.Handler) http.Handler {
 	})
 }
 
-func (k *Kit) versionGate(r *http.Request) *Problem {
+// versionGate answers 400 without the app headers and 426 below the platform's minimum
+// version. The minimum stops new work, never a trip under way (Policy.TripInProgress).
+func (k *Kit) versionGate(r *http.Request, pol Policy) *Problem {
 	platform := strings.ToLower(r.Header.Get("X-Platform"))
 	v := r.Header.Get("X-App-Version")
 	min, ok := k.cfg.MinVersions[platform]
@@ -190,7 +192,7 @@ func (k *Kit) versionGate(r *http.Request) *Problem {
 		return NewProblem(k.cfg.Domain, http.StatusBadRequest, "APP_VERSION_REQUIRED",
 			"X-Platform (ios or android) and X-App-Version are required")
 	}
-	if !olderThan(v, min) {
+	if pol.TripInProgress || !olderThan(v, min) {
 		return nil
 	}
 	k.m.upgrades.Add(r.Context(), 1, metric.WithAttributes(attribute.String("platform", platform), attribute.String("version", v)))

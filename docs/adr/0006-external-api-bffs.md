@@ -42,6 +42,9 @@ Mobile apps live in the field for months, so APIs must evolve without breaking o
   until app adoption telemetry shows < 1% usage.
 - Every request carries `X-App-Version` and `X-Platform`; BFF enforces a per-platform **minimum supported version**
   (forced-upgrade response) configurable without deploys.
+- *Added 2026-12-20:* **the minimum version stops new work, never a trip under way.** An outdated app is refused when
+  it signs in, asks for a quote, books, goes online or accepts an offer. It can still refresh its session, follow,
+  finish or cancel a trip, go offline and sign out (`Policy.TripInProgress`, [BFF TSD](../04-tsd/bffs.md) §3).
 
 ### Edge topology
 `Client → CloudFront (+ AWS WAF, Shield Standard) → ALB (multi-AZ) → BFF pods (EKS)`
@@ -76,4 +79,5 @@ generated code is stale or spec is invalid).
 - Load: 2× viewport peak (40k req/s, the same as every rider polling every 5 s) with CloudFront cache hit ratio
   > 95% and origin p99 < 80 ms.
 - Retry drill: replay 1,000 booking requests with the same idempotency keys → exactly one trip each.
-- Old-app drill: app at min-version − 1 receives the forced-upgrade response, not a crash.
+- Old-app drill: app at min-version − 1 receives the forced-upgrade response, not a crash, and an app
+  that becomes outdated during a trip finishes it.

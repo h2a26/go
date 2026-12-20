@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -205,5 +206,30 @@ func TestAttestationVerdictReachesIdentity(t *testing.T) {
 	e.do(t, "POST", "/v1/auth/refresh", "", `{"refresh_token":"r","device_id":"dev1"}`)
 	if e.identity.refresh.GetAttestation() != "" || e.identity.refresh.GetRequestId() != "key-0000001" {
 		t.Fatalf("refresh %v", e.identity.refresh)
+	}
+}
+
+// What an app below the minimum version may still call: enough to finish a trip, never to
+// begin one (ADR-0006). A route added here needs that reason.
+func TestOutdatedAppRoutes(t *testing.T) {
+	want := []string{
+		"GET /v1/trips/active",
+		"POST /v1/auth/logout",
+		"POST /v1/auth/refresh",
+		"POST /v1/offline",
+		"POST /v1/trips/{tripId}/arrived",
+		"POST /v1/trips/{tripId}/cancel",
+		"POST /v1/trips/{tripId}/complete",
+		"POST /v1/trips/{tripId}/start",
+	}
+	var got []string
+	for route, p := range Routes() {
+		if p.TripInProgress {
+			got = append(got, route)
+		}
+	}
+	slices.Sort(got)
+	if !slices.Equal(got, want) {
+		t.Fatalf("routes open to an outdated app:\n got %v\nwant %v", got, want)
 	}
 }

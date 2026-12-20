@@ -225,8 +225,9 @@ types and nine pictured car models. Since 2026-12-19 the shared design documents
 [design/](../design/README.md): research on Grab, Bolt and inDrive, the UX rules and journeys, one screen list checked
 against the backend, and the design system. Stage 1 was audited
 against them on 2026-12-19 ([results](../design/design-system.md#8-stage-1-audit-2026-12-19)) and
-approved by the owner on 2026-12-20. Stage 2, the core flow of both apps, was approved the same day; stage 3, the
-other screens, needs a plan. What the core screens still need from the backend is in
+approved by the owner on 2026-12-20. Stage 2, the core flow of both apps, was approved the same day; stage 3 starts with
+the six screens the first app release also needs (R20, R21, R22, R27, D27, D30), planned the same day. Planning them
+showed that an outdated app could not finish a trip; the version gate now lets it ([ADR-0006](../adr/0006-external-api-bffs.md)). What the core screens still need from the backend is in
 [screens.md §3](../design/screens.md#3-what-the-core-flow-still-needs); two items affect money (the arrival time, and the
 free cancel of TRP-BR-12).
 

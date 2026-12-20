@@ -87,7 +87,7 @@ Order of the Chi middleware chain:
 | # | Middleware | Behaviour |
 |---|---|---|
 | 1 | Recover, request ID, OpenTelemetry | `traceparent` accepted from apps |
-| 2 | App version gate | `X-App-Version` + `X-Platform` below the minimum (AWS AppConfig, no deploy) → `426` with upgrade link |
+| 2 | App version gate | `X-App-Version` + `X-Platform` below the minimum (AWS AppConfig, no deploy) → `426` with upgrade link. Safety routes skip it. Routes marked `TripInProgress` skip only the minimum, so a trip under way can be finished: both apps `POST /auth/refresh`, `/auth/logout`, `GET /trips/active`, `POST /trips/{id}/cancel`; driver `POST /trips/{id}/arrived`, `/start`, `/complete`, `POST /offline`; rider `GET /trips/{id}`, `/cancel-preview`, `/payment`, `/receipt` |
 | 3 | AuthN | `internal/authn`: JWT via JWKS, incident grace rules (identity TSD §5.8); ops-bff uses staff session (§5.5) |
 | 4 | Endpoint policy | Per-route: roles, `acr=step_up` needed, sensitive (no incident grace), allowed with `dev_ok=false` |
 | 5 | Rate limit | Token buckets in `valkey-edge` per user, device and IP (§5.6) |
@@ -221,7 +221,9 @@ retiring old endpoints, ADR-0006), CloudFront hit ratio. Alerts: booking route S
 ## 11. Testing
 - Contract: OpenAPI lint and breaking-change diff in CI; generated code must be current.
 - Retry drill (ADR-0006): 1,000 replays of booking requests → exactly one trip each, also with `valkey-edge` flushed.
-- Old-app drill: min-version − 1 gets `426` on every route except the safety routes, where SOS still works.
+- Old-app drill: min-version − 1 gets `426` on every route except the safety routes, where SOS still works, and the
+  `TripInProgress` routes (§3). Done on 2026-12-20 on the local stack: an app outdated right after accepting an offer
+  drove the trip, completed it and saw the payment; going online, quoting, booking and accepting then answered `426`.
 - Crash drill: kill a BFF pod mid-booking; the client's retry succeeds within 60 s with exactly one trip.
 - ops-bff: audit-before-action test (topic down → no domain call); OPS-BR-05 self-action test.
 

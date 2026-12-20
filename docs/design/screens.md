@@ -40,14 +40,14 @@ Endpoints are those of `api/openapi/rider.yaml` and `driver.yaml`. "Stream" is t
 | R17 | Change destination | RID-FR-21 | | – | Gap |
 | R18 | Trip summary and fare | RID-FR-23 | Core | `GET /trips/{tripId}/receipt`, `GET /trips/{tripId}/payment` | Ready |
 | R19 | Rate, report and block | RID-FR-23, SAF-FR-07, SAF-FR-08 | | `POST /trips/{tripId}/safety-report`, `POST /trips/{tripId}/block-driver` | Part: no ratings |
-| R20 | Account menu | RID-FR-25 | | `POST /auth/logout` | Ready |
-| R21 | Payment methods, add a card | RID-FR-15 | | `POST /payment-methods/setup`, `POST /payment-methods/confirm`, `DELETE /payment-methods/{methodId}` | Ready |
+| R20 | Account menu | RID-FR-25 | | `GET /outstanding`, `POST /auth/logout` | Part: no name or phone number (N11) |
+| R21 | Payment methods, add a card | RID-FR-15 | | `POST /payment-methods/setup`, `POST /payment-methods/confirm`, `DELETE /payment-methods/{methodId}`, `GET /payment-methods` | Ready; the default card cannot be changed (N12) |
 | R22 | Outstanding balance | RID-FR-27 | | `GET /outstanding`, `POST /outstanding/pay` | Ready |
 | R23 | Trip history and receipt | RID-FR-24, RID-FR-25 | | `GET /trips/{tripId}/receipt` | Part: no trip list, email receipt or e-invoice |
 | R24 | Trip help: refund, lost item | RID-FR-26, RID-FR-29, SAF-FR-09 | | `GET /refund-reasons`, `POST /trips/{tripId}/refund-requests`, `POST /trips/{tripId}/lost-item` | Part: no masked call to the driver |
 | R25 | Saved places | RID-FR-08 | | – | Gap |
 | R26 | Settings: profile, language, delete account | RID-FR-02, RID-FR-04, RID-FR-05 | | – | Gap, except language, which is on the phone |
-| R27 | Update required | ADR-0006 | | Any call answering 426 | Ready |
+| R27 | Update required | ADR-0006 | | Any call answering 426, with no active trip | Ready |
 | R28 | About a service type (sheet) | SVC-FR-03 | | `GET /service-types` | Ready |
 | R29 | Ride check: "Are you OK?" | SAF-FR-05 | | `POST /ride-checks/{checkId}/answer` | Part: the app contract lacks the prompt (N10) |
 | R30 | Refund status | RID-FR-29 | | `GET /refunds/{refundId}`, `POST /refunds/{refundId}/to-bank` | Ready |
@@ -88,10 +88,10 @@ launch.
 | D24 | Call, chat and SOS | DRV-FR-07, SAF-FR-03 | | `POST /trips/{tripId}/sos` | Part: SOS is ready; no calls or chat |
 | D25 | Earnings: day, week, per trip | DRV-FR-09 | | `GET /earnings` | Part: by day, not by trip |
 | D26 | Balance, payouts, refund recoveries | DRV-FR-09, DRV-FR-15 | | `GET /balance`, `GET /payouts` | Part: no recovery evidence or appeal |
-| D27 | Account menu | DRV-FR-04 | | `GET /me`, `POST /auth/logout` | Ready |
+| D27 | Account menu | DRV-FR-04 | | `GET /me`, `GET /vehicles`, `POST /offline`, `POST /auth/logout` | Ready |
 | D28 | Documents and vehicles, renewal | DRV-FR-04, DRV-FR-10 | | `GET /me`, `POST /documents` | Part: no photo upload or reminders |
 | D29 | Ratings and acceptance rate | DRV-FR-11, DRV-BR-05 | | – | Gap |
-| D30 | Update required, or signed in elsewhere | ADR-0006, DRV-BR-04 | | Any call answering 426; stream ends | Ready |
+| D30 | Update required, or signed in elsewhere | ADR-0006, DRV-BR-04 | | Any call answering 426, with no active trip; `SESSION_REVOKED` or `REFRESH_REUSED` | Ready |
 | D31 | Your service types | SVC-FR-05, SVC-FR-06 | | `GET /service-types`, `PUT /service-types/{tier}` | Ready |
 | D32 | Ride check, and reporting a safety issue | SAF-FR-05, SAF-FR-07 | | `POST /ride-checks/{checkId}/answer`, `POST /trips/{tripId}/safety-report` | Part: as R29 (N10) |
 | D33 | Statements: weekly and monthly | DRV-FR-09 | | `GET /statements` | Ready; no PDF |
@@ -119,6 +119,13 @@ app uses the fallback.
 | N8 | Masked call or chat | R11, D19 | None. TRP-BR-06 asks the driver to call or message before a no-show, which they cannot yet do |
 | N9 | Push notifications | R09, R11, D17 | Works only while the app is running |
 | N10 | The ride-check prompt. It is sent to phones, but defined in `safety/v1/events.proto`, not in the `device.proto` the apps copy. Not needed for the core flow | R29, D32 | The app cannot read the prompt, so the screen cannot appear |
+
+Two more gaps, outside the core flow, found on 2026-12-20 while planning the menus:
+
+| # | Missing | Screens | Until then |
+|---|---|---|---|
+| N11 | The rider's name and phone number (RID-FR-02) | R20 | The menu has no name. The phone number is not kept on the phone |
+| N12 | Choosing the default card. Removing the default leaves none | R08, R21 | The app remembers the last method used on this phone (RID-FR-15) |
 
 N6 and N7 are small and affect money, so they should come first. N8 is a rule the apps cannot follow: it needs either
 the feature or a decision.
@@ -151,6 +158,17 @@ the feature or a decision.
 | Fare finalising | R18, D23 | The upfront fare, or estimated earnings, marked "finalising" |
 
 Pickup refused, No-show and Rider cancelled were added on 2026-12-20, while drawing the flow map.
+
+**Screens the core flow leads to** (M1), planned on 2026-12-20:
+
+| Screen | States besides the normal one |
+|---|---|
+| Account menu, R20 | Something is owed; confirm signing out |
+| Payment methods, R21 | Cash only; checking the card after the provider's page; card not saved; too many attempts; confirm removing a card |
+| Balance to pay, R22 | Only a carried cancellation fee, which does not stop booking; paying; declined, with nothing charged; paid; no card yet |
+| Update required, R27 | Play Store cannot open. On a trip there is one line on R13 instead: the update waits for the trip to end |
+| Account menu, D27 | Signing out while online goes offline first; on a trip, signing out is not offered |
+| Update, or signed out from elsewhere, D30 | Update; on a trip, one line on D21 instead. Signed out because the account is in use on another phone |
 
 ## 5. Requirements without a screen
 

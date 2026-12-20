@@ -7,25 +7,27 @@ import (
 )
 
 // Routes is rider-bff's policy table (BFF TSD §2.1, §3): every route must be listed.
+// TripInProgress marks what an outdated app may still call: enough to follow, cancel and see
+// the end of a trip, never to book one.
 func Routes() bffkit.Routes {
 	otp := bffkit.Policy{Public: true, Mutating: true, Class: "otp", RateKey: bffkit.PhoneRateKey}
 	return bffkit.Routes{
 		"POST /v1/auth/otp":       otp,
 		"POST /v1/auth/verify":    {Public: true, Mutating: true, Class: "otp"},
-		"POST /v1/auth/refresh":   {Public: true, Mutating: true},
-		"POST /v1/auth/logout":    {Mutating: true},
+		"POST /v1/auth/refresh":   {Public: true, Mutating: true, TripInProgress: true},
+		"POST /v1/auth/logout":    {Mutating: true, TripInProgress: true},
 		"GET /v1/nearby-vehicles": {Public: true},
 		"GET /v1/service-types":   {Public: true}, // no personal data; the app caches it by catalog_version
 		// The 300 ms p99 (NFR §2) is the route's SLO; the deadline is only the cut-off past which
 		// the answer is no use, so it sits above it rather than failing the slowest 1%.
 		"POST /v1/quotes":                       {Mutating: true, Class: "quotes", Deadline: 800 * time.Millisecond},
 		"POST /v1/trips":                        {Mutating: true, Class: "book", Deadline: 3 * time.Second},
-		"GET /v1/trips/active":                  {},
-		"GET /v1/trips/{tripId}":                {},
-		"GET /v1/trips/{tripId}/cancel-preview": {},
-		"POST /v1/trips/{tripId}/cancel":        {Mutating: true},
-		"GET /v1/trips/{tripId}/payment":        {},
-		"GET /v1/trips/{tripId}/receipt":        {},
+		"GET /v1/trips/active":                  {TripInProgress: true},
+		"GET /v1/trips/{tripId}":                {TripInProgress: true},
+		"GET /v1/trips/{tripId}/cancel-preview": {TripInProgress: true},
+		"POST /v1/trips/{tripId}/cancel":        {Mutating: true, TripInProgress: true},
+		"GET /v1/trips/{tripId}/payment":        {TripInProgress: true},
+		"GET /v1/trips/{tripId}/receipt":        {TripInProgress: true},
 		// Safety routes skip the version gate, rate limits and idempotency (SAF-FR-03); the SOS
 		// has time for its retries and the fallback (trust-safety TSD §6).
 		"POST /v1/trips/{tripId}/sos":           {Safety: true, Deadline: 8 * time.Second},

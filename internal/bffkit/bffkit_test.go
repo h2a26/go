@@ -64,6 +64,7 @@ func newHarness(t *testing.T, vk valkey.Client, routes Routes) *harness {
 	}
 	h.kit.Mux().Post("/v1/things", things)
 	h.kit.Mux().Post("/v1/limited", things)
+	h.kit.Mux().Post("/v1/finish", things)
 	h.kit.Mux().Get("/v1/deadline", func(w http.ResponseWriter, r *http.Request) {
 		d, ok := r.Context().Deadline()
 		JSON(w, http.StatusOK, map[string]any{"ok": ok, "left_ms": time.Until(d).Milliseconds()})
@@ -104,6 +105,7 @@ var testRoutes = Routes{
 	"GET /v1/deadline": {Deadline: 50 * time.Millisecond},
 	"GET /v1/sos":      {Safety: true, Public: true},
 	"GET /v1/page":     {Public: true, Browser: true},
+	"POST /v1/finish":  {Mutating: true, TripInProgress: true},
 }
 
 func TestGateRefusesRoutesWithoutPolicy(t *testing.T) {
@@ -133,6 +135,21 @@ func TestVersionGate(t *testing.T) {
 	// Safety routes work from an outdated app.
 	if res, _ = h.do(t, "GET", "/v1/sos", "", map[string]string{"X-App-Version": "0.1"}); res.Code != 204 {
 		t.Fatalf("sos from an old app: %d", res.Code)
+	}
+	// A trip under way can be finished from an outdated app, with every other check in place.
+	old := map[string]string{"X-App-Version": "1.9.9", "Authorization": "Bearer u1", "Idempotency-Key": "k-finish-1"}
+	if res, m = h.do(t, "POST", "/v1/finish", "{}", old); res.Code != 201 {
+		t.Fatalf("finishing a trip from an old app: %d %v", res.Code, m)
+	}
+	for name, drop := range map[string]struct {
+		header string
+		code   int
+	}{"no version": {"X-App-Version", 400}, "not signed in": {"Authorization", 401}, "no key": {"Idempotency-Key", 422}} {
+		hdr := map[string]string{"X-App-Version": "1.9.9", "Authorization": "Bearer u1", "Idempotency-Key": "k-finish-2"}
+		hdr[drop.header] = ""
+		if res, m = h.do(t, "POST", "/v1/finish", "{}", hdr); res.Code != drop.code {
+			t.Fatalf("%s: %d %v", name, res.Code, m)
+		}
 	}
 	// Browser routes (the share page) carry no app headers at all.
 	if res, _ = h.do(t, "GET", "/v1/page", "", map[string]string{"X-Platform": "", "X-App-Version": ""}); res.Code != 204 {

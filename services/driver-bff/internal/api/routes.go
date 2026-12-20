@@ -8,7 +8,8 @@ import (
 
 // Routes is driver-bff's policy table (BFF TSD §2.2, §3): every route must be listed.
 // Before liveness confirms the device (dev_ok=false) a driver can only manage the account
-// and run liveness (identity TSD §5.4).
+// and run liveness (identity TSD §5.4). TripInProgress marks what an outdated app may still
+// call: enough to finish a trip and go offline, never to start one (BFF TSD §3).
 func Routes() bffkit.Routes {
 	pre := bffkit.Policy{AllowUnconfirmedDevice: true}
 	preW := bffkit.Policy{AllowUnconfirmedDevice: true, Mutating: true}
@@ -17,8 +18,8 @@ func Routes() bffkit.Routes {
 	return bffkit.Routes{
 		"POST /v1/auth/otp":     {Public: true, Mutating: true, Class: "otp", RateKey: bffkit.PhoneRateKey},
 		"POST /v1/auth/verify":  {Public: true, Mutating: true, Class: "otp"},
-		"POST /v1/auth/refresh": {Public: true, Mutating: true},
-		"POST /v1/auth/logout":  preW,
+		"POST /v1/auth/refresh": {Public: true, Mutating: true, TripInProgress: true},
+		"POST /v1/auth/logout":  {AllowUnconfirmedDevice: true, Mutating: true, TripInProgress: true},
 
 		"GET /v1/me":                 {AllowUnconfirmedDevice: true},
 		"PUT /v1/me/profile":         preW,
@@ -36,23 +37,23 @@ func Routes() bffkit.Routes {
 		"POST /v1/liveness/{sessionId}/complete": {AllowUnconfirmedDevice: true, Mutating: true, Deadline: 10 * time.Second},
 
 		"POST /v1/online":                   {Mutating: true},
-		"POST /v1/offline":                  {Mutating: true},
+		"POST /v1/offline":                  {Mutating: true, TripInProgress: true},
 		"PUT /v1/preferences":               {Mutating: true},
 		"PUT /v1/service-types/{tier}":      {Mutating: true},
 		"GET /v1/offers/active":             {},
 		"POST /v1/offers/{offerId}/accept":  offer,
 		"POST /v1/offers/{offerId}/decline": offer,
 
-		"GET /v1/trips/active":            {},
-		"POST /v1/trips/{tripId}/arrived": {Mutating: true},
-		"POST /v1/trips/{tripId}/start":   {Mutating: true},
+		"GET /v1/trips/active":            {TripInProgress: true},
+		"POST /v1/trips/{tripId}/arrived": {Mutating: true, TripInProgress: true},
+		"POST /v1/trips/{tripId}/start":   {Mutating: true, TripInProgress: true},
 		// A safety route: no version gate, rate limit or idempotency (SAF-FR-03, trust-safety TSD §6).
 		"POST /v1/trips/{tripId}/sos":           {Safety: true, AllowUnconfirmedDevice: true, Deadline: 8 * time.Second},
 		"POST /v1/ride-checks/{checkId}/answer": {Safety: true, AllowUnconfirmedDevice: true, Deadline: 3 * time.Second},
 		"POST /v1/trips/{tripId}/safety-report": {Mutating: true},
 		// Trip answers within 5 s with the final or the pending fare (trip TSD §5.3).
-		"POST /v1/trips/{tripId}/complete": {Mutating: true, Deadline: 6 * time.Second},
-		"POST /v1/trips/{tripId}/cancel":   {Mutating: true},
+		"POST /v1/trips/{tripId}/complete": {Mutating: true, TripInProgress: true, Deadline: 6 * time.Second},
+		"POST /v1/trips/{tripId}/cancel":   {Mutating: true, TripInProgress: true},
 		"GET /v1/surge-map":                {},
 		"GET /v1/earnings":                 {},
 		"GET /v1/balance":                  {},
