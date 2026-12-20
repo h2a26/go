@@ -159,7 +159,7 @@ the feature or a decision.
 
 Pickup refused, No-show and Rider cancelled were added on 2026-12-20, while drawing the flow map.
 
-**Screens the core flow leads to** (M1), planned on 2026-12-20:
+**Screens the core flow leads to** (M1), approved on 2026-12-20:
 
 | Screen | States besides the normal one |
 |---|---|
@@ -167,8 +167,8 @@ Pickup refused, No-show and Rider cancelled were added on 2026-12-20, while draw
 | Payment methods, R21 | Cash only; checking the card after the provider's page; card not saved; too many attempts; confirm removing a card |
 | Balance to pay, R22 | Only a carried cancellation fee, which does not stop booking; paying; declined, with nothing charged; paid; no card yet |
 | Update required, R27 | Play Store cannot open. On a trip there is one line on R13 instead: the update waits for the trip to end |
-| Account menu, D27 | Signing out while online goes offline first; on a trip, signing out is not offered |
-| Update, or signed out from elsewhere, D30 | Update; on a trip, one line on D21 instead. Signed out because the account is in use on another phone |
+| Account menu, D27 | Signing out while online goes offline first. The trip screens have no menu, so nobody can sign out during a trip |
+| Update, or signed out from elsewhere, D30 | Update; on a trip, one line on D21 instead. Signed out because the account is in use on another phone, also with a trip still open; open in two places, with "Use this phone" |
 
 ## 5. Requirements without a screen
 

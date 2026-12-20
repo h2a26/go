@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Stages 0, 1 and 2 approved; stage 1 on 2026-12-20, after its [audit](../design/design-system.md#8-stage-1-audit-2026-12-19), and stage 2, the core flow, the same day |
+| Status | Stages 0, 1 and 2 approved; stage 1 on 2026-12-20, after its [audit](../design/design-system.md#8-stage-1-audit-2026-12-19), and stage 2, the core flow, the same day. Stage 3: the six screens for the first release approved the same day |
 | Date | 2026-12-09, revised 2026-12-19 |
 | Decided by | Owner: a Figma prototype of both apps comes before their feature code |
 | Figma file | [Go apps](https://www.figma.com/design/7BIEJcBogU7bPBqLKFgzFn) (in the owner's drafts) |
@@ -170,6 +170,20 @@ D15, D18 and D23 in draft Malay and Chinese.
 
 **Saved in git:** the [tokens](../../design/figma/tokens.json) of stage 1 and
 [images](../../design/figma/README.md) of all 96 stage 2 frames. The owner still has to save a local `.fig` copy.
+
+### Stage 3: other screens (first part approved 2026-12-20)
+
+**The six screens the first release (M1) also needs**, drawn and approved by the owner on 2026-12-20: R20 account menu,
+R21 payment methods, R22 balance to pay, R27 update; D27 account menu, D30 update or signed out. With their states and
+the checks of stage 2 (200 % text; R22 and D30 in draft Malay and Chinese), 38 frames, all
+[saved in git](../../design/figma/README.md). One new component, "Menu row", light and dark. Decided while drawing:
+
+- The driver's trip screens have no menu, so nobody can sign out during a trip.
+- An app that is too old says so in one line during the trip (R13, D21). The update screen comes after the payment.
+- D30 has a state for an account open on two phones, with "Use this phone".
+- In the first release, a rider with a declined charge and no card cannot pay it, so cannot book. R32 closes this.
+
+**Every M1 screen is now designed.** The other screens of this stage belong to M2 and M3 and need their own plan.
 
 Stage 2 is the first version worth showing to others. **App code for the core flow can start once stage 2 is
 approved**, after copying its foundations into the theme; it does not wait for stages 3 to 5. The test in stage 4

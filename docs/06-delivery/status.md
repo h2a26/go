@@ -4,7 +4,7 @@
 |---|---|
 | As of | 2026-12-19 |
 | Sources | Each TSD's implementation-status section (the detail lives there), [ADR index](../adr/README.md), [threat model §9](../05-cross-cutting/threat-model.md) |
-| Next | Backend: the owner picks from the queue (§3.2). Apps: the [Figma prototype](app-prototype.md) stages 1 and 2, up to the core flow, were approved on 2026-12-20 (§6); stage 3, the other screens, needs a plan. Local tooling to explore the stack: [local-stack.md](local-stack.md) (§7) |
+| Next | Backend: the owner picks from the queue (§3.2). Apps: the [Figma prototype](app-prototype.md) stages 1 and 2, up to the core flow, were approved on 2026-12-20 (§6); and so were the six other screens of the first release. Next is their app code, which needs a plan. Local tooling to explore the stack: [local-stack.md](local-stack.md) (§7) |
 
 This page is the one place that says where the system stands. It summarises; when it disagrees with a TSD's
 implementation-status section, the TSD is right and this page is stale.
@@ -225,9 +225,10 @@ types and nine pictured car models. Since 2026-12-19 the shared design documents
 [design/](../design/README.md): research on Grab, Bolt and inDrive, the UX rules and journeys, one screen list checked
 against the backend, and the design system. Stage 1 was audited
 against them on 2026-12-19 ([results](../design/design-system.md#8-stage-1-audit-2026-12-19)) and
-approved by the owner on 2026-12-20. Stage 2, the core flow of both apps, was approved the same day; stage 3 starts with
-the six screens the first app release also needs (R20, R21, R22, R27, D27, D30), planned the same day. Planning them
-showed that an outdated app could not finish a trip; the version gate now lets it ([ADR-0006](../adr/0006-external-api-bffs.md)). What the core screens still need from the backend is in
+approved by the owner on 2026-12-20. Stage 2, the core flow of both apps, was approved the same day; so were the
+six other screens the first app release needs (R20, R21, R22, R27, D27, D30), the first part of stage 3. Planning them
+showed that an outdated app could not finish a trip; the version gate now lets it
+([ADR-0006](../adr/0006-external-api-bffs.md)). What the core screens still need from the backend is in
 [screens.md §3](../design/screens.md#3-what-the-core-flow-still-needs); two items affect money (the arrival time, and the
 free cancel of TRP-BR-12).
 
