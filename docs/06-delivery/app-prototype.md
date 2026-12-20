@@ -147,6 +147,16 @@ clicked through in Figma's player, from R04 to R18 and from D10 to D23.
 Drawing it found three states the list did not have ([screens.md](../design/screens.md) §4) and one open decision
 ([U3](../design/ux.md#5-decisions-for-the-owner)).
 
+**Rider screens** (page "Rider", drawn and approved by the owner on 2026-12-20). The 12 core screens in flow order, with
+their states below them, R10 because the search can end there, and R14 and R28 from stage 1. Eight more screens at
+200 %, and R07 and R11 in draft Malay and Chinese. R07 now shows the whole route, on a phone and on a foldable.
+
+- Checked by script on all 49 frames: contrast, touch targets, text inside its frame, colours by role, unique names.
+- Clicked through in Figma's player from R01 to R18. Short delays stand in for events, such as a driver accepting.
+- Loading is drawn on R07 and offline on R11 only; the other screens use the same parts in the same places.
+- Safety stays on the screen when the connection is lost, because calling 999 needs no data.
+- "R11 / first release" shows the screen with only what the backend can fill today.
+
 **Saved at the approval of stage 1:** [tokens.json](../../design/figma/tokens.json). Images of the approved
 screens are still to be added.
 

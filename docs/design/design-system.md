@@ -102,6 +102,8 @@ Folding or turning the phone never loses what was typed or which step it was.
 | System | Status bar, Gesture bar | Drawn for realism; the phone supplies them |
 | Android 17 | Location button | Drawn by Android with fixed wording and icon; we choose only its colours and shape |
 
+Added for the rider screens on 2026-12-20: keyboard (a stand-in for the phone's own), fare line and progress bar.
+
 Buttons have: normal, pressed, focused, disabled and busy. Other components get the states their screens need.
 
 ## 5. The map
