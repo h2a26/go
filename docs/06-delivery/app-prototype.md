@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Stages 0 and 1 approved; stage 1 on 2026-12-20, after its [audit](../design/design-system.md#8-stage-1-audit-2026-12-19). Stage 2 in progress |
+| Status | Stages 0, 1 and 2 approved; stage 1 on 2026-12-20, after its [audit](../design/design-system.md#8-stage-1-audit-2026-12-19), and stage 2, the core flow, the same day |
 | Date | 2026-12-09, revised 2026-12-19 |
 | Decided by | Owner: a Figma prototype of both apps comes before their feature code |
 | Figma file | [Go apps](https://www.figma.com/design/7BIEJcBogU7bPBqLKFgzFn) (in the owner's drafts) |
@@ -134,7 +134,7 @@ first version (D19's Start trip left the screen), which set these rules for both
 - A row of buttons wraps to two per line. The driver's map shrinks, then goes.
 - Map labels keep their size. Amounts never break: a non-breaking space joins RM and the number.
 
-### Stage 2: core flow (in progress)
+### Stage 2: core flow (approved 2026-12-20)
 
 Reviewed in three parts: flow map, rider, driver.
 
@@ -156,6 +156,17 @@ their states below them, R10 because the search can end there, and R14 and R28 f
 - Loading is drawn on R07 and offline on R11 only; the other screens use the same parts in the same places.
 - Safety stays on the screen when the connection is lost, because calling 999 needs no data.
 - "R11 / first release" shows the screen with only what the backend can fill today.
+
+**Driver screens** (page "Driver", drawn and approved by the owner on 2026-12-20). The 11 core screens in flow
+order, with their states below them and the two sheets they open (D16, D22). Nine core screens and D31 at 200 %, and
+D15, D18 and D23 in draft Malay and Chinese.
+
+- Checked by script on all 47 frames: contrast, text inside its frame, colours by role, unique names. Screens used
+  while driving have targets of at least 76 dp and text of at least 24 sp.
+- Clicked through in Figma's player from D01 to D23, the cash trip. The states have their own start points.
+- At 200 %, D19 keeps the clock, the contact buttons and "Start trip" in view; the rider's note scrolls.
+- "D23 / finalising" follows the proposal in [U3](../design/ux.md#5-decisions-for-the-owner), which is not decided.
+- The connection banner is drawn on D19 only; D18 and D21 use the same one.
 
 **Saved at the approval of stage 1:** [tokens.json](../../design/figma/tokens.json). Images of the approved
 screens are still to be added.

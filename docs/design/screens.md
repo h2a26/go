@@ -82,7 +82,7 @@ launch.
 | D18 | To the pickup | DRV-FR-07 | Core | `GET /trips/active`, `POST /trips/{tripId}/arrived` | Part: no rider name, note or meeting place |
 | D19 | Arrived, waiting | DRV-FR-07 | Core | `POST /trips/{tripId}/start` | Part: no arrival time for the waiting clock |
 | D20 | Trip PIN | SAF-FR-02 | | `POST /trips/{tripId}/start` | Gap: a PIN is accepted but never checked |
-| D21 | On the trip | DRV-FR-07 | Core | `POST /trips/{tripId}/complete` | Ready |
+| D21 | On the trip | DRV-FR-07 | Core | `POST /trips/{tripId}/complete` | Part: the destination comes as coordinates, without a name |
 | D22 | Cancel reason (sheet) | TRP-FR-10 | | `POST /trips/{tripId}/cancel` | Ready |
 | D23 | Trip done: card fare, or cash to collect | DRV-FR-08 | Core | `POST /trips/{tripId}/complete`, `GET /earnings` | Part: no "rider didn't pay" |
 | D24 | Call, chat and SOS | DRV-FR-07, SAF-FR-03 | | `POST /trips/{tripId}/sos` | Part: SOS is ready; no calls or chat |
@@ -109,7 +109,7 @@ app uses the fallback.
 
 | # | Missing | Screens | Until then |
 |---|---|---|---|
-| N1 | Place search, and names for areas | R05, D15 | Drop a pin; the offer shows areas on a small map, without names |
+| N1 | Place search, and names for areas | R05, D15, D21 | Drop a pin; the offer shows areas on a small map, without names; the trip shows the map and Navigate |
 | N2 | Pickup points with instructions, sent to both people | R06, R11, D18 | A pin, and the rider's own note |
 | N3 | Live arrival time to the pickup and the destination | R11, R13 | The car moves on the map. The quote's pickup time is shown as an estimate at booking, not counted down |
 | N4 | Driver photo and rating on the trip | R11, R12 | Name, plate, model, colour and car picture |
