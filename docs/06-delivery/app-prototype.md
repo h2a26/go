@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Stage 0 approved. Stage 1 built; being audited against [App design](../design/README.md) before the owner's review |
+| Status | Stages 0 and 1 approved; stage 1 on 2026-12-20, after its [audit](../design/design-system.md#8-stage-1-audit-2026-12-19). Stage 2 in progress |
 | Date | 2026-12-09, revised 2026-12-19 |
 | Decided by | Owner: a Figma prototype of both apps comes before their feature code |
 | Figma file | [Go apps](https://www.figma.com/design/7BIEJcBogU7bPBqLKFgzFn) (in the owner's drafts) |
@@ -102,7 +102,7 @@ languages. The owner also asked for the UX to be explored before going on: that 
 Fares follow the pricing FSD's illustrative rates: 10 km, 20 min, surge 1.2. Measured: text contrast is at least 5:1 in
 both, and buttons and rows are at least 48 dp tall. Text at 200 % has not been checked; that is stage 1.
 
-### Stage 1: foundations (built 2026-12-09)
+### Stage 1: foundations (built 2026-12-09, approved 2026-12-20)
 
 | Figma page | Holds |
 |---|---|

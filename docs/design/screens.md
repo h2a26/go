@@ -99,7 +99,7 @@ launch.
 | D35 | Bank account, confirmed by a code | DRV-FR-01, DRV-FR-09 | | `GET /bank-account`, `POST /step-up`, `POST /step-up/verify`, `PUT /bank-account` | Ready |
 
 **Renumbered on 2026-12-19.** Stage 1 in Figma used R08 and D30 twice. "About a service type" is now **R28** and "Your
-service types" is **D31**; the two frames are renamed in the stage 1 audit. R29 to R33 and D32 to D35 are new: the
+service types" is **D31**; the two frames were renamed on 2026-12-19. R29 to R33 and D32 to D35 are new: the
 backend gained these features after the list was first written.
 
 ## 3. What the core flow still needs

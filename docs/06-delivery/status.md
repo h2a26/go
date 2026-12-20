@@ -4,7 +4,7 @@
 |---|---|
 | As of | 2026-12-19 |
 | Sources | Each TSD's implementation-status section (the detail lives there), [ADR index](../adr/README.md), [threat model §9](../05-cross-cutting/threat-model.md) |
-| Next | Backend: the owner picks from the queue (§3.2). Apps: the [Figma prototype](app-prototype.md) stage 1 is audited, then the owner reviews it (§6). Local tooling to explore the stack: [local-stack.md](local-stack.md) (§7) |
+| Next | Backend: the owner picks from the queue (§3.2). Apps: the [Figma prototype](app-prototype.md) stage 2, the core flow; stage 1 was approved on 2026-12-20 (§6). Local tooling to explore the stack: [local-stack.md](local-stack.md) (§7) |
 
 This page is the one place that says where the system stands. It summarises; when it disagrees with a TSD's
 implementation-status section, the TSD is right and this page is stale.
@@ -223,8 +223,9 @@ before building their screens, then chose the look and asked for the UX to be ex
 ([app UX](../design/ux.md), approved). Stage 1, colours, text styles and components, is built, with three service
 types and nine pictured car models. Since 2026-12-19 the shared design documents are in
 [design/](../design/README.md): research on Grab, Bolt and inDrive, the UX rules and journeys, one screen list checked
-against the backend, and the design system. Stage 1 is audited against them
-before the owner reviews it. What the core screens still need from the backend is in
+against the backend, and the design system. Stage 1 was audited
+against them on 2026-12-19 ([results](../design/design-system.md#8-stage-1-audit-2026-12-19)) and
+approved by the owner on 2026-12-20. Stage 2, the core flow, is next. What the core screens still need from the backend is in
 [screens.md §3](../design/screens.md#3-what-the-core-flow-still-needs); two items affect money (the arrival time, and the
 free cancel of TRP-BR-12).
 

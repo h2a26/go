@@ -4,11 +4,10 @@
 |---|---|
 | Status | Approved by the owner on 2026-12-19 |
 | Date | 2026-12-19 |
-| Built from | The variables, text styles and 26 components in the [Figma file](../06-delivery/app-prototype.md), read on 2026-12-19 |
+| Built from | The variables, text styles and components in the [Figma file](../06-delivery/app-prototype.md), read on 2026-12-19 |
 | Used by | Both apps on Android and iOS. How Android implements it is in go-android's `docs/04-tsd/design-system.md` |
 
-Figma is where the look is designed. This page says what each piece is **for**, which Figma cannot. Rows marked
-**new** are not in Figma yet; the stage 1 audit adds them.
+Figma is where the look is designed. This page says what each piece is **for**, which Figma cannot.
 
 ## 1. Colour
 
@@ -21,14 +20,15 @@ screens.
 | `surface-raised` | lilac `#F2EFFA` | ink-raised `#30264F` | Cards, fields, banners |
 | `text` | ink `#1B1430` | white `#FFFFFF` | Everything people must read |
 | `text-quiet` | `#5D5674` | `#CFC8E4` | Supporting text |
-| `action` | tangerine `#FF7A3D` | tangerine `#FF7A3D` | The one main action, and what is selected |
+| `action` | tangerine `#FF7A3D` | tangerine `#FF7A3D` | The one main action. On dark, also the one thing to notice |
 | `on-action` | ink `#1B1430` | ink `#1B1430` | Text and icons on tangerine |
 | `divider` | line `#DAD4EA` | ink-raised `#30264F` | Separating content only, never the edge of a control |
-| `outline` **changed** | ink-line `#8C80B3` | ink-line `#8C80B3` | Edges of buttons, fields and choices |
+| `outline` | ink-line `#8C80B3` | ink-line `#8C80B3` | Edges of unselected choices and fields; buttons on dark |
+| `outline-strong` | ink `#1B1430` | – | Edges of outline buttons, and of what is selected or focused |
 | `surge` | `#FFE9DE` with ink text | ink-raised with tangerine icon | Higher fares |
-| `danger` **new** | `#B3261E` | `#FFB4AB` | Errors, SOS, things that cannot be undone |
-| `success` **new** | `#1B6E3C` | `#8FE0AD` | Paid, done, online |
-| `disabled` **new** | text-quiet on divider | text-quiet on raised | Controls that cannot be used yet |
+| `danger` | `#B3261E` | `#FFB4AB` | Errors, SOS, things that cannot be undone |
+| `success` | `#1B6E3C` | `#8FE0AD` | Paid, done, online |
+| `disabled` | text-quiet on divider | text-quiet on raised | Controls that cannot be used yet |
 | `plate` | `#0B0B0D` with white text | the same | Number plates only |
 | `location` | `#2E6BE6` | `#2E6BE6` with a white ring | "You are here" only |
 
@@ -45,8 +45,8 @@ screens.
 | **Divider on white** | **1.4** | 3 if it marks a control |
 | **White on tangerine; tangerine on white** | **2.6** | 4.5 for text |
 
-Two rules follow. **Never put white text on tangerine, or tangerine text on white.** And the pale line that edges
-buttons and unselected choices today is too faint, so controls use `outline` instead.
+Two rules follow. **Never put white text on tangerine, or tangerine text on white.** And `divider` is too faint for the
+edge of a control, so controls use `outline`.
 
 Rider screens are light and driver work screens are dark, whatever the phone's setting. Driver screens used while
 parked (earnings, documents, account) are light.
@@ -93,16 +93,16 @@ Folding or turning the phone never loses what was typed or which step it was.
 | Group | Components | Rule |
 |---|---|---|
 | Actions | Button, Driver button, Round button, Action tile | One Main button per screen, at the bottom. Its label says what happens |
-| Choosing | Tier, Choice, Place row, List row | Selected has a tick **and** a tangerine edge |
-| Entering | Search field; **new:** Text field, Code field | Label always visible; the error sits under the field |
-| Telling | Banner, Info card, Map label, Step; **new:** Inline error, Empty state, Placeholder | A banner for something lasting; a short message for something that just happened |
+| Choosing | Tier, Choice, Place row, List row | Selected has a filled mark **and** a dark edge |
+| Entering | Search field, Text field, Code field | Label always visible; the error sits under the field |
+| Telling | Banner, Status banner, Short message, Info card, Map label, Step, Empty state, Placeholder | A banner for something lasting; a short message for something that just happened |
 | Money | Money row, Offer fact | The total is last and bold. Discounts show a minus sign and a word |
 | People and cars | Driver card, Plate, Car, Map car | The plate is the largest item until the ride starts |
 | Trip | Trip leg, Map, Handle | Pickup is a circle, drop-off a square: shape as well as colour |
 | System | Status bar, Gesture bar | Drawn for realism; the phone supplies them |
-| **New** for Android 17 | Location button | Drawn by Android with fixed wording and icon; we choose only its colours and shape |
+| Android 17 | Location button | Drawn by Android with fixed wording and icon; we choose only its colours and shape |
 
-Every component that can be pressed has: normal, pressed, focused, disabled and busy. Stage 1 has only some of these.
+Buttons have: normal, pressed, focused, disabled and busy. Other components get the states their screens need.
 
 ## 5. The map
 
@@ -156,14 +156,21 @@ When the phone asks for less motion, movement becomes a fade. Nothing depends on
 
 Amounts are "RM 16.00", times are 24-hour on receipts and "3 min" for waits, distances are km with one decimal.
 
-## 8. What stage 1 must change
+## 8. Stage 1 audit, 2026-12-19
 
-| # | Change |
-|---|---|
-| 1 | Name colours by role; add danger, success and disabled |
-| 2 | Use `outline` on every control edge |
-| 3 | Add text field, code field, inline error, empty state, placeholder and location button |
-| 4 | Add pressed, focused, disabled and busy states |
-| 5 | Rename the second R08 to R28 and the second D30 to D31, with their 200 % versions |
-| 6 | Show 15 seconds on D15; move R14's "free" promise behind gap N7 |
-| 7 | Draw R04 and R07 at foldable width, and D15 in Malay and Chinese |
+Done in Figma and approved by the owner on 2026-12-20. Version history has the file before and after.
+
+| # | Change | Result |
+|---|---|---|
+| 1 | Colours named by role | 27 roles in three groups: `rider/`, `driver/` and `both/`. Components and screens use them; drawings on the map keep raw colours |
+| 2 | Faint control edges | `outline` on every unselected choice: from 1.4 to 3.6 |
+| 3 | Missing components | Text field, code field, status banner, empty state, placeholder, short message, location button |
+| 4 | Missing states | Buttons of both apps: pressed, focused, disabled, busy. Other components get theirs with the first screen that needs them |
+| 5 | Two screens with one ID | R28 and D31, with their 200 % versions |
+| 6 | Offer time, and promises the backend cannot keep | D15 shows 15 seconds. A red note under each frame names what it waits for |
+| 7 | Wider screens and languages | R04 and R07 at 673 dp; D15 in Malay and Chinese, also at 200 %; R04 without a shared location |
+
+**Checked by script on all frames:** no text under its contrast target, no control under its touch target, every frame
+name used once. Text runs past the bottom only on three 200 % screens, which scroll.
+
+**Left for stage 2:** on R07 the sheet covers the destination on the map, on a phone and on a foldable.
