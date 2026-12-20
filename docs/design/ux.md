@@ -94,6 +94,7 @@ driver's amounts to 72. Text at 200 % passes since stage 1
 |---|---|---|---|
 | U1 | When a rider says the driver asked them to cancel, who pays? | **Decided 2026-12-09:** nobody. The rider's fee is waived at once and the driver is flagged for review. Repeated claims by one rider go to review too, since the reason is easy to misuse | Trip FSD TRP-BR-12, TRP-P-09. **Not built yet** ([screens.md](screens.md#3-what-the-core-flow-still-needs) N7) |
 | U2 | Do we pay drivers for a long drive to the pickup? | Proposed: not in the prototype. Settle it before launch: Grab now pays for it and says so publicly, so drivers will compare | Pricing FSD; costs money |
+| U3 | At the end of a cash trip, what does the driver collect if the final fare is not ready? It usually comes at once, but may take up to 15 minutes (TRP-BR-09, TRP-BR-10), and nobody waits that long at the kerb | Proposed 2026-12-20: the fare shown at booking, plus any carried fee. If the final fare is lower, the rider gets the difference as credit; if higher, we bear it | Trip and Payments FSDs, and the backend; D23 |
 
 **Watch:** commission is capped at 20 % per trip for private cars, our launch rate, and the regulator is reviewing a
 lower cap ([paultan.org, 2026][apad]). Rates are already configuration (PRC-FR-09); no screen should print the percentage.

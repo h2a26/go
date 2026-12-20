@@ -145,7 +145,12 @@ the feature or a decision.
 | Moved offline by the server | D11 | Why, and one button to go online again |
 | Action waiting to send | D18, D19, D21 | "Sending…", and the trip continues |
 | Not at the pickup yet | D18 | How far away they still are |
+| Pickup refused | R06 | Outside the service area, or a place where pickups are not allowed: nothing is charged, and where to go instead |
+| No-show | R12 | The driver waited and left; the fee, and how it is paid |
+| Rider cancelled | D18, D19 | The trip is off, and the fee the driver gets, if any |
 | Fare finalising | R18, D23 | The upfront fare, or estimated earnings, marked "finalising" |
+
+Pickup refused, No-show and Rider cancelled were added on 2026-12-20, while drawing the flow map.
 
 ## 5. Requirements without a screen
 

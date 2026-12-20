@@ -134,6 +134,22 @@ first version (D19's Start trip left the screen), which set these rules for both
 - A row of buttons wraps to two per line. The driver's map shrinks, then goes.
 - Map labels keep their size. Amounts never break: a non-breaking space joins RM and the number.
 
+### Stage 2: core flow (in progress)
+
+Reviewed in three parts: flow map, rider, driver.
+
+**Flow map** (page "Flows", drawn and approved by the owner on 2026-12-20). 53 plain frames, 27 for the rider and 26
+for the driver: the core screens, the states that break trust if missed, and the sheets they open. Each says what the
+person needs to know and where every button and event leads. Names end in "/ flow map", so the finished screens keep the
+plain names. Checked by script: 126 links, no dead ends, and every frame leads back to home. Both main flows were
+clicked through in Figma's player, from R04 to R18 and from D10 to D23.
+
+Drawing it found three states the list did not have ([screens.md](../design/screens.md) §4) and one open decision
+([U3](../design/ux.md#5-decisions-for-the-owner)).
+
+**Saved at the approval of stage 1:** [tokens.json](../../design/figma/tokens.json). Images of the approved
+screens are still to be added.
+
 Stage 2 is the first version worth showing to others. **App code for the core flow can start once stage 2 is
 approved**, after copying its foundations into the theme; it does not wait for stages 3 to 5. The test in stage 4
 may still change it.
