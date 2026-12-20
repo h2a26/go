@@ -168,8 +168,8 @@ D15, D18 and D23 in draft Malay and Chinese.
 - "D23 / finalising" follows the proposal in [U3](../design/ux.md#5-decisions-for-the-owner), which is not decided.
 - The connection banner is drawn on D19 only; D18 and D21 use the same one.
 
-**Saved at the approval of stage 1:** [tokens.json](../../design/figma/tokens.json). Images of the approved
-screens are still to be added.
+**Saved in git:** the [tokens](../../design/figma/tokens.json) of stage 1 and
+[images](../../design/figma/README.md) of all 96 stage 2 frames. The owner still has to save a local `.fig` copy.
 
 Stage 2 is the first version worth showing to others. **App code for the core flow can start once stage 2 is
 approved**, after copying its foundations into the theme; it does not wait for stages 3 to 5. The test in stage 4
