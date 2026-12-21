@@ -158,7 +158,11 @@ simulation) have harnesses in `tools/` and run on AWS in short windows (ADR-0015
 - Product name **Go**. One repository, `github.com/h2a26/go-android`, cloned beside this one in the workspace
   (`/Users/heinhtetaung/work/go/go-android`), holding the **rider** and **driver** apps (ADR-0016 D1).
 - **Pure native Kotlin and Jetpack Compose**, for the best performance and platform fit on Android. Not Kotlin
-  Multiplatform: iOS will be native Swift and SwiftUI in `go-ios`, later.
+  Multiplatform: iOS will be native Swift and SwiftUI in `go-ios`, later. Recorded on 2026-12-21 in
+  [AND-0012](https://github.com/h2a26/go-android/blob/main/docs/adr/0012-native-android.md) (native, not
+  cross-platform or hybrid). Inside the apps: strict Clean Architecture layers, with modules named after this
+  repository's [contexts](../02-hla/context-map.md)
+  ([AND-0013](https://github.com/h2a26/go-android/blob/main/docs/adr/0013-clean-layers-and-boundaries.md)).
 - Platform decisions the apps inherit: Cronet for HTTP/3 to the device gateway with connect-kotlin (ADR-0001);
   Google Maps SDK (ADR-0002 D1); BFF HTTP/JSON APIs from `api/openapi` (ADR-0006); W3C trace context on every call
   (ADR-0014); attestation through Play Integrity (TM-03); contracts pinned to a backend tag (ADR-0016 D1).
