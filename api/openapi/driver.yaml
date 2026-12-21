@@ -483,9 +483,9 @@ components:
     ServiceTypeSwitch:
       type: object
       additionalProperties: false
-      required: [off]
+      required: ['off']
       properties:
-        off: { type: boolean }
+        'off': { type: boolean }
     VehicleModel:
       type: object
       required: [model_id, make, model, body, seat_options, picture_key]

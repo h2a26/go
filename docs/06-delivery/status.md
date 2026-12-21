@@ -86,7 +86,8 @@ inert outside `ENV=local`.
 - `make ci` with every checker.
 - The service image (distroless, `nonroot`).
 - Parameter sets recorded on decision rows (ADR-0018).
-- The contract tags for `go-android`: `api/v1.0.0`, `api/v1.0.1` and, on 2026-12-19, `api/v1.1.0`.
+- The contract tags for `go-android`: `api/v1.0.0`, `api/v1.0.1`, on 2026-12-19 `api/v1.1.0`, and on 2026-12-21
+  `api/v1.1.1`: `off` quoted in `driver.yaml`, which YAML 1.1 tools read as false (no change on the wire).
 - The repository on GitHub, now **public**. On 2026-12-18 the 33 local commits were pushed, with tool state
   (`.omc/`) left out and the GitHub noreply address as author.
 - The nightly e2e has run on GitHub every night since 2026-12-05; the first 13 runs failed, and the first
