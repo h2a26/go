@@ -122,8 +122,9 @@ Left, for the owner to order:
   unblocked).
 - **Notification**: push, SMS and WhatsApp through one service (TSD drafted, readiness in its §13). Apps need it
   for a push that wakes a frozen driver app.
-- **Maps places and pickup points**: autocomplete and saved places. The rider app needs them to be a complete
-  product.
+- **Open-source maps** ([ADR-0022](../adr/0022-open-source-maps.md), 2026-12-22, replaces Google): map tiles (MAP-1),
+  place search (MAP-2), route lines and in-app navigation (MAP-3), traffic (MAP-4), pickup points (MAP-5). The apps need
+  MAP-1 first; saved places come with MAP-2.
 - **Smaller gaps per TSD §12**: ratings (and the 1-star block), trip history, re-quote on change, zones and the
   airport queue, document uploads, appeals.
 - **Later, with real rails**: real PSP, bank and payout adapters; statement PDFs; e-invoices and tax (payments
@@ -164,7 +165,8 @@ simulation) have harnesses in `tools/` and run on AWS in short windows (ADR-0015
   repository's [contexts](../02-hla/context-map.md)
   ([AND-0013](https://github.com/h2a26/go-android/blob/main/docs/adr/0013-clean-layers-and-boundaries.md)).
 - Platform decisions the apps inherit: Cronet for HTTP/3 to the device gateway with connect-kotlin (ADR-0001);
-  Google Maps SDK (ADR-0002 D1); BFF HTTP/JSON APIs from `api/openapi` (ADR-0006); W3C trace context on every call
+  MapLibre with our own tiles (ADR-0022, AND-0014); BFF HTTP/JSON APIs from `api/openapi` (ADR-0006); W3C trace
+  context on every call
   (ADR-0014); attestation through Play Integrity (TM-03); contracts pinned to a backend tag (ADR-0016 D1).
 
 ### 6.2 Docs (in `go-android/docs/`)

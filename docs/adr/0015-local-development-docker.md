@@ -54,7 +54,7 @@ and Secrets Manager; MSK, Aurora and ElastiCache are reached through their open 
 | OTel collector, Tempo, Prometheus, CloudWatch/Managed Grafana | Grafana LGTM (collector, Loki, Tempo, Prometheus, Grafana) | `grafana/otel-lgtm:0.40.0` | Trace ↔ log links by `trace_id` (ADR-0014 D6) |
 | Valhalla | Valhalla container with Klang Valley tiles | Pinned when the maps service is built | Needs the OSM extract download; until then dispatch uses its haversine fallback (ADR-0002 D6) |
 | S3, KMS, Secrets Manager | Not emulated yet | — | Added (an S3-compatible container; envelope encryption with a local key) when the first service needs them; secrets come from `.env` files that never hold real credentials |
-| Google Places, PSPs, SMS/WhatsApp, FCM/APNs | Fakes behind each adapter (in the service or `tools/`) | — | Never call real vendors from a laptop |
+| PSPs, SMS/WhatsApp, FCM/APNs | Fakes behind each adapter (in the service or `tools/`) | — | Never call real vendors from a laptop |
 
 ### D2. Layout and commands
 - The stack lives in `deploy/local/` (`compose.yaml`, init scripts, collector and Grafana settings).

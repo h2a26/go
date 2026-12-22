@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | Status | Planned |
-| Gates | [ADR-0002](../adr/0002-maps-routing-eta-places.md) (self-hosted Valhalla, Google for places) |
-| Also measures | [Maps TSD](../04-tsd/maps.md) §5.2 quality gate, §5.4 match confidence, §7 pool sizes; pricing parameters `PRC-P-15`, `PRC-P-17`; [cost model](../05-cross-cutting/cost-model.md) Valhalla and Places lines; arm64 vs x86 node pool |
+| Gates | [ADR-0002](../adr/0002-maps-routing-eta-places.md) (self-hosted Valhalla). Place search moved to [S-05](s05-open-maps.md) with ADR-0022 |
+| Also measures | [Maps TSD](../04-tsd/maps.md) §5.2 quality gate, §5.4 match confidence, §7 pool sizes; pricing parameters `PRC-P-15`, `PRC-P-17`; [cost model](../05-cross-cutting/cost-model.md) Valhalla line; arm64 vs x86 node pool |
 | Team | 2 backend, 1 data · 5 weeks; 3 contracted test drivers for 5 days |
 | Depends on | Nothing (runs from week 1); test-drive kit and per-car calibration ready by week 2 |
 
@@ -18,8 +18,7 @@
 6. What is the stage-0 ETA error in the Klang Valley at peak and off-peak? This is the baseline the ETA roadmap is
    measured against; it sets the per-hour multipliers and calibrates the ETA confidence that `PRC-P-15` is compared with.
 7. Is motorcycle costing usable if bike-taxi is allowed (REG-07)?
-8. Places: how good are Autocomplete results for typical KL searches in Malay, English and Chinese, and what does a
-   search cost in practice?
+8. *Moved to S-05 (ADR-0022): place search.*
 
 ## 2. What gets built
 - **Tile pipeline**: CI job (Geofabrik extract → `valhalla_build_tiles` with admin and timezone data → versioned S3
@@ -67,8 +66,8 @@
   Record how often real drives fall below it (that share pays the upfront fare).
 
 ### 3.4 ETA baseline (weeks 3–5)
-- ~500 sampled KL routes at peak and off-peak. Ground truth: the test drives plus, if the Google ToS review
-  (ADR-0002) allows reference use, a reference routing API's traffic-aware durations for the same trips.
+- ~500 sampled KL routes at peak and off-peak. Ground truth: the test drives. No Google routes are used as a reference
+  (ADR-0022 D7), so another provider's API is used only if its terms allow it.
 - Metrics: median and p90 absolute percentage error, by hour band and road class; bias (Valhalla's default speeds
   are usually optimistic at KL peak).
 - Fit the stage-0 per-city, per-hour multipliers (maps TSD §5.3).
@@ -77,12 +76,8 @@
   on held-out drives). `PRC-P-15` is then applied to that confidence: bands below the threshold show a fare range
   instead of a single figure.
 
-### 3.5 Places (week 4)
-- 300 common searches (malls, condos, hospitals, LRT/MRT stations, offices, kampung names) in three languages;
-  top-1 and top-3 correctness judged by two people.
-- Count billable calls per search session in the prototype adapter; compare with the cost model assumption
-  (0.7 sessions per trip, about $5 per 1,000).
-- List the places that need pickup points or local aliases.
+### 3.5 Places
+Moved to [S-05](s05-open-maps.md) §2 (ADR-0022).
 
 ## 4. Pass / fail
 
@@ -97,7 +92,7 @@
 | 7 | Confidence | Calibration curve produced; `PRC-P-17` chosen by §3.3 rule; ≤ 5% of normal drives fall below it | Pricing FSD |
 | 8 | ETA baseline | Stage-0 error recorded by hour band; multipliers fitted; confidence calibrated on held-out drives; bands below `PRC-P-15` identified | ADR-0002, pricing FSD |
 | 9 | Motorcycle costing | Routes avoid roads closed to motorcycles where configured | ADR-0002 |
-| 10 | Places | Top-3 correct ≥ 90% on the search set; cost per session within the cost model's estimate | ADR-0002, cost model |
+| 10 | Places | Moved to S-05, criteria 5 and 6 | ADR-0022 |
 
 ## 5. Decision rules
 - **All pass** → ADR-0002 `Accepted`; maps TSD §7 pool sizes, node architecture and the quality-gate set updated;
@@ -108,8 +103,6 @@
   tunnels and stacked roads get explicit handling (fall back to the planned route for gaps on known segments).
 - **7: too many normal drives below the threshold** → riders pay the upfront fare more often, which is safe for
   them; the driver-side cost goes into the pricing review.
-- **10 fails** → more pickup points and local aliases before launch; Places stays behind the adapter for a later
-  second provider.
 
 ## 6. Outputs
 - `s02-results.md`; tile pipeline and golden routes as the production quality gate; `/tools/routebench` and
@@ -118,5 +111,5 @@
 
 ## 7. Risks
 - 50 drives cannot cover every road; the golden set grows from production trips with high confidence after launch.
-- If the ToS review rules out a reference API, the ETA baseline rests on test drives only (fewer routes, wider error
-  bars) until production data arrives.
+- Unless another provider's terms allow a reference API, the ETA baseline rests on test drives only (fewer routes,
+  wider error bars) until production data arrives.

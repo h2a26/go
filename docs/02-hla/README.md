@@ -96,7 +96,7 @@ Valkey, and Istio's mesh certificates are files from `tools/devca` ([ADR-0015](.
 | `identity` | Identity | Accounts, OTP, sessions, refresh tokens, JWKS | Aurora `accounts`, Valkey | 0013 |
 | `driver-supply` | Driver Supply | Driver profiles, documents, vehicles, eligibility, online/offline, service-type rules, vehicle model catalog, held types | Aurora `accounts`, S3 (documents) | 0007, 0013 |
 | `location` | Location | Hot geo index, nearby queries, viewport snapshots, active-trip traces, rider tracking fan-out | Valkey (geo), S3 (trace archive) | 0004 |
-| `maps` | Maps Platform | Routing/ETA/matrix/map-matching facade, ETA correction, places adapter, zones, pickup points | Aurora `platform` (PostGIS), Valhalla | 0002 |
+| `maps` | Maps Platform | Routing/ETA/matrix/map-matching facade, ETA correction, place search, zones, pickup points | Aurora `platform` (PostGIS), Valhalla, Photon | 0002, 0022 |
 | `pricing` | Pricing | Quotes, fare rules, surge, tolls, promos, the service type registry and catalog (ADR-0020) | Valkey (quotes, surge), Aurora `platform` (rules) | 0002, 0004 |
 | `dispatch` | Dispatch | Jobs queue per region, offers, matching | Aurora `trip` (`dispatch` schema), Valkey (driver CAS) | 0009 |
 | `trip` | Trip | Trip lifecycle, assignments, cancellations, ratings | Aurora `trip` | 0007, 0009 |

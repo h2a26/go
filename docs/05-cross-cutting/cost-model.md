@@ -77,26 +77,26 @@ Notes:
 
 | Item | Assumption | RM per trip |
 |---|---|---|
-| Google Places (Autocomplete session ending in Place Details Essentials) | 0.7 searches per trip (the rest use saved, recent or pickup points); ~$5 per 1,000 | 0.016 |
-| Reverse geocoding fallback | 0.4 provider calls per trip after the pickup-point DB; ~$5 per 1,000 | 0.009 |
-| Google Maps SDK on mobile | Native mobile map loads currently not charged (to confirm in the ToS review, ADR-0002) | 0 |
+| Place search | Our own Photon since ADR-0022 (2026-12-22); servers not sized until S-05. Google Places would have been ~0.016 | 0 |
+| Reverse geocoding | Photon as well. Google would have been ~0.009 | 0 |
+| Map tiles | Static file on S3 and CloudFront. [Protomaps' calculator](https://docs.protomaps.com/deploy/cost) gives about $120 a month for 10 million requests; our requests per trip are measured in S-05 | Not measured |
 | Masked calls | 25% of trips with a call, 1.5 min, ~$0.03 per minute plus number rental | 0.05 |
 | OTP | ~0.05 sign-ins per trip, WhatsApp or SMS | 0.005 |
 | KYC and liveness | ~0.03 checks per trip at $0.05–0.30 each | 0.007–0.04 |
 | Other notices (SMS, email) | Rare SMS; email via SES | 0.002 |
-| **Subtotal, third-party (excluding payment fees)** | | **~0.09–0.12** |
+| **Subtotal, third-party (excluding payment fees)** | | **~0.06–0.10, plus tiles** |
 | Payment processing (PSP) | 70% cashless, average fare RM 18, 1.5–2% blended fee | ~0.20–0.25 |
 | Payouts (DuitNow transfer) | Daily payout, ~15 trips per payout | ~0.01–0.03 |
 
 **What this shows:** from Year 1, infrastructure is the smallest per-trip cost. Payment fees are about 10× and
-vendor APIs about 5× infrastructure. Masked calls and Places are the vendor lines worth engineering effort: in-app
-VoIP (notification open question 3), and more pickup points and recent places before calling Google.
+vendor APIs about 4× infrastructure. Masked calls are the vendor line worth engineering effort: in-app VoIP
+(notification open question 3).
 
 ## 5. Cost controls
 - **Tags:** `service`, `env`, `team` on every resource (enforced by SCP and Terraform policy); Kubernetes cost split
   by namespace through split cost allocation data in the Cost and Usage Report.
 - **Budgets and anomaly detection:** AWS Budgets per account and team; Cost Anomaly Detection alerts to the owning
-  team; Google Maps and messaging vendors have daily spend alarms (identity already has one for OTP).
+  team; messaging vendors have daily spend alarms (identity already has one for OTP).
 - **Unit metric:** cost per completed trip (NFR §9) reported monthly, split into infrastructure, vendors and
   payment fees, on the exec dashboard.
 - **Engineering rules:** Graviton by default; Spot for non-production and batch (`tile-builder`, `traffic-builder`
@@ -124,6 +124,6 @@ VoIP (notification open question 3), and more pickup points and recent places be
 - CloudFront requests in the Asia Pacific group (which includes Malaysia): $0.0120 per 10,000 HTTPS requests —
   [CloudFront pricing](https://aws.amazon.com/cloudfront/pricing/pay-as-you-go).
 - AWS WAF: $0.60 per million requests, $5 per web ACL, $1 per rule — [AWS WAF pricing](https://aws.amazon.com/waf/pricing).
-- Google Maps Platform (Place Details Essentials and Geocoding about $5 per 1,000 after free caps; Autocomplete
-  requests in a session that ends in Place Details not charged separately) — [Google Maps Platform pricing](https://developers.google.com/maps/billing-and-pricing/pricing).
-  The search results showed several price versions; confirm against the live page before relying on them.
+- Google Maps Platform, for comparison only (ADR-0022): Place Details and Geocoding about $5 per 1,000; Navigation SDK
+  $25 per 1,000 requests in the first tier (checked 2026-12-22) —
+  [price list](https://developers.google.com/maps/billing-and-pricing/pricing).

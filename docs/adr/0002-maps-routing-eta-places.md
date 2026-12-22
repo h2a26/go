@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Proposed** — structure decided; Valhalla capacity and ETA accuracy confirmed by spike S-02 |
+| Status | **D1 and D2 superseded by [ADR-0022](0022-open-source-maps.md)** (2026-12-22, open-source maps). D3 to D6: **Proposed** — structure decided; Valhalla capacity and ETA accuracy confirmed by spike S-02 |
 | Date | 2026-12-02 |
 | Deciders | Principal Architect, Mobile lead, Data/ML lead |
 | Related | NFR §1 (degradation), §2 (quote latency), §3 invariant 5 (reproducible fare), capacity §3.5, REG-07, REG-10, REG-11 |
@@ -34,10 +34,14 @@ This ADR confirms that and closes two gaps the proposal left open: **traffic-awa
 ## Decision
 
 ### D1. Tile rendering: **Google Maps SDK** (iOS/Android)
+*Superseded by ADR-0022: MapLibre with our own tiles.*
+
 Chosen over Mapbox mainly because of D2: Google Places results are expected to be displayed on a Google map
 under Google Maps Platform terms. Our own polylines, markers and pickup points are drawn on top.
 
 ### D2. Place search: **Google Places Autocomplete + Place Details**, behind our own **Places adapter**, plus our **pickup-point DB**
+*Superseded by ADR-0022: Photon behind the same adapter. The pickup-point DB stays.*
+
 - Autocomplete with **session tokens** (one billable session per search) to control cost.
 - Store `place_id` (permitted) and our own derived data; do not cache other Places content beyond what the ToS allows — **legal/ToS review required**.
 - Our **pickup-point DB** (PostGIS): curated, named entry points for condos, malls, LRT/MRT stations, airports, with
@@ -66,7 +70,8 @@ under Google Maps Platform terms. Our own polylines, markers and pickup points a
 | 2 — Live traffic | When fleet density allows | Streaming segment speeds (last 5–10 min) → **Valhalla live speed tiles**, refreshed every few minutes |
 | 3 — ML correction | Once enough labelled trips | Gradient-boosted correction model: `actual_duration ≈ f(valhalla_eta, time, weather, zone, event flags)`, served in the ETA service |
 
-- Calibration (optional, stage 0–1 only): sample a small, budgeted set of routes against a commercial traffic-aware
+- *Dropped by ADR-0022 D7 where the API is Google's.*
+  Calibration (optional, stage 0–1 only): sample a small, budgeted set of routes against a commercial traffic-aware
   routing API to measure our error. Not used to serve riders. Confirm ToS permits this use.
 - Pickup ETA shown to riders comes from the ETA service (Valhalla + correction), never raw Valhalla.
 

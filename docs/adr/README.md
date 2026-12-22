@@ -10,7 +10,7 @@ Status lifecycle: `Proposed` → (spike, if required) → `Accepted` | `Rejected
 | # | Title | Status | Gate before `Accepted` |
 |---|---|---|---|
 | [0001](0001-device-connection-plane.md) | Device connection plane: HTTP/3 device gateway, Kafka both ways (r2) | Proposed | [Spike S-01](../spikes/s01-connection-plane.md): QUIC on MY carriers, NLB QUIC passthrough, load |
-| [0002](0002-maps-routing-eta-places.md) | Maps, routing, ETA and places strategy | Proposed | [Spike S-02](../spikes/s02-maps-valhalla.md): Valhalla benchmark + ETA accuracy; Google ToS review |
+| [0002](0002-maps-routing-eta-places.md) | Maps, routing, ETA and places strategy (D1, D2 superseded by 0022) | Proposed | [Spike S-02](../spikes/s02-maps-valhalla.md): Valhalla benchmark + ETA accuracy |
 | [0003](0003-event-backbone-msk.md) | Event backbone: Amazon MSK, Protobuf events, outbox | Proposed | MSK availability in ap-southeast-5 (ADR-0011) |
 | [0004](0004-hot-geo-state-valkey-h3.md) | Hot geo state: ElastiCache for Valkey + H3 | Proposed | [Spike S-03](../spikes/s03-geo-state-valkey.md): hot-cell load test |
 | [0005](0005-internal-rpc-grpc-buf-mesh.md) | Internal RPC: gRPC + Buf; Istio ambient mTLS + client-side LB | Proposed | LB scale-out test |
@@ -30,6 +30,7 @@ Status lifecycle: `Proposed` → (spike, if required) → `Accepted` | `Rejected
 | [0019](0019-ci-cd-and-supply-chain.md) | CI/CD and supply chain | Accepted (CI); CD Proposed | AWS deployment phase for CD |
 | [0020](0020-service-types-and-vehicle-catalog.md) | Service types: registry, offer, rules and car models as configuration; behaviour classes in code; pictures served (r2) | Proposed | Counsel on vehicle age (S3, REG-02); revision 2 reviewed by the owner 2026-12-15 |
 | [0021](0021-payment-engine.md) | Payment engine: ledger of record, payment instructions, simulated rails; real rails later as adapters | Accepted (2026-12-17) | — (Finance to review the chart of accounts and the close) |
+| [0022](0022-open-source-maps.md) | Open-source maps: MapLibre, Photon, Valhalla, Ferrostar; no Google geodata | Proposed (direction by the owner, 2026-12-22) | [Spike S-05](../spikes/s05-open-maps.md): tiles, search quality, navigation drives; counsel on ODbL |
 
 ## Gate evidence from the local build (2026-12-15)
 
@@ -60,6 +61,7 @@ flowchart LR
   A01[0001 Connection plane] --> A04[0004 Valkey+H3]
   A01 --> A03
   A02[0002 Maps/ETA] --> A09[0009 Dispatch]
+  A02 --> A22[0022 Open-source maps]
   A04 --> A09
   A07 --> A09
   A03 --> A09

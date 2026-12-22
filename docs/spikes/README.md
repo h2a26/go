@@ -34,6 +34,7 @@ What they mean for this programme:
 | [S-01](s01-connection-plane.md) | Does HTTP/3 over NLB QUIC passthrough work on Malaysian networks, at our scale and battery budget? | ADR-0001 | 2 backend, 1 Android, 1 iOS | 5 weeks | S-00 (NLB QUIC in region) |
 | [S-02](s02-maps-valhalla.md) | Can self-hosted Valhalla meet latency, cost and accuracy targets in Malaysia? | ADR-0002 | 2 backend, 1 data, 3 test drivers | 5 weeks | Test-drive kit |
 | [S-03](s03-geo-state-valkey.md) | Do Valkey + H3 hold hot cells at 2× peak, through failover? | ADR-0004, ADR-0006 viewport gate | 1 backend, 1 platform | 3 weeks | S-00 |
+| [S-05](s05-open-maps.md) | Can our own map, place search and in-app navigation replace Google in the Klang Valley? | ADR-0022, AND-0014 | 1 backend, 1 Android, 1 driver with a helper | 3 weeks, apart from the programme below | The local stack; two phones for the drives |
 | [S-04](s04-dispatch-simulator.md) | Does dispatch v1 meet speed and zero-double-assignment targets under chaos, and what parameters should it ship with? | ADR-0009, ADR-0005, ADR-0007 drills | 2 backend, 1 data; platform lead part-time | 6 weeks (weeks 5–10) | S-03 harness; S-02 Valhalla (haversine until then) |
 
 ```mermaid
@@ -91,7 +92,7 @@ week 6. S-02's 3 test drivers are contracted, not engineers.
 | AWS spend in the `spike` account (load generators, EKS, MSK, Valkey, Valhalla pools) | USD 9–13k over about 11 weeks (most spend is in S-01 and S-04 load runs) |
 | Devices and SIM cards (8 Android phones across 4 carriers, 2 iPhones, data plans) | RM 15k |
 | Test drives (3 drivers × 5 days, fuel, tolls, OBD-II dongles) | RM 12k |
-| Reference routing API calls for the ETA baseline (if the ToS review allows) | USD < 500 |
+| Reference routing API calls for the ETA baseline (not Google, ADR-0022 D7; if the terms allow) | USD < 500 |
 
 ## 5. Results report template
 1. Summary: pass / fail / pass with conditions, per criterion, in one table.

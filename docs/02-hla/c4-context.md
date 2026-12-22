@@ -10,8 +10,8 @@ flowchart TB
 
   P["Ride-hailing platform<br/>AWS ap-southeast-5"]
 
-  GMP["Google Maps Platform<br/>SDK tiles, Places"]
-  OSM["OpenStreetMap / Geofabrik<br/>road data for Valhalla"]
+  OSM["OpenStreetMap / Geofabrik, Overture<br/>roads, map, places"]
+  NAV["Google Maps or Waze<br/>driver's choice"]
   PSP["Payment gateway - PSP<br/>cards, FPX, DuitNow QR, e-wallets"]
   BANK["Bank / payout rail<br/>DuitNow bulk transfers"]
   MSG["SMS and WhatsApp providers<br/>OTP and alerts"]
@@ -26,7 +26,7 @@ flowchart TB
   Driver -- "driver app" --> P
   Ops -- "ops console" --> P
 
-  P -- "Places search; apps render tiles directly" --> GMP
+  Driver -. "may open for navigation" .-> NAV
   OSM -- "weekly extract" --> P
   P -- "charge, refund, settlement reports" --> PSP
   P -- "payout instructions, statements" --> BANK
@@ -43,8 +43,7 @@ flowchart TB
 
 | System | Used for | Criticality | Degradation if down | Refs |
 |---|---|---|---|---|
-| Google Maps Platform | Tile rendering in apps; Places autocomplete/details | High for search | Saved/recent places, pickup-point DB, drop-a-pin | ADR-0002, NFR §1 |
-| OSM / Geofabrik | Road graph for Valhalla | Low (weekly batch) | Keep current tile version | ADR-0002 |
+| OSM / Geofabrik, Overture Places | Road graph, map tiles and search index, built by us | Low (weekly batch) | Keep the current version | ADR-0002, ADR-0022 |
 | PSP | Card/e-wallet charges, refunds, settlement files | High for digital payments | Trips complete; capture retried by Temporal; cash offered | ADR-0008, ADR-0012 |
 | Bank / payout rail | Driver payouts | Medium | Payouts delayed; ledger unaffected | ADR-0012 |
 | SMS / WhatsApp | OTP, alerts | High for sign-in | Second provider failover; existing sessions unaffected | ADR-0013 |
@@ -56,5 +55,5 @@ flowchart TB
 | Corporate IdP | Staff SSO | Medium | Break-glass accounts, audited | ADR-0013 |
 
 Every external system is reached through **one adapter in one service** (anti-corruption layer), so swapping a
-vendor touches one place: Places → `maps`; PSP, bank, LHDN → `payments`; SMS/WhatsApp/FCM/APNs/CPaaS → `notification`
+vendor touches one place: PSP, bank, LHDN → `payments`; SMS/WhatsApp/FCM/APNs/CPaaS → `notification`
 (except OTP sending, owned by `identity` through `notification`); KYC → `driver-supply`.

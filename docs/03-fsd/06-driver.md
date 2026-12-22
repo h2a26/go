@@ -48,7 +48,7 @@ stateDiagram-v2
 | DRV-FR-04 | Multiple vehicles per driver; one active vehicle per session; tier eligibility per vehicle | MVP |
 | DRV-FR-05 | Go online/offline (Flow 3); preferences: accept cash yes/no | MVP |
 | DRV-FR-06 | Offer screen per DSP §4; accept/decline; auto-offline after consecutive timeouts (DSP-BR-05) | MVP |
-| DRV-FR-07 | Trip screens: navigate to pickup (hand-off to Google Maps or Waze), arrived, start, complete; call/chat masked | MVP |
+| DRV-FR-07 | Trip screens: navigate to pickup (in the app, or hand-off to Google Maps or Waze if the driver prefers; hand-off only until ADR-0022's MAP-3), arrived, start, complete; call/chat masked | MVP |
 | DRV-FR-08 | Cash trips: show amount to collect, with any carried fee from the rider's earlier trip as a separate line collected for the platform (PAY-BR-13); confirm collected; report "rider didn't pay" | MVP |
 | DRV-FR-15 | See refund recoveries from earnings with reason and evidence, and appeal them (PAY-BR-15, DRV-BR-08) | MVP |
 | DRV-FR-09 | Earnings: today, week, per trip; payouts history; commission debt and settle button (PAY-FR-08) | MVP |

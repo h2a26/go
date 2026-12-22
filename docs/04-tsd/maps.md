@@ -4,21 +4,23 @@
 |---|---|
 | Status | Draft |
 | FSD | [Pricing](../03-fsd/02-pricing.md) (route, tolls, billing distance), [Dispatch](../03-fsd/03-dispatch.md) (ETA matrix, zones), [Rider](../03-fsd/05-rider.md) (search, pickup points, restricted zones) |
-| ADRs | 0002, 0010 |
+| ADRs | 0002, 0010, 0022 |
 | Stores | Aurora `platform`, schema `maps` (PostGIS); S3 (tile and speed artifacts); Valhalla pods (read-only tiles) |
 
 ## 1. Responsibilities
 
 | Component | Kind | Does |
 |---|---|---|
-| `maps` | Go gRPC service | Facade over Valhalla; ETA correction; places adapter (Google); zones, pickup points, toll-plaza geometry; saved and recent places |
+| `maps` | Go gRPC service | Facade over Valhalla; ETA correction; place search over Photon; zones, pickup points, toll-plaza geometry; saved and recent places |
 | `valhalla-routing` | Valhalla pool | `/route`, `/sources_to_targets` — latency-sensitive |
 | `valhalla-matching` | Valhalla pool | `/trace_attributes` — CPU-heavy, tolerant of queueing |
-| `tile-builder` | CI pipeline (weekly) | OSM extract + local overrides + historical speeds → versioned tile artifact in S3 |
+| `photon` | Search pool | Autocomplete and reverse geocoding over our own index (ADR-0022 D3) |
+| `tile-builder` | CI pipeline (weekly) | OSM extract + local overrides + historical speeds → routing tiles, map tiles (PMTiles) and search index, one version (ADR-0022 D1) |
 | `traffic-builder` | Batch job (stage 1), streaming job (stage 2) | Map-matched speeds → historical speed CSV per build; later live traffic |
 
-**Does not:** price anything (pricing), store traces (location), render tiles (Google Maps SDK in apps), decide
-dispatch (dispatch). No service calls Valhalla or Google directly — only through `maps` (context map rule 4).
+**Does not:** price anything (pricing), store traces (location), render the map (MapLibre in the apps, from
+static tiles on the CDN), decide dispatch (dispatch). No service calls Valhalla or Photon directly — only through
+`maps` (context map rule 4).
 
 ## 2. API (`rh.maps.v1.MapsService`, gRPC)
 
@@ -29,8 +31,8 @@ dispatch (dispatch). No service calls Valhalla or Google directly — only throu
 | `MatchTrace(trip_id, points[], costing)` | trip finaliser | Matched distance, duration, toll crossings, confidence, versions (§5.4) |
 | `LookupZones(point)` | pricing, trip, dispatch, rider-bff | City, service area, dispatch region, zone IDs (airport, restricted, surcharge, holding area) — in-memory, p99 < 2 ms |
 | `SuggestPickupPoints(point, radius)` | rider-bff | Curated pickup points with names and instructions (RID-FR-09/10) |
-| `Autocomplete(session_token, text, bias_point, lang)` | rider-bff | Google Places Autocomplete via adapter, merged with saved, recent and pickup points |
-| `PlaceDetails(session_token, place_id)` | rider-bff | Ends the billable session; returns point + suggested pickup point |
+| `Autocomplete(session_token, text, bias_point, lang)` | rider-bff | Photon via the adapter, merged with saved, recent and pickup points (§5.7) |
+| `PlaceDetails(session_token, place_id)` | rider-bff | Returns point + suggested pickup point |
 | `ReverseGeocode(point, lang)` | rider-bff | Pickup-point DB first, then provider |
 | `ListSavedPlaces` / `SavePlace` / `DeletePlace` / `RecordRecentPlace` | rider-bff | Rider's own places (RID-FR-08) |
 | Admin: zones, pickup points, toll plazas, map overrides | ops-bff | Versioned like parameters; four-eyes for restricted zones and toll plazas |
@@ -89,13 +91,13 @@ CREATE TABLE tile_versions (version text PRIMARY KEY, osm_timestamp timestamptz,
   s3_uri text NOT NULL, built_at timestamptz NOT NULL, state text NOT NULL);  -- CANDIDATE | LIVE | RETAINED
 ```
 - Recent places: keep the last 20 per rider; cleaned by a nightly job.
-- Places content from Google is **not stored** beyond `place_id` and our own derived data (pickup-point mapping),
-  pending the ToS review in ADR-0002 D2.
+- `place_id` is ours: the source and its ID (`osm:way:123`, `overture:…`). OSM and Overture data stay in separate
+  indexes and are joined only in an answer (ADR-0022 D6).
 
 ### Valkey (`valkey-edge`)
 | Key | Content / TTL |
 |---|---|
-| `ac:{lang}:{bias_cell7}:{normalised_text}` | Pickup-point matches for a prefix (shared by all riders; saved and recent places are per rider and never cached here; provider results are not cached, ToS) · 1 h |
+| `ac:{lang}:{bias_cell7}:{normalised_text}` | Pickup-point matches for a prefix (shared by all riders; saved and recent places are per rider and never cached here) · 1 h |
 | `rt:{costing}:{o_cell10}:{d_cell10}:{15min_bucket}` | Route result for repeated identical quotes (same building pair) · 2 min |
 
 ## 4. Events
@@ -178,12 +180,13 @@ flowchart LR
 Stage 2 sizing (to measure in S-02 follow-up): matching ~1.7k short windows/s if every driver is sampled; sample to
 drivers on primary/trunk roads and cap at a CPU budget.
 
-### 5.7 Places adapter (ADR-0002 D2)
-- Session tokens: rider-bff creates a token per search screen; `PlaceDetails` closes it. Debounce 250 ms and minimum
+### 5.7 Place search (ADR-0022 D3)
+- `session_token` groups the calls of one search for quality metrics; nothing is billed by it. Debounce 250 ms, minimum
   3 characters are enforced in the app; the server rejects more than 10 autocomplete calls/s per rider.
 - Merge order: saved places → recent places → pickup points matching the text → provider predictions.
 - Provider timeouts at 400 ms; on error return our own entries only with a `provider_unavailable` flag (F9).
-- Interface `PlacesProvider` hides Google so a second provider (e.g. OSM-based reverse geocoding) can be blended later.
+- `PlacesProvider` hides Photon. Indexes: OSM first, with Malay, English and Chinese names; then Overture Places for what
+  OSM misses. A table of local aliases ("Mid Valley", "双子塔") is searched with the pickup points.
 
 ## 6. Failure modes and degradation
 
@@ -192,7 +195,7 @@ drivers on primary/trunk roads and cap at a CPU budget.
 | Routing pool unavailable or p99 > deadline | `Route`/`Matrix` return haversine × 1.3 road factor ÷ city `speed_factor_kmh`, `degraded=true`, `confidence=0` → range quotes, dispatch ranks by distance (F8) |
 | Matching pool down or saturated | `MatchTrace` returns `UNAVAILABLE`; trip finaliser retries, then sweeper fallback at TRP-P-08 (TRP-BR-10) |
 | Bad tile version in production | Canary metrics (ETA error, `NO_ROUTE` rate) stop promotion; rollback = scale the retained ReplicaSet back up (~3 min) |
-| Google Places down or over quota | Own entries only, drop-a-pin works (F9) |
+| Photon down | Own entries only, drop-a-pin works (F9) |
 | Postgres `platform` down | Zone and pickup-point lookups served from memory; admin edits and saved-places writes fail |
 
 ## 7. SLOs, capacity and scaling
@@ -203,7 +206,7 @@ drivers on primary/trunk roads and cap at a CPU budget.
 | `Route` | ~550/s | 60 ms |
 | `MatchTrace` (20-min trip) | ~25/s | 400 ms |
 | `LookupZones` | ~3k/s | 2 ms |
-| `Autocomplete` | 1–3k/s | 450 ms (provider-bound) |
+| `Autocomplete` | 1–3k/s | 150 ms (S-05) |
 
 - Routing pool: budget 32–64 vCPU (capacity §3.5), HPA on CPU at 50% so an AZ loss is absorbed; minimum 2 pods per AZ.
 - Matching pool: sized for 2× peak trip completions plus traffic stage 2 budget; queueing allowed (finaliser waits).
@@ -217,17 +220,16 @@ four-eyes approval for `RESTRICTED_PICKUP`, `AIRPORT` and toll changes (they cha
 ## 9. Observability
 `rh_maps_valhalla_latency_seconds{pool,endpoint}`, `rh_maps_degraded_total{rpc}`, `rh_maps_eta_error_ratio`
 (post-trip actual vs `eta_p50`, by city and hour), `rh_maps_match_confidence` histogram,
-`rh_maps_trace_too_sparse_total`, `rh_maps_places_sessions_total`, `rh_maps_places_cost_estimate`,
+`rh_maps_trace_too_sparse_total`, `rh_maps_places_sessions_total`, `rh_maps_places_empty_total`,
 `rh_maps_tile_version{pool}`.
-Alerts: degraded ratio > 1% for 5 min; ETA error p50 regresses > 10% after a tile or model change; places cost per
-trip above Phase 5 budget (ADR-0002 reopen condition).
+Alerts: degraded ratio > 1% for 5 min; ETA error p50 regresses > 10% after a tile or model change; share of
+searches with no result rises (ADR-0022).
 
 ## 10. Security and privacy
-- Google API keys in Secrets Manager, restricted by API and egress IP (NAT); never shipped to apps for server APIs
-  (apps hold a separate, platform-restricted SDK key).
+- No map keys. Search text is personal data: it is not logged and never leaves our servers.
 - `rider_places` and traces in requests are P1; `MatchTrace` inputs are not logged; `TraceMatched` carries no rider or
   driver IDs (trip ID only), so the traffic pipeline works on pseudonymous data.
-- OSM attribution and Google display rules per ADR-0002 (legal review).
+- OSM attribution and share-alike per ADR-0022 D6 (counsel).
 
 ## 11. Testing
 - Golden route suite (§5.2) on every tile build and every Valhalla upgrade.
@@ -270,7 +272,8 @@ Deviations from the sections above:
   because Valhalla marks toll roads, not plazas. It is empty locally, so no route or trace carries a toll yet.
 - **Reload timer** instead of `ZonesActivated`.
 
-Not built yet: places (`Autocomplete`, `PlaceDetails`, `ReverseGeocode`), pickup points, saved and recent places,
+Not built yet: map tiles for the apps and Photon (ADR-0022, MAP-1 and MAP-2), places
+(`Autocomplete`, `PlaceDetails`, `ReverseGeocode`), pickup points, saved and recent places,
 the admin RPCs for zones and pickup points, the ETA model (stage 3) and `traffic-builder`, a curated toll-plaza list,
 and production configuration. Caller allowlists by SPIFFE ID and the `maps` parameter set (bands, timeouts, matching;
 not four-eyes, and with no outbox it announces activations only by `NOTIFY` to its own pods) were built in hardening

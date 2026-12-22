@@ -38,7 +38,7 @@ parcel delivery can be added later on the same dispatch, pricing, location and p
 
 **Driver app**
 - Onboarding with document upload (MyKad, driving licence, PSV(e-hailing), vehicle EVP, insurance)
-- Go online/offline, receive offers, accept/decline, navigation hand-off
+- Go online/offline, receive offers, accept/decline, navigation in the app or by hand-off (ADR-0022)
 - Trip flow: arrived, start, end; waiting-time capture
 - Earnings view, daily/weekly payouts to bank account, earnings statements
 
