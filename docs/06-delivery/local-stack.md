@@ -17,6 +17,7 @@ make dev-up
 - **`make up`** starts the containers (compose project `rh`):
   - Postgres with PostGIS, Kafka, Valkey and Temporal;
   - Valhalla, which needs `make maps-tiles` once;
+  - the map the apps draw, which needs `make maps-basemap` once, after `maps-tiles` (~2.5 GB of downloads, ~5 min);
   - Grafana with Prometheus, Loki and Tempo;
   - Kafka UI and Redis Insight.
 - **`make dev-up`** runs [tools/scripts/dev.sh](../../tools/scripts/dev.sh):
@@ -43,6 +44,7 @@ The e2e test can run against this stack instead of starting its own: `E2E_EXTERN
 | Valkey | `localhost:6379` | none |
 | Temporal | gRPC `localhost:7233`; UI <http://localhost:8233> | none |
 | Valhalla | <http://localhost:8002> | none |
+| Map tiles and label fonts | <http://localhost:8090/malaysia.json>, which names the current map file | none |
 | Grafana | <http://localhost:3000>, folder **Go** | none (anonymous admin) |
 | Kafka UI | <http://localhost:8080> | none |
 | Redis Insight | <http://localhost:5540> | accept its terms the first time you open it |

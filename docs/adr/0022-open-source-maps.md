@@ -60,7 +60,10 @@ Option 1.
 **D1. One extract feeds everything.** The weekly build makes routing tiles, map tiles and the search index from the same
 OSM extract, under one version. A new road appears in all three or in none.
 
-**D2. Map tiles.** Built for Malaysia, Singapore and Brunei, and served as a static file: no tile server to run. The
+**D2. Map tiles.** Built for Malaysia and Brunei (Singapore needs another extract), and served as a static file: no
+tile server to run. *Added with MAP-1:* **every build has its own file name**, and a small TileJSON file at a fixed
+address says which one is current. A phone keeps the index of a map file it has read; with a new map under the old name
+that index points at the wrong bytes and new areas stay blank. Old files stay on the CDN until phones have moved on. The
 style is ours, from the approved Figma tokens, light and dark. OSM's plain `name` is used for labels, which in
 Malaysia is normally the local one; the Protomaps build has no separate Malay name. CloudFront sees tile requests, so
 it keeps no rider ID beside them.
@@ -108,6 +111,14 @@ map content.
 | Speed limits on those roads | Only 8 % have one, so ETAs lean on multipliers, and we cannot show speed limits |
 | Our Valhalla, KLCC to Sunway, in the format Ferrostar reads | 3 routes (18.9, 21.3 and 23.4 km), 24 steps, 23 with banner and voice text, lane data at 37 junctions, 0.3 s |
 
+Added by MAP-1, on 2026-12-23, on the development laptop and an emulator:
+
+| Check | Result |
+|---|---|
+| Map tiles for Malaysia from the shared extract | 5 min 13 s with the downloads in place; one file of 330 MB |
+| MapLibre reads that file directly | Yes, by byte ranges from plain nginx; no tile server |
+| Replacing the file under the same name | **Blank map** for new areas (HTTP 416), even with `no-cache`. With one name per build: no error |
+
 The search set is small and was judged against positions we entered by hand. S-05 repeats it with 300 searches and two
 judges.
 
@@ -138,7 +149,7 @@ pickup failures blamed on a wrong place exceed 2 % of trips in the closed test, 
 
 | Step | What | Gives |
 |---|---|---|
-| MAP-1 | Map tiles in `make maps-tiles`, our style, MapLibre in `:core:maps` | A real map in both apps, before M1 step 2 |
+| MAP-1 | Map tiles in `make maps-basemap`, our style, MapLibre in `:core:maps`. **Built 2026-12-23** | A real map in the rider app; the driver app shows it with its first map screen (M1 step 4) |
 | MAP-2 | Photon in the local stack; `Autocomplete`, `PlaceDetails`, `ReverseGeocode`; BFF endpoints | "Where to?" by typing (RID-FR-08) |
 | MAP-3 | Route line and alternatives in the apps; in-app navigation, Malay voice text | DRV-FR-07 inside the app |
 | MAP-4 | `traffic-builder` stage 1, then stage 2 and the traffic layer | Traffic-aware ETAs, then colours |

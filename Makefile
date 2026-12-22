@@ -10,13 +10,13 @@ TEST_ENV := TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/trip?s
             TEST_VALKEY_ADDR=localhost:6379
 
 .PHONY: dev-up dev-down dev-status dev-restart dev-logs driver-phone kafka-tail postman postman-run dashboards
-.PHONY: ci ci-tools check fmt-check generated meshpolicy vuln secrets certs maps-tiles migrate-maps run-maps up down reset ps logs tools proto test test-integration e2e vet lint build run-trip migrate-trip run-identity migrate-identity run-driver-supply migrate-driver-supply run-location run-pricing migrate-pricing run-dispatch migrate-dispatch run-device-gateway run-push-router openapi run-rider-bff run-driver-bff run-ops-bff run-devidp migrate-ledger run-ledger migrate-payments run-payments migrate-trust-safety run-trust-safety
+.PHONY: ci ci-tools check fmt-check generated meshpolicy vuln secrets certs maps-tiles maps-basemap migrate-maps run-maps up down reset ps logs tools proto test test-integration e2e vet lint build run-trip migrate-trip run-identity migrate-identity run-driver-supply migrate-driver-supply run-location run-pricing migrate-pricing run-dispatch migrate-dispatch run-device-gateway run-push-router openapi run-rider-bff run-driver-bff run-ops-bff run-devidp migrate-ledger run-ledger migrate-payments run-payments migrate-trust-safety run-trust-safety
 
 VALHALLA_IMAGE := ghcr.io/valhalla/valhalla:3.9.3
 OSM_EXTRACT    := https://download.openstreetmap.fr/extracts/asia/malaysia-latest.osm.pbf
 
-up:       ## start the local stack and wait for it to be healthy (Valhalla once `make maps-tiles` has run)
-	$(COMPOSE) up -d --wait postgres kafka valkey temporal lgtm kafka-ui redisinsight $(if $(wildcard data/maps/tiles.tar),valhalla)
+up:       ## start the local stack and wait for it to be healthy (Valhalla once `make maps-tiles` has run, the map once `make maps-basemap` has)
+	$(COMPOSE) up -d --wait postgres kafka valkey temporal lgtm kafka-ui redisinsight $(if $(wildcard data/maps/tiles.tar),valhalla) $(if $(wildcard data/maps/basemap/www/malaysia.json),basemap)
 	$(COMPOSE) up kafka-init
 	go run ./tools/devca
 
@@ -30,6 +30,10 @@ maps-tiles: ## download the Malaysia OSM extract (~260 MB) and build Valhalla ti
 	docker run --rm -v $(CURDIR)/data/maps:/data -v $(CURDIR)/deploy/local/valhalla:/scripts:ro \
 		--entrypoint /scripts/build-tiles.sh $(VALHALLA_IMAGE)
 	$(COMPOSE) up -d --wait --force-recreate valhalla
+
+maps-basemap: ## build the map the apps draw from the same extract and serve it on :8090 (needs `make maps-tiles`; downloads ~2.5 GB once)
+	./deploy/local/basemap/build.sh
+	$(COMPOSE) up -d --wait --force-recreate basemap
 
 down:     ## stop the stack, keep data
 	$(COMPOSE) down

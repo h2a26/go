@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Planned |
+| Status | In progress: first results from MAP-1 (§5) |
 | Gates | [ADR-0022](../adr/0022-open-source-maps.md), AND-0014 (go-android) |
 | Also measures | Cost of tiles and search ([cost model](../05-cross-cutting/cost-model.md) §4); takes over the place-search question of [S-02](s02-maps-valhalla.md) |
 | Needs | The local stack and an emulator for parts 1 to 3; two Android phones and test drives for part 4. No AWS |
@@ -43,3 +43,16 @@
   well.
 - **7 or 8 fails** → Google Maps and Waze stay the default hand-off; in-app navigation waits.
 - **2 to 4 fails** → smaller tiles and a simpler style first.
+
+## 5. Results so far (MAP-1, 2026-12-23)
+On the development laptop and an arm64 emulator (API 37), which is faster than the low-end phone the criteria name. None
+of these closes a criterion.
+
+| # | Result | Still to do |
+|---|---|---|
+| 1 | Map tiles in 5 min 13 s, after ~2.5 GB of downloads; routing tiles ~2 min | The search index; the same result twice from the same inputs |
+| 2 | One file, 330 MB. After the home screen appears: roads in about 1 s with an empty cache (debug build), 0.4 to 0.5 s from cache (release build) | On the phone, on 4G |
+| 3 | Not measured. 20 cars were drawn, standing still | Everything |
+| 4 | The rider app downloads about 6.3 MB for an arm64 phone, 3.9 MB of it MapLibre: inside both limits | Closed on Play's own figure |
+
+MapLibre reads PMTiles directly and runs on our OkHttp 5. Cached areas draw with the map server stopped.

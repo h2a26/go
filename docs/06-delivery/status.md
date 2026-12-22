@@ -122,9 +122,9 @@ Left, for the owner to order:
   unblocked).
 - **Notification**: push, SMS and WhatsApp through one service (TSD drafted, readiness in its §13). Apps need it
   for a push that wakes a frozen driver app.
-- **Open-source maps** ([ADR-0022](../adr/0022-open-source-maps.md), 2026-12-22, replaces Google): map tiles (MAP-1),
-  place search (MAP-2), route lines and in-app navigation (MAP-3), traffic (MAP-4), pickup points (MAP-5). The apps need
-  MAP-1 first; saved places come with MAP-2.
+- **Open-source maps** ([ADR-0022](../adr/0022-open-source-maps.md), 2026-12-22, replaces Google): map tiles (MAP-1,
+  **built 2026-12-23**), place search (MAP-2), route lines and in-app navigation (MAP-3), traffic
+  (MAP-4), pickup points (MAP-5). Next is MAP-2, which also brings saved places.
 - **Smaller gaps per TSD §12**: ratings (and the 1-star block), trip history, re-quote on change, zones and the
   airport queue, document uploads, appeals.
 - **Later, with real rails**: real PSP, bank and payout adapters; statement PDFs; e-invoices and tax (payments

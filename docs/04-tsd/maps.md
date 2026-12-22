@@ -246,6 +246,11 @@ with contracts in `rh.maps.v1` (`maps.proto`, `events.proto`):
   ignored `data/maps` (~2 min, ~620 MB); `make up` starts Valhalla once they exist. No timezone database or
   historical speeds, so no `depart_at` is sent. The tile version is read from Valhalla's `/status`:
   `osm-my-<build time>-valhalla-<version>`; `speed_version` is `none`.
+- **Map tiles for the apps** (MAP-1): `make maps-basemap` ([build.sh](../../deploy/local/basemap/build.sh)) runs the
+  Protomaps build, pinned by commit, on the same extract. Output is one PMTiles file (330 MB, zoom 0 to 15) and the
+  label fonts, served by nginx (`basemap`, port 8090) as a stand-in for S3 and CloudFront. Every build has its own
+  file name, and `malaysia.json` (TileJSON) says which is current (ADR-0022 D2). Access logs are off, because a tile
+  request is a location.
 - **Route / Matrix:** §5.1 and the stage-0 part of §5.3. The multipliers are placeholders (MYT weekday peak 07–10 and
   17–20 ×1.35, shoulder hours ×1.15, weekend ×1.05, otherwise ×1.0), with p90 and confidence per band; `Matrix` uses
   the same multiplier. Fallback (§6) on any Valhalla failure except a 4xx: straight line × 1.3 at the city's
@@ -262,8 +267,8 @@ with contracts in `rh.maps.v1` (`maps.proto`, `events.proto`):
   match at or above `PRC-P-17`.
 
 Deviations from the sections above:
-- **One Valhalla** instead of separate routing and matching pools; the extract is Malaysia only (openstreetmap.fr),
-  not Geofabrik's MY-SG-BN. No tile pipeline, quality gate or canary (§5.2).
+- **One Valhalla** instead of separate routing and matching pools; the extract is openstreetmap.fr's Malaysia, not
+  Geofabrik's MY-SG-BN: it holds Brunei but not Singapore. No tile pipeline, quality gate or canary (§5.2).
 - **Zone IDs are text** (`KUL-KLIA`), and the index is point-in-polygon rather than an H3 res-9 polyfill (§5.5); the
   integration test checks it against PostGIS `ST_Covers`.
 - **Dispatch regions are a cell table** (`dispatch_region_cells`: res-5 cell → region), seeded with the same rule
@@ -272,7 +277,7 @@ Deviations from the sections above:
   because Valhalla marks toll roads, not plazas. It is empty locally, so no route or trace carries a toll yet.
 - **Reload timer** instead of `ZonesActivated`.
 
-Not built yet: map tiles for the apps and Photon (ADR-0022, MAP-1 and MAP-2), places
+Not built yet: Photon (ADR-0022, MAP-2), one version over routing and map tiles (D1), places
 (`Autocomplete`, `PlaceDetails`, `ReverseGeocode`), pickup points, saved and recent places,
 the admin RPCs for zones and pickup points, the ETA model (stage 3) and `traffic-builder`, a curated toll-plaza list,
 and production configuration. Caller allowlists by SPIFFE ID and the `maps` parameter set (bands, timeouts, matching;

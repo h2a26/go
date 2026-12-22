@@ -27,6 +27,7 @@ Needs Docker, Go 1.26 and `make`. Run everything from the repository root.
 
 ```bash
 make maps-tiles         # once: download the Malaysia OSM extract (~260 MB) and build Valhalla tiles into data/maps
+make maps-basemap       # once, needed by the apps: download ~2.5 GB and build the map they draw (~5 min) into data/maps
 make up                 # start PostgreSQL, Kafka, Valkey, Temporal, Grafana and Valhalla (first run pulls images)
 make test               # unit and property tests, race detector on; integration tests skip
 make test-integration   # all tests against the stack
