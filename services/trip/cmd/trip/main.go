@@ -35,6 +35,7 @@ import (
 	"github.com/h2a26/go/services/trip/internal/adapters/events"
 	"github.com/h2a26/go/services/trip/internal/adapters/grpcapi"
 	"github.com/h2a26/go/services/trip/internal/adapters/locationclient"
+	"github.com/h2a26/go/services/trip/internal/adapters/mapsclient"
 	"github.com/h2a26/go/services/trip/internal/adapters/postgres"
 	"github.com/h2a26/go/services/trip/internal/adapters/pricingclient"
 	"github.com/h2a26/go/services/trip/internal/app"
@@ -205,6 +206,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 			defer mconn.Close()
 			// Fares from the map-matched trace; needs location for the trace.
 			deps.Actuals = actuals.New(conn, mconn)
+			deps.Routes = mapsclient.New(mconn)
 		}
 	}
 	svc := app.New(deps)

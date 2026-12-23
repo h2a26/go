@@ -548,6 +548,7 @@ spec:
         - operation:
             paths:
               - "/rh.maps.v1.MapsService/MatchTrace"
+              - "/rh.maps.v1.MapsService/Route"
 ---
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
@@ -820,6 +821,7 @@ spec:
               - "/rh.trip.v1.TripService/CancelTrip"
               - "/rh.trip.v1.TripService/CompleteTrip"
               - "/rh.trip.v1.TripService/GetActiveTrip"
+              - "/rh.trip.v1.TripService/GetLiveRoute"
               - "/rh.trip.v1.TripService/GetTrip"
               - "/rh.trip.v1.TripService/MarkArrived"
               - "/rh.trip.v1.TripService/StartTrip"
@@ -862,6 +864,7 @@ spec:
               - "/rh.trip.v1.TripService/CancelTrip"
               - "/rh.trip.v1.TripService/CreateTrip"
               - "/rh.trip.v1.TripService/GetActiveTrip"
+              - "/rh.trip.v1.TripService/GetLiveRoute"
               - "/rh.trip.v1.TripService/GetTrip"
     - from:
         - source:

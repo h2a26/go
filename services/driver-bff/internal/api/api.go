@@ -327,6 +327,27 @@ func (a *API) GetActiveTrip(ctx context.Context, _ driverapi.GetActiveTripReques
 	return out, nil
 }
 
+// GetTripRoute is the road ahead of the driver (trip TSD §5.6); trip checks that the caller is on
+// the trip and answers without a route when there is none to show.
+func (a *API) GetTripRoute(ctx context.Context, r driverapi.GetTripRouteRequestObject) (driverapi.GetTripRouteResponseObject, error) {
+	res, err := a.Trip.GetLiveRoute(ctx, &tripv1.GetLiveRouteRequest{TripId: r.TripId.String(), UserId: me(ctx).UserID})
+	if err != nil {
+		return nil, err
+	}
+	out := driverapi.GetTripRoute200JSONResponse{}
+	if l := res.GetRoute(); l != nil {
+		v := driverapi.LiveRoute{Leg: l.GetLeg(), Polyline: l.GetPolyline(), DistanceM: int(l.GetDistanceM()),
+			DurationS: int(l.GetDurationS()), PositionAtMs: l.GetPositionAtMs(),
+			Traffic: make([]driverapi.RouteTraffic, 0, len(l.GetTraffic()))}
+		for _, t := range l.GetTraffic() {
+			v.Traffic = append(v.Traffic, driverapi.RouteTraffic{FromIndex: int(t.GetFromIndex()), ToIndex: int(t.GetToIndex()),
+				Level: t.GetLevel(), DelayS: optInt(int(t.GetDelayS())), RoadName: opt(t.GetRoadName())})
+		}
+		out.Route = &v
+	}
+	return out, nil
+}
+
 func (a *API) MarkArrived(ctx context.Context, r driverapi.MarkArrivedRequestObject) (driverapi.MarkArrivedResponseObject, error) {
 	if _, err := a.Trip.MarkArrived(ctx, &tripv1.MarkArrivedRequest{TripId: id(r.TripId), DriverId: me(ctx).UserID}); err != nil {
 		return nil, err

@@ -26,7 +26,7 @@ static tiles on the CDN), decide dispatch (dispatch). No service calls Valhalla 
 
 | RPC | Caller | Notes |
 |---|---|---|
-| `Route(origin, destination, waypoints[], costing, depart_at)` | pricing, trip (live route, trip TSD §5.6; designed, not built) | Distance, duration, `eta_p50_s`, `eta_p90_s`, polyline, toll plazas on route, `confidence`, versions |
+| `Route(origin, destination, waypoints[], costing, depart_at)` | pricing, trip (live route, trip TSD §5.6) | Distance, duration, `eta_p50_s`, `eta_p90_s`, polyline, toll plazas on route, `confidence`, versions |
 | `Matrix(sources[], targets[], costing)` | dispatch, pricing | Durations and distances; light correction only (§5.3); max 50 × 1 or 1 × 50 |
 | `MatchTrace(trip_id, points[], costing)` | trip finaliser | Matched distance, duration, toll crossings, confidence, versions (§5.4) |
 | `LookupZones(point)` | pricing, trip, dispatch, rider-bff | City, service area, dispatch region, zone IDs (airport, restricted, surcharge, holding area) — in-memory, p99 < 2 ms |
@@ -98,7 +98,7 @@ CREATE TABLE tile_versions (version text PRIMARY KEY, osm_timestamp timestamptz,
 | Key | Content / TTL |
 |---|---|
 | `ac:{lang}:{bias_cell7}:{normalised_text}` | Pickup-point matches for a prefix (shared by all riders; saved and recent places are per rider and never cached here) · 1 h |
-| `rt:{costing}:{o_cell10}:{d_cell10}:{15min_bucket}` | Route result for repeated identical quotes (same building pair) · 2 min |
+| `rt:{costing}:{o_cell12}:{d_cell12}:{15min_bucket}` | Route result between the same two points, to about 20 m · 2 min |
 
 ## 4. Events
 
@@ -119,7 +119,9 @@ CREATE TABLE tile_versions (version text PRIMARY KEY, osm_timestamp timestamptz,
   Valhalla replica, least-outstanding-requests balancing in the client). Valhalla is not on the mesh's gRPC path,
   so this is ordinary HTTP with ztunnel mTLS.
 - `Matrix` with more than 50 sources is split; `Route` for multiple car tiers is computed once (pricing TSD §5.1).
-- Small route cache (`rt:*`) for identical building pairs within 2 min — covers rider re-quotes and tier switches.
+- Small route cache (`rt:*`) for the same two points within 2 min — covers rider re-quotes, tier switches and the second
+  app asking for a live route. Points count as the same within about 20 m (it was 130 m until MAP-3a): the apps draw
+  the line, and it must not start or end at another person's pickup.
 
 ### 5.2 Tile build and rollout (ADR-0002 D3)
 ```mermaid
@@ -271,7 +273,8 @@ with contracts in `rh.maps.v1` (`maps.proto`, `events.proto`):
   minute (`MAPS_RELOAD_EVERY`). `ListCityCells` returns the H3 cells covering a city (pricing's surge grid). Locally
   `MAPS_SEED_LOCAL` seeds KUL (55 km around central KL), the KLIA `AIRPORT` zone and the dispatch regions.
 - **Callers:** pricing (`PRICING_MAPS_ADDR`: zones, routes, pickup ETAs, surge cells), dispatch (`DISPATCH_MAPS_ADDR`:
-  pickup ETAs) and trip's fare finaliser (`TRIP_MAPS_ADDR`: `location.GetTrace` then `MatchTrace`). Each falls back
+  pickup ETAs), trip's fare finaliser (`TRIP_MAPS_ADDR`: `location.GetTrace` then `MatchTrace`) and trip's live route
+  (`Route`). Each falls back
   to its own stand-in when unset. The e2e test drives the first ride along the road route and requires its trace to
   match at or above `PRC-P-17`.
 

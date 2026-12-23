@@ -131,3 +131,16 @@ type FareWaiter interface {
 type Positions interface {
 	Position(ctx context.Context, driverID string) (domain.LatLng, time.Time, error)
 }
+
+// Route is a road route between two points.
+type Route struct {
+	Polyline             string // encoded, precision 6
+	DistanceM, DurationS int32
+}
+
+// Routes finds the road between two points (maps.Route). Optional: without it there is no live
+// route. false and no error means there is no route worth drawing: no road, or only the
+// straight-line fallback.
+type Routes interface {
+	Route(ctx context.Context, from, to domain.LatLng) (Route, bool, error)
+}

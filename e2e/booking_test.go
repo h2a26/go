@@ -410,18 +410,49 @@ func (r *run) otherRiderRefused(t *testing.T) {
 	other := &app{base: riderBFF, device: "rdr-" + uuid.NewString()[:8]}
 	signUp(t, other, "+60137"+digits(6), "Pixel 7")
 	other.do(t, http.MethodGet, "/trips/"+r.tripID, nil).refused(t, http.StatusNotFound, "https://errors.trip.rh/TRIP_NOT_FOUND")
+	other.do(t, http.MethodGet, "/trips/"+r.tripID+"/route", nil).refused(t, http.StatusNotFound, "https://errors.trip.rh/TRIP_NOT_FOUND")
 	other.do(t, http.MethodPost, "/trips/"+r.tripID+"/cancel", riderapi.CancelRequest{Reason: "CHANGED_MIND"}).
 		refused(t, http.StatusNotFound, "https://errors.trip.rh/TRIP_NOT_FOUND")
 }
 
 func (r *run) driverCompletes(t *testing.T) {
 	r.fare = r.drive(t, r.tripID, r.dropoff, true, func() {
+		t.Run("both apps get the road to the drop-off", r.roadAhead)
 		t.Run("a long stop asks both parties and NEED_HELP reaches the safety team", r.rideCheck)
 	})
 	var v riderapi.TripView
 	r.rider.do(t, http.MethodGet, "/trips/"+r.tripID, nil).expect(t, http.StatusOK, &v)
 	if v.State != "COMPLETED" || v.FinalFareMinor == nil || *v.FinalFareMinor != r.fare {
 		t.Fatalf("rider sees %s, fare %v (driver saw %d)", v.State, v.FinalFareMinor, r.fare)
+	}
+	var a riderapi.LiveRouteAnswer
+	r.rider.do(t, http.MethodGet, "/trips/"+r.tripID+"/route", nil).expect(t, http.StatusOK, &a)
+	if a.Route != nil {
+		t.Fatalf("a route after the trip: %+v", a.Route)
+	}
+}
+
+// roadAhead is the live route of trip TSD §5.6: the rider and the driver see the same road, from
+// the car to the drop-off.
+func (r *run) roadAhead(t *testing.T) {
+	var a riderapi.LiveRouteAnswer
+	r.rider.do(t, http.MethodGet, "/trips/"+r.tripID+"/route", nil).expect(t, http.StatusOK, &a)
+	var b driverapi.LiveRouteAnswer
+	r.driver.do(t, http.MethodGet, "/trips/"+r.tripID+"/route", nil).expect(t, http.StatusOK, &b)
+	if a.Route == nil || b.Route == nil || a.Route.Polyline != b.Route.Polyline || a.Route.Leg != "TO_DROPOFF" ||
+		a.Route.DistanceM <= 0 || a.Route.DurationS <= 0 || len(a.Route.Traffic) != 0 {
+		t.Fatalf("rider %+v, driver %+v", a.Route, b.Route)
+	}
+	line, err := geo.DecodePolyline(a.Route.Polyline, 6)
+	if err != nil || len(line) < 2 {
+		t.Fatalf("line of %d points: %v", len(line), err)
+	}
+	car := *r.driverApp.pos.Load()
+	if d := geo.Distance(line[0], geo.Point{Lat: car[0], Lng: car[1]}); d > 50 {
+		t.Fatalf("the line starts %.0f m from the car", d)
+	}
+	if d := geo.Distance(line[len(line)-1], geo.Point{Lat: r.dropoff[0], Lng: r.dropoff[1]}); d > 50 {
+		t.Fatalf("the line ends %.0f m from the drop-off", d)
 	}
 }
 

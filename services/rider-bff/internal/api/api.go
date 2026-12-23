@@ -189,6 +189,10 @@ func (a *API) CreateQuotes(ctx context.Context, r riderapi.CreateQuotesRequestOb
 	}
 	for _, o := range res.GetOffers() {
 		q := o.GetQuote()
+		// Pricing routes once for all tiers. A degraded route is a straight line: not a road to draw.
+		if rt := q.GetRoute(); out.RoutePolyline == nil && !rt.GetDegraded() {
+			out.RoutePolyline = opt(rt.GetPolyline())
+		}
 		v := riderapi.QuoteOffer{QuoteId: q.GetQuoteId(), Tier: q.GetTier(), TotalMinor: q.GetTotalMinor(),
 			IsRange: q.GetIsRange(), SurgeMultiplier: q.GetSurgeMultiplier(), ExpiresAtMs: q.GetExpiresAtMs(),
 			SignedQuote: o.GetSignedQuote()}
@@ -256,6 +260,27 @@ func (a *API) GetTrip(ctx context.Context, r riderapi.GetTripRequestObject) (rid
 		return nil, err
 	}
 	return riderapi.GetTrip200JSONResponse(a.view(ctx, t)), nil
+}
+
+// GetTripRoute is the road ahead of the driver (trip TSD §5.6); trip checks that the caller is on
+// the trip and answers without a route when there is none to show.
+func (a *API) GetTripRoute(ctx context.Context, r riderapi.GetTripRouteRequestObject) (riderapi.GetTripRouteResponseObject, error) {
+	res, err := a.Trip.GetLiveRoute(ctx, &tripv1.GetLiveRouteRequest{TripId: r.TripId.String(), UserId: who(ctx).UserID})
+	if err != nil {
+		return nil, err
+	}
+	out := riderapi.GetTripRoute200JSONResponse{}
+	if l := res.GetRoute(); l != nil {
+		v := riderapi.LiveRoute{Leg: l.GetLeg(), Polyline: l.GetPolyline(), DistanceM: int(l.GetDistanceM()),
+			DurationS: int(l.GetDurationS()), PositionAtMs: l.GetPositionAtMs(),
+			Traffic: make([]riderapi.RouteTraffic, 0, len(l.GetTraffic()))}
+		for _, t := range l.GetTraffic() {
+			v.Traffic = append(v.Traffic, riderapi.RouteTraffic{FromIndex: int(t.GetFromIndex()), ToIndex: int(t.GetToIndex()),
+				Level: t.GetLevel(), DelayS: optInt(int(t.GetDelayS())), RoadName: opt(t.GetRoadName())})
+		}
+		out.Route = &v
+	}
+	return out, nil
 }
 
 func (a *API) PreviewCancel(ctx context.Context, r riderapi.PreviewCancelRequestObject) (riderapi.PreviewCancelResponseObject, error) {
@@ -339,6 +364,13 @@ func opt(s string) *string {
 		return nil
 	}
 	return &s
+}
+
+func optInt(n int) *int {
+	if n == 0 {
+		return nil
+	}
+	return &n
 }
 
 // Handler mounts the API on the kit's router.

@@ -28,6 +28,9 @@ service TripService {
   rpc GetActiveAssignment(GetActiveAssignmentRequest) returns (GetActiveAssignmentResponse);
   // The user's current trip, as rider or as driver: the device gateway's Sync() (gateway TSD §3.6).
   rpc GetActiveTrip(GetActiveTripRequest) returns (GetActiveTripResponse);
+  // The road from the driver to where they go now, with its arrival time (trip TSD §5.6). Only
+  // for the trip's rider and driver.
+  rpc GetLiveRoute(GetLiveRouteRequest) returns (GetLiveRouteResponse);
 }
 
 message CreateTripRequest {
@@ -110,6 +113,43 @@ message TripUpdated {
   string state = 2;
   string driver_id = 3;
   uint64 version = 4;
+}
+
+message GetLiveRouteRequest {
+  string trip_id = 1;
+  // The rider or the driver asking.
+  string user_id = 2;
+}
+
+message GetLiveRouteResponse {
+  // Unset when there is no route to show: another trip state, no fresh position, or no road
+  // answer. The apps keep what they have.
+  LiveRoute route = 1;
+}
+
+message LiveRoute {
+  // TO_PICKUP (DRIVER_ASSIGNED) or TO_DROPOFF (ON_TRIP).
+  string leg = 1;
+  // Encoded polyline, precision 6, from the driver's position to the pickup or drop-off.
+  string polyline = 2;
+  int32 distance_m = 3;
+  // ETA p50.
+  int32 duration_s = 4;
+  // When the driver was at the start of the line, epoch ms.
+  int64 position_at_ms = 5;
+  // Slow stretches with fresh speeds, in order along the line. Empty until live speeds exist
+  // (ADR-0022, MAP-4).
+  repeated RouteTraffic traffic = 6;
+}
+
+// A stretch of the line slower than usual, between two of its points.
+message RouteTraffic {
+  int32 from_index = 1;
+  int32 to_index = 2;
+  // SLOW, HEAVY or STOPPED.
+  string level = 3;
+  int32 delay_s = 4;
+  string road_name = 5;
 }
 
 message GetTripRequest {

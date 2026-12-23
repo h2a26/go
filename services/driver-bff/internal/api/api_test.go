@@ -19,6 +19,7 @@ import (
 	supplyv1 "github.com/h2a26/go/gen/rh/driversupply/v1"
 	identityv1 "github.com/h2a26/go/gen/rh/identity/v1"
 	pricingv1 "github.com/h2a26/go/gen/rh/pricing/v1"
+	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
 	"github.com/h2a26/go/internal/bffkit"
 )
 
@@ -100,7 +101,19 @@ func (f *fakeIdentity) Refresh(_ context.Context, r *identityv1.RefreshRequest, 
 	return &identityv1.RefreshResponse{Session: &identityv1.Session{UserId: "d1"}}, nil
 }
 
+type fakeTrip struct {
+	tripv1.TripServiceClient
+	asked *tripv1.GetLiveRouteRequest
+	route *tripv1.LiveRoute
+}
+
+func (f *fakeTrip) GetLiveRoute(_ context.Context, r *tripv1.GetLiveRouteRequest, _ ...grpc.CallOption) (*tripv1.GetLiveRouteResponse, error) {
+	f.asked = r
+	return &tripv1.GetLiveRouteResponse{Route: f.route}, nil
+}
+
 type env struct {
+	trip     *fakeTrip
 	h        http.Handler
 	identity *fakeIdentity
 	dispatch *fakeDispatch
@@ -114,9 +127,9 @@ func newEnv(t *testing.T) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := &env{dispatch: &fakeDispatch{}, supply: &fakeSupply{}, pricing: &fakePricing{}, identity: &fakeIdentity{}}
+	e := &env{trip: &fakeTrip{}, dispatch: &fakeDispatch{}, supply: &fakeSupply{}, pricing: &fakePricing{}, identity: &fakeIdentity{}}
 	kit := bffkit.New(bffkit.Config{Name: "driver-bff", Spec: spec, Routes: Routes(), Auth: headerAuth{}})
-	e.h = Handler(kit, New(Clients{Dispatch: e.dispatch, Supply: e.supply, Pricing: e.pricing, Identity: e.identity}, bffkit.DevAttestor{}))
+	e.h = Handler(kit, New(Clients{Trip: e.trip, Dispatch: e.dispatch, Supply: e.supply, Pricing: e.pricing, Identity: e.identity}, bffkit.DevAttestor{}))
 	return e
 }
 
@@ -209,11 +222,31 @@ func TestAttestationVerdictReachesIdentity(t *testing.T) {
 	}
 }
 
+// The road ahead is the token's driver's; an unconfirmed device does not get it, and no route is
+// an empty object.
+func TestTripRoute(t *testing.T) {
+	e := newEnv(t)
+	const path = "/v1/trips/11111111-1111-1111-1111-111111111111/route"
+	if res, _ := e.do(t, "GET", path, "d1,unconfirmed", ""); res.Code != 403 || e.trip.asked != nil {
+		t.Fatalf("unconfirmed device: %d", res.Code)
+	}
+	if res, m := e.do(t, "GET", path, "d1", ""); res.Code != 200 || len(m) != 0 || e.trip.asked.GetUserId() != "d1" {
+		t.Fatalf("no route: %d %v", res.Code, m)
+	}
+	e.trip.route = &tripv1.LiveRoute{Leg: "TO_PICKUP", Polyline: "abc", DistanceM: 900, DurationS: 135, PositionAtMs: 7}
+	res, m := e.do(t, "GET", path, "d1", "")
+	r, _ := m["route"].(map[string]any)
+	if res.Code != 200 || r["leg"] != "TO_PICKUP" || r["polyline"] != "abc" || r["duration_s"] != 135.0 || r["traffic"] == nil {
+		t.Fatalf("%d %v", res.Code, m)
+	}
+}
+
 // What an app below the minimum version may still call: enough to finish a trip, never to
 // begin one (ADR-0006). A route added here needs that reason.
 func TestOutdatedAppRoutes(t *testing.T) {
 	want := []string{
 		"GET /v1/trips/active",
+		"GET /v1/trips/{tripId}/route",
 		"POST /v1/auth/logout",
 		"POST /v1/auth/refresh",
 		"POST /v1/offline",

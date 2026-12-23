@@ -156,6 +156,10 @@ func TestRouteCache(t *testing.T) {
 	if err != nil || st.calls != 1 || a.DistanceM != b.DistanceM {
 		t.Fatalf("calls %d: %v", st.calls, err)
 	}
+	// The apps draw the line, so a point 60 m away is another route (MAP-3a).
+	if _, err := s.Route(context.Background(), &mapsv1.RouteRequest{Origin: ll(geo.Offset(klcc, 90, 60)), Destination: ll(merdeka)}); err != nil || st.calls != 2 {
+		t.Fatalf("a neighbour got the cached line: calls %d, %v", st.calls, err)
+	}
 }
 
 func TestMatrixShapeAndMultiplier(t *testing.T) {

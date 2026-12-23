@@ -233,10 +233,11 @@ func (s *Service) Route(ctx context.Context, req *mapsv1.RouteRequest) (*mapsv1.
 	return out, nil
 }
 
-// routeKey is rt:{costing}:{o_cell10}:{d_cell10}:{15-min bucket} (TSD §3).
+// routeKey is rt:{costing}:{o_cell12}:{d_cell12}:{15-min bucket} (TSD §3). Cells of about 20 m:
+// the apps draw the line, so it must not start or end at a neighbour's door.
 func routeKey(cost string, from, to geo.Point, at time.Time) string {
 	cell := func(p geo.Point) string {
-		c, err := h3.LatLngToCell(h3.LatLng{Lat: p.Lat, Lng: p.Lng}, 10)
+		c, err := h3.LatLngToCell(h3.LatLng{Lat: p.Lat, Lng: p.Lng}, 12)
 		if err != nil {
 			return "x"
 		}

@@ -28,8 +28,8 @@ flowchart TB
   PRC -- "sync: route, ETA" --> MAPS
   PRC -- "sync: nearby supply for pickup ETA" --> LOC
   TRP -- "sync: ClaimQuote, FinalizeFare" --> PRC
-  TRP -- "sync: MatchTrace" --> MAPS
-  TRP -- "sync: GetTrace" --> LOC
+  TRP -- "sync: MatchTrace, Route (live route)" --> MAPS
+  TRP -- "sync: GetTrace, GetPosition" --> LOC
   PAY -- "sync: GetTrip (refund)" --> TRP
   PAY -- "sync: fare review replay" --> PRC
   TRP -. "event: job requested" .-> DSP

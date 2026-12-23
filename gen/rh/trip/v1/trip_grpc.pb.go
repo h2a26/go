@@ -33,6 +33,7 @@ const (
 	TripService_AssignDriver_FullMethodName        = "/rh.trip.v1.TripService/AssignDriver"
 	TripService_GetActiveAssignment_FullMethodName = "/rh.trip.v1.TripService/GetActiveAssignment"
 	TripService_GetActiveTrip_FullMethodName       = "/rh.trip.v1.TripService/GetActiveTrip"
+	TripService_GetLiveRoute_FullMethodName        = "/rh.trip.v1.TripService/GetLiveRoute"
 )
 
 // TripServiceClient is the client API for TripService service.
@@ -59,6 +60,9 @@ type TripServiceClient interface {
 	GetActiveAssignment(ctx context.Context, in *GetActiveAssignmentRequest, opts ...grpc.CallOption) (*GetActiveAssignmentResponse, error)
 	// The user's current trip, as rider or as driver: the device gateway's Sync() (gateway TSD §3.6).
 	GetActiveTrip(ctx context.Context, in *GetActiveTripRequest, opts ...grpc.CallOption) (*GetActiveTripResponse, error)
+	// The road from the driver to where they go now, with its arrival time (trip TSD §5.6). Only
+	// for the trip's rider and driver.
+	GetLiveRoute(ctx context.Context, in *GetLiveRouteRequest, opts ...grpc.CallOption) (*GetLiveRouteResponse, error)
 }
 
 type tripServiceClient struct {
@@ -179,6 +183,16 @@ func (c *tripServiceClient) GetActiveTrip(ctx context.Context, in *GetActiveTrip
 	return out, nil
 }
 
+func (c *tripServiceClient) GetLiveRoute(ctx context.Context, in *GetLiveRouteRequest, opts ...grpc.CallOption) (*GetLiveRouteResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetLiveRouteResponse)
+	err := c.cc.Invoke(ctx, TripService_GetLiveRoute_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // TripServiceServer is the server API for TripService service.
 // All implementations must embed UnimplementedTripServiceServer
 // for forward compatibility.
@@ -203,6 +217,9 @@ type TripServiceServer interface {
 	GetActiveAssignment(context.Context, *GetActiveAssignmentRequest) (*GetActiveAssignmentResponse, error)
 	// The user's current trip, as rider or as driver: the device gateway's Sync() (gateway TSD §3.6).
 	GetActiveTrip(context.Context, *GetActiveTripRequest) (*GetActiveTripResponse, error)
+	// The road from the driver to where they go now, with its arrival time (trip TSD §5.6). Only
+	// for the trip's rider and driver.
+	GetLiveRoute(context.Context, *GetLiveRouteRequest) (*GetLiveRouteResponse, error)
 	mustEmbedUnimplementedTripServiceServer()
 }
 
@@ -245,6 +262,9 @@ func (UnimplementedTripServiceServer) GetActiveAssignment(context.Context, *GetA
 }
 func (UnimplementedTripServiceServer) GetActiveTrip(context.Context, *GetActiveTripRequest) (*GetActiveTripResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetActiveTrip not implemented")
+}
+func (UnimplementedTripServiceServer) GetLiveRoute(context.Context, *GetLiveRouteRequest) (*GetLiveRouteResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetLiveRoute not implemented")
 }
 func (UnimplementedTripServiceServer) mustEmbedUnimplementedTripServiceServer() {}
 func (UnimplementedTripServiceServer) testEmbeddedByValue()                     {}
@@ -465,6 +485,24 @@ func _TripService_GetActiveTrip_Handler(srv interface{}, ctx context.Context, de
 	return interceptor(ctx, in, info, handler)
 }
 
+func _TripService_GetLiveRoute_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetLiveRouteRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TripServiceServer).GetLiveRoute(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TripService_GetLiveRoute_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TripServiceServer).GetLiveRoute(ctx, req.(*GetLiveRouteRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // TripService_ServiceDesc is the grpc.ServiceDesc for TripService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -515,6 +553,10 @@ var TripService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetActiveTrip",
 			Handler:    _TripService_GetActiveTrip_Handler,
+		},
+		{
+			MethodName: "GetLiveRoute",
+			Handler:    _TripService_GetLiveRoute_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

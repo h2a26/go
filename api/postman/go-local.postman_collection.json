@@ -1643,6 +1643,7 @@
                   "pm.test(\"answers 200\", () =\u003e pm.response.to.have.status(200));",
                   "let j = {}; try { j = pm.response.json(); } catch (e) {}",
                   "pm.test(\"a quote with supply\", () =\u003e pm.expect(j.offers.length \u003e 0 \u0026\u0026 !j.offers[0].no_supply).to.be.true);",
+                  "pm.test(\"the road to draw\", () =\u003e pm.expect(!!j.route_polyline).to.be.true);",
                   "pm.collectionVariables.set(\"quote_id\", j.offers[0].quote_id);",
                   "pm.collectionVariables.set(\"signed_quote\", j.offers[0].signed_quote);"
                 ],
@@ -1923,6 +1924,35 @@
             ],
             "method": "POST",
             "url": "{{driver}}/trips/{{trip_id}}/start"
+          }
+        },
+        {
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"answers 200\", () =\u003e pm.response.to.have.status(200));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"to the drop-off\", () =\u003e pm.expect(j.route.leg === \"TO_DROPOFF\" \u0026\u0026 j.route.distance_m \u003e 0).to.be.true);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "id": "08ed54c5-5fbb-58ea-b5fb-130a966a2960",
+          "name": "Rider: the road ahead",
+          "request": {
+            "description": "The line on the map and the arrival time; the driver's app asks the same. Traffic stays empty until there are live speeds.",
+            "header": [
+              {
+                "description": "replaced by the collection's script",
+                "key": "X-Go-App",
+                "value": "rider"
+              }
+            ],
+            "method": "GET",
+            "url": "{{rider}}/trips/{{trip_id}}/route"
           }
         },
         {

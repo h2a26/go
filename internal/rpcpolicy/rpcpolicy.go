@@ -81,6 +81,7 @@ var tables = map[string]grpcx.Policy{
 		tripv1.TripService_CancelPreview_FullMethodName:       callers(RiderBFF),
 		tripv1.TripService_GetTrip_FullMethodName:             {Callers: []string{RiderBFF, DriverBFF, DeviceGateway, Dispatch, Location, Payments, TrustSafety}, Staff: tripReaders},
 		tripv1.TripService_GetActiveTrip_FullMethodName:       callers(RiderBFF, DriverBFF, DeviceGateway),
+		tripv1.TripService_GetLiveRoute_FullMethodName:        callers(RiderBFF, DriverBFF),
 		tripv1.TripService_GetFareInputs_FullMethodName:       callers(Payments, TrustSafety), // trust-safety: the planned route for ride check
 		tripv1.TripService_GetActiveAssignment_FullMethodName: callers(Location),
 		tripv1.TripService_CancelTrip_FullMethodName:          {Callers: []string{RiderBFF, DriverBFF}, Staff: []string{CSL2, Safety}},
@@ -136,7 +137,7 @@ var tables = map[string]grpcx.Policy{
 		locationv1.LocationService_GetViewport_FullMethodName: callers(RiderBFF),
 	},
 	Maps: {
-		mapsv1.MapsService_Route_FullMethodName:          callers(Pricing),
+		mapsv1.MapsService_Route_FullMethodName:          callers(Pricing, Trip), // trip: the live route
 		mapsv1.MapsService_Matrix_FullMethodName:         callers(Pricing, Dispatch),
 		mapsv1.MapsService_MatchTrace_FullMethodName:     callers(Trip),
 		mapsv1.MapsService_LookupZones_FullMethodName:    callers(Pricing),
@@ -324,6 +325,7 @@ var subjects = map[string]authn.Subjects{
 		tripv1.TripService_CancelPreview_FullMethodName: rider("rider_id", "TRIP_NOT_FOUND"),
 		tripv1.TripService_CancelTrip_FullMethodName:    {Field: "user_id", NotFound: "TRIP_NOT_FOUND"},
 		tripv1.TripService_GetActiveTrip_FullMethodName: {Field: "user_id", NotFound: "TRIP_NOT_FOUND"},
+		tripv1.TripService_GetLiveRoute_FullMethodName:  {Field: "user_id", NotFound: "TRIP_NOT_FOUND"},
 		tripv1.TripService_GetTrip_FullMethodName:       {NotFound: "TRIP_NOT_FOUND"},
 		tripv1.TripService_MarkArrived_FullMethodName:   driver("driver_id", "TRIP_NOT_FOUND"),
 		tripv1.TripService_StartTrip_FullMethodName:     driver("driver_id", "TRIP_NOT_FOUND"),

@@ -155,7 +155,7 @@ pickup failures blamed on a wrong place exceed 2 % of trips in the closed test, 
 |---|---|---|
 | MAP-1 | Map tiles in `make maps-basemap`, our style, MapLibre in `:core:maps`. **Built 2026-12-23** | A real map in the rider app; the driver app shows it with its first map screen (M1 step 4) |
 | MAP-2 | Photon in the local stack; `Autocomplete`, `ReverseGeocode`, riders' own places; BFF endpoints. **Built 2026-12-23** | "Where to?" by typing (RID-FR-08) |
-| MAP-3a | Route lines and live arrival times in both apps ([trip TSD §5.6](../04-tsd/trip.md)). **Designed 2026-12-23** | The road and "4 min away" on R07, R11, R13, D18 and D21, ready for traffic colours |
+| MAP-3a | Route lines and live arrival times in both apps ([trip TSD §5.6](../04-tsd/trip.md)). **Backend built 2026-12-24**, the apps next | The road and "4 min away" on R07, R11, R13, D18 and D21, ready for traffic colours |
 | MAP-3b | In-app navigation, with alternatives and Malay voice text; passes S-05's 20 drives first | DRV-FR-07 inside the app |
 | MAP-4 | `traffic-builder` stage 1, then stage 2; the apps already draw its colours on the route ([look](../design/design-system.md#51-the-route)) | Traffic-aware ETAs, then colours |
 | MAP-5 | Pickup points: curated, then learned | Fewer failed pickups |

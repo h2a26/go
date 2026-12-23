@@ -44,6 +44,13 @@ type fakeTrip struct {
 	create *tripv1.CreateTripRequest
 	trip   *tripv1.Trip
 	cancel error
+	asked  *tripv1.GetLiveRouteRequest
+	route  *tripv1.LiveRoute
+}
+
+func (f *fakeTrip) GetLiveRoute(_ context.Context, r *tripv1.GetLiveRouteRequest, _ ...grpc.CallOption) (*tripv1.GetLiveRouteResponse, error) {
+	f.asked = r
+	return &tripv1.GetLiveRouteResponse{Route: f.route}, nil
 }
 
 func (f *fakeTrip) CreateTrip(_ context.Context, r *tripv1.CreateTripRequest, _ ...grpc.CallOption) (*tripv1.CreateTripResponse, error) {
@@ -73,13 +80,14 @@ func (f *fakeSupply) GetDriverCard(context.Context, *supplyv1.GetDriverCardReque
 
 type fakePricing struct {
 	pricingv1.PricingServiceClient
-	req *pricingv1.CreateQuotesRequest
+	req      *pricingv1.CreateQuotesRequest
+	degraded bool
 }
 
 func (f *fakePricing) CreateQuotes(_ context.Context, r *pricingv1.CreateQuotesRequest, _ ...grpc.CallOption) (*pricingv1.CreateQuotesResponse, error) {
 	f.req = r
 	return &pricingv1.CreateQuotesResponse{Offers: []*pricingv1.QuoteOffer{{Quote: &pricingv1.Quote{QuoteId: "q1", Tier: "car",
-		TotalMinor: 1850, SurgeMultiplier: 1, ExpiresAtMs: 99, Route: &pricingv1.RouteSummary{DistanceM: 5200, DurationS: 900}},
+		TotalMinor: 1850, SurgeMultiplier: 1, ExpiresAtMs: 99, Route: &pricingv1.RouteSummary{DistanceM: 5200, DurationS: 900, Polyline: "abc", Degraded: f.degraded}},
 		SignedQuote: []byte{1, 2, 3}}}}, nil
 }
 
@@ -184,6 +192,39 @@ func TestQuotesConvertDegrees(t *testing.T) {
 	offer := m["offers"].([]any)[0].(map[string]any)
 	if offer["total_minor"] != 1850.0 || offer["distance_m"] != 5200.0 || offer["signed_quote"] != "AQID" {
 		t.Fatalf("offer %v", offer)
+	}
+	if m["route_polyline"] != "abc" {
+		t.Fatalf("route %v", m["route_polyline"])
+	}
+}
+
+// A degraded route is a straight line across the city: the app must not draw it as a road.
+func TestQuotesLeaveOutADegradedRoute(t *testing.T) {
+	e := newEnv(t)
+	e.pricing.degraded = true
+	res, m := e.do(t, "POST", "/v1/quotes", "r1", `{"pickup":{"lat":3.139,"lng":101.6869},"dropoff":{"lat":3.1579,"lng":101.7116}}`)
+	if _, ok := m["route_polyline"]; res.Code != 200 || ok || len(m["offers"].([]any)) != 1 {
+		t.Fatalf("%d %v", res.Code, m)
+	}
+}
+
+// The road ahead is asked for as the token's rider; no route is an empty object.
+func TestTripRoute(t *testing.T) {
+	e := newEnv(t)
+	const path = "/v1/trips/11111111-1111-1111-1111-111111111111/route"
+	if res, m := e.do(t, "GET", path, "r1", ""); res.Code != 200 || len(m) != 0 || e.trip.asked.GetUserId() != "r1" {
+		t.Fatalf("no route: %d %v", res.Code, m)
+	}
+	e.trip.route = &tripv1.LiveRoute{Leg: "TO_DROPOFF", Polyline: "abc", DistanceM: 900, DurationS: 135, PositionAtMs: 7,
+		Traffic: []*tripv1.RouteTraffic{{FromIndex: 0, ToIndex: 4, Level: "HEAVY", DelayS: 360, RoadName: "Jalan Syed Putra"}}}
+	res, m := e.do(t, "GET", path, "r1", "")
+	r, _ := m["route"].(map[string]any)
+	if res.Code != 200 || r["leg"] != "TO_DROPOFF" || r["distance_m"] != 900.0 || r["position_at_ms"] != 7.0 {
+		t.Fatalf("%d %v", res.Code, m)
+	}
+	tr := r["traffic"].([]any)[0].(map[string]any)
+	if tr["from_index"] != 0.0 || tr["to_index"] != 4.0 || tr["level"] != "HEAVY" || tr["delay_s"] != 360.0 || tr["road_name"] != "Jalan Syed Putra" {
+		t.Fatalf("traffic %v", tr)
 	}
 }
 
@@ -309,6 +350,7 @@ func TestOutdatedAppRoutes(t *testing.T) {
 		"GET /v1/trips/{tripId}/cancel-preview",
 		"GET /v1/trips/{tripId}/payment",
 		"GET /v1/trips/{tripId}/receipt",
+		"GET /v1/trips/{tripId}/route",
 		"POST /v1/auth/logout",
 		"POST /v1/auth/refresh",
 		"POST /v1/trips/{tripId}/cancel",

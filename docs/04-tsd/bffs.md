@@ -28,10 +28,10 @@ generated from the same files (ADR-0006). All paths under `/v1`.
 | `POST /places/search`, `POST /places/at`; `GET`/`POST /me/places`, `DELETE /me/places/{id}` | maps | Search text and points only in bodies. The two POSTs under `/places` change nothing and take no `Idempotency-Key`; rate class `places` |
 | `GET /pickup-points?lat=&lng=` | maps `SuggestPickupPoints` | |
 | `GET /service-types?city=` or `?lat=&lng=`, `&lang=` | pricing `GetCatalog` | Public (no personal data); edge-cached per city and catalog version; names in `lang` (en, ms, zh), picture keys and each type's `family` from the registry (ADR-0020 r2). Apps skip a type whose family or picture they cannot draw (SVC-BR-09). The trip's driver card also carries `colour_code` and `picture_key` |
-| `POST /quotes` | pricing `CreateQuotes` | Deadline 280 ms (NFR quote p99 300 ms). `route_polyline` once for all offers, which share one route; absent when the route is `degraded`. *Designed (MAP-3a), not built* |
+| `POST /quotes` | pricing `CreateQuotes` | Deadline 280 ms (NFR quote p99 300 ms). `route_polyline` once for all offers, which share one route; absent when the route is `degraded`. Contracts `api/v1.3.0` |
 | `POST /trips` | trip `CreateTrip(request_id = Idempotency-Key)` | §5.2 |
 | `GET /trips/active`, `/trips/{id}`, `/trips?cursor=` | trip, driver-supply `GetDriverCard`, payments `GetTripPayment` | Composite view §5.3 |
-| `GET /trips/{id}/route` | trip `GetLiveRoute` | The line and arrival time from the driver to the pickup or destination (trip TSD §5.6); `{}` when there is none. Marked `TripInProgress`. *Designed (MAP-3a), not built* |
+| `GET /trips/{id}/route` | trip `GetLiveRoute` | The line and arrival time from the driver to the pickup or destination (trip TSD §5.6); `{}` when there is none. Marked `TripInProgress`. |
 | `POST /trips/{id}/cancel`, `/destination-change`, `/destination-change/confirm`, `/payment-method`, `/rating` | trip | Fee shown before cancel (`GET /trips/{id}/cancel-preview`) |
 | `GET /refund-reasons?lang=` | payments `ListRefundReasons(audience=rider)` | The active catalog `PAY-P-14`, names in `lang`; edge-cached per catalog version |
 | `POST /trips/{id}/refund-requests` | payments `RequestRefund(request_id = Idempotency-Key)` | PAY-BR-14; one open request per trip (`REFUND_ALREADY_OPEN`), window `PAY-P-09` (`REFUND_WINDOW_CLOSED`) |
@@ -55,7 +55,7 @@ generated from the same files (ADR-0006). All paths under `/v1`.
 | `POST /online`, `/offline`, `PUT /preferences` | driver-supply | `GoOnline` may answer `liveness_required` |
 | `POST /offers/{id}/accept`, `/decline` | dispatch `AcceptOffer` / `DeclineOffer` | Deadline 1.5 s; idempotent |
 | `POST /trips/{id}/arrived`, `/start`, `/complete`, `/cancel`, `/no-show`, `/cash-collected`, `/rider-did-not-pay` | trip (and payments for cash reports) | `complete` waits up to 5 s for the final fare (trip TSD §5.3) |
-| `GET /trips/{id}/route` | trip `GetLiveRoute` | As the rider's. Not for an unconfirmed device. *Designed (MAP-3a), not built* |
+| `GET /trips/{id}/route` | trip `GetLiveRoute` | As the rider's. Not for an unconfirmed device. |
 | `GET /earnings`, `/balance`, `/payouts`, `/recoveries` | ledger, payments | PAY-FR-06, DRV-FR-15 |
 | `GET /debt` | ledger, payments | PAY-FR-08 |
 | `POST /step-up`, `/step-up/verify`; `GET`, `PUT /bank-account` | identity, payments | The `PUT` needs the step-up token as its bearer token (payments TSD §5.14) |

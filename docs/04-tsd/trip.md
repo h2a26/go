@@ -28,7 +28,7 @@ cancellation and fee decisions; fare finalisation orchestration; ratings.
 | `ProposeDestinationChange` / `ConfirmDestinationChange` | rider-bff | Two-step with new quote (TRP-FR-06) |
 | `RateTrip(trip_id, rater, stars, tags, comment)` | BFFs | Within TRP-P-07 |
 | `ChangePaymentMethod(trip_id, rider_id, method)` | rider-bff | After a failed pre-auth (PAY-BR-02); emits `PaymentMethodChanged` |
-| `GetLiveRoute(trip_id, user_id)` | rider-bff, driver-bff | The road from the driver to where they go now, with distance and arrival time (§5.6). *Designed 2026-12-23 (MAP-3a), not built* |
+| `GetLiveRoute(trip_id, user_id)` | rider-bff, driver-bff | The road from the driver to where they go now, with distance and arrival time (§5.6). |
 | `ListTrips(user_id, page)` | BFFs, ops-bff | History |
 | `GetActiveAssignment(driver_id)` | location reconciler | For state recovery (location TSD §5.5) |
 
@@ -177,7 +177,7 @@ driver movement flag, parameters version). Fee amounts come from pricing paramet
 If location is unavailable, allow arrival but flag `ARRIVAL_UNVERIFIED` (protects the driver; reviewed if disputed).
 
 ### 5.6 Live route (RID-FR-18, RID-FR-20, DRV-FR-07)
-*Designed 2026-12-23 for MAP-3a of [ADR-0022](../adr/0022-open-source-maps.md); not built.*
+*MAP-3a of [ADR-0022](../adr/0022-open-source-maps.md), approved and built 2026-12-24.*
 
 One call gives both apps the line on the map and the arrival time, so the rider and the driver see the same.
 
@@ -189,7 +189,8 @@ One call gives both apps the line on the map and the arrival time, so the rider 
 
 1. Read the trip. A caller who is not its rider or driver gets `NotFound`.
 2. `location.GetPosition(driver)`, 300 ms deadline as in §5.5, not older than 60 s.
-3. `maps.Route(position, target)`. Its cache (maps TSD §5.1) serves the second app that asks from the same place.
+3. `maps.Route(position, target)`, 1 s deadline. Its cache (maps TSD §5.1) serves the second app that asks from
+   the same place.
 4. Answer `leg`, `polyline` (precision 6), `distance_m`, `duration_s` (`eta_p50_s`), `position_at_ms`, and `traffic`:
    stretches of the line as `{from_index, to_index, level: SLOW | HEAVY | STOPPED, delay_s, road_name}`.
 
@@ -199,7 +200,12 @@ speeds is never sent.
 
 **No route is an answer, not an error.** With an old or unknown position, no road between the points, or a
 `degraded` route from maps, the answer is empty. A straight line across KL drawn as a road would be wrong, and so
-would its time.
+would its time. `rh_trip_live_routes_total` counts the answers by result (`ok`, `no_position`, `no_route`,
+`location_error`, `maps_error`).
+
+**Known limit.** The line starts at the road nearest to the car, whatever way the car faces. On a divided road a GPS
+error can put it on the wrong side for one answer. The heading in the position could prevent it, if the emulator or the
+drives show that it matters.
 
 **Why here and not in the BFFs.** The trip knows its state, driver and who may look, and already calls location and
 maps. In the BFFs the same rule would exist twice, and driver-bff would need the right to read exact positions
@@ -267,6 +273,8 @@ upfront fare plus waiting, flagged `FARE_FALLBACK`. A snapshot pricing refuses (
 once; one that cannot be priced at all (only a corrupt row: the quote is verified at booking) is flagged
 `FARE_UNPRICED` for ops and left out of the sweep. The `trip-payment-blocks` group keeps `rider_payment_blocks` from
 `RiderOutstandingChanged`, and `CreateTrip` refuses a blocked rider with `UNPAID_BALANCE` (PAY-BR-05).
+`GetLiveRoute` (§5.6) is `internal/app/liveroute.go`, over `adapters/locationclient` and `adapters/mapsclient`
+(`TRIP_MAPS_ADDR`; empty: never a route).
 Not built yet: TRP-BR-04 (it needs
 location history through `GetTrace`), TRP-BR-12 (the reason `DRIVER_ASKED` makes a rider cancel free and flags the
 trip; `CancelTripRequest.reason` already carries it), the PIN check, `PaymentMethodChanged` after a failed authorisation, ratings, destination change and ListTrips.

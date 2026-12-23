@@ -45,6 +45,7 @@ func Routes() bffkit.Routes {
 		"POST /v1/offers/{offerId}/decline": offer,
 
 		"GET /v1/trips/active":            {TripInProgress: true},
+		"GET /v1/trips/{tripId}/route":    {TripInProgress: true},
 		"POST /v1/trips/{tripId}/arrived": {Mutating: true, TripInProgress: true},
 		"POST /v1/trips/{tripId}/start":   {Mutating: true, TripInProgress: true},
 		// A safety route: no version gate, rate limit or idempotency (SAF-FR-03, trust-safety TSD §6).

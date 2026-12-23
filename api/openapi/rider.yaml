@@ -249,6 +249,18 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/TripView' }
         default: { $ref: '#/components/responses/Problem' }
+  /trips/{tripId}/route:
+    get:
+      operationId: getTripRoute
+      summary: The road from the driver to the pickup or destination, with its arrival time
+      parameters: [{ $ref: '#/components/parameters/TripId' }]
+      responses:
+        '200':
+          description: The route, or an empty object when there is none to show
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LiveRouteAnswer' }
+        default: { $ref: '#/components/responses/Problem' }
   /trips/{tripId}/cancel-preview:
     get:
       operationId: previewCancel
@@ -850,6 +862,9 @@ components:
       required: [offers]
       properties:
         offers: { type: array, items: { $ref: '#/components/schemas/QuoteOffer' } }
+        route_polyline:
+          type: string
+          description: The road all offers share, encoded polyline with precision 6; absent when only a straight line is known
         promo_rejected_reason: { type: string }
     QuoteOffer:
       type: object
@@ -910,6 +925,33 @@ components:
         driver: { $ref: '#/components/schemas/DriverCard' }
         created_at_ms: { type: integer, format: int64 }
         updated_at_ms: { type: integer, format: int64 }
+    LiveRouteAnswer:
+      type: object
+      description: Empty when there is no route to show; keep the line you have for up to 2 minutes
+      properties:
+        route: { $ref: '#/components/schemas/LiveRoute' }
+    LiveRoute:
+      type: object
+      required: [leg, polyline, distance_m, duration_s, position_at_ms, traffic]
+      properties:
+        leg: { type: string, description: 'Where the driver goes now: TO_PICKUP or TO_DROPOFF' }
+        polyline: { type: string, description: 'The road ahead from the driver, encoded polyline with precision 6' }
+        distance_m: { type: integer }
+        duration_s: { type: integer }
+        position_at_ms: { type: integer, format: int64, description: When the driver was at the start of the line }
+        traffic:
+          type: array
+          description: Slower stretches in order along the line; empty when there is no live traffic
+          items: { $ref: '#/components/schemas/RouteTraffic' }
+    RouteTraffic:
+      type: object
+      required: [from_index, to_index, level]
+      properties:
+        from_index: { type: integer, description: The stretch's first point in the decoded line }
+        to_index: { type: integer }
+        level: { type: string, description: 'SLOW, HEAVY or STOPPED; draw an unknown level as SLOW' }
+        delay_s: { type: integer }
+        road_name: { type: string }
     DriverCard:
       type: object
       required: [display_name, plate]

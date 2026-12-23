@@ -31,6 +31,7 @@ func Routes() bffkit.Routes {
 		"POST /v1/trips":                        {Mutating: true, Class: "book", Deadline: 3 * time.Second},
 		"GET /v1/trips/active":                  {TripInProgress: true},
 		"GET /v1/trips/{tripId}":                {TripInProgress: true},
+		"GET /v1/trips/{tripId}/route":          {TripInProgress: true},
 		"GET /v1/trips/{tripId}/cancel-preview": {TripInProgress: true},
 		"POST /v1/trips/{tripId}/cancel":        {Mutating: true, TripInProgress: true},
 		"GET /v1/trips/{tripId}/payment":        {TripInProgress: true},

@@ -24,7 +24,7 @@ import (
 	"github.com/h2a26/go/services/trip/internal/domain"
 )
 
-// Deps are the service's collaborators. Positions, Actuals and Waiter may be nil.
+// Deps are the service's collaborators. Positions, Routes, Actuals and Waiter may be nil.
 type Deps struct {
 	Store     Store
 	Quotes    Quotes
@@ -32,6 +32,7 @@ type Deps struct {
 	Fares     Fares
 	Actuals   Actuals
 	Positions Positions
+	Routes    Routes
 	Waiter    FareWaiter
 	Clock     clock.Clock
 	Params    domain.Params
@@ -44,6 +45,7 @@ type Service struct {
 	Deps
 	transitions metric.Int64Counter
 	conflicts   metric.Int64Counter
+	liveRoutes  metric.Int64Counter
 }
 
 // New returns the service.
@@ -54,7 +56,8 @@ func New(d Deps) *Service {
 	m := otel.Meter("github.com/h2a26/go/services/trip")
 	tr, _ := m.Int64Counter("rh_trip_transitions_total", metric.WithDescription("Trip state changes"))
 	cf, _ := m.Int64Counter("rh_trip_assign_conflicts_total", metric.WithDescription("Refused AssignDriver calls"))
-	return &Service{Deps: d, transitions: tr, conflicts: cf}
+	lr, _ := m.Int64Counter("rh_trip_live_routes_total", metric.WithDescription("GetLiveRoute answers by result"))
+	return &Service{Deps: d, transitions: tr, conflicts: cf, liveRoutes: lr}
 }
 
 // CreateTrip is the CreateTrip request.

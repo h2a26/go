@@ -155,6 +155,19 @@ func (s *Server) GetActiveTrip(ctx context.Context, r *tripv1.GetActiveTripReque
 	return &tripv1.GetActiveTripResponse{Trip: View(t)}, nil
 }
 
+func (s *Server) GetLiveRoute(ctx context.Context, r *tripv1.GetLiveRouteRequest) (*tripv1.GetLiveRouteResponse, error) {
+	if err := ids("trip_id", r.GetTripId(), "user_id", r.GetUserId()); err != nil {
+		return nil, err
+	}
+	l, err := s.App.LiveRoute(ctx, r.GetTripId(), r.GetUserId())
+	if err != nil || l == nil {
+		return &tripv1.GetLiveRouteResponse{}, err
+	}
+	// traffic stays empty until maps has live speeds (ADR-0022, MAP-4).
+	return &tripv1.GetLiveRouteResponse{Route: &tripv1.LiveRoute{Leg: l.Leg, Polyline: l.Polyline,
+		DistanceM: l.DistanceM, DurationS: l.DurationS, PositionAtMs: l.PositionAt.UnixMilli()}}, nil
+}
+
 // GetFareInputs implements tripv1.TripServiceServer.
 func (s *Server) GetFareInputs(ctx context.Context, r *tripv1.GetFareInputsRequest) (*tripv1.GetFareInputsResponse, error) {
 	if uuid.Validate(r.GetTripId()) != nil {
