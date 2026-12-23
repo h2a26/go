@@ -44,15 +44,33 @@
 - **7 or 8 fails** → Google Maps and Waze stay the default hand-off; in-app navigation waits.
 - **2 to 4 fails** → smaller tiles and a simpler style first.
 
-## 5. Results so far (MAP-1, 2026-12-23)
+## 5. Results so far (MAP-1 and MAP-2, 2026-12-23)
 On the development laptop and an arm64 emulator (API 37), which is faster than the low-end phone the criteria name. None
 of these closes a criterion.
 
 | # | Result | Still to do |
 |---|---|---|
-| 1 | Map tiles in 5 min 13 s, after ~2.5 GB of downloads; routing tiles ~2 min | The search index; the same result twice from the same inputs |
+| 1 | Map tiles in 5 min 13 s, after ~2.5 GB of downloads; routing tiles ~2 min | The same result twice from the same inputs |
 | 2 | One file, 330 MB. After the home screen appears: roads in about 1 s with an empty cache (debug build), 0.4 to 0.5 s from cache (release build) | On the phone, on 4G |
 | 3 | Not measured. 20 cars were drawn, standing still | Everything |
 | 4 | The rider app downloads about 6.3 MB for an arm64 phone, 3.9 MB of it MapLibre: inside both limits | Closed on Play's own figure |
+
+**Place search** (MAP-2), 95 searches in the Klang Valley from central KL, OSM alone. Our own first set
+([searches.csv](../../services/maps/cmd/searchbench/searches.csv)): one person's list, with positions entered by hand
+and a radius instead of two judges. Run it with `go run ./services/maps/cmd/searchbench -v`.
+
+| Group | Searches | First | First three | Pass line (§3) |
+|---|---|---|---|---|
+| English | 25 | 92 % | 92 % | 90 % |
+| Malay | 25 | 96 % | 96 % | 90 % |
+| Chinese | 20 | 80 % | 85 % | 80 % |
+| Typing mistakes | 15 | 60 % | **66 %** | 70 %: below |
+| Half-typed | 10 | 80 % | 100 % | none |
+
+- The index is built in 8 min 14 s from the extract and is 314 MB. With routing tiles (~2 min) and map tiles (5 min
+  13 s) the whole build is about 15 min, inside the 20 of criterion 1.
+- Photon answers in 5 ms (median) and 20 ms (p99) on the laptop, one search at a time. Not a load test.
+- Misses are names OSM does not have (双子塔), splits up ("1 Utama") or words run together ("midvaley", "putra jaya").
+  They are the first entries for the alias list of MAP-5. Eight ranking settings were compared; none does better.
 
 MapLibre reads PMTiles directly and runs on our OkHttp 5. Cached areas draw with the map server stopped.

@@ -15,8 +15,8 @@ TEST_ENV := TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/trip?s
 VALHALLA_IMAGE := ghcr.io/valhalla/valhalla:3.9.3
 OSM_EXTRACT    := https://download.openstreetmap.fr/extracts/asia/malaysia-latest.osm.pbf
 
-up:       ## start the local stack and wait for it to be healthy (Valhalla once `make maps-tiles` has run, the map once `make maps-basemap` has)
-	$(COMPOSE) up -d --wait postgres kafka valkey temporal lgtm kafka-ui redisinsight $(if $(wildcard data/maps/tiles.tar),valhalla) $(if $(wildcard data/maps/basemap/www/malaysia.json),basemap)
+up:       ## start the local stack and wait for it to be healthy (Valhalla once `make maps-tiles` has run, the map once `make maps-basemap` has, place search once `make maps-search` has)
+	$(COMPOSE) up -d --wait postgres kafka valkey temporal lgtm kafka-ui redisinsight $(if $(wildcard data/maps/tiles.tar),valhalla) $(if $(wildcard data/maps/basemap/www/malaysia.json),basemap) $(if $(wildcard data/maps/photon/photon_data),photon)
 	$(COMPOSE) up kafka-init
 	go run ./tools/devca
 
@@ -34,6 +34,10 @@ maps-tiles: ## download the Malaysia OSM extract (~260 MB) and build Valhalla ti
 maps-basemap: ## build the map the apps draw from the same extract and serve it on :8090 (needs `make maps-tiles`; downloads ~2.5 GB once)
 	./deploy/local/basemap/build.sh
 	$(COMPOSE) up -d --wait --force-recreate basemap
+
+maps-search: ## build the place search index from the same extract and serve it on :2322 (needs `make maps-tiles`; downloads ~540 MB once)
+	./deploy/local/photon/build.sh
+	$(COMPOSE) up -d --wait --force-recreate photon
 
 down:     ## stop the stack, keep data
 	$(COMPOSE) down

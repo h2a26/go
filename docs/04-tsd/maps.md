@@ -31,10 +31,9 @@ static tiles on the CDN), decide dispatch (dispatch). No service calls Valhalla 
 | `MatchTrace(trip_id, points[], costing)` | trip finaliser | Matched distance, duration, toll crossings, confidence, versions (§5.4) |
 | `LookupZones(point)` | pricing, trip, dispatch, rider-bff | City, service area, dispatch region, zone IDs (airport, restricted, surcharge, holding area) — in-memory, p99 < 2 ms |
 | `SuggestPickupPoints(point, radius)` | rider-bff | Curated pickup points with names and instructions (RID-FR-09/10) |
-| `Autocomplete(session_token, text, bias_point, lang)` | rider-bff | Photon via the adapter, merged with saved, recent and pickup points (§5.7) |
-| `PlaceDetails(session_token, place_id)` | rider-bff | Returns point + suggested pickup point |
-| `ReverseGeocode(point, lang)` | rider-bff | Pickup-point DB first, then provider |
-| `ListSavedPlaces` / `SavePlace` / `DeletePlace` / `RecordRecentPlace` | rider-bff | Rider's own places (RID-FR-08) |
+| `Autocomplete(rider_id, session_token, text, near, lang)` | rider-bff | The rider's own places that match, then Photon's (§5.7). Every result carries its point, so there is no `PlaceDetails` call; pickup points join with MAP-5 |
+| `ReverseGeocode(point, lang)` | rider-bff | The nearest known place within 200 m; pickup points first, once they exist |
+| `ListPlaces` / `SavePlace` / `DeletePlace` | rider-bff | Rider's own places (RID-FR-08). A place just used is saved with kind `RECENT` |
 | Admin: zones, pickup points, toll plazas, map overrides | ops-bff | Versioned like parameters; four-eyes for restricted zones and toll plazas |
 
 `costing`: `auto` for car tiers; `motor_scooter`/`motorcycle` reserved for a two-wheeler tier (REG-07).
@@ -84,13 +83,14 @@ CREATE TABLE map_overrides (                       -- urgent fixes applied at th
 
 CREATE TABLE rider_places (                        -- P1: home and work addresses
   rider_id uuid NOT NULL, id uuid NOT NULL, kind text NOT NULL,     -- 'HOME' | 'WORK' | 'CUSTOM' | 'RECENT'
-  label text, place_id text, point geography(Point,4326) NOT NULL, pickup_point_id uuid,
+  label text, place_id text, name text, address text, category text,
+  point geography(Point,4326) NOT NULL,
   last_used_at timestamptz NOT NULL, PRIMARY KEY (rider_id, id)
-);
+);                                                 -- one HOME and one WORK per rider
 CREATE TABLE tile_versions (version text PRIMARY KEY, osm_timestamp timestamptz, speed_version text,
   s3_uri text NOT NULL, built_at timestamptz NOT NULL, state text NOT NULL);  -- CANDIDATE | LIVE | RETAINED
 ```
-- Recent places: keep the last 20 per rider; cleaned by a nightly job.
+- Recent places: the last 20 per rider stay; each save removes older ones, so no job is needed.
 - `place_id` is ours: the source and its ID (`osm:way:123`, `overture:…`). OSM and Overture data stay in separate
   indexes and are joined only in an answer (ADR-0022 D6).
 
@@ -181,8 +181,11 @@ Stage 2 sizing (to measure in S-02 follow-up): matching ~1.7k short windows/s if
 drivers on primary/trunk roads and cap at a CPU budget.
 
 ### 5.7 Place search (ADR-0022 D3)
-- `session_token` groups the calls of one search for quality metrics; nothing is billed by it. Debounce 250 ms, minimum
-  3 characters are enforced in the app; the server rejects more than 10 autocomplete calls/s per rider.
+- `session_token` groups the calls of one search for quality metrics; nothing is billed by it. The app waits 250 ms
+  after the last key and starts at 2 characters, because two are a whole word in Chinese (中环); the BFF allows 600
+  searches a minute per rider.
+- Search text and points travel in request bodies from the app, never in a URL. Photon takes them in its URL, inside
+  our network; the client removes the URL from its errors, so neither reaches a log.
 - Merge order: saved places → recent places → pickup points matching the text → provider predictions.
 - Provider timeouts at 400 ms; on error return our own entries only with a `provider_unavailable` flag (F9).
 - `PlacesProvider` hides Photon. Indexes: OSM first, with Malay, English and Chinese names; then Overture Places for what
@@ -251,6 +254,12 @@ with contracts in `rh.maps.v1` (`maps.proto`, `events.proto`):
   label fonts, served by nginx (`basemap`, port 8090) as a stand-in for S3 and CloudFront. Every build has its own
   file name, and `malaysia.json` (TileJSON) says which is current (ADR-0022 D2). Access logs are off, because a tile
   request is a location.
+- **Place search** (MAP-2): `make maps-search` ([build.sh](../../deploy/local/photon/build.sh)) builds the index from
+  the same extract: Nominatim works out addresses in a container that is thrown away, then Photon imports them with
+  Malay, English and Chinese names. Photon serves it on port 2322 (`photon`). `Autocomplete`, `ReverseGeocode` and the
+  rider's own places are behind `POST /places/search`, `POST /places/at` and `/me/places` of rider-bff. When Photon is
+  down a search answers with the rider's own places and `search_unavailable`. `searchbench` measures quality
+  ([S-05](../spikes/s05-open-maps.md) §5).
 - **Route / Matrix:** §5.1 and the stage-0 part of §5.3. The multipliers are placeholders (MYT weekday peak 07–10 and
   17–20 ×1.35, shoulder hours ×1.15, weekend ×1.05, otherwise ×1.0), with p90 and confidence per band; `Matrix` uses
   the same multiplier. Fallback (§6) on any Valhalla failure except a 4xx: straight line × 1.3 at the city's
@@ -277,9 +286,9 @@ Deviations from the sections above:
   because Valhalla marks toll roads, not plazas. It is empty locally, so no route or trace carries a toll yet.
 - **Reload timer** instead of `ZonesActivated`.
 
-Not built yet: Photon (ADR-0022, MAP-2), one version over routing and map tiles (D1), places
-(`Autocomplete`, `PlaceDetails`, `ReverseGeocode`), pickup points, saved and recent places,
-the admin RPCs for zones and pickup points, the ETA model (stage 3) and `traffic-builder`, a curated toll-plaza list,
+Not built yet: one version over routing, map tiles and the index (ADR-0022 D1; all three come from the same file),
+pickup points and aliases (MAP-5), Overture as a second index, removing a rider's places when the account is deleted
+(with account deletion itself), the admin RPCs for zones and pickup points, the ETA model (stage 3) and `traffic-builder`, a curated toll-plaza list,
 and production configuration. Caller allowlists by SPIFFE ID and the `maps` parameter set (bands, timeouts, matching;
 not four-eyes, and with no outbox it announces activations only by `NOTIFY` to its own pods) were built in hardening
 round 1 (hardening round 1, `docs/06-delivery/hardening.md`). The SLOs (§7) are not measured.

@@ -25,7 +25,7 @@ Endpoints are those of `api/openapi/rider.yaml` and `driver.yaml`. "Stream" is t
 | R02 | Code | RID-FR-01 | Core | `POST /auth/verify` | Ready |
 | R03 | Name and consents | RID-FR-02, RID-FR-03 | | – | Gap: no profile or consent endpoints |
 | R04 | Home map with nearby cars | RID-FR-07 | Core | `GET /nearby-vehicles`, `GET /trips/active` | Ready |
-| R05 | Where to? | RID-FR-08 | Core | – | Gap: no place search or recent places; a dropped pin works |
+| R05 | Where to? | RID-FR-08 | Core | `POST /places/search`, `/places/at`, `GET`/`POST /me/places` | Ready; pickup points and aliases later (MAP-5) |
 | R06 | Confirm pickup, note to driver | RID-FR-09, RID-FR-10, RID-FR-11, RID-FR-12 | Core | `POST /trips` (`note`) | Part: no pickup points or restricted zones; the note is stored but the driver does not receive it |
 | R07 | Choose a ride | RID-FR-13, RID-FR-14, RID-FR-16, SVC-FR-02 | Core | `GET /service-types`, `POST /quotes`, `POST /trips` | Ready |
 | R08 | Payment method (sheet) | RID-FR-15 | Core | `GET /payment-methods` | Ready |
@@ -45,7 +45,7 @@ Endpoints are those of `api/openapi/rider.yaml` and `driver.yaml`. "Stream" is t
 | R22 | Outstanding balance | RID-FR-27 | | `GET /outstanding`, `POST /outstanding/pay` | Ready |
 | R23 | Trip history and receipt | RID-FR-24, RID-FR-25 | | `GET /trips/{tripId}/receipt` | Part: no trip list, email receipt or e-invoice |
 | R24 | Trip help: refund, lost item | RID-FR-26, RID-FR-29, SAF-FR-09 | | `GET /refund-reasons`, `POST /trips/{tripId}/refund-requests`, `POST /trips/{tripId}/lost-item` | Part: no masked call to the driver |
-| R25 | Saved places | RID-FR-08 | | – | Gap |
+| R25 | Saved places | RID-FR-08 | | `GET`/`POST /me/places`, `DELETE /me/places/{id}` | Ready |
 | R26 | Settings: profile, language, delete account | RID-FR-02, RID-FR-04, RID-FR-05 | | – | Gap, except language, which is on the phone |
 | R27 | Update required | ADR-0006 | | Any call answering 426, with no active trip | Ready |
 | R28 | About a service type (sheet) | SVC-FR-03 | | `GET /service-types` | Ready |

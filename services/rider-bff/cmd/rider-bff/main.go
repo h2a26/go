@@ -15,6 +15,7 @@ import (
 	supplyv1 "github.com/h2a26/go/gen/rh/driversupply/v1"
 	identityv1 "github.com/h2a26/go/gen/rh/identity/v1"
 	locationv1 "github.com/h2a26/go/gen/rh/location/v1"
+	mapsv1 "github.com/h2a26/go/gen/rh/maps/v1"
 	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
 	pricingv1 "github.com/h2a26/go/gen/rh/pricing/v1"
 	safetyv1 "github.com/h2a26/go/gen/rh/safety/v1"
@@ -62,7 +63,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	}
 	s, err := appserver.Load(ctx, appserver.Options{Service: service, Prefix: "RIDER_BFF", Addr: ":8100", AdminAddr: ":8101",
 		Role: bffkit.RoleRider, Spec: spec, Routes: api.Routes(),
-		Deps: []string{"IDENTITY", "TRIP", "PRICING", "LOCATION", "SUPPLY", "PAYMENTS", "SAFETY"}})
+		Deps: []string{"IDENTITY", "TRIP", "PRICING", "LOCATION", "SUPPLY", "PAYMENTS", "SAFETY", "MAPS"}})
 	if err != nil {
 		return err
 	}
@@ -89,6 +90,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		Supply:   supplyv1.NewDriverSupplyServiceClient(s.Conns["SUPPLY"]),
 		Payments: paymentsv1.NewPaymentsServiceClient(s.Conns["PAYMENTS"]),
 		Safety:   safety,
+		Maps:     mapsv1.NewMapsServiceClient(s.Conns["MAPS"]),
 		SOS:      sos.Raiser{Safety: safety, Producer: producer, Source: "/" + service},
 	}, s.Attestor)
 	return s.Run(ctx, tel, api.Handler(s.Kit, a))

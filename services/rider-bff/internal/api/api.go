@@ -15,6 +15,7 @@ import (
 	supplyv1 "github.com/h2a26/go/gen/rh/driversupply/v1"
 	identityv1 "github.com/h2a26/go/gen/rh/identity/v1"
 	locationv1 "github.com/h2a26/go/gen/rh/location/v1"
+	mapsv1 "github.com/h2a26/go/gen/rh/maps/v1"
 	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
 	pricingv1 "github.com/h2a26/go/gen/rh/pricing/v1"
 	safetyv1 "github.com/h2a26/go/gen/rh/safety/v1"
@@ -36,6 +37,7 @@ type Clients struct {
 	Supply   supplyv1.DriverSupplyServiceClient
 	Payments paymentsv1.PaymentsServiceClient
 	Safety   safetyv1.SafetyServiceClient
+	Maps     mapsv1.MapsServiceClient
 	// SOS raises an SOS with its fallback (trust-safety TSD §6).
 	SOS sos.Raiser
 }

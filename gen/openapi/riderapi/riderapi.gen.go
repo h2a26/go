@@ -67,6 +67,27 @@ func (e CheckoutRequestMethod) Valid() bool {
 	}
 }
 
+// Defines values for Lang.
+const (
+	LangEn Lang = "en"
+	LangMs Lang = "ms"
+	LangZh Lang = "zh"
+)
+
+// Valid indicates whether the value is a known member of the Lang enum.
+func (e Lang) Valid() bool {
+	switch e {
+	case LangEn:
+		return true
+	case LangMs:
+		return true
+	case LangZh:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RideCheckAnswerAnswer.
 const (
 	NEEDHELP RideCheckAnswerAnswer = "NEED_HELP"
@@ -115,6 +136,30 @@ func (e SafetyReportCategory) Valid() bool {
 	case SafetyReportCategorySEXUALMISCONDUCT:
 		return true
 	case SafetyReportCategoryWRONGDRIVERORCAR:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SavePlaceRequestKind.
+const (
+	CUSTOM SavePlaceRequestKind = "CUSTOM"
+	HOME   SavePlaceRequestKind = "HOME"
+	RECENT SavePlaceRequestKind = "RECENT"
+	WORK   SavePlaceRequestKind = "WORK"
+)
+
+// Valid indicates whether the value is a known member of the SavePlaceRequestKind enum.
+func (e SavePlaceRequestKind) Valid() bool {
+	switch e {
+	case CUSTOM:
+		return true
+	case HOME:
+		return true
+	case RECENT:
+		return true
+	case WORK:
 		return true
 	default:
 		return false
@@ -379,6 +424,9 @@ type DriverCard struct {
 	Plate      string  `json:"plate"`
 }
 
+// Lang defines model for Lang.
+type Lang string
+
 // LatLng defines model for LatLng.
 type LatLng struct {
 	Lat float64 `json:"lat"`
@@ -388,6 +436,24 @@ type LatLng struct {
 // LostItem defines model for LostItem.
 type LostItem struct {
 	Description string `json:"description"`
+}
+
+// MyPlace defines model for MyPlace.
+type MyPlace struct {
+	Id string `json:"id"`
+
+	// Kind HOME, WORK, CUSTOM or RECENT
+	Kind string `json:"kind"`
+
+	// Label The rider's own name for it; CUSTOM only
+	Label *string `json:"label,omitempty"`
+	Place Place   `json:"place"`
+}
+
+// MyPlaces defines model for MyPlaces.
+type MyPlaces struct {
+	Recent []MyPlace `json:"recent"`
+	Saved  []MyPlace `json:"saved"`
 }
 
 // NearbyVehicles defines model for NearbyVehicles.
@@ -454,6 +520,53 @@ type PaymentMethod struct {
 // PaymentMethods defines model for PaymentMethods.
 type PaymentMethods struct {
 	Methods []PaymentMethod `json:"methods"`
+}
+
+// Place defines model for Place.
+type Place struct {
+	// Address Street, area, city and state, without the name; may be empty
+	Address string `json:"address"`
+
+	// Category For an icon: AIRPORT, STATION, SHOPPING, FOOD, HOTEL, HEALTH, EDUCATION, WORSHIP, HOME, STREET, AREA or OTHER. More may come.
+	Category string `json:"category"`
+
+	// DistanceM Straight line from near
+	DistanceM *int   `json:"distance_m,omitempty"`
+	Name      string `json:"name"`
+
+	// PlaceId The source and its ID, e.g. osm:way:123; none for a pin set by hand
+	PlaceId *string `json:"place_id,omitempty"`
+	Point   LatLng  `json:"point"`
+}
+
+// PlaceAt defines model for PlaceAt.
+type PlaceAt struct {
+	Place *Place `json:"place,omitempty"`
+}
+
+// PlaceAtRequest defines model for PlaceAtRequest.
+type PlaceAtRequest struct {
+	Lang  *Lang  `json:"lang,omitempty"`
+	Point LatLng `json:"point"`
+}
+
+// PlaceResults defines model for PlaceResults.
+type PlaceResults struct {
+	Own    []MyPlace `json:"own"`
+	Places []Place   `json:"places"`
+
+	// SearchUnavailable Only the rider's own places were searched; the pin still works
+	SearchUnavailable *bool `json:"search_unavailable,omitempty"`
+}
+
+// PlaceSearch defines model for PlaceSearch.
+type PlaceSearch struct {
+	Lang *Lang   `json:"lang,omitempty"`
+	Near *LatLng `json:"near,omitempty"`
+
+	// SessionId One value for all calls of one search
+	SessionId *string `json:"session_id,omitempty"`
+	Text      string  `json:"text"`
 }
 
 // Problem defines model for Problem.
@@ -626,6 +739,18 @@ type SafetyReport struct {
 
 // SafetyReportCategory defines model for SafetyReport.Category.
 type SafetyReportCategory string
+
+// SavePlaceRequest defines model for SavePlaceRequest.
+type SavePlaceRequest struct {
+	Kind SavePlaceRequestKind `json:"kind"`
+
+	// Label Needed for CUSTOM
+	Label *string `json:"label,omitempty"`
+	Place Place   `json:"place"`
+}
+
+// SavePlaceRequestKind defines model for SavePlaceRequest.Kind.
+type SavePlaceRequestKind string
 
 // ServiceType defines model for ServiceType.
 type ServiceType struct {
@@ -847,6 +972,18 @@ type PutBankAccountParams struct {
 	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
 }
 
+// SaveMyPlaceParams defines parameters for SaveMyPlace.
+type SaveMyPlaceParams struct {
+	// IdempotencyKey One per user action; the same key on a retry returns the first answer.
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
+// DeleteMyPlaceParams defines parameters for DeleteMyPlace.
+type DeleteMyPlaceParams struct {
+	// IdempotencyKey One per user action; the same key on a retry returns the first answer.
+	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
+}
+
 // GetNearbyVehiclesParams defines parameters for GetNearbyVehicles.
 type GetNearbyVehiclesParams struct {
 	// Cell H3 resolution-8 cell, hex
@@ -967,6 +1104,9 @@ type VerifyOtpJSONRequestBody = VerifyOtpRequest
 // PutBankAccountJSONRequestBody defines body for PutBankAccount for application/json ContentType.
 type PutBankAccountJSONRequestBody = BankAccountRequest
 
+// SaveMyPlaceJSONRequestBody defines body for SaveMyPlace for application/json ContentType.
+type SaveMyPlaceJSONRequestBody = SavePlaceRequest
+
 // CreateOutstandingCheckoutJSONRequestBody defines body for CreateOutstandingCheckout for application/json ContentType.
 type CreateOutstandingCheckoutJSONRequestBody = CheckoutRequest
 
@@ -975,6 +1115,12 @@ type PayOutstandingJSONRequestBody = PayOutstandingRequest
 
 // ConfirmCardJSONRequestBody defines body for ConfirmCard for application/json ContentType.
 type ConfirmCardJSONRequestBody = ConfirmCardRequest
+
+// GetPlaceAtJSONRequestBody defines body for GetPlaceAt for application/json ContentType.
+type GetPlaceAtJSONRequestBody = PlaceAtRequest
+
+// SearchPlacesJSONRequestBody defines body for SearchPlaces for application/json ContentType.
+type SearchPlacesJSONRequestBody = PlaceSearch
 
 // CreateQuotesJSONRequestBody defines body for CreateQuotes for application/json ContentType.
 type CreateQuotesJSONRequestBody = QuoteRequest
@@ -1029,6 +1175,15 @@ type ServerInterface interface {
 	// GetCheckout A checkout's state, after the rider returns from the provider's page
 	// (GET /checkouts/{checkoutId})
 	GetCheckout(w http.ResponseWriter, r *http.Request, checkoutId openapi_types.UUID)
+	// ListMyPlaces Saved and recent places (RID-FR-08)
+	// (GET /me/places)
+	ListMyPlaces(w http.ResponseWriter, r *http.Request)
+	// SaveMyPlace Save a place, or record one just used (RECENT)
+	// (POST /me/places)
+	SaveMyPlace(w http.ResponseWriter, r *http.Request, params SaveMyPlaceParams)
+	// DeleteMyPlace Forget a saved or recent place
+	// (DELETE /me/places/{placeId})
+	DeleteMyPlace(w http.ResponseWriter, r *http.Request, placeId openapi_types.UUID, params DeleteMyPlaceParams)
 	// ListVouchers The rider's refund vouchers (PAY-BR-18); quotes apply the one that expires first
 	// (GET /me/vouchers)
 	ListVouchers(w http.ResponseWriter, r *http.Request)
@@ -1056,6 +1211,12 @@ type ServerInterface interface {
 	// RemovePaymentMethod Remove a saved card
 	// (DELETE /payment-methods/{methodId})
 	RemovePaymentMethod(w http.ResponseWriter, r *http.Request, methodId openapi_types.UUID, params RemovePaymentMethodParams)
+	// GetPlaceAt Name a point on the map
+	// (POST /places/at)
+	GetPlaceAt(w http.ResponseWriter, r *http.Request)
+	// SearchPlaces Places for what the rider has typed so far (RID-FR-08)
+	// (POST /places/search)
+	SearchPlaces(w http.ResponseWriter, r *http.Request)
 	// CreateQuotes Price a ride for each tier
 	// (POST /quotes)
 	CreateQuotes(w http.ResponseWriter, r *http.Request, params CreateQuotesParams)
@@ -1173,6 +1334,24 @@ func (_ Unimplemented) GetCheckout(w http.ResponseWriter, r *http.Request, check
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListMyPlaces Saved and recent places (RID-FR-08)
+// (GET /me/places)
+func (_ Unimplemented) ListMyPlaces(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SaveMyPlace Save a place, or record one just used (RECENT)
+// (POST /me/places)
+func (_ Unimplemented) SaveMyPlace(w http.ResponseWriter, r *http.Request, params SaveMyPlaceParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteMyPlace Forget a saved or recent place
+// (DELETE /me/places/{placeId})
+func (_ Unimplemented) DeleteMyPlace(w http.ResponseWriter, r *http.Request, placeId openapi_types.UUID, params DeleteMyPlaceParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListVouchers The rider's refund vouchers (PAY-BR-18); quotes apply the one that expires first
 // (GET /me/vouchers)
 func (_ Unimplemented) ListVouchers(w http.ResponseWriter, r *http.Request) {
@@ -1224,6 +1403,18 @@ func (_ Unimplemented) StartCardSetup(w http.ResponseWriter, r *http.Request, pa
 // RemovePaymentMethod Remove a saved card
 // (DELETE /payment-methods/{methodId})
 func (_ Unimplemented) RemovePaymentMethod(w http.ResponseWriter, r *http.Request, methodId openapi_types.UUID, params RemovePaymentMethodParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetPlaceAt Name a point on the map
+// (POST /places/at)
+func (_ Unimplemented) GetPlaceAt(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SearchPlaces Places for what the rider has typed so far (RID-FR-08)
+// (POST /places/search)
+func (_ Unimplemented) SearchPlaces(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1639,6 +1830,119 @@ func (siw *ServerInterfaceWrapper) GetCheckout(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// ListMyPlaces operation middleware
+func (siw *ServerInterfaceWrapper) ListMyPlaces(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyPlaces(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SaveMyPlace operation middleware
+func (siw *ServerInterfaceWrapper) SaveMyPlace(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SaveMyPlaceParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SaveMyPlace(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteMyPlace operation middleware
+func (siw *ServerInterfaceWrapper) DeleteMyPlace(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "placeId" -------------
+	var placeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "placeId", chi.URLParam(r, "placeId"), &placeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "placeId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteMyPlaceParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = IdempotencyKey
+
+	} else {
+		err := fmt.Errorf("Header parameter Idempotency-Key is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Idempotency-Key", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteMyPlace(w, r, placeId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListVouchers operation middleware
 func (siw *ServerInterfaceWrapper) ListVouchers(w http.ResponseWriter, r *http.Request) {
 
@@ -1952,6 +2256,34 @@ func (siw *ServerInterfaceWrapper) RemovePaymentMethod(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RemovePaymentMethod(w, r, methodId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPlaceAt operation middleware
+func (siw *ServerInterfaceWrapper) GetPlaceAt(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPlaceAt(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SearchPlaces operation middleware
+func (siw *ServerInterfaceWrapper) SearchPlaces(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SearchPlaces(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2969,6 +3301,21 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/service-types", wrapper.GetServiceTypes)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/places/search", wrapper.SearchPlaces)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/places/at", wrapper.GetPlaceAt)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/me/places", wrapper.ListMyPlaces)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/me/places", wrapper.SaveMyPlace)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/me/places/{placeId}", wrapper.DeleteMyPlace)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/quotes", wrapper.CreateQuotes)
 	})
 	r.Group(func(r chi.Router) {
@@ -3331,6 +3678,118 @@ func (response GetCheckoutdefaultApplicationProblemPlusJSONResponse) VisitGetChe
 	return err
 }
 
+type ListMyPlacesRequestObject struct {
+}
+
+type ListMyPlacesResponseObject interface {
+	VisitListMyPlacesResponse(w http.ResponseWriter) error
+}
+
+type ListMyPlaces200JSONResponse MyPlaces
+
+func (response ListMyPlaces200JSONResponse) VisitListMyPlacesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyPlacesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListMyPlacesdefaultApplicationProblemPlusJSONResponse) VisitListMyPlacesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveMyPlaceRequestObject struct {
+	Params SaveMyPlaceParams
+	Body   *SaveMyPlaceJSONRequestBody
+}
+
+type SaveMyPlaceResponseObject interface {
+	VisitSaveMyPlaceResponse(w http.ResponseWriter) error
+}
+
+type SaveMyPlace200JSONResponse MyPlace
+
+func (response SaveMyPlace200JSONResponse) VisitSaveMyPlaceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveMyPlacedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SaveMyPlacedefaultApplicationProblemPlusJSONResponse) VisitSaveMyPlaceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteMyPlaceRequestObject struct {
+	PlaceId openapi_types.UUID `json:"placeId"`
+	Params  DeleteMyPlaceParams
+}
+
+type DeleteMyPlaceResponseObject interface {
+	VisitDeleteMyPlaceResponse(w http.ResponseWriter) error
+}
+
+type DeleteMyPlace204Response struct {
+}
+
+func (response DeleteMyPlace204Response) VisitDeleteMyPlaceResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteMyPlacedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteMyPlacedefaultApplicationProblemPlusJSONResponse) VisitDeleteMyPlaceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListVouchersRequestObject struct {
 }
 
@@ -3676,6 +4135,84 @@ type RemovePaymentMethoddefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response RemovePaymentMethoddefaultApplicationProblemPlusJSONResponse) VisitRemovePaymentMethodResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPlaceAtRequestObject struct {
+	Body *GetPlaceAtJSONRequestBody
+}
+
+type GetPlaceAtResponseObject interface {
+	VisitGetPlaceAtResponse(w http.ResponseWriter) error
+}
+
+type GetPlaceAt200JSONResponse PlaceAt
+
+func (response GetPlaceAt200JSONResponse) VisitGetPlaceAtResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPlaceAtdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetPlaceAtdefaultApplicationProblemPlusJSONResponse) VisitGetPlaceAtResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchPlacesRequestObject struct {
+	Body *SearchPlacesJSONRequestBody
+}
+
+type SearchPlacesResponseObject interface {
+	VisitSearchPlacesResponse(w http.ResponseWriter) error
+}
+
+type SearchPlaces200JSONResponse PlaceResults
+
+func (response SearchPlaces200JSONResponse) VisitSearchPlacesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchPlacesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SearchPlacesdefaultApplicationProblemPlusJSONResponse) VisitSearchPlacesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -4633,6 +5170,15 @@ type StrictServerInterface interface {
 	// GetCheckout A checkout's state, after the rider returns from the provider's page
 	// (GET /checkouts/{checkoutId})
 	GetCheckout(ctx context.Context, request GetCheckoutRequestObject) (GetCheckoutResponseObject, error)
+	// ListMyPlaces Saved and recent places (RID-FR-08)
+	// (GET /me/places)
+	ListMyPlaces(ctx context.Context, request ListMyPlacesRequestObject) (ListMyPlacesResponseObject, error)
+	// SaveMyPlace Save a place, or record one just used (RECENT)
+	// (POST /me/places)
+	SaveMyPlace(ctx context.Context, request SaveMyPlaceRequestObject) (SaveMyPlaceResponseObject, error)
+	// DeleteMyPlace Forget a saved or recent place
+	// (DELETE /me/places/{placeId})
+	DeleteMyPlace(ctx context.Context, request DeleteMyPlaceRequestObject) (DeleteMyPlaceResponseObject, error)
 	// ListVouchers The rider's refund vouchers (PAY-BR-18); quotes apply the one that expires first
 	// (GET /me/vouchers)
 	ListVouchers(ctx context.Context, request ListVouchersRequestObject) (ListVouchersResponseObject, error)
@@ -4660,6 +5206,12 @@ type StrictServerInterface interface {
 	// RemovePaymentMethod Remove a saved card
 	// (DELETE /payment-methods/{methodId})
 	RemovePaymentMethod(ctx context.Context, request RemovePaymentMethodRequestObject) (RemovePaymentMethodResponseObject, error)
+	// GetPlaceAt Name a point on the map
+	// (POST /places/at)
+	GetPlaceAt(ctx context.Context, request GetPlaceAtRequestObject) (GetPlaceAtResponseObject, error)
+	// SearchPlaces Places for what the rider has typed so far (RID-FR-08)
+	// (POST /places/search)
+	SearchPlaces(ctx context.Context, request SearchPlacesRequestObject) (SearchPlacesResponseObject, error)
 	// CreateQuotes Price a ride for each tier
 	// (POST /quotes)
 	CreateQuotes(ctx context.Context, request CreateQuotesRequestObject) (CreateQuotesResponseObject, error)
@@ -4978,6 +5530,90 @@ func (sh *strictHandler) GetCheckout(w http.ResponseWriter, r *http.Request, che
 	}
 }
 
+// ListMyPlaces operation middleware
+func (sh *strictHandler) ListMyPlaces(w http.ResponseWriter, r *http.Request) {
+	var request ListMyPlacesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListMyPlaces(ctx, request.(ListMyPlacesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMyPlaces")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMyPlacesResponseObject); ok {
+		if err := validResponse.VisitListMyPlacesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SaveMyPlace operation middleware
+func (sh *strictHandler) SaveMyPlace(w http.ResponseWriter, r *http.Request, params SaveMyPlaceParams) {
+	var request SaveMyPlaceRequestObject
+
+	request.Params = params
+
+	var body SaveMyPlaceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SaveMyPlace(ctx, request.(SaveMyPlaceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SaveMyPlace")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SaveMyPlaceResponseObject); ok {
+		if err := validResponse.VisitSaveMyPlaceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteMyPlace operation middleware
+func (sh *strictHandler) DeleteMyPlace(w http.ResponseWriter, r *http.Request, placeId openapi_types.UUID, params DeleteMyPlaceParams) {
+	var request DeleteMyPlaceRequestObject
+
+	request.PlaceId = placeId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteMyPlace(ctx, request.(DeleteMyPlaceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteMyPlace")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteMyPlaceResponseObject); ok {
+		if err := validResponse.VisitDeleteMyPlaceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListVouchers operation middleware
 func (sh *strictHandler) ListVouchers(w http.ResponseWriter, r *http.Request) {
 	var request ListVouchersRequestObject
@@ -5221,6 +5857,68 @@ func (sh *strictHandler) RemovePaymentMethod(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RemovePaymentMethodResponseObject); ok {
 		if err := validResponse.VisitRemovePaymentMethodResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPlaceAt operation middleware
+func (sh *strictHandler) GetPlaceAt(w http.ResponseWriter, r *http.Request) {
+	var request GetPlaceAtRequestObject
+
+	var body GetPlaceAtJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetPlaceAt(ctx, request.(GetPlaceAtRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPlaceAt")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPlaceAtResponseObject); ok {
+		if err := validResponse.VisitGetPlaceAtResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SearchPlaces operation middleware
+func (sh *strictHandler) SearchPlaces(w http.ResponseWriter, r *http.Request) {
+	var request SearchPlacesRequestObject
+
+	var body SearchPlacesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SearchPlaces(ctx, request.(SearchPlacesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SearchPlaces")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SearchPlacesResponseObject); ok {
+		if err := validResponse.VisitSearchPlacesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -5903,132 +6601,148 @@ func (sh *strictHandler) RaiseSos(w http.ResponseWriter, r *http.Request, tripId
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"AAD//w==",
+	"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",
+	"D2tntaOHk9r3L9//fwAAAP//",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

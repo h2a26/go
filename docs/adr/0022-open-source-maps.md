@@ -52,7 +52,7 @@ Option 1.
 | Need | Choice | Licence | State |
 |---|---|---|---|
 | Map picture | **MapLibre Native** in the apps; tiles from the Protomaps basemap build (it runs on **Planetiler**), as one **PMTiles** file on S3 and CloudFront | BSD-2; BSD-3 and Apache-2.0; data ODbL | To build |
-| Place search, reverse geocoding | **Photon** behind the `PlacesProvider` adapter, with our own index | Apache-2.0; data ODbL | To build |
+| Place search, reverse geocoding | **Photon** behind the `PlacesProvider` adapter, with our own index; **Nominatim** only while building it | Apache-2.0; GPL-3.0 (a build tool, not shipped); data ODbL | **Built** (MAP-2) |
 | Distance, route, alternatives, ETA, tolls, map matching | **Valhalla** (ADR-0002 D3, D5) | MIT | **Built** |
 | Traffic | Our drivers' speeds in Valhalla (ADR-0002 D4), and a traffic layer on the map | Our data | To build |
 | Turn-by-turn navigation | **Ferrostar**'s core with our own Compose screen, on Valhalla's route | BSD-3 | To build |
@@ -119,7 +119,11 @@ Added by MAP-1, on 2026-12-23, on the development laptop and an emulator:
 | MapLibre reads that file directly | Yes, by byte ranges from plain nginx; no tile server |
 | Replacing the file under the same name | **Blank map** for new areas (HTTP 416), even with `no-cache`. With one name per build: no error |
 
-The search set is small and was judged against positions we entered by hand. S-05 repeats it with 300 searches and two
+Added by MAP-2, on the same day: our index with Malay, English and Chinese names finds the right place in the first
+three for 92 % of English, 96 % of Malay and 85 % of Chinese searches, and 66 % with typing mistakes
+([S-05 §5](../spikes/s05-open-maps.md)).
+
+The search set of 2026-12-22 is small and was judged against positions we entered by hand. S-05 repeats it with 300 searches and two
 judges.
 
 ## Consequences
@@ -150,7 +154,7 @@ pickup failures blamed on a wrong place exceed 2 % of trips in the closed test, 
 | Step | What | Gives |
 |---|---|---|
 | MAP-1 | Map tiles in `make maps-basemap`, our style, MapLibre in `:core:maps`. **Built 2026-12-23** | A real map in the rider app; the driver app shows it with its first map screen (M1 step 4) |
-| MAP-2 | Photon in the local stack; `Autocomplete`, `PlaceDetails`, `ReverseGeocode`; BFF endpoints | "Where to?" by typing (RID-FR-08) |
+| MAP-2 | Photon in the local stack; `Autocomplete`, `ReverseGeocode`, riders' own places; BFF endpoints. **Built 2026-12-23** | "Where to?" by typing (RID-FR-08) |
 | MAP-3 | Route line and alternatives in the apps; in-app navigation, Malay voice text | DRV-FR-07 inside the app |
 | MAP-4 | `traffic-builder` stage 1, then stage 2 and the traffic layer | Traffic-aware ETAs, then colours |
 | MAP-5 | Pickup points: curated, then learned | Fewer failed pickups |

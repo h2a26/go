@@ -69,6 +69,8 @@ type Service struct {
 	Valhalla Valhalla
 	Cache    RouteCache // nil: no route cache
 	Events   Events
+	Search   PlaceSearch // nil: only riders' own places (no index built yet)
+	Places   Places
 	Params   Params
 	// ParamSet, when set, is the parameter store (ADR-0018); Params is then unused.
 	ParamSet *params.Set[Params]
@@ -85,6 +87,8 @@ type metrics struct {
 	sparse     metric.Int64Counter
 	confidence metric.Float64Histogram
 	latency    metric.Float64Histogram
+	places     metric.Float64Histogram
+	empty      metric.Int64Counter
 }
 
 // New returns a service on the given data.
@@ -99,6 +103,10 @@ func New(s *Service, d Data) *Service {
 	s.m.latency, _ = m.Float64Histogram("rh_maps_valhalla_latency_seconds", metric.WithUnit("s"),
 		metric.WithDescription("Valhalla call latency by endpoint"),
 		metric.WithExplicitBucketBoundaries(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10))
+	s.m.places, _ = m.Float64Histogram("rh_maps_places_latency_seconds", metric.WithUnit("s"),
+		metric.WithDescription("Place index call latency by endpoint and result"),
+		metric.WithExplicitBucketBoundaries(0.005, 0.01, 0.025, 0.05, 0.1, 0.15, 0.25, 0.4, 1))
+	s.m.empty, _ = m.Int64Counter("rh_maps_places_empty_total", metric.WithDescription("Searches with no result, by language"))
 	return s
 }
 

@@ -1,0 +1,97 @@
+# group,text,lat,lng,radius_m: right when a result is within radius_m of the point. Positions were entered by hand,
+# without any Google data (ADR-0022 D7). A first set; S-05 asks for 300 searches and two people to judge.
+en,KLCC,3.1579,101.7116,700
+en,Petronas Twin Towers,3.1579,101.7116,500
+en,Mid Valley Megamall,3.1177,101.6775,500
+en,Pavilion Kuala Lumpur,3.1490,101.7134,500
+en,KL Sentral,3.1343,101.6863,600
+en,Sunway Pyramid,3.0733,101.6068,600
+en,1 Utama,3.1502,101.6155,600
+en,KLIA Terminal 1,2.7551,101.7043,1500
+en,KLIA Terminal 2,2.7443,101.6860,1500
+en,Batu Caves,3.2379,101.6840,1000
+en,University of Malaya,3.1209,101.6538,1500
+en,National Museum,3.1378,101.6872,500
+en,National Mosque,3.1420,101.6917,500
+en,Central Market,3.1457,101.6955,500
+en,Petaling Street,3.1440,101.6978,500
+en,Bukit Bintang,3.1468,101.7113,900
+en,KL Tower,3.1528,101.7038,500
+en,IOI City Mall,2.9707,101.7146,800
+en,The Gardens Mall,3.1185,101.6765,500
+en,Gleneagles Hospital,3.1616,101.7395,600
+en,Sunway Medical Centre,3.0659,101.6090,700
+en,Berjaya Times Square,3.1420,101.7107,500
+en,Low Yat Plaza,3.1440,101.7102,500
+en,Publika,3.1711,101.6656,600
+en,National Zoo,3.2100,101.7580,900
+ms,Hospital Kuala Lumpur,3.1717,101.7026,700
+ms,Universiti Malaya,3.1209,101.6538,1500
+ms,Muzium Negara,3.1378,101.6872,500
+ms,Masjid Negara,3.1420,101.6917,500
+ms,Masjid Jamek,3.1490,101.6960,600
+ms,Dataran Merdeka,3.1478,101.6935,500
+ms,Pasar Seni,3.1457,101.6955,600
+ms,Jalan Alor,3.1457,101.7087,600
+ms,Bangsar,3.1290,101.6710,2000
+ms,Mont Kiara,3.1700,101.6520,2000
+ms,Menara KL,3.1528,101.7038,500
+ms,Menara Berkembar Petronas,3.1579,101.7116,500
+ms,Terminal Bersepadu Selatan,3.0783,101.7110,700
+ms,Bandar Tasik Selatan,3.0783,101.7110,1500
+ms,Zoo Negara,3.2100,101.7580,900
+ms,Stadium Nasional Bukit Jalil,3.0546,101.6911,800
+ms,Kampung Baru,3.1640,101.7060,1500
+ms,Istana Negara,3.1620,101.6650,1200
+ms,Subang Jaya,3.0567,101.5851,4000
+ms,Shah Alam,3.0733,101.5185,6000
+ms,Putrajaya,2.9264,101.6964,6000
+ms,Petaling Jaya,3.1073,101.6067,5000
+ms,Lapangan Terbang Antarabangsa Kuala Lumpur,2.7456,101.7072,3000
+ms,Stesen KL Sentral,3.1343,101.6863,600
+ms,Hospital Pantai,3.1200,101.6680,1200
+zh,双子塔,3.1579,101.7116,500
+zh,国油双峰塔,3.1579,101.7116,500
+zh,吉隆坡中环,3.1343,101.6863,700
+zh,茨厂街,3.1440,101.6978,500
+zh,武吉免登,3.1468,101.7113,900
+zh,黑风洞,3.2379,101.6840,1000
+zh,天后宫,3.1219,101.6877,600
+zh,吉隆坡塔,3.1528,101.7038,500
+zh,国家博物馆,3.1378,101.6872,500
+zh,国家动物园,3.2100,101.7580,900
+zh,独立广场,3.1478,101.6935,500
+zh,中央艺术坊,3.1457,101.6955,500
+zh,马来亚大学,3.1209,101.6538,1500
+zh,八打灵再也,3.1073,101.6067,5000
+zh,梳邦再也,3.0567,101.5851,4000
+zh,布城,2.9264,101.6964,6000
+zh,吉隆坡国际机场,2.7456,101.7072,3000
+zh,双威金字塔,3.0733,101.6068,600
+zh,谷中城,3.1177,101.6775,500
+zh,柏威年,3.1490,101.7134,500
+typo,midvaley megamal,3.1177,101.6775,500
+typo,pavillion kl,3.1490,101.7134,500
+typo,sunway piramid,3.0733,101.6068,600
+typo,petronas twin tower,3.1579,101.7116,500
+typo,kl central,3.1343,101.6863,600
+typo,bukit bintan,3.1468,101.7113,900
+typo,batu cave,3.2379,101.6840,1000
+typo,berjaya time square,3.1420,101.7107,500
+typo,hospital kuala lumpor,3.1717,101.7026,700
+typo,universti malaya,3.1209,101.6538,1500
+typo,low yatt plaza,3.1440,101.7102,500
+typo,masjid jamek lrt,3.1490,101.6960,600
+typo,putra jaya,2.9264,101.6964,6000
+typo,petalling street,3.1440,101.6978,500
+typo,muzium negra,3.1378,101.6872,500
+prefix,mid val,3.1177,101.6775,500
+prefix,kl sent,3.1343,101.6863,600
+prefix,pavil,3.1490,101.7134,500
+prefix,sunway pyr,3.0733,101.6068,600
+prefix,bukit bin,3.1468,101.7113,900
+prefix,batu ca,3.2379,101.6840,1000
+prefix,universiti mal,3.1209,101.6538,1500
+prefix,putraj,2.9264,101.6964,6000
+prefix,hospital kua,3.1717,101.7026,700
+prefix,terminal bers,3.0783,101.7110,700

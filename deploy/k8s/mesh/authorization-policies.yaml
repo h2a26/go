@@ -532,6 +532,17 @@ spec:
               - "/rh.maps.v1.MapsService/Route"
     - from:
         - source:
+            principals: ["cluster.local/ns/rh/sa/rider-bff"]
+      to:
+        - operation:
+            paths:
+              - "/rh.maps.v1.MapsService/Autocomplete"
+              - "/rh.maps.v1.MapsService/DeletePlace"
+              - "/rh.maps.v1.MapsService/ListPlaces"
+              - "/rh.maps.v1.MapsService/ReverseGeocode"
+              - "/rh.maps.v1.MapsService/SavePlace"
+    - from:
+        - source:
             principals: ["cluster.local/ns/rh/sa/trip"]
       to:
         - operation:

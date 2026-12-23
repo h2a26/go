@@ -14,9 +14,11 @@ import (
 // AppClasses are the app BFFs' rate classes (BFF TSD §5.6).
 func AppClasses() map[string]Class {
 	return map[string]Class{
-		"otp":     {User: Limit{5, time.Hour}, Device: Limit{10, time.Hour}, IP: Limit{30, time.Hour}},
-		"quotes":  {User: Limit{60, time.Minute}, Device: Limit{60, time.Minute}, IP: Limit{600, time.Minute}},
-		"book":    {User: Limit{10, time.Minute}, Device: Limit{10, time.Minute}, IP: Limit{100, time.Minute}},
+		"otp":    {User: Limit{5, time.Hour}, Device: Limit{10, time.Hour}, IP: Limit{30, time.Hour}},
+		"quotes": {User: Limit{60, time.Minute}, Device: Limit{60, time.Minute}, IP: Limit{600, time.Minute}},
+		"book":   {User: Limit{10, time.Minute}, Device: Limit{10, time.Minute}, IP: Limit{100, time.Minute}},
+		// Search as you type (maps TSD §5.7): 10 a second.
+		"places":  {User: Limit{600, time.Minute}, Device: Limit{600, time.Minute}, IP: Limit{6000, time.Minute}},
 		"default": {User: Limit{120, time.Minute}, IP: Limit{1200, time.Minute}},
 		// The public share page refreshes every 5 s (trust-safety TSD §5.2): a few viewers per IP.
 		"share": {IP: Limit{120, time.Minute}},

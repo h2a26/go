@@ -117,6 +117,7 @@ type env struct {
 	supply   *fakeSupply
 	pricing  *fakePricing
 	location *fakeLocation
+	maps     *fakeMaps
 }
 
 func newEnv(t *testing.T) *env {
@@ -125,10 +126,10 @@ func newEnv(t *testing.T) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := &env{trip: &fakeTrip{}, supply: &fakeSupply{}, pricing: &fakePricing{}, location: &fakeLocation{}, payments: &fakePayments{}}
+	e := &env{trip: &fakeTrip{}, supply: &fakeSupply{}, pricing: &fakePricing{}, location: &fakeLocation{}, payments: &fakePayments{}, maps: &fakeMaps{}}
 	kit := bffkit.New(bffkit.Config{Name: "rider-bff", Spec: spec, Routes: Routes(), Auth: headerAuth{}})
 	e.h = Handler(kit, New(Clients{Trip: e.trip, Supply: e.supply, Pricing: e.pricing, Location: e.location,
-		Payments: e.payments}, bffkit.DevAttestor{}))
+		Payments: e.payments, Maps: e.maps}, bffkit.DevAttestor{}))
 	return e
 }
 

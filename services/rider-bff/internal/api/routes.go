@@ -18,6 +18,13 @@ func Routes() bffkit.Routes {
 		"POST /v1/auth/logout":    {Mutating: true, TripInProgress: true},
 		"GET /v1/nearby-vehicles": {Public: true},
 		"GET /v1/service-types":   {Public: true}, // no personal data; the app caches it by catalog_version
+		// Searching reads only, so these POSTs take no Idempotency-Key and no search text is kept
+		// for replay.
+		"POST /v1/places/search":         {Class: "places", Deadline: 700 * time.Millisecond},
+		"POST /v1/places/at":             {Class: "places", Deadline: 700 * time.Millisecond},
+		"GET /v1/me/places":              {},
+		"POST /v1/me/places":             {Mutating: true},
+		"DELETE /v1/me/places/{placeId}": {Mutating: true},
 		// The 300 ms p99 (NFR §2) is the route's SLO; the deadline is only the cut-off past which
 		// the answer is no use, so it sits above it rather than failing the slowest 1%.
 		"POST /v1/quotes":                       {Mutating: true, Class: "quotes", Deadline: 800 * time.Millisecond},

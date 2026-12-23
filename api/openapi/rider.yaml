@@ -146,6 +146,52 @@ paths:
       responses:
         '200': { description: The catalog, content: { application/json: { schema: { $ref: '#/components/schemas/ServiceTypeCatalog' } } } }
         default: { $ref: '#/components/responses/Problem' }
+  /places/search:
+    post:
+      operationId: searchPlaces
+      summary: Places for what the rider has typed so far (RID-FR-08)
+      description: |
+        A POST because what a rider searches for is personal and must not be in a URL. It changes nothing, so it takes
+        no Idempotency-Key. The app sends it 250 ms after the last key and from 2 characters.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PlaceSearch' } } } }
+      responses:
+        '200': { description: 'The rider''s own places, then others', content: { application/json: { schema: { $ref: '#/components/schemas/PlaceResults' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /places/at:
+    post:
+      operationId: getPlaceAt
+      summary: Name a point on the map
+      description: Changes nothing; a POST so that the point is not in a URL.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PlaceAtRequest' } } } }
+      responses:
+        '200': { description: The nearest known place, content: { application/json: { schema: { $ref: '#/components/schemas/PlaceAt' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /me/places:
+    get:
+      operationId: listMyPlaces
+      summary: Saved and recent places (RID-FR-08)
+      responses:
+        '200': { description: The rider's places, content: { application/json: { schema: { $ref: '#/components/schemas/MyPlaces' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: saveMyPlace
+      summary: Save a place, or record one just used (RECENT)
+      description: HOME and WORK replace the one before. At most 10 CUSTOM places (TOO_MANY_PLACES).
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SavePlaceRequest' } } } }
+      responses:
+        '200': { description: Saved, content: { application/json: { schema: { $ref: '#/components/schemas/MyPlace' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /me/places/{placeId}:
+    delete:
+      operationId: deleteMyPlace
+      summary: Forget a saved or recent place
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - { name: placeId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Gone }
+        default: { $ref: '#/components/responses/Problem' }
   /quotes:
     post:
       operationId: createQuotes
@@ -617,6 +663,66 @@ components:
       properties:
         lat: { type: number, format: double, minimum: -90, maximum: 90 }
         lng: { type: number, format: double, minimum: -180, maximum: 180 }
+    Lang:
+      type: string
+      enum: [en, ms, zh]
+    Place:
+      type: object
+      additionalProperties: false
+      required: [name, address, point, category]
+      properties:
+        place_id: { type: string, maxLength: 100, description: 'The source and its ID, e.g. osm:way:123; none for a pin set by hand' }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        address: { type: string, maxLength: 300, description: 'Street, area, city and state, without the name; may be empty' }
+        point: { $ref: '#/components/schemas/LatLng' }
+        category: { type: string, maxLength: 20, description: 'For an icon: AIRPORT, STATION, SHOPPING, FOOD, HOTEL, HEALTH, EDUCATION, WORSHIP, HOME, STREET, AREA or OTHER. More may come.' }
+        distance_m: { type: integer, description: Straight line from near }
+    MyPlace:
+      type: object
+      required: [id, kind, place]
+      properties:
+        id: { type: string }
+        kind: { type: string, description: 'HOME, WORK, CUSTOM or RECENT' }
+        label: { type: string, description: The rider's own name for it; CUSTOM only }
+        place: { $ref: '#/components/schemas/Place' }
+    MyPlaces:
+      type: object
+      required: [saved, recent]
+      properties:
+        saved: { type: array, items: { $ref: '#/components/schemas/MyPlace' } }
+        recent: { type: array, items: { $ref: '#/components/schemas/MyPlace' } }
+    PlaceSearch:
+      type: object
+      required: [text]
+      properties:
+        text: { type: string, minLength: 1, maxLength: 100 }
+        near: { $ref: '#/components/schemas/LatLng' }
+        lang: { $ref: '#/components/schemas/Lang' }
+        session_id: { type: string, maxLength: 64, description: One value for all calls of one search }
+    PlaceResults:
+      type: object
+      required: [own, places]
+      properties:
+        own: { type: array, items: { $ref: '#/components/schemas/MyPlace' } }
+        places: { type: array, items: { $ref: '#/components/schemas/Place' } }
+        search_unavailable: { type: boolean, description: Only the rider's own places were searched; the pin still works }
+    PlaceAtRequest:
+      type: object
+      required: [point]
+      properties:
+        point: { $ref: '#/components/schemas/LatLng' }
+        lang: { $ref: '#/components/schemas/Lang' }
+    PlaceAt:
+      type: object
+      properties:
+        place: { $ref: '#/components/schemas/Place' }
+    SavePlaceRequest:
+      type: object
+      required: [kind, place]
+      properties:
+        kind: { type: string, enum: [HOME, WORK, CUSTOM, RECENT] }
+        label: { type: string, maxLength: 40, description: Needed for CUSTOM }
+        place: { $ref: '#/components/schemas/Place' }
     StartOtpRequest:
       type: object
       additionalProperties: false

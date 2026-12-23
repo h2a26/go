@@ -1,5 +1,5 @@
 // Command maps runs the maps service (maps TSD): routes, ETA matrices and map matching over
-// Valhalla, and the zone index.
+// Valhalla, place search over Photon, and the zone index.
 //
 //	maps serve                 gRPC API
 //	maps migrate               apply the embedded schema migrations and exit
@@ -36,6 +36,7 @@ import (
 	"github.com/h2a26/go/services/maps/internal/adapters"
 	"github.com/h2a26/go/services/maps/internal/app"
 	"github.com/h2a26/go/services/maps/internal/grpcapi"
+	"github.com/h2a26/go/services/maps/internal/photon"
 	"github.com/h2a26/go/services/maps/internal/store"
 	"github.com/h2a26/go/services/maps/internal/zones"
 	"github.com/h2a26/go/services/maps/migrations"
@@ -80,6 +81,7 @@ type settings struct {
 	grpcAddr       string
 	adminAddr      string
 	valhallaURL    string
+	photonURL      string
 	migrateOnStart bool
 	seedLocal      bool
 	devRegions     int
@@ -96,6 +98,7 @@ func load() (settings, error) {
 		grpcAddr:    e.String("MAPS_GRPC_ADDR", ":9920"),
 		adminAddr:   e.String("MAPS_ADMIN_ADDR", ":9921"),
 		valhallaURL: e.String("MAPS_VALHALLA_URL", "http://localhost:8002"),
+		photonURL:   e.String("MAPS_PHOTON_URL", "http://localhost:2322"),
 		devRegions:  e.Int("MAPS_DEV_REGIONS", 6),
 		reloadEvery: e.Duration("MAPS_RELOAD_EVERY", time.Minute),
 		kafka:       kafkax.ConfigFromEnv(e, service),
@@ -186,7 +189,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		return err
 	}
 	if s.env != "local" {
-		// Places, pickup points, the tile pipeline and canary and ETA models are not built
+		// Pickup points, the tile pipeline and canary and ETA models are not built
 		// yet (maps TSD §12).
 		return errors.New("maps: only ENV=local is supported")
 	}
@@ -237,7 +240,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	}
 	vh := valhalla.NewClient(s.valhallaURL, 64)
 	svc := app.New(&app.Service{Valhalla: vh, Cache: adapters.Cache{Client: vk}, Events: &adapters.Events{Producer: producer, Source: service},
-		ParamSet: paramSet, Clock: clock.System{}}, data)
+		Search: photon.NewClient(s.photonURL, 64), Places: st, ParamSet: paramSet, Clock: clock.System{}}, data)
 	if v, err := tileVersion(ctx, vh); err != nil {
 		slog.WarnContext(ctx, "Valhalla unreachable at start: routes fall back to straight lines until it answers", obs.Err(err))
 	} else {
@@ -259,7 +262,8 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	if err != nil {
 		return err
 	}
-	// Ready without Valhalla: routes and matrices degrade to straight lines (TSD §6).
+	// Ready without Valhalla or Photon: routes and matrices degrade to straight lines, search to
+	// the rider's own places (TSD §6).
 	lc.ReadyCheck(st.Pool.Ping)
 	lc.Go("grpc", func(context.Context) error { return srv.Serve(ln) })
 	lc.Go("admin", func(context.Context) error { return admin.Serve(adminLn) })

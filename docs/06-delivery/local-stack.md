@@ -18,6 +18,7 @@ make dev-up
   - Postgres with PostGIS, Kafka, Valkey and Temporal;
   - Valhalla, which needs `make maps-tiles` once;
   - the map the apps draw, which needs `make maps-basemap` once, after `maps-tiles` (~2.5 GB of downloads, ~5 min);
+  - Photon for place search, which needs `make maps-search` once, after `maps-tiles` (~540 MB of downloads, ~8 min);
   - Grafana with Prometheus, Loki and Tempo;
   - Kafka UI and Redis Insight.
 - **`make dev-up`** runs [tools/scripts/dev.sh](../../tools/scripts/dev.sh):
@@ -45,6 +46,7 @@ The e2e test can run against this stack instead of starting its own: `E2E_EXTERN
 | Temporal | gRPC `localhost:7233`; UI <http://localhost:8233> | none |
 | Valhalla | <http://localhost:8002> | none |
 | Map tiles and label fonts | <http://localhost:8090/malaysia.json>, which names the current map file | none |
+| Place search (Photon) | <http://localhost:2322/api?q=kl+sentral&lang=en> | none |
 | Grafana | <http://localhost:3000>, folder **Go** | none (anonymous admin) |
 | Kafka UI | <http://localhost:8080> | none |
 | Redis Insight | <http://localhost:5540> | accept its terms the first time you open it |

@@ -1,7 +1,7 @@
 // Maps API: routing, ETA matrices, map matching and zones over self-hosted Valhalla
-// (maps TSD §2, ADR-0002). Places, pickup points and saved places are not here yet.
-// Positions in MatchTrace are P1 personal data: only trip calls it, and maps does not log
-// them (TSD §10).
+// (maps TSD §2, ADR-0002), and place search over our own Photon index (ADR-0022). Pickup
+// points are not here yet. Positions in MatchTrace, search text and riders' places are P1
+// personal data: maps does not log them (TSD §10).
 syntax = "proto3";
 
 package rh.maps.v1;
@@ -20,6 +20,17 @@ service MapsService {
   rpc LookupZones(LookupZonesRequest) returns (LookupZonesResponse);
   // The H3 cells covering a city's service area, for surge (pricing TSD §5.4).
   rpc ListCityCells(ListCityCellsRequest) returns (ListCityCellsResponse);
+  // Places for what a rider has typed so far: their own first, then the index (TSD §5.7).
+  rpc Autocomplete(AutocompleteRequest) returns (AutocompleteResponse);
+  // What is at a point, to name a pin.
+  rpc ReverseGeocode(ReverseGeocodeRequest) returns (ReverseGeocodeResponse);
+  // A rider's own places (RID-FR-08).
+  rpc ListPlaces(ListPlacesRequest) returns (ListPlacesResponse);
+  // Saves a place, or records one just used (kind RECENT). HOME and WORK replace the one
+  // before.
+  rpc SavePlace(SavePlaceRequest) returns (SavePlaceResponse);
+  // Deleting a place that is gone, or is another rider's, is not an error.
+  rpc DeletePlace(DeletePlaceRequest) returns (DeletePlaceResponse);
 }
 
 // Which data answered: copied into quotes and fares so they can be replayed (NFR §3
@@ -138,3 +149,88 @@ message ListCityCellsRequest {
 message ListCityCellsResponse {
   repeated string cells = 1;
 }
+
+message Place {
+  // The source and its ID, e.g. osm:way:123. Empty for a pin set by hand.
+  string place_id = 1;
+  string name = 2;
+  // Street, area, city and state, without the name.
+  string address = 3;
+  rh.common.v1.LatLng point = 4;
+  // What it is, for an icon: AIRPORT, STATION, SHOPPING, FOOD, HOTEL, HEALTH, EDUCATION,
+  // WORSHIP, HOME, STREET, AREA or OTHER.
+  string category = 5;
+  // From near; 0 when near is not given.
+  int32 distance_m = 6;
+}
+
+// One of a rider's own places.
+message RiderPlace {
+  string id = 1;
+  // HOME, WORK, CUSTOM or RECENT.
+  string kind = 2;
+  // The rider's own name for it; CUSTOM only.
+  string label = 3;
+  Place place = 4;
+  int64 last_used_at_ms = 5;
+}
+
+message AutocompleteRequest {
+  string rider_id = 1;
+  // One value for all calls of one search, to measure how searches end. Not stored with the
+  // rider.
+  string session_token = 2;
+  string text = 3;
+  // Places near here come first; optional.
+  rh.common.v1.LatLng near = 4;
+  // en, ms or zh.
+  string lang = 5;
+}
+
+message AutocompleteResponse {
+  repeated RiderPlace own = 1;
+  // Without the ones in own.
+  repeated Place places = 2;
+  // The index did not answer: only the rider's own places were searched (TSD §6).
+  bool provider_unavailable = 3;
+}
+
+message ReverseGeocodeRequest {
+  rh.common.v1.LatLng point = 1;
+  string lang = 2;
+}
+
+message ReverseGeocodeResponse {
+  // Not set when nothing is known near the point. Its point is the place's, not the asked one.
+  Place place = 1;
+}
+
+message ListPlacesRequest {
+  string rider_id = 1;
+}
+
+message ListPlacesResponse {
+  // HOME, WORK, then CUSTOM by label.
+  repeated RiderPlace saved = 1;
+  // Latest first.
+  repeated RiderPlace recent = 2;
+}
+
+message SavePlaceRequest {
+  string rider_id = 1;
+  string kind = 2;
+  string label = 3;
+  Place place = 4;
+}
+
+// Errors: FAILED_PRECONDITION TOO_MANY_PLACES past the limit of CUSTOM places.
+message SavePlaceResponse {
+  RiderPlace place = 1;
+}
+
+message DeletePlaceRequest {
+  string rider_id = 1;
+  string id = 2;
+}
+
+message DeletePlaceResponse {}

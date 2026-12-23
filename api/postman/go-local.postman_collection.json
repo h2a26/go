@@ -1423,6 +1423,48 @@
               "listen": "test",
               "script": {
                 "exec": [
+                  "pm.test(\"answers 200\", () =\u003e pm.response.to.have.status(200));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"KL Sentral, or no index\", () =\u003e pm.expect(j.search_unavailable || j.places[0].name.includes(\"Sentral\")).to.be.true);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "id": "6e690250-6e2f-50d2-a296-e47baabd0fcc",
+          "name": "Rider: where to?",
+          "request": {
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{\"text\": \"kl sent\", \"near\": {\"lat\": {{pickup_lat}}, \"lng\": {{pickup_lng}}}, \"lang\": \"en\"}"
+            },
+            "description": "Needs the index from `make maps-search`; without it the answer has search_unavailable.",
+            "header": [
+              {
+                "description": "replaced by the collection's script",
+                "key": "X-Go-App",
+                "value": "rider"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "url": "{{rider}}/places/search"
+          }
+        },
+        {
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
                   "let j = {}; try { j = pm.response.json(); } catch (e) {}",
                   "const done = pm.response.code === 200 \u0026\u0026 (j.vehicles.length \u003e 0);",
                   "const tries = Number(pm.collectionVariables.get(\"_tries\") || 0);",
