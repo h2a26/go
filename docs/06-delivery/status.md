@@ -87,7 +87,8 @@ inert outside `ENV=local`.
 - The service image (distroless, `nonroot`).
 - Parameter sets recorded on decision rows (ADR-0018).
 - The contract tags for `go-android`: `api/v1.0.0`, `api/v1.0.1`, on 2026-12-19 `api/v1.1.0`, and on 2026-12-21
-  `api/v1.1.1`: `off` quoted in `driver.yaml`, which YAML 1.1 tools read as false (no change on the wire).
+  `api/v1.1.1`: `off` quoted in `driver.yaml`, which YAML 1.1 tools read as false (no change on the wire); on 2026-12-23
+  `api/v1.2.0`: place search and riders' own places.
 - The repository on GitHub, now **public**. On 2026-12-18 the 33 local commits were pushed, with tool state
   (`.omc/`) left out and the GitHub noreply address as author.
 - The nightly e2e has run on GitHub every night since 2026-12-05; the first 13 runs failed, and the first
@@ -123,8 +124,8 @@ Left, for the owner to order:
 - **Notification**: push, SMS and WhatsApp through one service (TSD drafted, readiness in its §13). Apps need it
   for a push that wakes a frozen driver app.
 - **Open-source maps** ([ADR-0022](../adr/0022-open-source-maps.md), 2026-12-22, replaces Google): map tiles (MAP-1,
-  **built 2026-12-23**), place search with saved and recent places (MAP-2, **built 2026-12-23**; the rider app uses it
-  next), route lines and in-app navigation (MAP-3), traffic (MAP-4), pickup points and aliases (MAP-5).
+  **built 2026-12-23**), place search with saved and recent places (MAP-2, **built 2026-12-23**; the rider app uses
+  it), route lines and in-app navigation (MAP-3), traffic (MAP-4), pickup points and aliases (MAP-5).
 - **Smaller gaps per TSD §12**: ratings (and the 1-star block), trip history, re-quote on change, zones and the
   airport queue, document uploads, appeals.
 - **Later, with real rails**: real PSP, bank and payout adapters; statement PDFs; e-invoices and tax (payments
