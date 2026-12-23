@@ -28,6 +28,7 @@ cancellation and fee decisions; fare finalisation orchestration; ratings.
 | `ProposeDestinationChange` / `ConfirmDestinationChange` | rider-bff | Two-step with new quote (TRP-FR-06) |
 | `RateTrip(trip_id, rater, stars, tags, comment)` | BFFs | Within TRP-P-07 |
 | `ChangePaymentMethod(trip_id, rider_id, method)` | rider-bff | After a failed pre-auth (PAY-BR-02); emits `PaymentMethodChanged` |
+| `GetLiveRoute(trip_id, user_id)` | rider-bff, driver-bff | The road from the driver to where they go now, with distance and arrival time (§5.6). *Designed 2026-12-23 (MAP-3a), not built* |
 | `ListTrips(user_id, page)` | BFFs, ops-bff | History |
 | `GetActiveAssignment(driver_id)` | location reconciler | For state recovery (location TSD §5.5) |
 
@@ -175,6 +176,38 @@ driver movement flag, parameters version). Fee amounts come from pricing paramet
 `location.GetPosition(driver)` must be fresher than 15 s and within `TRP-P-01` of pickup (pickup point override wins).
 If location is unavailable, allow arrival but flag `ARRIVAL_UNVERIFIED` (protects the driver; reviewed if disputed).
 
+### 5.6 Live route (RID-FR-18, RID-FR-20, DRV-FR-07)
+*Designed 2026-12-23 for MAP-3a of [ADR-0022](../adr/0022-open-source-maps.md); not built.*
+
+One call gives both apps the line on the map and the arrival time, so the rider and the driver see the same.
+
+| Trip state | From | To | `leg` |
+|---|---|---|---|
+| `DRIVER_ASSIGNED` | The driver's position | Pickup | `TO_PICKUP` |
+| `ON_TRIP` | The driver's position | Drop-off | `TO_DROPOFF` |
+| Any other | – | – | No route |
+
+1. Read the trip. A caller who is not its rider or driver gets `NotFound`.
+2. `location.GetPosition(driver)`, 300 ms deadline as in §5.5, not older than 60 s.
+3. `maps.Route(position, target)`. Its cache (maps TSD §5.1) serves the second app that asks from the same place.
+4. Answer `leg`, `polyline` (precision 6), `distance_m`, `duration_s` (`eta_p50_s`), `position_at_ms`, and `traffic`:
+   stretches of the line as `{from_index, to_index, level: SLOW | HEAVY | STOPPED, delay_s, road_name}`.
+
+**`traffic` is empty until MAP-4.** We have no live speeds yet (ADR-0022 D4), and the line then has one colour. The field
+is in the contract from the start, so the apps draw the colours the day the speeds arrive. A stretch without fresh
+speeds is never sent.
+
+**No route is an answer, not an error.** With an old or unknown position, no road between the points, or a
+`degraded` route from maps, the answer is empty. A straight line across KL drawn as a road would be wrong, and so
+would its time.
+
+**Why here and not in the BFFs.** The trip knows its state, driver and who may look, and already calls location and
+maps. In the BFFs the same rule would exist twice, and driver-bff would need the right to read exact positions
+(location TSD §10).
+
+**Nothing is stored,** and no fare uses it. The free cancel for a late driver (TRP-BR-04) still needs its own record
+of the arrival time shown at assignment; this call can feed it later. Position and line are P1 data: never logged.
+
 ## 6. Failure modes
 
 | Failure | Behaviour |
@@ -182,6 +215,7 @@ If location is unavailable, allow arrival but flag `ARRIVAL_UNVERIFIED` (protect
 | pricing unavailable at CreateTrip | Quote signature (Ed25519, pricing holds the private key) verified locally with cached public keys (`pricing.GetQuoteKeys`, refreshed every 5 min; `TRIP_QUOTE_KEYS` as fallback), with its expiry, rider and quote ID; `trip_quotes` keeps it single-use; promo redemption reconciled later by pricing (pricing TSD §5.3); booking proceeds. Without `signed_quote` the booking fails `UNAVAILABLE` |
 | pricing unavailable at CancelTrip | Fee schedule from trip's 1-min cache, kept past its TTL while pricing is down; never fetched → `UNAVAILABLE` |
 | location/maps/pricing unavailable during finalisation | Finaliser retries with backoff; sweeper fallback at 15 min |
+| location or maps unavailable during `GetLiveRoute` | An empty answer. The apps keep the line they have, or show the two ends without a time |
 | Writer failover | RPCs return `UNAVAILABLE`; BFF retries with same idempotency key |
 | Duplicate `TripCompleted` delivery | Finaliser no-ops on `COMPLETED` |
 | Dispatch and rider-cancel race | Whichever transaction commits first wins; the other gets `ILLEGAL_TRANSITION` |
@@ -190,6 +224,8 @@ If location is unavailable, allow arrival but flag `ARRIVAL_UNVERIFIED` (protect
 - CreateTrip p99 < 250 ms (incl. quote check); AssignDriver p99 < 50 ms; CompleteTrip p99 < 5 s.
 - Peak ~50 creates/s, ~8 transitions per trip → ~400 writes/s + outbox — small for Aurora; 3 pods min, HPA to 12.
 - Hot rows: none (one row per trip).
+- `GetLiveRoute` p99 < 500 ms. At 20k active trips, two phones asking once a minute make ~670 calls/s, and at most as
+  many routes in maps before its cache. The load test must show this fits the routing pool (maps TSD §7).
 
 ## 8. Parameters owned
 `TRP-P-01..08` (`internal/params`, per city/zone scope).

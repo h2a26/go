@@ -26,7 +26,7 @@ static tiles on the CDN), decide dispatch (dispatch). No service calls Valhalla 
 
 | RPC | Caller | Notes |
 |---|---|---|
-| `Route(origin, destination, waypoints[], costing, depart_at)` | pricing, trip | Distance, duration, `eta_p50_s`, `eta_p90_s`, polyline, toll plazas on route, `confidence`, versions |
+| `Route(origin, destination, waypoints[], costing, depart_at)` | pricing, trip (live route, trip TSD §5.6; designed, not built) | Distance, duration, `eta_p50_s`, `eta_p90_s`, polyline, toll plazas on route, `confidence`, versions |
 | `Matrix(sources[], targets[], costing)` | dispatch, pricing | Durations and distances; light correction only (§5.3); max 50 × 1 or 1 × 50 |
 | `MatchTrace(trip_id, points[], costing)` | trip finaliser | Matched distance, duration, toll crossings, confidence, versions (§5.4) |
 | `LookupZones(point)` | pricing, trip, dispatch, rider-bff | City, service area, dispatch region, zone IDs (airport, restricted, surcharge, holding area) — in-memory, p99 < 2 ms |

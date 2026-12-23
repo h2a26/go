@@ -109,11 +109,39 @@ Buttons have: normal, pressed, focused, disabled and busy. Other components get 
 ## 5. The map
 
 - Our light and dark map styles show roads, water, and the few places that help people meet.
-- Order on top: you, the car, the pickup, the drop-off, the route. Never more than one label at a time on a moving
-  screen.
+- Order on top: you, the car, the pickup, the drop-off, the route. At most two labels of ours at a time on a moving
+  screen: where it ends, and what traffic adds.
 - The camera keeps both the car and the meeting place in view. If the person moves the map, it stops following, and a
   button brings it back.
 - Nearby cars are white and unlabelled. The assigned car has its real colour.
+
+### 5.1 The route
+*Approved by the owner 2026-12-24. Drawn in Figma, page "2 Route look": nine screens and a board, on the real
+streets of KL from our own map, with real routes. The traffic in them is an example.*
+
+| Part of the line | Light | Dark | When |
+|---|---|---|---|
+| Moving well, or no live traffic | `#5B3DF5` | `#A48CFF` | Always the base. Without fresh speeds the whole line stays this colour |
+| Slow | `#F59E0B` | `#FFB938` | Below about 60 % of the road's usual speed |
+| Heavy | `#E5322D` | `#FF5A52` | Below about 35 % |
+| Standing still | `#8F1023` | `#C2183A` | Below about 15 %, or closed |
+| Another road | `#A99CD0` | `#D9D0FF` | The road just left, or a quicker one on offer, with its time |
+
+- **Why violet.** Tangerine is our main action and looks like "slow" on a road; ink looks like a border. Violet comes
+  from our ink and is no traffic colour. On light maps each stretch has a darker edge, so amber can be read.
+- **Colour never stands alone.** A bubble ("+6 min") or a line in the sheet says the same in words.
+- **Journey strip:** the whole trip as one bar in the same colours, with the car on it. It is on R13 and D21.
+- **The fare.** When traffic or another road changes the arrival time, R13 says that the fare stays the same.
+
+| Moment | What happens |
+|---|---|
+| The line appears | It draws itself from start to end in 0.6 s, then the bubbles come |
+| The car drives | The road behind it goes |
+| Time | Minutes count down on the phone. The clock time changes only when it moves by 2 minutes or more |
+| Traffic changes | Stretches fade in 0.3 s and never blink. From 3 more minutes, one line says where and how long |
+| Another road | The old one turns pale with its old time, and goes after 6 s |
+| Quicker road, driver | Offered from 3 minutes saved, only when slow or stopped. No answer keeps the road |
+| Navigating | The map tilts and turns with the car, with an arrow on the road at the turn (MAP-3b) |
 
 ## 6. Motion, sound and touch
 

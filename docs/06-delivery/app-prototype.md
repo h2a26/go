@@ -183,6 +183,14 @@ the checks of stage 2 (200 % text; R22 and D30 in draft Malay and Chinese), 38 f
 - D30 has a state for an account open on two phones, with "Use this phone".
 - In the first release, a rider with a declined charge and no card cannot pay it, so cannot book. R32 closes this.
 
+**Route look** (page "2 Route look", drawn 2026-12-23, approved 2026-12-24). The owner found the first route drawings not
+realistic enough next to Grab's. Redrawn on real KL streets from our own map: R07, R11, R13 (no live traffic, heavy
+traffic, quicker road), D18, D21 (heavy traffic, quicker road, navigating), and a board with the rules
+([design system §5.1](../design/design-system.md#51-the-route)). The three R13 frames play by themselves in Figma's
+player. They replace the older frames of these screens; their images are saved in git with
+the app steps. Not drawn yet: 200 % text, Malay and
+Chinese.
+
 **Every M1 screen is now designed.** The other screens of this stage belong to M2 and M3 and need their own plan.
 
 Stage 2 is the first version worth showing to others. **App code for the core flow can start once stage 2 is
