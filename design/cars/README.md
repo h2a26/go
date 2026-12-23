@@ -37,8 +37,9 @@ picture). Shapes are likenesses at icon size: length, height, wheelbase, roof an
 - **Served.** Production publishes `out/` to S3 behind CloudFront at `cars/v<version>/<id>/<view>-<colour>.png`
   (immutable, cached for a year). The rider and driver APIs return picture keys, never URLs, so a new model needs no
   app release.
-- **Bundled.** Each app ships the three lead models and the four fallbacks, white, in both views (14 files, about
-  0.6 MB), so the ride list and map draw at once and offline. Android: `:core:designsystem`
-  `res/drawable-nodpi/car_<id with _>_<view>.png`; iOS: an asset catalog with the same names.
+- **Bundled.** Each app ships every service type's cars in white, and the four fallbacks in all eight colours and both
+  views (73 files, 2.8 MB), so the ride list, the map and any assigned car draw at once and offline, each in its own
+  colour. Android: `:core:designsystem` `assets/cars/<id>/<view>-<colour>.png`, copied by its `tools/sync-design.sh`;
+  iOS: an asset catalog with the same names.
 - **Choosing a picture** (SVC-FR-08): the model's own picture in the car's colour; else its body's fallback in that
   colour; else none. Both apps implement this once, in a `CarPicture(key, body, colour, view)` component.
