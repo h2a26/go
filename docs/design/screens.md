@@ -31,9 +31,9 @@ Endpoints are those of `api/openapi/rider.yaml` and `driver.yaml`. "Stream" is t
 | R08 | Payment method (sheet) | RID-FR-15 | Core | `GET /payment-methods` | Ready |
 | R09 | Searching for a driver | RID-FR-17 | Core | Stream, `GET /trips/{tripId}` | Ready |
 | R10 | No driver found | RID-FR-17 | | `POST /quotes` | Ready |
-| R11 | Driver on the way | RID-FR-18, SAF-FR-01, SVC-FR-08 | Core | Stream, `GET /trips/{tripId}` | Part: no driver photo, rating or live arrival time |
+| R11 | Driver on the way | RID-FR-18, SAF-FR-01, SVC-FR-08 | Core | Stream, `GET /trips/{tripId}` | Part: no driver photo or rating |
 | R12 | Driver arrived | RID-FR-18 | Core | Stream, `GET /trips/{tripId}` | Part: as R11, and no arrival time for the waiting clock |
-| R13 | On the trip | RID-FR-20 | Core | Stream, `GET /trips/{tripId}` | Part: no route line or live arrival time |
+| R13 | On the trip | RID-FR-20 | Core | Stream, `GET /trips/{tripId}` | Ready |
 | R14 | Cancel, with the fee shown first (sheet) | RID-FR-22 | | `GET /trips/{tripId}/cancel-preview`, `POST /trips/{tripId}/cancel` | Part: the free cancel when the driver asked (TRP-BR-12) is not applied |
 | R15 | Safety: SOS, share trip, trip PIN (sheet) | RID-FR-20, SAF-FR-02, SAF-FR-03, SAF-FR-04 | | `POST /trips/{tripId}/sos`, `POST /trips/{tripId}/share-link`, `DELETE /trips/{tripId}/share-link` | Part: no trip PIN or emergency contacts |
 | R16 | Call and chat | RID-FR-19, SAF-FR-06 | | – | Gap: no masked calls or chat |
@@ -111,7 +111,7 @@ app uses the fallback.
 |---|---|---|---|
 | N1 | Place search, and names for areas | R05, D15, D21 | Drop a pin; the offer shows areas on a small map, without names; the trip shows the map and Navigate |
 | N2 | Pickup points with instructions, sent to both people | R06, R11, D18 | A pin, and the rider's own note |
-| N3 | Live arrival time to the pickup and the destination | R11, R13 | The car moves on the map. The quote's pickup time is shown as an estimate at booking, not counted down. Designed as MAP-3a ([trip TSD §5.6](../04-tsd/trip.md), [look](design-system.md#51-the-route)), 2026-12-23 |
+| N3 | Live arrival time to the pickup and the destination | R11, R13 | Built 2026-12-24 as MAP-3a ([trip TSD §5.6](../04-tsd/trip.md), [look](design-system.md#51-the-route)): the API and the rider app. The driver app is next |
 | N4 | Driver photo and rating on the trip | R11, R12 | Name, plate, model, colour and car picture |
 | N5 | The rider's first name and note on the driver's trip | D18, D19 | The trip code both people can read out |
 | N6 | The time the driver arrived | R12, D19 | The state, without a clock. `updated_at_ms` is the last change of any kind, so it is not safe for a time that affects a fee |
