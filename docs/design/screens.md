@@ -111,7 +111,7 @@ app uses the fallback.
 |---|---|---|---|
 | N1 | Place search, and names for areas | R05, D15, D21 | Drop a pin; the offer shows areas on a small map, without names; the trip shows the map and Navigate |
 | N2 | Pickup points with instructions, sent to both people | R06, R11, D18 | A pin, and the rider's own note |
-| N3 | Live arrival time to the pickup and the destination | R11, R13 | Built 2026-12-24 as MAP-3a ([trip TSD §5.6](../04-tsd/trip.md), [look](design-system.md#51-the-route)): the API and the rider app. The driver app is next |
+| N3 | Live arrival time to the pickup and the destination | R11, R13, D18, D21 | Built 2026-12-24 as MAP-3a ([trip TSD §5.6](../04-tsd/trip.md), [look](design-system.md#51-the-route)): the API and both apps |
 | N4 | Driver photo and rating on the trip | R11, R12 | Name, plate, model, colour and car picture |
 | N5 | The rider's first name and note on the driver's trip | D18, D19 | The trip code both people can read out |
 | N6 | The time the driver arrived | R12, D19 | The state, without a clock. `updated_at_ms` is the last change of any kind, so it is not safe for a time that affects a fee |
