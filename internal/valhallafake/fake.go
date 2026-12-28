@@ -26,6 +26,9 @@ type Server struct {
 	// RoadWays optionally gives the OSM way ID of each Road segment (len(Road)-1), so
 	// matched edges carry way IDs for toll detection.
 	RoadWays []int64
+	// NoEdgeEvery makes every n-th matched point lie on no edge (0 = never), which Valhalla does with a noisy trace:
+	// it still says "matched", with the largest uint64 as the edge.
+	NoEdgeEvery int
 	// SearchRadiusM: points further than this from Road are unmatched (default 50).
 	SearchRadiusM float64
 	RoadFactor    float64 // default 1.3
@@ -200,7 +203,7 @@ func (s *Server) trace(w http.ResponseWriter, shape []loc) {
 	type mp struct {
 		Type          string  `json:"type"`
 		DistFromTrace float64 `json:"distance_from_trace_point"`
-		EdgeIndex     int     `json:"edge_index"`
+		EdgeIndex     *uint64 `json:"edge_index,omitempty"`
 	}
 	matched := make([]mp, len(shape))
 	alongs := make([]float64, len(shape))
@@ -209,10 +212,10 @@ func (s *Server) trace(w http.ResponseWriter, shape []loc) {
 		along, off := geo.Project(l.p(), road)
 		alongs[i] = along
 		if off > radius {
-			matched[i] = mp{Type: "unmatched", DistFromTrace: off, EdgeIndex: -1}
+			matched[i] = mp{Type: "unmatched", DistFromTrace: off} // Valhalla names no edge
 			continue
 		}
-		matched[i] = mp{Type: "matched", DistFromTrace: off, EdgeIndex: 0}
+		matched[i] = mp{Type: "matched", DistFromTrace: off, EdgeIndex: new(uint64)}
 		first, last = math.Min(first, along), math.Max(last, along)
 	}
 	if math.IsInf(first, 1) {
@@ -232,9 +235,16 @@ func (s *Server) trace(w http.ResponseWriter, shape []loc) {
 			for k, e := range edges {
 				end += e["length"].(float64) * 1000
 				if alongs[i] <= end+0.001 || k == len(edges)-1 {
-					matched[i].EdgeIndex = k
+					*matched[i].EdgeIndex = uint64(k)
 					break
 				}
+			}
+		}
+	}
+	if s.NoEdgeEvery > 0 {
+		for i := range matched {
+			if matched[i].EdgeIndex != nil && i%s.NoEdgeEvery == s.NoEdgeEvery-1 {
+				*matched[i].EdgeIndex = math.MaxUint64
 			}
 		}
 	}

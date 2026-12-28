@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net"
 	"net/http"
 	"time"
@@ -214,11 +215,32 @@ type Edge struct {
 	Toll     bool    `json:"toll"`
 }
 
+// NoEdge is the EdgeIndex of a point that lies on no matched edge.
+const NoEdge = -1
+
 // MatchedPoint says how one input point was matched.
 type MatchedPoint struct {
 	Type          string  `json:"type"` // matched, interpolated, unmatched
 	DistFromTrace float64 `json:"distance_from_trace_point"`
-	EdgeIndex     int     `json:"edge_index"`
+	EdgeIndex     int     `json:"edge_index"` // into TraceResult.Edges, or NoEdge
+}
+
+// UnmarshalJSON reads a missing edge as NoEdge, and so Valhalla's own mark for it: the largest uint64, which it gives
+// to some points of a noisy trace that it still calls "matched".
+func (m *MatchedPoint) UnmarshalJSON(b []byte) error {
+	var raw struct {
+		Type          string  `json:"type"`
+		DistFromTrace float64 `json:"distance_from_trace_point"`
+		EdgeIndex     *uint64 `json:"edge_index"`
+	}
+	if err := json.Unmarshal(b, &raw); err != nil {
+		return err
+	}
+	*m = MatchedPoint{Type: raw.Type, DistFromTrace: raw.DistFromTrace, EdgeIndex: NoEdge}
+	if raw.EdgeIndex != nil && *raw.EdgeIndex <= math.MaxInt32 {
+		m.EdgeIndex = int(*raw.EdgeIndex)
+	}
+	return nil
 }
 
 // TraceResult is the answer from /trace_attributes.

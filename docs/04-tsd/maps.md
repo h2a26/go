@@ -154,7 +154,9 @@ flowchart LR
 1. Clean points: drop accuracy > 50 m, dedupe by seq, drop impossible jumps (> 200 km/h). If < 1 point per 30 s on
    average or a gap > 2 km without points → `TRACE_TOO_SPARSE` (pricing then keeps the upfront fare).
 2. Chunk long traces into 20-min windows with 30 s overlap; call `/trace_attributes` (`shape_match=map_snap`,
-   `gps_accuracy` from points) on the matching pool; stitch by edge.
+   `gps_accuracy` from points) on the matching pool; stitch by edge. On a noisy trace Valhalla calls some points
+   "matched" but gives them no edge (the largest uint64 as their index): they count for closeness, not for an edge's
+   time.
 3. Distance and duration from matched edges; toll crossings = matched edges that carry a `toll_plazas.osm_way_ids`
    entry, ordered, with direction (pricing maps them to rates).
 4. `confidence` = matched-length ÷ raw-GPS-length closeness × share of points within 30 m of the matched path ×

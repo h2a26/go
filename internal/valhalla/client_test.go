@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"math"
+	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 	"time"
 
@@ -43,6 +45,33 @@ func TestClientAgainstFake(t *testing.T) {
 	}
 	if math.Abs(tr.LengthKm()-3.0) > 0.01 || len(tr.Matched) != len(pts) || tr.Matched[0].Type != "matched" {
 		t.Fatalf("length %.3f matched %d", tr.LengthKm(), len(tr.Matched))
+	}
+}
+
+// On a noisy trace Valhalla calls some points "matched" though they lie on no edge, and gives them the largest uint64
+// as their edge. The rest of the trace must still count.
+func TestAMatchedPointWithoutAnEdge(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"edges":[{"length":0.5,"way_id":7}],"shape":"","matched_points":[
+			{"type":"matched","edge_index":0,"distance_from_trace_point":4.2},
+			{"type":"matched","edge_index":18446744073709551615,"distance_from_trace_point":48.405158},
+			{"type":"unmatched","distance_from_trace_point":0.0},
+			{"type":"interpolated","edge_index":3,"distance_from_trace_point":2.0}]}`))
+	}))
+	defer srv.Close()
+	r, err := valhalla.NewClient(srv.URL, 1).TraceAttributes(context.Background(), []valhalla.TracePoint{{Point: klcc}, {Point: klcc}}, "auto", valhalla.TraceOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []int
+	for _, m := range r.Matched {
+		got = append(got, m.EdgeIndex)
+	}
+	if want := []int{0, valhalla.NoEdge, valhalla.NoEdge, 3}; !slices.Equal(got, want) {
+		t.Fatalf("edges %v, want %v", got, want)
+	}
+	if r.Matched[1].Type != "matched" || r.Matched[1].DistFromTrace != 48.405158 || r.LengthKm() != 0.5 {
+		t.Fatalf("%+v", r)
 	}
 }
 

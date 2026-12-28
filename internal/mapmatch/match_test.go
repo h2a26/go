@@ -30,7 +30,8 @@ func TestCleanDropsBadFixes(t *testing.T) {
 }
 
 // A 10 km road at 36 km/h with an open plaza on way 105 (km 5–6): the charge is timed
-// when the trace reached it, about 500 s in, and the duration is the trace's.
+// when the trace reached it, about 500 s in, and the duration is the trace's. Points that
+// Valhalla could place on no edge change nothing.
 func TestChargesCarryTheCrossingTime(t *testing.T) {
 	road := geo.Densify([]geo.Point{origin, geo.Offset(origin, 90, 10000)}, 50)
 	ways := make([]int64, len(road)-1)
@@ -48,13 +49,15 @@ func TestChargesCarryTheCrossingTime(t *testing.T) {
 		p := geo.Lerp(road[0], road[len(road)-1], float64(i)/500)
 		pts = append(pts, Point{Point: geo.Offset(p, r.Float64()*360, r.Float64()*3), T: t0.Add(time.Duration(2*i) * time.Second), AccuracyM: 5})
 	}
-	srv := httptest.NewServer(&valhallafake.Server{Road: road, RoadWays: ways})
-	defer srv.Close()
-	o := Match(context.Background(), valhalla.NewClient(srv.URL, 2), pts, DefaultParams(), tolls)
-	if o.Status != "ok" || len(o.Charges) != 1 || o.Charges[0].String() != "P1" || o.DurationS != 1000 {
-		t.Fatalf("%+v", o)
-	}
-	if at := o.Charges[0].At.Sub(t0); at < 480*time.Second || at > 620*time.Second {
-		t.Fatalf("charged at %s", at)
+	for _, noEdgeEvery := range []int{0, 7} {
+		srv := httptest.NewServer(&valhallafake.Server{Road: road, RoadWays: ways, NoEdgeEvery: noEdgeEvery})
+		defer srv.Close()
+		o := Match(context.Background(), valhalla.NewClient(srv.URL, 2), pts, DefaultParams(), tolls)
+		if o.Status != "ok" || len(o.Charges) != 1 || o.Charges[0].String() != "P1" || o.DurationS != 1000 {
+			t.Fatalf("no edge every %d: %+v", noEdgeEvery, o)
+		}
+		if at := o.Charges[0].At.Sub(t0); at < 480*time.Second || at > 620*time.Second {
+			t.Fatalf("no edge every %d: charged at %s", noEdgeEvery, at)
+		}
 	}
 }
