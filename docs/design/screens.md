@@ -97,7 +97,7 @@ launch.
 | D33 | Statements: weekly and monthly | DRV-FR-09 | | `GET /statements` | Ready; no PDF |
 | D34 | Pay what you owe by FPX or DuitNow | DRV-FR-09 | | `GET /balance`, `POST /debt/checkout`, `GET /checkouts/{checkoutId}` | Ready |
 | D35 | Bank account, confirmed by a code | DRV-FR-01, DRV-FR-09 | | `GET /bank-account`, `POST /step-up`, `POST /step-up/verify`, `PUT /bank-account` | Ready |
-| D36 | Navigation: turns, lanes and voice, to the pickup and the drop-off | DRV-FR-07 | | `POST /trips/{tripId}/navigation` | API built 2026-12-29, app next (MAP-3b, [trip TSD §5.7](../04-tsd/trip.md)) |
+| D36 | Navigation: turns, lanes and voice, to the pickup and the drop-off | DRV-FR-07 | | `POST /trips/{tripId}/navigation` | Built 2026-12-29 (MAP-3b, [trip TSD §5.7](../04-tsd/trip.md)); test drives S-05 open; the Safety button comes with SOS (M2) |
 
 **Renumbered on 2026-12-19.** Stage 1 in Figma used R08 and D30 twice. "About a service type" is now **R28** and "Your
 service types" is **D31**; the two frames were renamed on 2026-12-19. R29 to R33 and D32 to D35 are new: the
