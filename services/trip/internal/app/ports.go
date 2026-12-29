@@ -129,18 +129,45 @@ type FareWaiter interface {
 // Positions returns a driver's last known position (location.GetPosition). Optional:
 // without it every arrival is recorded as ARRIVAL_UNVERIFIED.
 type Positions interface {
-	Position(ctx context.Context, driverID string) (domain.LatLng, time.Time, error)
+	Position(ctx context.Context, driverID string) (Car, time.Time, error)
+}
+
+// Car is where a driver's car is and how it moves.
+type Car struct {
+	At domain.LatLng
+	// HeadingDeg is 0..360 from north; nil when the phone does not know it.
+	HeadingDeg           *uint32
+	SpeedDmps, AccuracyM uint32
 }
 
 // Route is a road route between two points.
 type Route struct {
 	Polyline             string // encoded, precision 6
 	DistanceM, DurationS int32
+	Turns                []Turn // only when asked for, and switched on in maps
 }
 
-// Routes finds the road between two points (maps.Route). Optional: without it there is no live
+// Turn is a place on the line and what to do there (maps TSD §5.8).
+type Turn struct {
+	AtIndex, EndIndex int32
+	Kind              string
+	Road              string
+	RouteNumbers      []string
+	ExitNumber        string
+	Toward            []string
+	RoundaboutExit    int32
+	Lanes             []Lane
+}
+
+// Lane is one lane before a turn.
+type Lane struct {
+	Arrows []string
+	Use    bool
+}
+
+// Routes finds the road from a car to a point (maps.Route). Optional: without it there is no live
 // route. false and no error means there is no route worth drawing: no road, or only the
 // straight-line fallback.
 type Routes interface {
-	Route(ctx context.Context, from, to domain.LatLng) (Route, bool, error)
+	Route(ctx context.Context, from Car, to domain.LatLng, turns bool) (Route, bool, error)
 }

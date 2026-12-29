@@ -47,14 +47,18 @@ func (e *Error) Error() string {
 }
 
 type loc struct {
-	Lat float64 `json:"lat"`
-	Lon float64 `json:"lon"`
+	Lat       float64 `json:"lat"`
+	Lon       float64 `json:"lon"`
+	Heading   *int    `json:"heading,omitempty"`
+	Tolerance int     `json:"heading_tolerance,omitempty"`
+	Radius    int     `json:"radius,omitempty"`
+	Rank      *bool   `json:"rank_candidates,omitempty"`
 }
 
 func locs(pts []geo.Point) []loc {
 	out := make([]loc, len(pts))
 	for i, p := range pts {
-		out[i] = loc{p.Lat, p.Lng}
+		out[i] = loc{Lat: p.Lat, Lon: p.Lng}
 	}
 	return out
 }
@@ -160,14 +164,80 @@ type RouteResult struct {
 	TimeS    float64
 	HasToll  bool
 	Shape    []geo.Point
+	// Maneuvers are filled when RouteOptions.Maneuvers asks for them; their indexes are into Shape.
+	Maneuvers []Maneuver
 }
 
-// Route calls /route. When departAt is not zero it is sent as a depart-at date_time in
-// the origin's local time (Valhalla's date_time type 1).
+// Maneuver is one of Valhalla's instructions, without its sentences.
+type Maneuver struct {
+	Type           int      `json:"type"` // the numbers are in Valhalla's API reference
+	BeginIndex     int      `json:"begin_shape_index"`
+	EndIndex       int      `json:"end_shape_index"`
+	Names          []string `json:"street_names"`
+	BeginNames     []string `json:"begin_street_names"` // set when the road changes its name soon after
+	BearingBefore  int      `json:"bearing_before"`
+	BearingAfter   int      `json:"bearing_after"`
+	RoundaboutExit int      `json:"roundabout_exit_count"`
+	Sign           Sign     `json:"sign"`
+	Lanes          []Lane   `json:"lanes"`
+}
+
+// Sign is what the sign at a maneuver says.
+type Sign struct {
+	Number []SignText `json:"exit_number_elements"`
+	Branch []SignText `json:"exit_branch_elements"`
+	Toward []SignText `json:"exit_toward_elements"`
+	Name   []SignText `json:"exit_name_elements"`
+}
+
+// SignText is one text on a sign.
+type SignText struct {
+	Text string `json:"text"`
+}
+
+// Lane is a lane before a maneuver: bit masks of the arrows painted on it, the arrow that leads
+// the right way, and the arrow of a lane that would also do.
+type Lane struct {
+	Directions int `json:"directions"`
+	Active     int `json:"active"`
+	Valid      int `json:"valid"`
+}
+
+// Heading says which way the car at the origin faces. All of it is needed: with the direction
+// alone Valhalla still starts at the nearest road, on the wrong side of a divided one (maps TSD §5.8).
+type Heading struct {
+	Deg, ToleranceDeg int
+	// RadiusM is how far from the origin a road may be; the roads within it count as equally near.
+	RadiusM int
+}
+
+// RouteOptions are the optional parts of a route request.
+type RouteOptions struct {
+	// DepartAt, when not zero, is sent as a depart-at date_time in the origin's local time
+	// (Valhalla's date_time type 1).
+	DepartAt  time.Time
+	Heading   *Heading
+	Maneuvers bool
+}
+
+// Route calls /route for the line and its length and time.
 func (c *Client) Route(ctx context.Context, points []geo.Point, costing string, departAt time.Time) (*RouteResult, error) {
-	body := map[string]any{"locations": locs(points), "costing": costing, "units": "kilometers"}
-	if !departAt.IsZero() {
-		body["date_time"] = map[string]any{"type": 1, "value": departAt.Format("2006-01-02T15:04")}
+	return c.RouteWith(ctx, points, costing, RouteOptions{DepartAt: departAt})
+}
+
+// RouteWith calls /route.
+func (c *Client) RouteWith(ctx context.Context, points []geo.Point, costing string, o RouteOptions) (*RouteResult, error) {
+	where := locs(points)
+	if h := o.Heading; h != nil && len(where) > 0 {
+		no := false
+		where[0].Heading, where[0].Tolerance, where[0].Radius, where[0].Rank = &h.Deg, h.ToleranceDeg, h.RadiusM, &no
+	}
+	body := map[string]any{"locations": where, "costing": costing, "units": "kilometers"}
+	if !o.DepartAt.IsZero() {
+		body["date_time"] = map[string]any{"type": 1, "value": o.DepartAt.Format("2006-01-02T15:04")}
+	}
+	if o.Maneuvers {
+		body["turn_lanes"] = true
 	}
 	var raw struct {
 		Trip struct {
@@ -177,7 +247,8 @@ func (c *Client) Route(ctx context.Context, points []geo.Point, costing string, 
 				HasToll bool    `json:"has_toll"`
 			} `json:"summary"`
 			Legs []struct {
-				Shape string `json:"shape"`
+				Shape     string     `json:"shape"`
+				Maneuvers []Maneuver `json:"maneuvers"`
 			} `json:"legs"`
 		} `json:"trip"`
 	}
@@ -189,6 +260,12 @@ func (c *Client) Route(ctx context.Context, points []geo.Point, costing string, 
 		pts, err := geo.DecodePolyline(leg.Shape, 6)
 		if err != nil {
 			return nil, err
+		}
+		if o.Maneuvers {
+			for _, m := range leg.Maneuvers {
+				m.BeginIndex, m.EndIndex = m.BeginIndex+len(res.Shape), m.EndIndex+len(res.Shape)
+				res.Maneuvers = append(res.Maneuvers, m)
+			}
 		}
 		res.Shape = append(res.Shape, pts...)
 	}

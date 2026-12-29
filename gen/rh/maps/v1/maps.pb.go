@@ -97,7 +97,15 @@ type RouteRequest struct {
 	// auto (default); motorcycle and motor_scooter are reserved (REG-07).
 	Costing string `protobuf:"bytes,4,opt,name=costing,proto3" json:"costing,omitempty"`
 	// For the ETA band; 0 = now.
-	DepartAtMs    int64 `protobuf:"varint,5,opt,name=depart_at_ms,json=departAtMs,proto3" json:"depart_at_ms,omitempty"`
+	DepartAtMs int64 `protobuf:"varint,5,opt,name=depart_at_ms,json=departAtMs,proto3" json:"depart_at_ms,omitempty"`
+	// The origin is a car on the road: the way it faces (0..360 from north), its speed and how
+	// exact its position is. At speed the route starts on the side of the road it drives on (TSD
+	// §5.8). Leave heading_deg unset when the phone does not know it.
+	HeadingDeg *uint32 `protobuf:"varint,6,opt,name=heading_deg,json=headingDeg,proto3,oneof" json:"heading_deg,omitempty"`
+	SpeedDmps  uint32  `protobuf:"varint,7,opt,name=speed_dmps,json=speedDmps,proto3" json:"speed_dmps,omitempty"`
+	AccuracyM  uint32  `protobuf:"varint,8,opt,name=accuracy_m,json=accuracyM,proto3" json:"accuracy_m,omitempty"`
+	// Fill RouteResponse.turns, when the turns_enabled parameter is on.
+	Turns         bool `protobuf:"varint,9,opt,name=turns,proto3" json:"turns,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -165,6 +173,34 @@ func (x *RouteRequest) GetDepartAtMs() int64 {
 		return x.DepartAtMs
 	}
 	return 0
+}
+
+func (x *RouteRequest) GetHeadingDeg() uint32 {
+	if x != nil && x.HeadingDeg != nil {
+		return *x.HeadingDeg
+	}
+	return 0
+}
+
+func (x *RouteRequest) GetSpeedDmps() uint32 {
+	if x != nil {
+		return x.SpeedDmps
+	}
+	return 0
+}
+
+func (x *RouteRequest) GetAccuracyM() uint32 {
+	if x != nil {
+		return x.AccuracyM
+	}
+	return 0
+}
+
+func (x *RouteRequest) GetTurns() bool {
+	if x != nil {
+		return x.Turns
+	}
+	return false
 }
 
 // A toll the route or trace pays: an open plaza (exit empty) or a closed-system pair.
@@ -242,8 +278,10 @@ type RouteResponse struct {
 	// Probability that the actual duration lands within ±20% of eta_p50 (TSD §5.3).
 	Confidence float64 `protobuf:"fixed64,7,opt,name=confidence,proto3" json:"confidence,omitempty"`
 	// Straight-line fallback: Valhalla was unavailable (TSD §6); confidence is 0.
-	Degraded      bool      `protobuf:"varint,8,opt,name=degraded,proto3" json:"degraded,omitempty"`
-	Versions      *Versions `protobuf:"bytes,9,opt,name=versions,proto3" json:"versions,omitempty"`
+	Degraded bool      `protobuf:"varint,8,opt,name=degraded,proto3" json:"degraded,omitempty"`
+	Versions *Versions `protobuf:"bytes,9,opt,name=versions,proto3" json:"versions,omitempty"`
+	// In order along the line, the arrival last. Empty unless asked for and switched on.
+	Turns         []*Turn `protobuf:"bytes,10,rep,name=turns,proto3" json:"turns,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -341,6 +379,188 @@ func (x *RouteResponse) GetVersions() *Versions {
 	return nil
 }
 
+func (x *RouteResponse) GetTurns() []*Turn {
+	if x != nil {
+		return x.Turns
+	}
+	return nil
+}
+
+// A place on the route's line and what to do there (TSD §5.8). It has no sentence and no
+// language: the app words it.
+type Turn struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The point of the decoded line where it begins.
+	AtIndex int32 `protobuf:"varint,1,opt,name=at_index,json=atIndex,proto3" json:"at_index,omitempty"`
+	// Where it is done: the exit of a roundabout; at_index for the others.
+	EndIndex int32 `protobuf:"varint,2,opt,name=end_index,json=endIndex,proto3" json:"end_index,omitempty"`
+	// TURN_, SLIGHT_ or SHARP_ with LEFT or RIGHT; UTURN; KEEP_LEFT, KEEP_RIGHT, KEEP_STRAIGHT;
+	// EXIT_LEFT, EXIT_RIGHT; MERGE; ROUNDABOUT; ARRIVE, ARRIVE_LEFT, ARRIVE_RIGHT.
+	Kind string `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
+	// The road after it; empty when it has no name.
+	Road string `protobuf:"bytes,4,opt,name=road,proto3" json:"road,omitempty"`
+	// Its numbers, apart from the name: E11, 2, B9.
+	RouteNumbers []string `protobuf:"bytes,5,rep,name=route_numbers,json=routeNumbers,proto3" json:"route_numbers,omitempty"`
+	// On the sign.
+	ExitNumber string `protobuf:"bytes,6,opt,name=exit_number,json=exitNumber,proto3" json:"exit_number,omitempty"`
+	// Up to two places on the sign, or its road numbers when it names no place.
+	Toward []string `protobuf:"bytes,7,rep,name=toward,proto3" json:"toward,omitempty"`
+	// Which exit of the roundabout, counted from 1.
+	RoundaboutExit int32 `protobuf:"varint,8,opt,name=roundabout_exit,json=roundaboutExit,proto3" json:"roundabout_exit,omitempty"`
+	// From left to right; empty when not known or when every lane will do.
+	Lanes         []*Lane `protobuf:"bytes,9,rep,name=lanes,proto3" json:"lanes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Turn) Reset() {
+	*x = Turn{}
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Turn) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Turn) ProtoMessage() {}
+
+func (x *Turn) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Turn.ProtoReflect.Descriptor instead.
+func (*Turn) Descriptor() ([]byte, []int) {
+	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *Turn) GetAtIndex() int32 {
+	if x != nil {
+		return x.AtIndex
+	}
+	return 0
+}
+
+func (x *Turn) GetEndIndex() int32 {
+	if x != nil {
+		return x.EndIndex
+	}
+	return 0
+}
+
+func (x *Turn) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *Turn) GetRoad() string {
+	if x != nil {
+		return x.Road
+	}
+	return ""
+}
+
+func (x *Turn) GetRouteNumbers() []string {
+	if x != nil {
+		return x.RouteNumbers
+	}
+	return nil
+}
+
+func (x *Turn) GetExitNumber() string {
+	if x != nil {
+		return x.ExitNumber
+	}
+	return ""
+}
+
+func (x *Turn) GetToward() []string {
+	if x != nil {
+		return x.Toward
+	}
+	return nil
+}
+
+func (x *Turn) GetRoundaboutExit() int32 {
+	if x != nil {
+		return x.RoundaboutExit
+	}
+	return 0
+}
+
+func (x *Turn) GetLanes() []*Lane {
+	if x != nil {
+		return x.Lanes
+	}
+	return nil
+}
+
+type Lane struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// STRAIGHT, UTURN, or LEFT or RIGHT with or without SLIGHT_ or SHARP_; the one to follow
+	// first. Empty when nothing is painted on it.
+	Arrows []string `protobuf:"bytes,1,rep,name=arrows,proto3" json:"arrows,omitempty"`
+	// It leads the right way.
+	Use           bool `protobuf:"varint,2,opt,name=use,proto3" json:"use,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Lane) Reset() {
+	*x = Lane{}
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Lane) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Lane) ProtoMessage() {}
+
+func (x *Lane) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Lane.ProtoReflect.Descriptor instead.
+func (*Lane) Descriptor() ([]byte, []int) {
+	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *Lane) GetArrows() []string {
+	if x != nil {
+		return x.Arrows
+	}
+	return nil
+}
+
+func (x *Lane) GetUse() bool {
+	if x != nil {
+		return x.Use
+	}
+	return false
+}
+
 type MatrixRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Sources       []*v1.LatLng           `protobuf:"bytes,1,rep,name=sources,proto3" json:"sources,omitempty"`
@@ -352,7 +572,7 @@ type MatrixRequest struct {
 
 func (x *MatrixRequest) Reset() {
 	*x = MatrixRequest{}
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[4]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -364,7 +584,7 @@ func (x *MatrixRequest) String() string {
 func (*MatrixRequest) ProtoMessage() {}
 
 func (x *MatrixRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[4]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -377,7 +597,7 @@ func (x *MatrixRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MatrixRequest.ProtoReflect.Descriptor instead.
 func (*MatrixRequest) Descriptor() ([]byte, []int) {
-	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{4}
+	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *MatrixRequest) GetSources() []*v1.LatLng {
@@ -414,7 +634,7 @@ type MatrixResponse struct {
 
 func (x *MatrixResponse) Reset() {
 	*x = MatrixResponse{}
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[5]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -426,7 +646,7 @@ func (x *MatrixResponse) String() string {
 func (*MatrixResponse) ProtoMessage() {}
 
 func (x *MatrixResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[5]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -439,7 +659,7 @@ func (x *MatrixResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MatrixResponse.ProtoReflect.Descriptor instead.
 func (*MatrixResponse) Descriptor() ([]byte, []int) {
-	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{5}
+	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *MatrixResponse) GetDurationsS() []int32 {
@@ -481,7 +701,7 @@ type TracePoint struct {
 
 func (x *TracePoint) Reset() {
 	*x = TracePoint{}
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[6]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -493,7 +713,7 @@ func (x *TracePoint) String() string {
 func (*TracePoint) ProtoMessage() {}
 
 func (x *TracePoint) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[6]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -506,7 +726,7 @@ func (x *TracePoint) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TracePoint.ProtoReflect.Descriptor instead.
 func (*TracePoint) Descriptor() ([]byte, []int) {
-	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{6}
+	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *TracePoint) GetPosition() *v1.LatLng {
@@ -541,7 +761,7 @@ type MatchTraceRequest struct {
 
 func (x *MatchTraceRequest) Reset() {
 	*x = MatchTraceRequest{}
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[7]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -553,7 +773,7 @@ func (x *MatchTraceRequest) String() string {
 func (*MatchTraceRequest) ProtoMessage() {}
 
 func (x *MatchTraceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[7]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -566,7 +786,7 @@ func (x *MatchTraceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MatchTraceRequest.ProtoReflect.Descriptor instead.
 func (*MatchTraceRequest) Descriptor() ([]byte, []int) {
-	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{7}
+	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *MatchTraceRequest) GetTripId() string {
@@ -608,7 +828,7 @@ type MatchTraceResponse struct {
 
 func (x *MatchTraceResponse) Reset() {
 	*x = MatchTraceResponse{}
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[8]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -620,7 +840,7 @@ func (x *MatchTraceResponse) String() string {
 func (*MatchTraceResponse) ProtoMessage() {}
 
 func (x *MatchTraceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[8]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -633,7 +853,7 @@ func (x *MatchTraceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MatchTraceResponse.ProtoReflect.Descriptor instead.
 func (*MatchTraceResponse) Descriptor() ([]byte, []int) {
-	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{8}
+	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *MatchTraceResponse) GetMatchedDistanceM() int32 {
@@ -688,7 +908,7 @@ type LookupZonesRequest struct {
 
 func (x *LookupZonesRequest) Reset() {
 	*x = LookupZonesRequest{}
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[9]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -700,7 +920,7 @@ func (x *LookupZonesRequest) String() string {
 func (*LookupZonesRequest) ProtoMessage() {}
 
 func (x *LookupZonesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[9]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -713,7 +933,7 @@ func (x *LookupZonesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LookupZonesRequest.ProtoReflect.Descriptor instead.
 func (*LookupZonesRequest) Descriptor() ([]byte, []int) {
-	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{9}
+	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *LookupZonesRequest) GetPoints() []*v1.LatLng {
@@ -734,7 +954,7 @@ type Zone struct {
 
 func (x *Zone) Reset() {
 	*x = Zone{}
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[10]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -746,7 +966,7 @@ func (x *Zone) String() string {
 func (*Zone) ProtoMessage() {}
 
 func (x *Zone) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[10]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -759,7 +979,7 @@ func (x *Zone) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Zone.ProtoReflect.Descriptor instead.
 func (*Zone) Descriptor() ([]byte, []int) {
-	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{10}
+	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *Zone) GetId() string {
@@ -790,7 +1010,7 @@ type PointZones struct {
 
 func (x *PointZones) Reset() {
 	*x = PointZones{}
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[11]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -802,7 +1022,7 @@ func (x *PointZones) String() string {
 func (*PointZones) ProtoMessage() {}
 
 func (x *PointZones) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[11]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -815,7 +1035,7 @@ func (x *PointZones) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PointZones.ProtoReflect.Descriptor instead.
 func (*PointZones) Descriptor() ([]byte, []int) {
-	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{11}
+	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *PointZones) GetCity() string {
@@ -857,7 +1077,7 @@ type LookupZonesResponse struct {
 
 func (x *LookupZonesResponse) Reset() {
 	*x = LookupZonesResponse{}
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[12]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -869,7 +1089,7 @@ func (x *LookupZonesResponse) String() string {
 func (*LookupZonesResponse) ProtoMessage() {}
 
 func (x *LookupZonesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[12]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -882,7 +1102,7 @@ func (x *LookupZonesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LookupZonesResponse.ProtoReflect.Descriptor instead.
 func (*LookupZonesResponse) Descriptor() ([]byte, []int) {
-	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{12}
+	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *LookupZonesResponse) GetResults() []*PointZones {
@@ -910,7 +1130,7 @@ type ListCityCellsRequest struct {
 
 func (x *ListCityCellsRequest) Reset() {
 	*x = ListCityCellsRequest{}
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[13]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -922,7 +1142,7 @@ func (x *ListCityCellsRequest) String() string {
 func (*ListCityCellsRequest) ProtoMessage() {}
 
 func (x *ListCityCellsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[13]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -935,7 +1155,7 @@ func (x *ListCityCellsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCityCellsRequest.ProtoReflect.Descriptor instead.
 func (*ListCityCellsRequest) Descriptor() ([]byte, []int) {
-	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{13}
+	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ListCityCellsRequest) GetCity() string {
@@ -961,7 +1181,7 @@ type ListCityCellsResponse struct {
 
 func (x *ListCityCellsResponse) Reset() {
 	*x = ListCityCellsResponse{}
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[14]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -973,7 +1193,7 @@ func (x *ListCityCellsResponse) String() string {
 func (*ListCityCellsResponse) ProtoMessage() {}
 
 func (x *ListCityCellsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[14]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -986,7 +1206,7 @@ func (x *ListCityCellsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCityCellsResponse.ProtoReflect.Descriptor instead.
 func (*ListCityCellsResponse) Descriptor() ([]byte, []int) {
-	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{14}
+	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ListCityCellsResponse) GetCells() []string {
@@ -1015,7 +1235,7 @@ type Place struct {
 
 func (x *Place) Reset() {
 	*x = Place{}
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[15]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1027,7 +1247,7 @@ func (x *Place) String() string {
 func (*Place) ProtoMessage() {}
 
 func (x *Place) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[15]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1040,7 +1260,7 @@ func (x *Place) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Place.ProtoReflect.Descriptor instead.
 func (*Place) Descriptor() ([]byte, []int) {
-	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{15}
+	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *Place) GetPlaceId() string {
@@ -1101,7 +1321,7 @@ type RiderPlace struct {
 
 func (x *RiderPlace) Reset() {
 	*x = RiderPlace{}
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[16]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1113,7 +1333,7 @@ func (x *RiderPlace) String() string {
 func (*RiderPlace) ProtoMessage() {}
 
 func (x *RiderPlace) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[16]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1126,7 +1346,7 @@ func (x *RiderPlace) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RiderPlace.ProtoReflect.Descriptor instead.
 func (*RiderPlace) Descriptor() ([]byte, []int) {
-	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{16}
+	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *RiderPlace) GetId() string {
@@ -1181,7 +1401,7 @@ type AutocompleteRequest struct {
 
 func (x *AutocompleteRequest) Reset() {
 	*x = AutocompleteRequest{}
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[17]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1193,7 +1413,7 @@ func (x *AutocompleteRequest) String() string {
 func (*AutocompleteRequest) ProtoMessage() {}
 
 func (x *AutocompleteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[17]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1206,7 +1426,7 @@ func (x *AutocompleteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AutocompleteRequest.ProtoReflect.Descriptor instead.
 func (*AutocompleteRequest) Descriptor() ([]byte, []int) {
-	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{17}
+	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *AutocompleteRequest) GetRiderId() string {
@@ -1257,7 +1477,7 @@ type AutocompleteResponse struct {
 
 func (x *AutocompleteResponse) Reset() {
 	*x = AutocompleteResponse{}
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[18]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1269,7 +1489,7 @@ func (x *AutocompleteResponse) String() string {
 func (*AutocompleteResponse) ProtoMessage() {}
 
 func (x *AutocompleteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[18]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1282,7 +1502,7 @@ func (x *AutocompleteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AutocompleteResponse.ProtoReflect.Descriptor instead.
 func (*AutocompleteResponse) Descriptor() ([]byte, []int) {
-	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{18}
+	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *AutocompleteResponse) GetOwn() []*RiderPlace {
@@ -1316,7 +1536,7 @@ type ReverseGeocodeRequest struct {
 
 func (x *ReverseGeocodeRequest) Reset() {
 	*x = ReverseGeocodeRequest{}
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[19]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1328,7 +1548,7 @@ func (x *ReverseGeocodeRequest) String() string {
 func (*ReverseGeocodeRequest) ProtoMessage() {}
 
 func (x *ReverseGeocodeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[19]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1341,7 +1561,7 @@ func (x *ReverseGeocodeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReverseGeocodeRequest.ProtoReflect.Descriptor instead.
 func (*ReverseGeocodeRequest) Descriptor() ([]byte, []int) {
-	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{19}
+	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ReverseGeocodeRequest) GetPoint() *v1.LatLng {
@@ -1368,7 +1588,7 @@ type ReverseGeocodeResponse struct {
 
 func (x *ReverseGeocodeResponse) Reset() {
 	*x = ReverseGeocodeResponse{}
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[20]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1380,7 +1600,7 @@ func (x *ReverseGeocodeResponse) String() string {
 func (*ReverseGeocodeResponse) ProtoMessage() {}
 
 func (x *ReverseGeocodeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[20]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1393,7 +1613,7 @@ func (x *ReverseGeocodeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReverseGeocodeResponse.ProtoReflect.Descriptor instead.
 func (*ReverseGeocodeResponse) Descriptor() ([]byte, []int) {
-	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{20}
+	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ReverseGeocodeResponse) GetPlace() *Place {
@@ -1412,7 +1632,7 @@ type ListPlacesRequest struct {
 
 func (x *ListPlacesRequest) Reset() {
 	*x = ListPlacesRequest{}
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[21]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1424,7 +1644,7 @@ func (x *ListPlacesRequest) String() string {
 func (*ListPlacesRequest) ProtoMessage() {}
 
 func (x *ListPlacesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[21]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1437,7 +1657,7 @@ func (x *ListPlacesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPlacesRequest.ProtoReflect.Descriptor instead.
 func (*ListPlacesRequest) Descriptor() ([]byte, []int) {
-	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{21}
+	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ListPlacesRequest) GetRiderId() string {
@@ -1459,7 +1679,7 @@ type ListPlacesResponse struct {
 
 func (x *ListPlacesResponse) Reset() {
 	*x = ListPlacesResponse{}
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[22]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1471,7 +1691,7 @@ func (x *ListPlacesResponse) String() string {
 func (*ListPlacesResponse) ProtoMessage() {}
 
 func (x *ListPlacesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[22]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1484,7 +1704,7 @@ func (x *ListPlacesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPlacesResponse.ProtoReflect.Descriptor instead.
 func (*ListPlacesResponse) Descriptor() ([]byte, []int) {
-	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{22}
+	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ListPlacesResponse) GetSaved() []*RiderPlace {
@@ -1513,7 +1733,7 @@ type SavePlaceRequest struct {
 
 func (x *SavePlaceRequest) Reset() {
 	*x = SavePlaceRequest{}
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[23]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1525,7 +1745,7 @@ func (x *SavePlaceRequest) String() string {
 func (*SavePlaceRequest) ProtoMessage() {}
 
 func (x *SavePlaceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[23]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1538,7 +1758,7 @@ func (x *SavePlaceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SavePlaceRequest.ProtoReflect.Descriptor instead.
 func (*SavePlaceRequest) Descriptor() ([]byte, []int) {
-	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{23}
+	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *SavePlaceRequest) GetRiderId() string {
@@ -1579,7 +1799,7 @@ type SavePlaceResponse struct {
 
 func (x *SavePlaceResponse) Reset() {
 	*x = SavePlaceResponse{}
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[24]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1591,7 +1811,7 @@ func (x *SavePlaceResponse) String() string {
 func (*SavePlaceResponse) ProtoMessage() {}
 
 func (x *SavePlaceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[24]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1604,7 +1824,7 @@ func (x *SavePlaceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SavePlaceResponse.ProtoReflect.Descriptor instead.
 func (*SavePlaceResponse) Descriptor() ([]byte, []int) {
-	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{24}
+	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *SavePlaceResponse) GetPlace() *RiderPlace {
@@ -1624,7 +1844,7 @@ type DeletePlaceRequest struct {
 
 func (x *DeletePlaceRequest) Reset() {
 	*x = DeletePlaceRequest{}
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[25]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1636,7 +1856,7 @@ func (x *DeletePlaceRequest) String() string {
 func (*DeletePlaceRequest) ProtoMessage() {}
 
 func (x *DeletePlaceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[25]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1649,7 +1869,7 @@ func (x *DeletePlaceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeletePlaceRequest.ProtoReflect.Descriptor instead.
 func (*DeletePlaceRequest) Descriptor() ([]byte, []int) {
-	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{25}
+	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *DeletePlaceRequest) GetRiderId() string {
@@ -1674,7 +1894,7 @@ type DeletePlaceResponse struct {
 
 func (x *DeletePlaceResponse) Reset() {
 	*x = DeletePlaceResponse{}
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[26]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1686,7 +1906,7 @@ func (x *DeletePlaceResponse) String() string {
 func (*DeletePlaceResponse) ProtoMessage() {}
 
 func (x *DeletePlaceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_maps_v1_maps_proto_msgTypes[26]
+	mi := &file_rh_maps_v1_maps_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1699,7 +1919,7 @@ func (x *DeletePlaceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeletePlaceResponse.ProtoReflect.Descriptor instead.
 func (*DeletePlaceResponse) Descriptor() ([]byte, []int) {
-	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{26}
+	return file_rh_maps_v1_maps_proto_rawDescGZIP(), []int{28}
 }
 
 var File_rh_maps_v1_maps_proto protoreflect.FileDescriptor
@@ -1711,19 +1931,27 @@ const file_rh_maps_v1_maps_proto_rawDesc = "" +
 	"\bVersions\x12!\n" +
 	"\ftile_version\x18\x01 \x01(\tR\vtileVersion\x12#\n" +
 	"\rspeed_version\x18\x02 \x01(\tR\fspeedVersion\x12*\n" +
-	"\x11eta_model_version\x18\x03 \x01(\tR\x0fetaModelVersion\"\xe4\x01\n" +
+	"\x11eta_model_version\x18\x03 \x01(\tR\x0fetaModelVersion\"\xee\x02\n" +
 	"\fRouteRequest\x12,\n" +
 	"\x06origin\x18\x01 \x01(\v2\x14.rh.common.v1.LatLngR\x06origin\x126\n" +
 	"\vdestination\x18\x02 \x01(\v2\x14.rh.common.v1.LatLngR\vdestination\x122\n" +
 	"\twaypoints\x18\x03 \x03(\v2\x14.rh.common.v1.LatLngR\twaypoints\x12\x18\n" +
 	"\acosting\x18\x04 \x01(\tR\acosting\x12 \n" +
 	"\fdepart_at_ms\x18\x05 \x01(\x03R\n" +
-	"departAtMs\"k\n" +
+	"departAtMs\x12$\n" +
+	"\vheading_deg\x18\x06 \x01(\rH\x00R\n" +
+	"headingDeg\x88\x01\x01\x12\x1d\n" +
+	"\n" +
+	"speed_dmps\x18\a \x01(\rR\tspeedDmps\x12\x1d\n" +
+	"\n" +
+	"accuracy_m\x18\b \x01(\rR\taccuracyM\x12\x14\n" +
+	"\x05turns\x18\t \x01(\bR\x05turnsB\x0e\n" +
+	"\f_heading_deg\"k\n" +
 	"\n" +
 	"TollCharge\x12$\n" +
 	"\x0eentry_plaza_id\x18\x01 \x01(\tR\fentryPlazaId\x12\"\n" +
 	"\rexit_plaza_id\x18\x02 \x01(\tR\vexitPlazaId\x12\x13\n" +
-	"\x05at_ms\x18\x03 \x01(\x03R\x04atMs\"\xbd\x02\n" +
+	"\x05at_ms\x18\x03 \x01(\x03R\x04atMs\"\xe5\x02\n" +
 	"\rRouteResponse\x12\x1d\n" +
 	"\n" +
 	"distance_m\x18\x01 \x01(\x05R\tdistanceM\x12\x1d\n" +
@@ -1737,7 +1965,23 @@ const file_rh_maps_v1_maps_proto_rawDesc = "" +
 	"confidence\x18\a \x01(\x01R\n" +
 	"confidence\x12\x1a\n" +
 	"\bdegraded\x18\b \x01(\bR\bdegraded\x120\n" +
-	"\bversions\x18\t \x01(\v2\x14.rh.maps.v1.VersionsR\bversions\"\x89\x01\n" +
+	"\bversions\x18\t \x01(\v2\x14.rh.maps.v1.VersionsR\bversions\x12&\n" +
+	"\x05turns\x18\n" +
+	" \x03(\v2\x10.rh.maps.v1.TurnR\x05turns\"\x95\x02\n" +
+	"\x04Turn\x12\x19\n" +
+	"\bat_index\x18\x01 \x01(\x05R\aatIndex\x12\x1b\n" +
+	"\tend_index\x18\x02 \x01(\x05R\bendIndex\x12\x12\n" +
+	"\x04kind\x18\x03 \x01(\tR\x04kind\x12\x12\n" +
+	"\x04road\x18\x04 \x01(\tR\x04road\x12#\n" +
+	"\rroute_numbers\x18\x05 \x03(\tR\frouteNumbers\x12\x1f\n" +
+	"\vexit_number\x18\x06 \x01(\tR\n" +
+	"exitNumber\x12\x16\n" +
+	"\x06toward\x18\a \x03(\tR\x06toward\x12'\n" +
+	"\x0froundabout_exit\x18\b \x01(\x05R\x0eroundaboutExit\x12&\n" +
+	"\x05lanes\x18\t \x03(\v2\x10.rh.maps.v1.LaneR\x05lanes\"0\n" +
+	"\x04Lane\x12\x16\n" +
+	"\x06arrows\x18\x01 \x03(\tR\x06arrows\x12\x10\n" +
+	"\x03use\x18\x02 \x01(\bR\x03use\"\x89\x01\n" +
 	"\rMatrixRequest\x12.\n" +
 	"\asources\x18\x01 \x03(\v2\x14.rh.common.v1.LatLngR\asources\x12.\n" +
 	"\atargets\x18\x02 \x03(\v2\x14.rh.common.v1.LatLngR\atargets\x12\x18\n" +
@@ -1864,89 +2108,93 @@ func file_rh_maps_v1_maps_proto_rawDescGZIP() []byte {
 	return file_rh_maps_v1_maps_proto_rawDescData
 }
 
-var file_rh_maps_v1_maps_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
+var file_rh_maps_v1_maps_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
 var file_rh_maps_v1_maps_proto_goTypes = []any{
 	(*Versions)(nil),               // 0: rh.maps.v1.Versions
 	(*RouteRequest)(nil),           // 1: rh.maps.v1.RouteRequest
 	(*TollCharge)(nil),             // 2: rh.maps.v1.TollCharge
 	(*RouteResponse)(nil),          // 3: rh.maps.v1.RouteResponse
-	(*MatrixRequest)(nil),          // 4: rh.maps.v1.MatrixRequest
-	(*MatrixResponse)(nil),         // 5: rh.maps.v1.MatrixResponse
-	(*TracePoint)(nil),             // 6: rh.maps.v1.TracePoint
-	(*MatchTraceRequest)(nil),      // 7: rh.maps.v1.MatchTraceRequest
-	(*MatchTraceResponse)(nil),     // 8: rh.maps.v1.MatchTraceResponse
-	(*LookupZonesRequest)(nil),     // 9: rh.maps.v1.LookupZonesRequest
-	(*Zone)(nil),                   // 10: rh.maps.v1.Zone
-	(*PointZones)(nil),             // 11: rh.maps.v1.PointZones
-	(*LookupZonesResponse)(nil),    // 12: rh.maps.v1.LookupZonesResponse
-	(*ListCityCellsRequest)(nil),   // 13: rh.maps.v1.ListCityCellsRequest
-	(*ListCityCellsResponse)(nil),  // 14: rh.maps.v1.ListCityCellsResponse
-	(*Place)(nil),                  // 15: rh.maps.v1.Place
-	(*RiderPlace)(nil),             // 16: rh.maps.v1.RiderPlace
-	(*AutocompleteRequest)(nil),    // 17: rh.maps.v1.AutocompleteRequest
-	(*AutocompleteResponse)(nil),   // 18: rh.maps.v1.AutocompleteResponse
-	(*ReverseGeocodeRequest)(nil),  // 19: rh.maps.v1.ReverseGeocodeRequest
-	(*ReverseGeocodeResponse)(nil), // 20: rh.maps.v1.ReverseGeocodeResponse
-	(*ListPlacesRequest)(nil),      // 21: rh.maps.v1.ListPlacesRequest
-	(*ListPlacesResponse)(nil),     // 22: rh.maps.v1.ListPlacesResponse
-	(*SavePlaceRequest)(nil),       // 23: rh.maps.v1.SavePlaceRequest
-	(*SavePlaceResponse)(nil),      // 24: rh.maps.v1.SavePlaceResponse
-	(*DeletePlaceRequest)(nil),     // 25: rh.maps.v1.DeletePlaceRequest
-	(*DeletePlaceResponse)(nil),    // 26: rh.maps.v1.DeletePlaceResponse
-	(*v1.LatLng)(nil),              // 27: rh.common.v1.LatLng
+	(*Turn)(nil),                   // 4: rh.maps.v1.Turn
+	(*Lane)(nil),                   // 5: rh.maps.v1.Lane
+	(*MatrixRequest)(nil),          // 6: rh.maps.v1.MatrixRequest
+	(*MatrixResponse)(nil),         // 7: rh.maps.v1.MatrixResponse
+	(*TracePoint)(nil),             // 8: rh.maps.v1.TracePoint
+	(*MatchTraceRequest)(nil),      // 9: rh.maps.v1.MatchTraceRequest
+	(*MatchTraceResponse)(nil),     // 10: rh.maps.v1.MatchTraceResponse
+	(*LookupZonesRequest)(nil),     // 11: rh.maps.v1.LookupZonesRequest
+	(*Zone)(nil),                   // 12: rh.maps.v1.Zone
+	(*PointZones)(nil),             // 13: rh.maps.v1.PointZones
+	(*LookupZonesResponse)(nil),    // 14: rh.maps.v1.LookupZonesResponse
+	(*ListCityCellsRequest)(nil),   // 15: rh.maps.v1.ListCityCellsRequest
+	(*ListCityCellsResponse)(nil),  // 16: rh.maps.v1.ListCityCellsResponse
+	(*Place)(nil),                  // 17: rh.maps.v1.Place
+	(*RiderPlace)(nil),             // 18: rh.maps.v1.RiderPlace
+	(*AutocompleteRequest)(nil),    // 19: rh.maps.v1.AutocompleteRequest
+	(*AutocompleteResponse)(nil),   // 20: rh.maps.v1.AutocompleteResponse
+	(*ReverseGeocodeRequest)(nil),  // 21: rh.maps.v1.ReverseGeocodeRequest
+	(*ReverseGeocodeResponse)(nil), // 22: rh.maps.v1.ReverseGeocodeResponse
+	(*ListPlacesRequest)(nil),      // 23: rh.maps.v1.ListPlacesRequest
+	(*ListPlacesResponse)(nil),     // 24: rh.maps.v1.ListPlacesResponse
+	(*SavePlaceRequest)(nil),       // 25: rh.maps.v1.SavePlaceRequest
+	(*SavePlaceResponse)(nil),      // 26: rh.maps.v1.SavePlaceResponse
+	(*DeletePlaceRequest)(nil),     // 27: rh.maps.v1.DeletePlaceRequest
+	(*DeletePlaceResponse)(nil),    // 28: rh.maps.v1.DeletePlaceResponse
+	(*v1.LatLng)(nil),              // 29: rh.common.v1.LatLng
 }
 var file_rh_maps_v1_maps_proto_depIdxs = []int32{
-	27, // 0: rh.maps.v1.RouteRequest.origin:type_name -> rh.common.v1.LatLng
-	27, // 1: rh.maps.v1.RouteRequest.destination:type_name -> rh.common.v1.LatLng
-	27, // 2: rh.maps.v1.RouteRequest.waypoints:type_name -> rh.common.v1.LatLng
+	29, // 0: rh.maps.v1.RouteRequest.origin:type_name -> rh.common.v1.LatLng
+	29, // 1: rh.maps.v1.RouteRequest.destination:type_name -> rh.common.v1.LatLng
+	29, // 2: rh.maps.v1.RouteRequest.waypoints:type_name -> rh.common.v1.LatLng
 	2,  // 3: rh.maps.v1.RouteResponse.tolls:type_name -> rh.maps.v1.TollCharge
 	0,  // 4: rh.maps.v1.RouteResponse.versions:type_name -> rh.maps.v1.Versions
-	27, // 5: rh.maps.v1.MatrixRequest.sources:type_name -> rh.common.v1.LatLng
-	27, // 6: rh.maps.v1.MatrixRequest.targets:type_name -> rh.common.v1.LatLng
-	0,  // 7: rh.maps.v1.MatrixResponse.versions:type_name -> rh.maps.v1.Versions
-	27, // 8: rh.maps.v1.TracePoint.position:type_name -> rh.common.v1.LatLng
-	6,  // 9: rh.maps.v1.MatchTraceRequest.points:type_name -> rh.maps.v1.TracePoint
-	2,  // 10: rh.maps.v1.MatchTraceResponse.tolls:type_name -> rh.maps.v1.TollCharge
-	0,  // 11: rh.maps.v1.MatchTraceResponse.versions:type_name -> rh.maps.v1.Versions
-	27, // 12: rh.maps.v1.LookupZonesRequest.points:type_name -> rh.common.v1.LatLng
-	10, // 13: rh.maps.v1.PointZones.zones:type_name -> rh.maps.v1.Zone
-	11, // 14: rh.maps.v1.LookupZonesResponse.results:type_name -> rh.maps.v1.PointZones
-	27, // 15: rh.maps.v1.Place.point:type_name -> rh.common.v1.LatLng
-	15, // 16: rh.maps.v1.RiderPlace.place:type_name -> rh.maps.v1.Place
-	27, // 17: rh.maps.v1.AutocompleteRequest.near:type_name -> rh.common.v1.LatLng
-	16, // 18: rh.maps.v1.AutocompleteResponse.own:type_name -> rh.maps.v1.RiderPlace
-	15, // 19: rh.maps.v1.AutocompleteResponse.places:type_name -> rh.maps.v1.Place
-	27, // 20: rh.maps.v1.ReverseGeocodeRequest.point:type_name -> rh.common.v1.LatLng
-	15, // 21: rh.maps.v1.ReverseGeocodeResponse.place:type_name -> rh.maps.v1.Place
-	16, // 22: rh.maps.v1.ListPlacesResponse.saved:type_name -> rh.maps.v1.RiderPlace
-	16, // 23: rh.maps.v1.ListPlacesResponse.recent:type_name -> rh.maps.v1.RiderPlace
-	15, // 24: rh.maps.v1.SavePlaceRequest.place:type_name -> rh.maps.v1.Place
-	16, // 25: rh.maps.v1.SavePlaceResponse.place:type_name -> rh.maps.v1.RiderPlace
-	1,  // 26: rh.maps.v1.MapsService.Route:input_type -> rh.maps.v1.RouteRequest
-	4,  // 27: rh.maps.v1.MapsService.Matrix:input_type -> rh.maps.v1.MatrixRequest
-	7,  // 28: rh.maps.v1.MapsService.MatchTrace:input_type -> rh.maps.v1.MatchTraceRequest
-	9,  // 29: rh.maps.v1.MapsService.LookupZones:input_type -> rh.maps.v1.LookupZonesRequest
-	13, // 30: rh.maps.v1.MapsService.ListCityCells:input_type -> rh.maps.v1.ListCityCellsRequest
-	17, // 31: rh.maps.v1.MapsService.Autocomplete:input_type -> rh.maps.v1.AutocompleteRequest
-	19, // 32: rh.maps.v1.MapsService.ReverseGeocode:input_type -> rh.maps.v1.ReverseGeocodeRequest
-	21, // 33: rh.maps.v1.MapsService.ListPlaces:input_type -> rh.maps.v1.ListPlacesRequest
-	23, // 34: rh.maps.v1.MapsService.SavePlace:input_type -> rh.maps.v1.SavePlaceRequest
-	25, // 35: rh.maps.v1.MapsService.DeletePlace:input_type -> rh.maps.v1.DeletePlaceRequest
-	3,  // 36: rh.maps.v1.MapsService.Route:output_type -> rh.maps.v1.RouteResponse
-	5,  // 37: rh.maps.v1.MapsService.Matrix:output_type -> rh.maps.v1.MatrixResponse
-	8,  // 38: rh.maps.v1.MapsService.MatchTrace:output_type -> rh.maps.v1.MatchTraceResponse
-	12, // 39: rh.maps.v1.MapsService.LookupZones:output_type -> rh.maps.v1.LookupZonesResponse
-	14, // 40: rh.maps.v1.MapsService.ListCityCells:output_type -> rh.maps.v1.ListCityCellsResponse
-	18, // 41: rh.maps.v1.MapsService.Autocomplete:output_type -> rh.maps.v1.AutocompleteResponse
-	20, // 42: rh.maps.v1.MapsService.ReverseGeocode:output_type -> rh.maps.v1.ReverseGeocodeResponse
-	22, // 43: rh.maps.v1.MapsService.ListPlaces:output_type -> rh.maps.v1.ListPlacesResponse
-	24, // 44: rh.maps.v1.MapsService.SavePlace:output_type -> rh.maps.v1.SavePlaceResponse
-	26, // 45: rh.maps.v1.MapsService.DeletePlace:output_type -> rh.maps.v1.DeletePlaceResponse
-	36, // [36:46] is the sub-list for method output_type
-	26, // [26:36] is the sub-list for method input_type
-	26, // [26:26] is the sub-list for extension type_name
-	26, // [26:26] is the sub-list for extension extendee
-	0,  // [0:26] is the sub-list for field type_name
+	4,  // 5: rh.maps.v1.RouteResponse.turns:type_name -> rh.maps.v1.Turn
+	5,  // 6: rh.maps.v1.Turn.lanes:type_name -> rh.maps.v1.Lane
+	29, // 7: rh.maps.v1.MatrixRequest.sources:type_name -> rh.common.v1.LatLng
+	29, // 8: rh.maps.v1.MatrixRequest.targets:type_name -> rh.common.v1.LatLng
+	0,  // 9: rh.maps.v1.MatrixResponse.versions:type_name -> rh.maps.v1.Versions
+	29, // 10: rh.maps.v1.TracePoint.position:type_name -> rh.common.v1.LatLng
+	8,  // 11: rh.maps.v1.MatchTraceRequest.points:type_name -> rh.maps.v1.TracePoint
+	2,  // 12: rh.maps.v1.MatchTraceResponse.tolls:type_name -> rh.maps.v1.TollCharge
+	0,  // 13: rh.maps.v1.MatchTraceResponse.versions:type_name -> rh.maps.v1.Versions
+	29, // 14: rh.maps.v1.LookupZonesRequest.points:type_name -> rh.common.v1.LatLng
+	12, // 15: rh.maps.v1.PointZones.zones:type_name -> rh.maps.v1.Zone
+	13, // 16: rh.maps.v1.LookupZonesResponse.results:type_name -> rh.maps.v1.PointZones
+	29, // 17: rh.maps.v1.Place.point:type_name -> rh.common.v1.LatLng
+	17, // 18: rh.maps.v1.RiderPlace.place:type_name -> rh.maps.v1.Place
+	29, // 19: rh.maps.v1.AutocompleteRequest.near:type_name -> rh.common.v1.LatLng
+	18, // 20: rh.maps.v1.AutocompleteResponse.own:type_name -> rh.maps.v1.RiderPlace
+	17, // 21: rh.maps.v1.AutocompleteResponse.places:type_name -> rh.maps.v1.Place
+	29, // 22: rh.maps.v1.ReverseGeocodeRequest.point:type_name -> rh.common.v1.LatLng
+	17, // 23: rh.maps.v1.ReverseGeocodeResponse.place:type_name -> rh.maps.v1.Place
+	18, // 24: rh.maps.v1.ListPlacesResponse.saved:type_name -> rh.maps.v1.RiderPlace
+	18, // 25: rh.maps.v1.ListPlacesResponse.recent:type_name -> rh.maps.v1.RiderPlace
+	17, // 26: rh.maps.v1.SavePlaceRequest.place:type_name -> rh.maps.v1.Place
+	18, // 27: rh.maps.v1.SavePlaceResponse.place:type_name -> rh.maps.v1.RiderPlace
+	1,  // 28: rh.maps.v1.MapsService.Route:input_type -> rh.maps.v1.RouteRequest
+	6,  // 29: rh.maps.v1.MapsService.Matrix:input_type -> rh.maps.v1.MatrixRequest
+	9,  // 30: rh.maps.v1.MapsService.MatchTrace:input_type -> rh.maps.v1.MatchTraceRequest
+	11, // 31: rh.maps.v1.MapsService.LookupZones:input_type -> rh.maps.v1.LookupZonesRequest
+	15, // 32: rh.maps.v1.MapsService.ListCityCells:input_type -> rh.maps.v1.ListCityCellsRequest
+	19, // 33: rh.maps.v1.MapsService.Autocomplete:input_type -> rh.maps.v1.AutocompleteRequest
+	21, // 34: rh.maps.v1.MapsService.ReverseGeocode:input_type -> rh.maps.v1.ReverseGeocodeRequest
+	23, // 35: rh.maps.v1.MapsService.ListPlaces:input_type -> rh.maps.v1.ListPlacesRequest
+	25, // 36: rh.maps.v1.MapsService.SavePlace:input_type -> rh.maps.v1.SavePlaceRequest
+	27, // 37: rh.maps.v1.MapsService.DeletePlace:input_type -> rh.maps.v1.DeletePlaceRequest
+	3,  // 38: rh.maps.v1.MapsService.Route:output_type -> rh.maps.v1.RouteResponse
+	7,  // 39: rh.maps.v1.MapsService.Matrix:output_type -> rh.maps.v1.MatrixResponse
+	10, // 40: rh.maps.v1.MapsService.MatchTrace:output_type -> rh.maps.v1.MatchTraceResponse
+	14, // 41: rh.maps.v1.MapsService.LookupZones:output_type -> rh.maps.v1.LookupZonesResponse
+	16, // 42: rh.maps.v1.MapsService.ListCityCells:output_type -> rh.maps.v1.ListCityCellsResponse
+	20, // 43: rh.maps.v1.MapsService.Autocomplete:output_type -> rh.maps.v1.AutocompleteResponse
+	22, // 44: rh.maps.v1.MapsService.ReverseGeocode:output_type -> rh.maps.v1.ReverseGeocodeResponse
+	24, // 45: rh.maps.v1.MapsService.ListPlaces:output_type -> rh.maps.v1.ListPlacesResponse
+	26, // 46: rh.maps.v1.MapsService.SavePlace:output_type -> rh.maps.v1.SavePlaceResponse
+	28, // 47: rh.maps.v1.MapsService.DeletePlace:output_type -> rh.maps.v1.DeletePlaceResponse
+	38, // [38:48] is the sub-list for method output_type
+	28, // [28:38] is the sub-list for method input_type
+	28, // [28:28] is the sub-list for extension type_name
+	28, // [28:28] is the sub-list for extension extendee
+	0,  // [0:28] is the sub-list for field type_name
 }
 
 func init() { file_rh_maps_v1_maps_proto_init() }
@@ -1954,13 +2202,14 @@ func file_rh_maps_v1_maps_proto_init() {
 	if File_rh_maps_v1_maps_proto != nil {
 		return
 	}
+	file_rh_maps_v1_maps_proto_msgTypes[1].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_rh_maps_v1_maps_proto_rawDesc), len(file_rh_maps_v1_maps_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   27,
+			NumMessages:   29,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

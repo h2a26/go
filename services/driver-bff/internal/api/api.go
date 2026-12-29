@@ -4,6 +4,7 @@ package api
 
 import (
 	"context"
+	"math"
 	"net/http"
 	"strings"
 	"time"
@@ -334,18 +335,70 @@ func (a *API) GetTripRoute(ctx context.Context, r driverapi.GetTripRouteRequestO
 	if err != nil {
 		return nil, err
 	}
-	out := driverapi.GetTripRoute200JSONResponse{}
-	if l := res.GetRoute(); l != nil {
-		v := driverapi.LiveRoute{Leg: l.GetLeg(), Polyline: l.GetPolyline(), DistanceM: int(l.GetDistanceM()),
-			DurationS: int(l.GetDurationS()), PositionAtMs: l.GetPositionAtMs(),
-			Traffic: make([]driverapi.RouteTraffic, 0, len(l.GetTraffic()))}
-		for _, t := range l.GetTraffic() {
-			v.Traffic = append(v.Traffic, driverapi.RouteTraffic{FromIndex: int(t.GetFromIndex()), ToIndex: int(t.GetToIndex()),
-				Level: t.GetLevel(), DelayS: optInt(int(t.GetDelayS())), RoadName: opt(t.GetRoadName())})
-		}
-		out.Route = &v
+	return driverapi.GetTripRoute200JSONResponse{Route: liveRoute(res.GetRoute())}, nil
+}
+
+func liveRoute(l *tripv1.LiveRoute) *driverapi.LiveRoute {
+	if l == nil {
+		return nil
 	}
+	v := driverapi.LiveRoute{Leg: l.GetLeg(), Polyline: l.GetPolyline(), DistanceM: int(l.GetDistanceM()),
+		DurationS: int(l.GetDurationS()), PositionAtMs: l.GetPositionAtMs(),
+		Traffic: make([]driverapi.RouteTraffic, 0, len(l.GetTraffic()))}
+	for _, t := range l.GetTraffic() {
+		v.Traffic = append(v.Traffic, driverapi.RouteTraffic{FromIndex: int(t.GetFromIndex()), ToIndex: int(t.GetToIndex()),
+			Level: t.GetLevel(), DelayS: optInt(int(t.GetDelayS())), RoadName: opt(t.GetRoadName())})
+	}
+	return &v
+}
+
+// NavigateTrip is the road ahead with its turns, from the phone's own position (trip TSD §5.7).
+// The position is personal data: never logged, and not in the URL.
+func (a *API) NavigateTrip(ctx context.Context, r driverapi.NavigateTripRequestObject) (driverapi.NavigateTripResponseObject, error) {
+	b := r.Body
+	req := &tripv1.GetNavigationRequest{TripId: r.TripId.String(), DriverId: me(ctx).UserID,
+		Position:  &commonv1.LatLng{LatE7: bffkit.E7(b.Position.Lat), LngE7: bffkit.E7(b.Position.Lng)},
+		AccuracyM: rounded(b.AccuracyM, 1), SpeedDmps: rounded(b.SpeedMps, 10)}
+	if b.HeadingDeg != nil {
+		h := rounded(b.HeadingDeg, 1)
+		req.HeadingDeg = &h
+	}
+	res, err := a.Trip.GetNavigation(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	out := driverapi.NavigateTrip200JSONResponse{Route: liveRoute(res.GetRoute())}
+	if out.Route == nil {
+		return out, nil
+	}
+	turns := make([]driverapi.Turn, 0, len(res.GetTurns()))
+	for _, t := range res.GetTurns() {
+		v := driverapi.Turn{AtIndex: int(t.GetAtIndex()), EndIndex: int(t.GetEndIndex()), Kind: t.GetKind(), Road: opt(t.GetRoad()),
+			RouteNumbers: list(t.GetRouteNumbers()), ExitNumber: opt(t.GetExitNumber()), Toward: list(t.GetToward()),
+			RoundaboutExit: optInt(int(t.GetRoundaboutExit())), Lanes: make([]driverapi.Lane, 0, len(t.GetLanes()))}
+		for _, l := range t.GetLanes() {
+			v.Lanes = append(v.Lanes, driverapi.Lane{Arrows: list(l.GetArrows()), Use: l.GetUse()})
+		}
+		turns = append(turns, v)
+	}
+	out.Turns = &turns
 	return out, nil
+}
+
+// rounded is v × scale as a whole number; 0 when it is not given. The contract bounds v.
+func rounded(v *float32, scale float64) uint32 {
+	if v == nil {
+		return 0
+	}
+	return uint32(math.Round(float64(*v) * scale))
+}
+
+// list is never nil: the contract promises an array.
+func list(l []string) []string {
+	if l == nil {
+		return []string{}
+	}
+	return l
 }
 
 func (a *API) MarkArrived(ctx context.Context, r driverapi.MarkArrivedRequestObject) (driverapi.MarkArrivedResponseObject, error) {

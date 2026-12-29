@@ -196,23 +196,27 @@ drivers on primary/trunk roads and cap at a CPU budget.
   OSM misses. A table of local aliases ("Mid Valley", "双子塔") is searched with the pickup points.
 
 ### 5.8 A car on the road: heading and turns (MAP-3b)
-*Approved 2026-12-29, not built.*
+*Approved and built 2026-12-29.*
 
-- **Heading.** Sent for a car that moves faster than 3 m/s; below that GPS cannot tell the direction. The origin then
-  goes to Valhalla with `heading`, `heading_tolerance: 45`, `radius: 35` and `rank_candidates: false`. All four are
+- **Heading.** Sent for a car that moves at 3 m/s or faster; below that GPS cannot tell the direction. The origin then
+  goes to Valhalla with `heading`, `heading_tolerance: 45`, a `radius` and `rank_candidates: false`. All four are
   needed: with the heading alone Valhalla still starts at the nearest road, on the wrong side
-  ([ADR-0022](../adr/0022-open-source-maps.md), evidence). No road that way within 35 m: ask again without them.
+  ([ADR-0022](../adr/0022-open-source-maps.md), evidence). No road that way: ask again without them.
+- **The radius is twice the reported accuracy**, between 15 and 35 m; 35 m when the accuracy is not known. The design
+  had a fixed 35 m. That starts more routes on a neighbouring road, such as a service road beside a motorway, even
+  with an exact position (ADR-0022, evidence).
   **To check on the drives:** an elevated road above another, both going the same way.
 - **Turns** come from `/route` with `turn_lanes: true`, in the same call as the line. Its manoeuvres become the `Turn`
   of trip TSD §5.7:
   - "Drive north" at the start is left out. So is going straight on, unless there are lanes to choose from.
   - Valhalla mixes names and numbers in `street_names`. What looks like `2`, `E11` or `B9` is a route number, the rest
     is the name.
-  - Leaving a roundabout is part of entering it, not a second turn.
+  - Leaving a roundabout is part of entering it, not a second turn; `end_index` says where it is left.
+  - Valhalla calls a gentle exit and a turn at a junction both a "ramp". From 45° on it is a turn.
 - **Cache.** A route with a heading or turns skips `rt:*`: it belongs to one car at one moment.
 - `turns_enabled` is in the `maps` parameter set, off by default.
-- The golden routes (§5.2) also check the turns: no new tile version may lose an exit number or change a turn without an
-  override that explains it.
+- *Not built, with S-05:* the golden routes (§5.2) also check the turns: no new tile version may lose an exit number or
+  change a turn without an override that explains it.
 
 ## 6. Failure modes and degradation
 

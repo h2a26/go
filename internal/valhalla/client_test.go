@@ -2,11 +2,13 @@ package valhalla_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"math"
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -82,5 +84,37 @@ func TestErrorsAreTyped(t *testing.T) {
 	var ve *valhalla.Error
 	if !errors.As(err, &ve) || ve.Status != 500 {
 		t.Fatal(err)
+	}
+}
+
+// The direction needs its three companions, only at the origin, and the lanes are asked for with
+// the maneuvers, whose indexes run on over the legs.
+func TestRouteOfACar(t *testing.T) {
+	var got map[string]any
+	line := geo.EncodePolyline([]geo.Point{klcc, geo.Offset(klcc, 0, 100), geo.Offset(klcc, 0, 200)}, 6)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = nil
+		_ = json.NewDecoder(r.Body).Decode(&got)
+		leg := `{"shape":` + strconv.Quote(line) + `,"maneuvers":[{"type":1,"begin_shape_index":0,"end_shape_index":2},{"type":4,"begin_shape_index":2,"end_shape_index":2}]}`
+		_, _ = w.Write([]byte(`{"trip":{"summary":{"length":0.4,"time":60},"legs":[` + leg + `,` + leg + `]}}`))
+	}))
+	defer srv.Close()
+	c := valhalla.NewClient(srv.URL, 1)
+	pts := []geo.Point{klcc, geo.Offset(klcc, 0, 200)}
+	r, err := c.RouteWith(context.Background(), pts, "auto", valhalla.RouteOptions{Maneuvers: true,
+		Heading: &valhalla.Heading{Deg: 0, ToleranceDeg: 45, RadiusM: 15}})
+	if err != nil || len(r.Maneuvers) != 4 || r.Maneuvers[3].BeginIndex != 5 || len(r.Shape) != 6 {
+		t.Fatalf("%+v %v", r, err)
+	}
+	from, to := got["locations"].([]any)[0].(map[string]any), got["locations"].([]any)[1].(map[string]any)
+	if from["heading"] != 0.0 || from["heading_tolerance"] != 45.0 || from["radius"] != 15.0 || from["rank_candidates"] != false ||
+		len(to) != 2 || got["turn_lanes"] != true {
+		t.Fatalf("asked %v", got)
+	}
+	if r, err := c.Route(context.Background(), pts, "auto", time.Time{}); err != nil || r.Maneuvers != nil {
+		t.Fatalf("%+v %v", r, err)
+	}
+	if from := got["locations"].([]any)[0].(map[string]any); len(from) != 2 || got["turn_lanes"] != nil {
+		t.Fatalf("a plain route asked %v", got)
 	}
 }

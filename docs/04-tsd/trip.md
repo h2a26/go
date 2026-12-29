@@ -203,10 +203,9 @@ speeds is never sent.
 would its time. `rh_trip_live_routes_total` counts the answers by result (`ok`, `no_position`, `no_route`,
 `location_error`, `maps_error`).
 
-**Known limit.** The line starts at the road nearest to the car, whatever way the car faces. On a divided road a GPS
-error can put it on the wrong side for one answer. Measured on 2026-12-29: with an error of 12 m to the right, 34 of 37
-places along one road through KL start wrong ([ADR-0022](../adr/0022-open-source-maps.md)). MAP-3b fixes it here too:
-the heading in the position goes to `maps` (maps TSD §5.8).
+**The right side of the road.** Until 2026-12-29 the line started at the road nearest to the car, whatever way the car
+faced, and a GPS error could put it on the wrong side of a divided road. The heading, speed and accuracy in the
+position now go to `maps` (maps TSD §5.8). A ping has no "unknown": heading 0 counts as not known.
 
 **Why here and not in the BFFs.** The trip knows its state, driver and who may look, and already calls location and
 maps. In the BFFs the same rule would exist twice, and driver-bff would need the right to read exact positions
@@ -216,7 +215,7 @@ maps. In the BFFs the same rule would exist twice, and driver-bff would need the
 of the arrival time shown at assignment; this call can feed it later. Position and line are P1 data: never logged.
 
 ### 5.7 Navigation for the driver (DRV-FR-07)
-*MAP-3b of [ADR-0022](../adr/0022-open-source-maps.md) D5. Approved 2026-12-29, not built.*
+*MAP-3b of [ADR-0022](../adr/0022-open-source-maps.md) D5. Approved and built 2026-12-29.*
 
 `GetNavigation(trip_id, driver_id, from)` answers the trip's driver with the live route of §5.6 and its **turns**. It
 differs from `GetLiveRoute` in three ways:
@@ -234,14 +233,15 @@ trace (§5.3).
 
 | Field | Example | Notes |
 |---|---|---|
-| `at_index` | 212 | The point of the decoded line where it happens |
+| `at_index` | 212 | The point of the decoded line where it begins |
+| `end_index` | 230 | Where it is done: the exit of a roundabout, so the app keeps "third exit" until then. The same as `at_index` for the others |
 | `kind` | `TURN_RIGHT` | `TURN_`, `SLIGHT_`, `SHARP_LEFT` or `_RIGHT`; `UTURN`; `KEEP_LEFT`, `KEEP_RIGHT`, `KEEP_STRAIGHT`; `EXIT_LEFT`, `EXIT_RIGHT`; `MERGE`; `ROUNDABOUT`; `ARRIVE`, `ARRIVE_LEFT`, `ARRIVE_RIGHT` |
 | `road` | Jalan Sultan Ismail | The road after the turn; empty when it has no name |
 | `route_numbers` | `["2", "E11"]` | Kept apart from the name: "stay on 2" means nothing to a listener |
 | `exit_number` | 222 | |
-| `toward` | `["Ipoh", "Kepong"]` | At most two places from the sign |
+| `toward` | `["Ipoh", "Kepong"]` | At most two places from the sign, or its road numbers when it names no place |
 | `roundabout_exit` | 3 | |
-| `lanes` | `[{arrows: [LEFT], use: false}, …]` | From left to right; empty when not known |
+| `lanes` | `[{arrows: [LEFT], use: false}, …]` | From left to right, the arrow to follow first in each; empty when not known or when every lane will do |
 
 - The app shows an unknown `kind` as "Follow the road", without an arrow.
 - `turns` is empty when `maps` has the parameter `turns_enabled` off. The app then offers another navigation app.

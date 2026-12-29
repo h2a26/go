@@ -18,8 +18,10 @@ func AppClasses() map[string]Class {
 		"quotes": {User: Limit{60, time.Minute}, Device: Limit{60, time.Minute}, IP: Limit{600, time.Minute}},
 		"book":   {User: Limit{10, time.Minute}, Device: Limit{10, time.Minute}, IP: Limit{100, time.Minute}},
 		// Search as you type (maps TSD §5.7): 10 a second.
-		"places":  {User: Limit{600, time.Minute}, Device: Limit{600, time.Minute}, IP: Limit{6000, time.Minute}},
-		"default": {User: Limit{120, time.Minute}, IP: Limit{1200, time.Minute}},
+		"places": {User: Limit{600, time.Minute}, Device: Limit{600, time.Minute}, IP: Limit{6000, time.Minute}},
+		// At the start, after a wrong turn and for the next leg (trip TSD §5.7).
+		"navigation": {User: Limit{20, time.Minute}, Device: Limit{20, time.Minute}, IP: Limit{600, time.Minute}},
+		"default":    {User: Limit{120, time.Minute}, IP: Limit{1200, time.Minute}},
 		// The public share page refreshes every 5 s (trust-safety TSD §5.2): a few viewers per IP.
 		"share": {IP: Limit{120, time.Minute}},
 	}

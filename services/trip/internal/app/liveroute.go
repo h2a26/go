@@ -40,45 +40,78 @@ func (s *Service) LiveRoute(ctx context.Context, tripID, userID string) (*LiveRo
 	if userID == "" || (userID != t.RiderID && userID != t.DriverID) {
 		return nil, apperr.New(apperr.NotFound, domain.ReasonTripNotFound, "trip not found")
 	}
-	out := &LiveRoute{}
-	var to domain.LatLng
-	switch t.State {
-	case domain.DriverAssigned:
-		out.Leg, to = LegToPickup, t.Quote.Pickup
-	case domain.OnTrip:
-		out.Leg, to = LegToDropoff, t.Quote.Dropoff
+	leg, to := legOf(t)
+	if leg == "" || s.Positions == nil || s.Routes == nil {
+		return nil, nil
+	}
+	car, at, err := s.Positions.Position(ctx, t.DriverID)
+	switch {
+	case err != nil && apperr.KindOf(err) != apperr.NotFound:
+		s.noRoute(ctx, t.ID, kindLive, "location_error", err)
+	case err != nil || s.Clock.Now().Sub(at) > liveRouteFresh:
+		s.noRoute(ctx, t.ID, kindLive, "no_position", nil)
 	default:
-		return nil, nil
+		return s.roadAhead(ctx, t.ID, kindLive, leg, car, at, to), nil
 	}
-	if s.Positions == nil || s.Routes == nil {
-		return nil, nil
-	}
-	none := func(result string, err error) (*LiveRoute, error) {
-		s.countLiveRoute(ctx, result)
-		if err != nil {
-			slog.WarnContext(ctx, "no live route", obs.TripID(t.ID), slog.String("result", result), obs.Err(err))
-		}
-		return nil, nil
-	}
-	from, at, err := s.Positions.Position(ctx, t.DriverID)
-	if err != nil && apperr.KindOf(err) != apperr.NotFound {
-		return none("location_error", err)
-	}
-	if err != nil || s.Clock.Now().Sub(at) > liveRouteFresh {
-		return none("no_position", nil)
-	}
-	r, ok, err := s.Routes.Route(ctx, from, to)
-	if err != nil {
-		return none("maps_error", err)
-	}
-	if !ok {
-		return none("no_route", nil)
-	}
-	s.countLiveRoute(ctx, "ok")
-	out.Route, out.PositionAt = r, at
-	return out, nil
+	return nil, nil
 }
 
-func (s *Service) countLiveRoute(ctx context.Context, result string) {
-	s.liveRoutes.Add(ctx, 1, metric.WithAttributes(attribute.String("result", result)))
+// Navigation answers the trip's driver with the road ahead and its turns, from the phone's own
+// position: after a wrong turn the one the server knows is seconds behind (trip TSD §5.7). The
+// position is used for this answer only. nil when there is no road to show, as in LiveRoute.
+func (s *Service) Navigation(ctx context.Context, tripID, driverID string, car Car) (*LiveRoute, error) {
+	t, err := s.Store.Trip(ctx, tripID)
+	if err != nil {
+		return nil, err
+	}
+	if driverID == "" || driverID != t.DriverID {
+		return nil, apperr.New(apperr.NotFound, domain.ReasonTripNotFound, "trip not found")
+	}
+	leg, to := legOf(t)
+	if leg == "" || s.Routes == nil {
+		return nil, nil
+	}
+	return s.roadAhead(ctx, t.ID, kindNavigation, leg, car, s.Clock.Now(), to), nil
+}
+
+// What a route was asked for, in rh_trip_live_routes_total.
+const (
+	kindLive       = "live"
+	kindNavigation = "navigation"
+)
+
+// legOf says where the driver goes now; no leg while they go nowhere.
+func legOf(t *domain.Trip) (string, domain.LatLng) {
+	switch t.State {
+	case domain.DriverAssigned:
+		return LegToPickup, t.Quote.Pickup
+	case domain.OnTrip:
+		return LegToDropoff, t.Quote.Dropoff
+	}
+	return "", domain.LatLng{}
+}
+
+func (s *Service) roadAhead(ctx context.Context, tripID, kind, leg string, car Car, at time.Time, to domain.LatLng) *LiveRoute {
+	r, ok, err := s.Routes.Route(ctx, car, to, kind == kindNavigation)
+	if err != nil {
+		s.noRoute(ctx, tripID, kind, "maps_error", err)
+		return nil
+	}
+	if !ok {
+		s.noRoute(ctx, tripID, kind, "no_route", nil)
+		return nil
+	}
+	s.countRoute(ctx, kind, "ok")
+	return &LiveRoute{Leg: leg, Route: r, PositionAt: at}
+}
+
+func (s *Service) noRoute(ctx context.Context, tripID, kind, result string, err error) {
+	s.countRoute(ctx, kind, result)
+	if err != nil {
+		slog.WarnContext(ctx, "no live route", obs.TripID(tripID), slog.String("kind", kind), slog.String("result", result), obs.Err(err))
+	}
+}
+
+func (s *Service) countRoute(ctx context.Context, kind, result string) {
+	s.liveRoutes.Add(ctx, 1, metric.WithAttributes(attribute.String("kind", kind), attribute.String("result", result)))
 }

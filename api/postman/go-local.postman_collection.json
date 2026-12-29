@@ -1963,6 +1963,48 @@
                 "exec": [
                   "pm.test(\"answers 200\", () =\u003e pm.response.to.have.status(200));",
                   "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"to the drop-off\", () =\u003e pm.expect(j.route.leg === \"TO_DROPOFF\" \u0026\u0026 Array.isArray(j.turns)).to.be.true);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "id": "c3131148-469b-506a-ba69-cfef730ca950",
+          "name": "Driver: navigate",
+          "request": {
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{\"position\": {\"lat\": {{pickup_lat}}, \"lng\": {{pickup_lng}}}, \"accuracy_m\": 6}"
+            },
+            "description": "The road from the phone's own position. Its turns stay empty until turns_enabled is on in the maps parameters (maps TSD §5.8).",
+            "header": [
+              {
+                "description": "replaced by the collection's script",
+                "key": "X-Go-App",
+                "value": "driver"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "url": "{{driver}}/trips/{{trip_id}}/navigation"
+          }
+        },
+        {
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"answers 200\", () =\u003e pm.response.to.have.status(200));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
                   "pm.collectionVariables.set(\"final_seq\", j.final_seq);"
                 ],
                 "type": "text/javascript"

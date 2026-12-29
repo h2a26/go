@@ -44,10 +44,12 @@ func Routes() bffkit.Routes {
 		"POST /v1/offers/{offerId}/accept":  offer,
 		"POST /v1/offers/{offerId}/decline": offer,
 
-		"GET /v1/trips/active":            {TripInProgress: true},
-		"GET /v1/trips/{tripId}/route":    {TripInProgress: true},
-		"POST /v1/trips/{tripId}/arrived": {Mutating: true, TripInProgress: true},
-		"POST /v1/trips/{tripId}/start":   {Mutating: true, TripInProgress: true},
+		"GET /v1/trips/active":         {TripInProgress: true},
+		"GET /v1/trips/{tripId}/route": {TripInProgress: true},
+		// A POST only to keep the position out of the URL: it changes nothing (BFF TSD §2.2).
+		"POST /v1/trips/{tripId}/navigation": {TripInProgress: true, Class: "navigation"},
+		"POST /v1/trips/{tripId}/arrived":    {Mutating: true, TripInProgress: true},
+		"POST /v1/trips/{tripId}/start":      {Mutating: true, TripInProgress: true},
 		// A safety route: no version gate, rate limit or idempotency (SAF-FR-03, trust-safety TSD §6).
 		"POST /v1/trips/{tripId}/sos":           {Safety: true, AllowUnconfirmedDevice: true, Deadline: 8 * time.Second},
 		"POST /v1/ride-checks/{checkId}/answer": {Safety: true, AllowUnconfirmedDevice: true, Deadline: 3 * time.Second},

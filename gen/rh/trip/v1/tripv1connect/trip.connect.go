@@ -67,6 +67,9 @@ const (
 	// TripServiceGetLiveRouteProcedure is the fully-qualified name of the TripService's GetLiveRoute
 	// RPC.
 	TripServiceGetLiveRouteProcedure = "/rh.trip.v1.TripService/GetLiveRoute"
+	// TripServiceGetNavigationProcedure is the fully-qualified name of the TripService's GetNavigation
+	// RPC.
+	TripServiceGetNavigationProcedure = "/rh.trip.v1.TripService/GetNavigation"
 )
 
 // TripServiceClient is a client for the rh.trip.v1.TripService service.
@@ -94,6 +97,9 @@ type TripServiceClient interface {
 	// The road from the driver to where they go now, with its arrival time (trip TSD §5.6). Only
 	// for the trip's rider and driver.
 	GetLiveRoute(context.Context, *connect.Request[v1.GetLiveRouteRequest]) (*connect.Response[v1.GetLiveRouteResponse], error)
+	// The road ahead with its turns, from the phone's own position (trip TSD §5.7). Only for the
+	// trip's driver.
+	GetNavigation(context.Context, *connect.Request[v1.GetNavigationRequest]) (*connect.Response[v1.GetNavigationResponse], error)
 }
 
 // NewTripServiceClient constructs a client for the rh.trip.v1.TripService service. By default, it
@@ -179,6 +185,12 @@ func NewTripServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(tripServiceMethods.ByName("GetLiveRoute")),
 			connect.WithClientOptions(opts...),
 		),
+		getNavigation: connect.NewClient[v1.GetNavigationRequest, v1.GetNavigationResponse](
+			httpClient,
+			baseURL+TripServiceGetNavigationProcedure,
+			connect.WithSchema(tripServiceMethods.ByName("GetNavigation")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -196,6 +208,7 @@ type tripServiceClient struct {
 	getActiveAssignment *connect.Client[v1.GetActiveAssignmentRequest, v1.GetActiveAssignmentResponse]
 	getActiveTrip       *connect.Client[v1.GetActiveTripRequest, v1.GetActiveTripResponse]
 	getLiveRoute        *connect.Client[v1.GetLiveRouteRequest, v1.GetLiveRouteResponse]
+	getNavigation       *connect.Client[v1.GetNavigationRequest, v1.GetNavigationResponse]
 }
 
 // CreateTrip calls rh.trip.v1.TripService.CreateTrip.
@@ -258,6 +271,11 @@ func (c *tripServiceClient) GetLiveRoute(ctx context.Context, req *connect.Reque
 	return c.getLiveRoute.CallUnary(ctx, req)
 }
 
+// GetNavigation calls rh.trip.v1.TripService.GetNavigation.
+func (c *tripServiceClient) GetNavigation(ctx context.Context, req *connect.Request[v1.GetNavigationRequest]) (*connect.Response[v1.GetNavigationResponse], error) {
+	return c.getNavigation.CallUnary(ctx, req)
+}
+
 // TripServiceHandler is an implementation of the rh.trip.v1.TripService service.
 type TripServiceHandler interface {
 	// Idempotent by request_id.
@@ -283,6 +301,9 @@ type TripServiceHandler interface {
 	// The road from the driver to where they go now, with its arrival time (trip TSD §5.6). Only
 	// for the trip's rider and driver.
 	GetLiveRoute(context.Context, *connect.Request[v1.GetLiveRouteRequest]) (*connect.Response[v1.GetLiveRouteResponse], error)
+	// The road ahead with its turns, from the phone's own position (trip TSD §5.7). Only for the
+	// trip's driver.
+	GetNavigation(context.Context, *connect.Request[v1.GetNavigationRequest]) (*connect.Response[v1.GetNavigationResponse], error)
 }
 
 // NewTripServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -364,6 +385,12 @@ func NewTripServiceHandler(svc TripServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(tripServiceMethods.ByName("GetLiveRoute")),
 		connect.WithHandlerOptions(opts...),
 	)
+	tripServiceGetNavigationHandler := connect.NewUnaryHandler(
+		TripServiceGetNavigationProcedure,
+		svc.GetNavigation,
+		connect.WithSchema(tripServiceMethods.ByName("GetNavigation")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/rh.trip.v1.TripService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case TripServiceCreateTripProcedure:
@@ -390,6 +417,8 @@ func NewTripServiceHandler(svc TripServiceHandler, opts ...connect.HandlerOption
 			tripServiceGetActiveTripHandler.ServeHTTP(w, r)
 		case TripServiceGetLiveRouteProcedure:
 			tripServiceGetLiveRouteHandler.ServeHTTP(w, r)
+		case TripServiceGetNavigationProcedure:
+			tripServiceGetNavigationHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -445,4 +474,8 @@ func (UnimplementedTripServiceHandler) GetActiveTrip(context.Context, *connect.R
 
 func (UnimplementedTripServiceHandler) GetLiveRoute(context.Context, *connect.Request[v1.GetLiveRouteRequest]) (*connect.Response[v1.GetLiveRouteResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.trip.v1.TripService.GetLiveRoute is not implemented"))
+}
+
+func (UnimplementedTripServiceHandler) GetNavigation(context.Context, *connect.Request[v1.GetNavigationRequest]) (*connect.Response[v1.GetNavigationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.trip.v1.TripService.GetNavigation is not implemented"))
 }

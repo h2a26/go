@@ -111,10 +111,12 @@ type stub struct {
 	Valhalla
 	routeErr error
 	calls    int
+	asked    valhalla.RouteOptions
 }
 
-func (s *stub) Route(context.Context, []geo.Point, string, time.Time) (*valhalla.RouteResult, error) {
+func (s *stub) RouteWith(_ context.Context, _ []geo.Point, _ string, o valhalla.RouteOptions) (*valhalla.RouteResult, error) {
 	s.calls++
+	s.asked = o
 	if s.routeErr != nil {
 		return nil, s.routeErr
 	}

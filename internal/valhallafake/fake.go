@@ -29,6 +29,8 @@ type Server struct {
 	// NoEdgeEvery makes every n-th matched point lie on no edge (0 = never), which Valhalla does with a noisy trace:
 	// it still says "matched", with the largest uint64 as the edge.
 	NoEdgeEvery int
+	// NoHeading refuses a route that names a direction, as Valhalla does when no road goes that way.
+	NoHeading bool
 	// SearchRadiusM: points further than this from Road are unmatched (default 50).
 	SearchRadiusM float64
 	RoadFactor    float64 // default 1.3
@@ -92,6 +94,8 @@ type loc struct {
 	Lat  float64 `json:"lat"`
 	Lon  float64 `json:"lon"`
 	Time int64   `json:"time"`
+	// Heading is the car's direction at a route's origin.
+	Heading *int `json:"heading"`
 }
 
 func (l loc) p() geo.Point { return geo.Point{Lat: l.Lat, Lng: l.Lon} }
@@ -164,6 +168,10 @@ func (s *Server) route(w http.ResponseWriter, locations []loc) {
 		writeErr(w, http.StatusBadRequest, 120, "Insufficient number of locations provided")
 		return
 	}
+	if s.NoHeading && locations[0].Heading != nil {
+		writeErr(w, http.StatusBadRequest, 442, "No path could be found for input")
+		return
+	}
 	_, _, speed := s.defaults()
 	pts := make([]geo.Point, len(locations))
 	for i, l := range locations {
@@ -174,10 +182,14 @@ func (s *Server) route(w http.ResponseWriter, locations []loc) {
 	shape := geo.Densify(pts, 100)
 	s.remember(shape)
 	length := geo.PathLength(shape)
+	last := len(shape) - 1
 	writeJSON(w, map[string]any{"trip": map[string]any{
 		"summary": map[string]any{"length": length / 1000, "time": math.Round(length / speed)},
-		"legs":    []map[string]any{{"shape": geo.EncodePolyline(shape, 6)}},
-		"status":  0,
+		"legs": []map[string]any{{"shape": geo.EncodePolyline(shape, 6), "maneuvers": []map[string]any{ // start, destination
+			{"type": 1, "begin_shape_index": 0, "end_shape_index": last},
+			{"type": 4, "begin_shape_index": last, "end_shape_index": last},
+		}}},
+		"status": 0,
 	}})
 }
 

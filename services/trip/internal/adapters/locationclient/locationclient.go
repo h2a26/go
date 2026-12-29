@@ -31,12 +31,18 @@ func New(conn grpc.ClientConnInterface) Client {
 }
 
 // Position implements app.Positions.
-func (c Client) Position(ctx context.Context, driverID string) (domain.LatLng, time.Time, error) {
+func (c Client) Position(ctx context.Context, driverID string) (app.Car, time.Time, error) {
 	ctx, cancel := context.WithTimeout(ctx, Timeout)
 	defer cancel()
 	r, err := c.C.GetPosition(ctx, &locationv1.GetPositionRequest{DriverId: driverID})
 	if err != nil {
-		return domain.LatLng{}, time.Time{}, grpcx.FromStatus(err)
+		return app.Car{}, time.Time{}, grpcx.FromStatus(err)
 	}
-	return domain.LatLng{LatE7: r.GetPosition().GetLatE7(), LngE7: r.GetPosition().GetLngE7()}, time.UnixMilli(r.GetAtMs()), nil
+	car := app.Car{At: domain.LatLng{LatE7: r.GetPosition().GetLatE7(), LngE7: r.GetPosition().GetLngE7()},
+		SpeedDmps: r.GetSpeedDmps(), AccuracyM: r.GetAccuracyM()}
+	// A ping has no "unknown": phones send 0. Exactly north is lost with it, for one answer.
+	if h := r.GetHeadingDeg(); h != 0 {
+		car.HeadingDeg = &h
+	}
+	return car, time.UnixMilli(r.GetAtMs()), nil
 }

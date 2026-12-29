@@ -56,7 +56,7 @@ Option 1.
 | Place search, reverse geocoding | **Photon** behind the `PlacesProvider` adapter, with our own index; **Nominatim** only while building it | Apache-2.0; GPL-3.0 (a build tool, not shipped); data ODbL | **Built** (MAP-2) |
 | Distance, route, alternatives, ETA, tolls, map matching | **Valhalla** (ADR-0002 D3, D5) | MIT | **Built** |
 | Traffic | Our drivers' speeds in Valhalla (ADR-0002 D4), and a traffic layer on the map | Our data | To build |
-| Turn-by-turn navigation | **Our own**, on the turns Valhalla gives with the route (D5) | Part of our apps | Designed 2026-12-29 ([trip TSD §5.7](../04-tsd/trip.md)) |
+| Turn-by-turn navigation | **Our own**, on the turns Valhalla gives with the route (D5) | Part of our apps | Backend built 2026-12-29 ([trip TSD §5.7](../04-tsd/trip.md)) |
 
 **D1. One extract feeds everything.** The weekly build makes routing tiles, map tiles and the search index from the same
 OSM extract, under one version. A new road appears in all three or in none.
@@ -144,6 +144,19 @@ Added by the design of MAP-3b, on 2026-12-29, on the local Valhalla, KLCC to Sun
 | The same, with the car's direction | 34: the direction alone changes nothing |
 | The same, with the direction, a search radius of 35 m, and all roads inside it ranked equal | **0** |
 
+Added while building it, on 2026-12-29: 400 places on 130 random routes in Greater KL, with random GPS errors in every
+direction. "Neighbour" is a start on another road that goes the same way.
+
+| Setting | GPS error 3 m: opposite, neighbour | 6 m | 10 m |
+|---|---|---|---|
+| Nearest road (until now) | 15, 12 | 50, 48 | 96, 59 |
+| Direction, radius 35 m, equal rank (the design) | 0, 21 | 0, 20 | 0, 19 |
+| Direction, radius twice the accuracy but at least 15 m, equal rank (**built**) | 0, 14 | 0, 12 | 0, 17 |
+| Direction, radius 15 m, equal rank | 0, 14 | 2, 12 | 20, 34 |
+
+A lower limit of 10 m gave 10 instead of 14 at an error of 3 m. We keep 15 m, for phones that report a better accuracy
+than they have. The test assumes honest reports; S-05's drives show whether that holds.
+
 The search set of 2026-12-22 is small and was judged against positions we entered by hand. S-05 repeats it with 300 searches and two
 judges.
 
@@ -177,7 +190,7 @@ pickup failures blamed on a wrong place exceed 2 % of trips in the closed test, 
 | MAP-1 | Map tiles in `make maps-basemap`, our style, MapLibre in `:core:maps`. **Built 2026-12-23** | A real map in the rider app; the driver app shows it with its first map screen (M1 step 4) |
 | MAP-2 | Photon in the local stack; `Autocomplete`, `ReverseGeocode`, riders' own places; BFF endpoints. **Built 2026-12-23** | "Where to?" by typing (RID-FR-08) |
 | MAP-3a | Route lines and live arrival times in both apps ([trip TSD §5.6](../04-tsd/trip.md)). **Built 2026-12-24**: the backend and both apps | The road and "4 min away" on R07, R11, R13, D18 and D21, ready for traffic colours |
-| MAP-3b | In-app navigation: turns, lanes and voice ([trip TSD §5.7](../04-tsd/trip.md)). **Design approved 2026-12-29**; passes S-05's 20 drives before drivers get it | DRV-FR-07 inside the app |
+| MAP-3b | In-app navigation: turns, lanes and voice ([trip TSD §5.7](../04-tsd/trip.md)). **Backend built 2026-12-29**; passes S-05's 20 drives before drivers get it | DRV-FR-07 inside the app |
 | MAP-4 | `traffic-builder` stage 1, then stage 2; the apps already draw its colours on the route ([look](../design/design-system.md#51-the-route)); quicker roads offered to drivers | Traffic-aware ETAs, then colours |
 | MAP-5 | Pickup points: curated, then learned | Fewer failed pickups |
 

@@ -17,26 +17,33 @@ type fakePositions struct {
 
 var car = domain.LatLng{LatE7: 31_600_000, LngE7: 1_017_000_000}
 
-func (f *fakePositions) Position(_ context.Context, driverID string) (domain.LatLng, time.Time, error) {
+func (f *fakePositions) Position(_ context.Context, driverID string) (Car, time.Time, error) {
 	if driverID != "d1" {
-		return domain.LatLng{}, time.Time{}, errors.New("wrong driver")
+		return Car{}, time.Time{}, errors.New("wrong driver")
 	}
-	return car, f.at, f.err
+	east := uint32(90)
+	return Car{At: car, HeadingDeg: &east, SpeedDmps: 120, AccuracyM: 6}, f.at, f.err
 }
 
 type fakeRoutes struct {
+	car      Car
 	from, to domain.LatLng
+	turns    bool
 	calls    int
 	none     bool
 	err      error
 }
 
-func (f *fakeRoutes) Route(_ context.Context, from, to domain.LatLng) (Route, bool, error) {
-	f.from, f.to, f.calls = from, to, f.calls+1
+func (f *fakeRoutes) Route(_ context.Context, from Car, to domain.LatLng, turns bool) (Route, bool, error) {
+	f.car, f.from, f.to, f.turns, f.calls = from, from.At, to, turns, f.calls+1
 	if f.none || f.err != nil {
 		return Route{}, false, f.err
 	}
-	return Route{Polyline: "abc", DistanceM: 900, DurationS: 135}, true, nil
+	r := Route{Polyline: "abc", DistanceM: 900, DurationS: 135}
+	if turns {
+		r.Turns = []Turn{{Kind: "ARRIVE"}}
+	}
+	return r, true, nil
 }
 
 // TestLiveRouteFollowsTheTrip walks a trip: no route while searching and waiting, to the pickup
@@ -68,7 +75,7 @@ func TestLiveRouteFollowsTheTrip(t *testing.T) {
 			case leg == "" && (l != nil || roads.calls != 0):
 				t.Fatalf("%s: a route %+v, maps asked %d times", when, l, roads.calls)
 			case leg != "" && (l == nil || l.Leg != leg || l.Polyline != "abc" || l.DurationS != 135 || !l.PositionAt.Equal(pos.at) ||
-				roads.from != car || roads.to != to):
+				roads.from != car || roads.to != to || *roads.car.HeadingDeg != 90 || roads.turns):
 				t.Fatalf("%s as %s: %+v, from %v to %v", when, user, l, roads.from, roads.to)
 			}
 		}
@@ -147,5 +154,61 @@ func TestLiveRouteWithoutAnAnswer(t *testing.T) {
 				t.Fatalf("%+v %v, maps asked %d times", l, err, c.roads.calls)
 			}
 		})
+	}
+}
+
+// TestNavigationIsFromThePhone: the driver gets the road and its turns from the position in the
+// request, without the one location knows; nobody else does, and there is none between the legs.
+func TestNavigationIsFromThePhone(t *testing.T) {
+	s, _, clk := newService()
+	roads := &fakeRoutes{}
+	s.Routes = roads // no Positions: navigation does not need them
+	ctx := context.Background()
+	tr, err := s.CreateTrip(ctx, CreateTrip{RequestID: "k", RiderID: "r1", QuoteID: "q1", PaymentMethod: "CASH"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	phone := Car{At: domain.LatLng{LatE7: 31_700_000, LngE7: 1_016_900_000}, SpeedDmps: 80, AccuracyM: 9}
+	refused := func(user string) {
+		t.Helper()
+		if l, err := s.Navigation(ctx, tr.ID, user, phone); l != nil || apperr.ReasonOf(err) != domain.ReasonTripNotFound {
+			t.Fatalf("%q got %+v %v", user, l, err)
+		}
+	}
+	want := func(leg string, to domain.LatLng) {
+		t.Helper()
+		roads.calls = 0
+		l, err := s.Navigation(ctx, tr.ID, "d1", phone)
+		switch {
+		case err != nil:
+			t.Fatal(err)
+		case leg == "" && (l != nil || roads.calls != 0):
+			t.Fatalf("a road %+v, maps asked %d times", l, roads.calls)
+		case leg != "" && (l == nil || l.Leg != leg || len(l.Turns) != 1 || !l.PositionAt.Equal(clk.Now()) || roads.car != phone || roads.to != to):
+			t.Fatalf("%+v from %+v to %v", l, roads.car, roads.to)
+		}
+	}
+	refused("") // no driver yet
+	step := func(_ *domain.Trip, err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	step(s.AssignDriver(ctx, tr.ID, 1, "o1", "d1", "v1"))
+	refused("r1") // the rider has the live route, not the turns
+	refused("d2")
+	want(LegToPickup, tr.Quote.Pickup)
+	step(s.MarkArrived(ctx, tr.ID, "d1"))
+	want("", domain.LatLng{})
+	step(s.StartTrip(ctx, tr.ID, "d1"))
+	want(LegToDropoff, tr.Quote.Dropoff)
+	roads.none = true
+	if l, err := s.Navigation(ctx, tr.ID, "d1", phone); l != nil || err != nil {
+		t.Fatalf("no road: %+v %v", l, err)
+	}
+	roads.none, roads.err = false, apperr.New(apperr.Unavailable, "", "down")
+	if l, err := s.Navigation(ctx, tr.ID, "d1", phone); l != nil || err != nil {
+		t.Fatalf("maps down: %+v %v", l, err)
 	}
 }

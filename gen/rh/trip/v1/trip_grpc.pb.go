@@ -34,6 +34,7 @@ const (
 	TripService_GetActiveAssignment_FullMethodName = "/rh.trip.v1.TripService/GetActiveAssignment"
 	TripService_GetActiveTrip_FullMethodName       = "/rh.trip.v1.TripService/GetActiveTrip"
 	TripService_GetLiveRoute_FullMethodName        = "/rh.trip.v1.TripService/GetLiveRoute"
+	TripService_GetNavigation_FullMethodName       = "/rh.trip.v1.TripService/GetNavigation"
 )
 
 // TripServiceClient is the client API for TripService service.
@@ -63,6 +64,9 @@ type TripServiceClient interface {
 	// The road from the driver to where they go now, with its arrival time (trip TSD §5.6). Only
 	// for the trip's rider and driver.
 	GetLiveRoute(ctx context.Context, in *GetLiveRouteRequest, opts ...grpc.CallOption) (*GetLiveRouteResponse, error)
+	// The road ahead with its turns, from the phone's own position (trip TSD §5.7). Only for the
+	// trip's driver.
+	GetNavigation(ctx context.Context, in *GetNavigationRequest, opts ...grpc.CallOption) (*GetNavigationResponse, error)
 }
 
 type tripServiceClient struct {
@@ -193,6 +197,16 @@ func (c *tripServiceClient) GetLiveRoute(ctx context.Context, in *GetLiveRouteRe
 	return out, nil
 }
 
+func (c *tripServiceClient) GetNavigation(ctx context.Context, in *GetNavigationRequest, opts ...grpc.CallOption) (*GetNavigationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetNavigationResponse)
+	err := c.cc.Invoke(ctx, TripService_GetNavigation_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // TripServiceServer is the server API for TripService service.
 // All implementations must embed UnimplementedTripServiceServer
 // for forward compatibility.
@@ -220,6 +234,9 @@ type TripServiceServer interface {
 	// The road from the driver to where they go now, with its arrival time (trip TSD §5.6). Only
 	// for the trip's rider and driver.
 	GetLiveRoute(context.Context, *GetLiveRouteRequest) (*GetLiveRouteResponse, error)
+	// The road ahead with its turns, from the phone's own position (trip TSD §5.7). Only for the
+	// trip's driver.
+	GetNavigation(context.Context, *GetNavigationRequest) (*GetNavigationResponse, error)
 	mustEmbedUnimplementedTripServiceServer()
 }
 
@@ -265,6 +282,9 @@ func (UnimplementedTripServiceServer) GetActiveTrip(context.Context, *GetActiveT
 }
 func (UnimplementedTripServiceServer) GetLiveRoute(context.Context, *GetLiveRouteRequest) (*GetLiveRouteResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetLiveRoute not implemented")
+}
+func (UnimplementedTripServiceServer) GetNavigation(context.Context, *GetNavigationRequest) (*GetNavigationResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetNavigation not implemented")
 }
 func (UnimplementedTripServiceServer) mustEmbedUnimplementedTripServiceServer() {}
 func (UnimplementedTripServiceServer) testEmbeddedByValue()                     {}
@@ -503,6 +523,24 @@ func _TripService_GetLiveRoute_Handler(srv interface{}, ctx context.Context, dec
 	return interceptor(ctx, in, info, handler)
 }
 
+func _TripService_GetNavigation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetNavigationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TripServiceServer).GetNavigation(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TripService_GetNavigation_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TripServiceServer).GetNavigation(ctx, req.(*GetNavigationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // TripService_ServiceDesc is the grpc.ServiceDesc for TripService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -557,6 +595,10 @@ var TripService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetLiveRoute",
 			Handler:    _TripService_GetLiveRoute_Handler,
+		},
+		{
+			MethodName: "GetNavigation",
+			Handler:    _TripService_GetNavigation_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

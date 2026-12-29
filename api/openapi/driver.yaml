@@ -321,6 +321,18 @@ paths:
       responses:
         '200': { description: 'The route, or an empty object when there is none to show', content: { application/json: { schema: { $ref: '#/components/schemas/LiveRouteAnswer' } } } }
         default: { $ref: '#/components/responses/Problem' }
+  /trips/{tripId}/navigation:
+    post:
+      operationId: navigateTrip
+      summary: The road ahead with its turns, from the phone's own position
+      description: |
+        Ask when guiding starts, after leaving the road and for the next leg, not on a timer. A POST so that the
+        position is never in a URL; it changes nothing and takes no `Idempotency-Key`.
+      parameters: [{ $ref: '#/components/parameters/TripId' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NavigationRequest' } } } }
+      responses:
+        '200': { description: 'The road, or an empty object when there is none to show', content: { application/json: { schema: { $ref: '#/components/schemas/Navigation' } } } }
+        default: { $ref: '#/components/responses/Problem' }
   /trips/{tripId}/arrived:
     post:
       operationId: markArrived
@@ -913,6 +925,58 @@ components:
         level: { type: string, description: 'SLOW, HEAVY or STOPPED; draw an unknown level as SLOW' }
         delay_s: { type: integer }
         road_name: { type: string }
+    NavigationRequest:
+      type: object
+      additionalProperties: false
+      required: [position]
+      properties:
+        position: { $ref: '#/components/schemas/LatLng' }
+        accuracy_m: { type: number, minimum: 0, maximum: 10000, description: Radius the position is good to }
+        heading_deg: { type: number, minimum: 0, maximum: 360, description: Direction of travel from north; leave out when unknown }
+        speed_mps: { type: number, minimum: 0, maximum: 100 }
+    Navigation:
+      type: object
+      description: Empty when there is no road to show; keep the one you have
+      properties:
+        route: { $ref: '#/components/schemas/LiveRoute' }
+        turns:
+          type: array
+          description: |
+            In order along the line, the arrival last. Empty while turns are switched off on the server; offer
+            another navigation app then.
+          items: { $ref: '#/components/schemas/Turn' }
+    Turn:
+      type: object
+      description: A place on the line and what to do there. The app words it in its own language.
+      required: [at_index, end_index, kind, route_numbers, toward, lanes]
+      properties:
+        at_index: { type: integer, description: The point of the decoded line where it begins }
+        end_index: { type: integer, description: 'Where it is done: the exit of a roundabout; at_index for the others' }
+        kind:
+          type: string
+          description: |
+            TURN_, SLIGHT_ or SHARP_ with LEFT or RIGHT; UTURN; KEEP_LEFT, KEEP_RIGHT, KEEP_STRAIGHT; EXIT_LEFT,
+            EXIT_RIGHT; MERGE; ROUNDABOUT; ARRIVE, ARRIVE_LEFT, ARRIVE_RIGHT. Show an unknown one as "Follow the road".
+        road: { type: string, description: The road after it; left out when it has no name }
+        route_numbers: { type: array, items: { type: string }, description: 'Its numbers, apart from the name: E11, 2, B9' }
+        exit_number: { type: string }
+        toward: { type: array, items: { type: string }, description: 'Up to two places on the sign, or its road numbers when it names no place' }
+        roundabout_exit: { type: integer, description: 'Which exit of the roundabout, counted from 1' }
+        lanes:
+          type: array
+          description: From left to right; empty when not known or when every lane will do
+          items: { $ref: '#/components/schemas/Lane' }
+    Lane:
+      type: object
+      required: [arrows, use]
+      properties:
+        arrows:
+          type: array
+          items: { type: string }
+          description: |
+            STRAIGHT, UTURN, or LEFT or RIGHT with or without SLIGHT_ or SHARP_; the one to follow first. Empty when
+            nothing is painted on the lane.
+        use: { type: boolean, description: It leads the right way }
     StartRequest:
       type: object
       additionalProperties: false

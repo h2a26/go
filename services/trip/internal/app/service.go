@@ -56,7 +56,7 @@ func New(d Deps) *Service {
 	m := otel.Meter("github.com/h2a26/go/services/trip")
 	tr, _ := m.Int64Counter("rh_trip_transitions_total", metric.WithDescription("Trip state changes"))
 	cf, _ := m.Int64Counter("rh_trip_assign_conflicts_total", metric.WithDescription("Refused AssignDriver calls"))
-	lr, _ := m.Int64Counter("rh_trip_live_routes_total", metric.WithDescription("GetLiveRoute answers by result"))
+	lr, _ := m.Int64Counter("rh_trip_live_routes_total", metric.WithDescription("GetLiveRoute and GetNavigation answers by kind and result"))
 	return &Service{Deps: d, transitions: tr, conflicts: cf, liveRoutes: lr}
 }
 
@@ -241,9 +241,9 @@ func (s *Service) MarkArrived(ctx context.Context, tripID, driverID string) (*do
 		if err != nil {
 			return nil, err
 		}
-		pos, at, err := s.Positions.Position(ctx, driverID)
+		car, at, err := s.Positions.Position(ctx, driverID)
 		if err == nil && s.Clock.Now().Sub(at) <= positionFresh {
-			if d := distanceM(pos, cur.Quote.Pickup); d > s.params().ArrivalRadiusM {
+			if d := distanceM(car.At, cur.Quote.Pickup); d > s.params().ArrivalRadiusM {
 				return nil, apperr.New(apperr.FailedPrecondition, domain.ReasonNotAtPickup,
 					fmt.Sprintf("driver is %.0f m from pickup", d))
 			}

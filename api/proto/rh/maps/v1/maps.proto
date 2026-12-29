@@ -49,6 +49,14 @@ message RouteRequest {
   string costing = 4;
   // For the ETA band; 0 = now.
   int64 depart_at_ms = 5;
+  // The origin is a car on the road: the way it faces (0..360 from north), its speed and how
+  // exact its position is. At speed the route starts on the side of the road it drives on (TSD
+  // §5.8). Leave heading_deg unset when the phone does not know it.
+  optional uint32 heading_deg = 6;
+  uint32 speed_dmps = 7;
+  uint32 accuracy_m = 8;
+  // Fill RouteResponse.turns, when the turns_enabled parameter is on.
+  bool turns = 9;
 }
 
 // A toll the route or trace pays: an open plaza (exit empty) or a closed-system pair.
@@ -73,6 +81,40 @@ message RouteResponse {
   // Straight-line fallback: Valhalla was unavailable (TSD §6); confidence is 0.
   bool degraded = 8;
   Versions versions = 9;
+  // In order along the line, the arrival last. Empty unless asked for and switched on.
+  repeated Turn turns = 10;
+}
+
+// A place on the route's line and what to do there (TSD §5.8). It has no sentence and no
+// language: the app words it.
+message Turn {
+  // The point of the decoded line where it begins.
+  int32 at_index = 1;
+  // Where it is done: the exit of a roundabout; at_index for the others.
+  int32 end_index = 2;
+  // TURN_, SLIGHT_ or SHARP_ with LEFT or RIGHT; UTURN; KEEP_LEFT, KEEP_RIGHT, KEEP_STRAIGHT;
+  // EXIT_LEFT, EXIT_RIGHT; MERGE; ROUNDABOUT; ARRIVE, ARRIVE_LEFT, ARRIVE_RIGHT.
+  string kind = 3;
+  // The road after it; empty when it has no name.
+  string road = 4;
+  // Its numbers, apart from the name: E11, 2, B9.
+  repeated string route_numbers = 5;
+  // On the sign.
+  string exit_number = 6;
+  // Up to two places on the sign, or its road numbers when it names no place.
+  repeated string toward = 7;
+  // Which exit of the roundabout, counted from 1.
+  int32 roundabout_exit = 8;
+  // From left to right; empty when not known or when every lane will do.
+  repeated Lane lanes = 9;
+}
+
+message Lane {
+  // STRAIGHT, UTURN, or LEFT or RIGHT with or without SLIGHT_ or SHARP_; the one to follow
+  // first. Empty when nothing is painted on it.
+  repeated string arrows = 1;
+  // It leads the right way.
+  bool use = 2;
 }
 
 message MatrixRequest {

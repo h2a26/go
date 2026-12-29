@@ -56,7 +56,7 @@ generated from the same files (ADR-0006). All paths under `/v1`.
 | `POST /offers/{id}/accept`, `/decline` | dispatch `AcceptOffer` / `DeclineOffer` | Deadline 1.5 s; idempotent |
 | `POST /trips/{id}/arrived`, `/start`, `/complete`, `/cancel`, `/no-show`, `/cash-collected`, `/rider-did-not-pay` | trip (and payments for cash reports) | `complete` waits up to 5 s for the final fare (trip TSD §5.3) |
 | `GET /trips/{id}/route` | trip `GetLiveRoute` | As the rider's. Not for an unconfirmed device. |
-| `POST /trips/{id}/navigation` | trip `GetNavigation` | *Proposed (MAP-3b).* The road and its turns from the phone's own position (trip TSD §5.7); `{}` when there is none. The position is in the body, never in a URL. Changes nothing and takes no `Idempotency-Key`; rate class `navigation`, 20 a minute. Marked `TripInProgress`. |
+| `POST /trips/{id}/navigation` | trip `GetNavigation` | The road and its turns from the phone's own position (trip TSD §5.7); `{}` when there is none. The position is in the body, never in a URL. Changes nothing and takes no `Idempotency-Key`; rate class `navigation`, 20 a minute. Marked `TripInProgress`. |
 | `GET /earnings`, `/balance`, `/payouts`, `/recoveries` | ledger, payments | PAY-FR-06, DRV-FR-15 |
 | `GET /debt` | ledger, payments | PAY-FR-08 |
 | `POST /step-up`, `/step-up/verify`; `GET`, `PUT /bank-account` | identity, payments | The `PUT` needs the step-up token as its bearer token (payments TSD §5.14) |

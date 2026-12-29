@@ -718,6 +718,16 @@ type EarningsLine struct {
 	Kind string `json:"kind"`
 }
 
+// Lane defines model for Lane.
+type Lane struct {
+	// Arrows STRAIGHT, UTURN, or LEFT or RIGHT with or without SLIGHT_ or SHARP_; the one to follow first. Empty when
+	// nothing is painted on the lane.
+	Arrows []string `json:"arrows"`
+
+	// Use It leads the right way
+	Use bool `json:"use"`
+}
+
 // LatLng defines model for LatLng.
 type LatLng struct {
 	Lat float64 `json:"lat"`
@@ -764,6 +774,26 @@ type LivenessResult struct {
 type LivenessSession struct {
 	SessionId     string  `json:"session_id"`
 	VendorSession *string `json:"vendor_session,omitempty"`
+}
+
+// Navigation Empty when there is no road to show; keep the one you have
+type Navigation struct {
+	Route *LiveRoute `json:"route,omitempty"`
+
+	// Turns In order along the line, the arrival last. Empty while turns are switched off on the server; offer
+	// another navigation app then.
+	Turns *[]Turn `json:"turns,omitempty"`
+}
+
+// NavigationRequest defines model for NavigationRequest.
+type NavigationRequest struct {
+	// AccuracyM Radius the position is good to
+	AccuracyM *float32 `json:"accuracy_m,omitempty"`
+
+	// HeadingDeg Direction of travel from north; leave out when unknown
+	HeadingDeg *float32 `json:"heading_deg,omitempty"`
+	Position   LatLng   `json:"position"`
+	SpeedMps   *float32 `json:"speed_mps,omitempty"`
 }
 
 // Offer defines model for Offer.
@@ -1084,6 +1114,35 @@ type TripView struct {
 	TripId           string  `json:"trip_id"`
 	UpdatedAtMs      *int64  `json:"updated_at_ms,omitempty"`
 	UpfrontFareMinor int64   `json:"upfront_fare_minor"`
+}
+
+// Turn A place on the line and what to do there. The app words it in its own language.
+type Turn struct {
+	// AtIndex The point of the decoded line where it begins
+	AtIndex int `json:"at_index"`
+
+	// EndIndex Where it is done: the exit of a roundabout; at_index for the others
+	EndIndex   int     `json:"end_index"`
+	ExitNumber *string `json:"exit_number,omitempty"`
+
+	// Kind TURN_, SLIGHT_ or SHARP_ with LEFT or RIGHT; UTURN; KEEP_LEFT, KEEP_RIGHT, KEEP_STRAIGHT; EXIT_LEFT,
+	// EXIT_RIGHT; MERGE; ROUNDABOUT; ARRIVE, ARRIVE_LEFT, ARRIVE_RIGHT. Show an unknown one as "Follow the road".
+	Kind string `json:"kind"`
+
+	// Lanes From left to right; empty when not known or when every lane will do
+	Lanes []Lane `json:"lanes"`
+
+	// Road The road after it; left out when it has no name
+	Road *string `json:"road,omitempty"`
+
+	// RoundaboutExit Which exit of the roundabout, counted from 1
+	RoundaboutExit *int `json:"roundabout_exit,omitempty"`
+
+	// RouteNumbers Its numbers, apart from the name: E11, 2, B9
+	RouteNumbers []string `json:"route_numbers"`
+
+	// Toward Up to two places on the sign, or its road numbers when it names no place
+	Toward []string `json:"toward"`
 }
 
 // Vehicle defines model for Vehicle.
@@ -1435,6 +1494,9 @@ type CancelTripJSONRequestBody = CancelRequest
 // CompleteTripJSONRequestBody defines body for CompleteTrip for application/json ContentType.
 type CompleteTripJSONRequestBody = CompleteRequest
 
+// NavigateTripJSONRequestBody defines body for NavigateTrip for application/json ContentType.
+type NavigateTripJSONRequestBody = NavigationRequest
+
 // ReportSafetyIssueJSONRequestBody defines body for ReportSafetyIssue for application/json ContentType.
 type ReportSafetyIssueJSONRequestBody = SafetyReport
 
@@ -1560,6 +1622,9 @@ type ServerInterface interface {
 
 	// (POST /trips/{tripId}/complete)
 	CompleteTrip(w http.ResponseWriter, r *http.Request, tripId TripId, params CompleteTripParams)
+	// NavigateTrip The road ahead with its turns, from the phone's own position
+	// (POST /trips/{tripId}/navigation)
+	NavigateTrip(w http.ResponseWriter, r *http.Request, tripId TripId)
 	// GetTripRoute The road ahead to the pickup or destination, with its arrival time
 	// (GET /trips/{tripId}/route)
 	GetTripRoute(w http.ResponseWriter, r *http.Request, tripId TripId)
@@ -1788,6 +1853,12 @@ func (_ Unimplemented) CancelTrip(w http.ResponseWriter, r *http.Request, tripId
 
 // (POST /trips/{tripId}/complete)
 func (_ Unimplemented) CompleteTrip(w http.ResponseWriter, r *http.Request, tripId TripId, params CompleteTripParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// NavigateTrip The road ahead with its turns, from the phone's own position
+// (POST /trips/{tripId}/navigation)
+func (_ Unimplemented) NavigateTrip(w http.ResponseWriter, r *http.Request, tripId TripId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -3322,6 +3393,32 @@ func (siw *ServerInterfaceWrapper) CompleteTrip(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// NavigateTrip operation middleware
+func (siw *ServerInterfaceWrapper) NavigateTrip(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tripId" -------------
+	var tripId TripId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tripId", chi.URLParam(r, "tripId"), &tripId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tripId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.NavigateTrip(w, r, tripId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetTripRoute operation middleware
 func (siw *ServerInterfaceWrapper) GetTripRoute(w http.ResponseWriter, r *http.Request) {
 
@@ -3801,6 +3898,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/trips/{tripId}/route", wrapper.GetTripRoute)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/trips/{tripId}/navigation", wrapper.NavigateTrip)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/trips/{tripId}/arrived", wrapper.MarkArrived)
@@ -5277,6 +5377,46 @@ func (response CompleteTripdefaultApplicationProblemPlusJSONResponse) VisitCompl
 	return err
 }
 
+type NavigateTripRequestObject struct {
+	TripId TripId `json:"tripId"`
+	Body   *NavigateTripJSONRequestBody
+}
+
+type NavigateTripResponseObject interface {
+	VisitNavigateTripResponse(w http.ResponseWriter) error
+}
+
+type NavigateTrip200JSONResponse Navigation
+
+func (response NavigateTrip200JSONResponse) VisitNavigateTripResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type NavigateTripdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response NavigateTripdefaultApplicationProblemPlusJSONResponse) VisitNavigateTripResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetTripRouteRequestObject struct {
 	TripId TripId `json:"tripId"`
 }
@@ -5676,6 +5816,9 @@ type StrictServerInterface interface {
 
 	// (POST /trips/{tripId}/complete)
 	CompleteTrip(ctx context.Context, request CompleteTripRequestObject) (CompleteTripResponseObject, error)
+	// NavigateTrip The road ahead with its turns, from the phone's own position
+	// (POST /trips/{tripId}/navigation)
+	NavigateTrip(ctx context.Context, request NavigateTripRequestObject) (NavigateTripResponseObject, error)
 	// GetTripRoute The road ahead to the pickup or destination, with its arrival time
 	// (GET /trips/{tripId}/route)
 	GetTripRoute(ctx context.Context, request GetTripRouteRequestObject) (GetTripRouteResponseObject, error)
@@ -6831,6 +6974,39 @@ func (sh *strictHandler) CompleteTrip(w http.ResponseWriter, r *http.Request, tr
 	}
 }
 
+// NavigateTrip operation middleware
+func (sh *strictHandler) NavigateTrip(w http.ResponseWriter, r *http.Request, tripId TripId) {
+	var request NavigateTripRequestObject
+
+	request.TripId = tripId
+
+	var body NavigateTripJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.NavigateTrip(ctx, request.(NavigateTripRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "NavigateTrip")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(NavigateTripResponseObject); ok {
+		if err := validResponse.VisitNavigateTripResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetTripRoute operation middleware
 func (sh *strictHandler) GetTripRoute(w http.ResponseWriter, r *http.Request, tripId TripId) {
 	var request GetTripRouteRequestObject
@@ -7049,143 +7225,157 @@ func (sh *strictHandler) AddVehicle(w http.ResponseWriter, r *http.Request, para
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"3H3rcts4s+CrdHFPVew6lG+TmW9i19aWLMuxvsiSVpKTyU6yDCxCFo4pgAOA9mhSfp59j32yU7jwKlCS",
-	"bTnj7/uTyCQBNLobjb6h8d2bsHnMKKZSeMffvRhxNMcSc/1XJ8TzmElMJ4sPeKGehFhMOIklYdQ79voU",
-	"Q4w5JAJzQBP19ATkDINAcwy3eAGMAgKOJV+ofxNOhX4/JVxIQFTcY77n+R5Rvc0wCjH3fI+iOfaOi6M3",
-	"1PC+x/EfCeE49I4lT7DvickMz5GCa47+7GJ6I2fe8S9vfW9OaPrnr74nF7HqT0hO6I338OB7/ekU806o",
-	"WuqhYyRn+cDMvl014JTxOZLesZckRH25PMaYk7h2CGlePmeEB9VYxIwKrIk14Ow6wnP1c8KoxFSqnyiO",
-	"IzJBijT7sfniP/9LKOp9L4z1HxxPvWPvf+zn3LBv3or9tF89Ypn+w/MWvHv78z8gzr5JZ6BBak4mOJZY",
-	"IyHmLMZcEgOsmn9A9ItlzOU4+T378GuGAHb9X3givQffa04kucOalssjsPTxqrmZtnrIOSKU0JtgLkrI",
-	"J1T+8jbHPqES35gmQiKJ3ROogVRxhBsV6+BULT8SfO/u/RRFiE7wctcUy2BOKOPLSzdGC3QdYZgTmghg",
-	"9zg8AYpvkIITiIAQX0vP3wQPqm3dKC02nxMhCKN6CCUOJkjMQM1ZbNa9BbRuhDbiimwCKJOwwBJiREJg",
-	"yUbAV3itPFRpZn4Bl1+dJKC3zcmEJVQO8R8JFmbxhSFRcKJoUKDLFEUC+xVSIdM4oMn82rIzkhJzNcf/",
-	"+/tB493X77/4RwcP/7EsCXzvGtHbYMJCvIyfJlyiCC0EQRTUZ8dweXrqQ6tzeerDQP0cXpz6cNE99aGp",
-	"np3qN6ejng9X/VMf+q3Tlg8XI/XvqKW+Oj/v9HxodrudZq/V9uHyqnnZ7DbHPjTfD/s+DJsfPjfHnl+a",
-	"QbPxf75+P/J/dU2gQoZ8Nn4VLWtQr5fI0iooYceNOyOVHW8nM0RvjACrbn0wuBofgyYm3M8wzTc+CzTc",
-	"IwEo4hiFC7073uF87teMRRhRPQZjUcCm0yChkkRWAJVHG6AFS6SAe0Qk6M/UaBR2Bs3PjUHj4O3uZotp",
-	"hkRgoStMtwDLjEUh5hk+ylCMZxjUGz1ThTdQn5sdPZ0zobDDSYi5AEajxa6LXSMk5FsnujOZWmHi1rjz",
-	"se0D49DpfWx2O2eAplLpHDBFJFKChVv9AocQa2StZbMiLlx81VIyNTrHDrk6xbXyqMcaYsbuYYoxTGaI",
-	"3+AQJNMo0mjxgUwB0cUTxFM+aj24TxM+HCOrEmCazNVYvX4wuuh/8nxv2DlrD4Pm6EP7zPO9q96oed72",
-	"fO9j+6LT6raDzmh0pf7ujy/awwJgNUi3I7knIPBQbYFVbE+QwBvpCumHzt5neHKr2GKpezTXEiaj5wbL",
-	"aGI7c0Ple/jPmHAsAiQ3VycUIycc1wuqOZYz5h4vTnjMhGPhGOL1r8ajcbN31um9VwvlbNj52B4GZ+3T",
-	"sWt11qzB/qDd82HQ7Jz5cN7sdNtnqq/2b4POUHPGUj8Jj9wiJObsTi2FNwJidIN9uJ+RCIMaYO2iLWI+",
-	"n3eGHL9MzXQyVYo4GYRFLDFmT4X98hdEYkPPpcnaB4hztFgG2vbgHnYeR1jipy3cKaEoCmJGjDxfpUJ2",
-	"kewaWE0jgf9YJs8I/wFsqqWVEtIQMWM6gB4CBKYSrvGUcQwTA7iav0OUzQklcyVKDteLtQwcvzSfVdhy",
-	"WBRTxPGjFnGMaaigX+ZRnhR2dNWvUoiFJFEE15jQG9BgEqF0ZiIBcU7usAB2h7luEuI7MlEYohRro9ix",
-	"7VdVTwuMa9Jn+Fqm4qvAJqulWGXxzomEKTPg3c9YhB+h4OeCJ90dzge/eb53dtUZ9/qf1gt924F7bpOI",
-	"ULytbWvc7wfnzaHne93+J/VLbU2t5uhi9Q61DBabJHNrQZfHDO2bdaLfwJVhNzRiaOnzW0Ld/XCsYAnM",
-	"FOs3hToj1Pfu8IxMos02zuKkLExp119XYOdpVHsihlISX37+0FT7TbfTavdair6D0UejkATD9nvP99of",
-	"B57vdXqjq2HTfnHRH/cDq7I4WMD3crOr4El6e+A/D68adicGlcRwOC2QdpgEykZ26+fGjAhWAuF7EyIX",
-	"zhchEXGEFvX2TsoJ5e1u1b6SLZWlXdD3Qj3NOihZjGlgvIbl4ao4MULM0YN5Vdc/imOMopJVtYG0W73i",
-	"KgTOAUiBcZK7ihe1tJIaRQLzuQjuMBd1k5bceqpCRrGLS6qLOyNCNnA9S44wV3vXWL9dVsRpIO6JnMyU",
-	"ubq8y3yaYTlL90DdHczRAkwTkDMiQA0LbDpVdqKcYcJB8SrsjD62GoPG4cEJLLCA6wWEeIqSSPrwz0RI",
-	"eM+A0EmUhDjcddrQSnt2b+bK8EoiLGBOhMChD8o8o4AEfPEoxqGA33xYsARm6A7D5y+eAeZ82Dj4WY1V",
-	"z5UJipwEUr3iGqmeRLhiZqVSKTepmu/VX6N2czzyfO+0f/bZ873L/lm7q8yx5rh9FoyHncHI/NXpvdd7",
-	"XK/V7gbq7QZGmIIig9NP57IJ585wFLqRbAmOaGgJa0QVWFEFc4wl4DvMF2DHX6ZihFEYxGQilSF0i90y",
-	"rFZ2xZzNiajZJzUP4tDNuBc4CuE6kZB+pln0elHk5IwrfnFzoCTr3c1j4tB/dUM7LYvgCrx+deXl/L7R",
-	"ShYuz/CfMtDGVG6kLi1mChwpBV8TdaL9C5E2BwQopVj1ARw3dDeakTYRr2otrpZvKcSbbT9LYmudNWb6",
-	"95dRUAXOhdvU3exQDNFic6jTbs7MqqquspLffgOkSiZR9PjRu4Ri1/DGO5/Tps5y01PORi+CnfaxCoVq",
-	"7g4sGnV2rVqorIbtzfjRCN8YQwZ6G+4wQK+LJZSA3Ya7KlWhywtcWUc+jK6G79s+jPvdrg+fmh21n6g/",
-	"B1cDH1r9y8vOaNTp92AnDQ7t+mA2m25z3On3gvN2W384aPdG+okPw/5V5mxSxlfQ6ne77dbY5SdyacwV",
-	"L44LR9ab8TjLI0KyzFssudY70Rz9abwV7w4KrovGu1z/t/aBYjwz7IpODn8t9aL/rHRTmbUCzPTsnCu5",
-	"w0OWSAczhERIJZeDuYsZfS9MuBbYgXC/j/CNU/JzXNz6bhgWQNn9MYz7waDT+nA1UKQd94OzYX/QPz93",
-	"LdCYRYvIcrBDJWMoBDTDKIQpZ/PCaD5gqpTvENIe4J7IGcQcT4iOJP7iHk5oNli5nRXmpGMz0sRsJOIy",
-	"c3spkP3NZACaTsnE4USL2D3mICTHag8XStdlPFTKUcToTTbMCeB5LBeZq8n4mSiDSOlNaff+ZhJOM8jY",
-	"tlm3BSqyFyjkF/moxDRLeM2nvZJTmzqzwxGtdU+YqzYgmdbNT+AW4zjDUq6bTxmHJFafHemwtdSytOIS",
-	"StfJSldotqCczh/1mmIhnubeKPjiMy2//Sk4a3/sGF9Ee9jpn3VaWnvvnfUv1+vraZdfVwIrksjhr+LZ",
-	"83WBGf3dqiFGWKRKW3kMYV7U2eF3mIaMByJvvhqUQncucGryPXQgL2T3tbIu5Cxm02mAOEabO8uxkAG2",
-	"G/KjNt0Z4mEwQfGjgkA6aaUOjzFaGCedWOEgisnkNokfOUnbCEtUhzyR8BsczJNIkjiyls7yFri0WaZG",
-	"kcOJQeJg3e5lPlqzhW2cSZThNm/jp8aXg8p+iaOW6OnkTPp0X/Zj3IqFb+vBGGU+pooSZFdzUBBUy+by",
-	"6hVd67+qruR6d1Nfxq0ZiiJMb1yepvRVrYdzhijF0dairxwLTMNAZxVs2mopNFmAOYewCs/yWC70mISP",
-	"rWj/6A6RqJxCtUGrEC1q/DxIbeBMYEgXDBAJsTUFN0/1oFhKnW/njlhdMooXJmnMpk/EEZIKcJDoFlOj",
-	"NhK5cRLZinB9zs6VrBsd7O73gvFFO/jU/OxDrz8OzNNeezxun8GOifddS5CM3QKKIqVIErlbDJIP2+Or",
-	"Yc8dJb9DUYKDsC6Kcz9bBJRJh/XGeAbNMZy2u/1PwWWn17m8ulRgBs1Wq3/VGyvTrN8N+ufnCpB+L7jo",
-	"d9dbYTm6DCMsM1GVfs7Ae7KKt7vEFcY0I29u2Nt1sk7hTbt1gsPxFHNMJ3aFPSpnb1W0ZilWkH/thiPL",
-	"360YeVgiUiPqOGd8VfBkSpwO23+O+j0T08ccCE0TlOzO5buST4RANxtERMyAeYNNnMqEGj1gs72muPcT",
-	"GeG6IMmkdvOQNrpRxslMylgc7+8bnO59SQ4OfpqEbI4I1b/xvnk0bDdH/Z55pFPS0DVL5PF1hOjt2pWl",
-	"36aAr14lnE1J9ERtIg0AphbIh6uuNj16nu/98+LUGQKtxgYrgdBCSv2hozWZrEpdPTxyJ65G+AZFrhEP",
-	"j9YNWfW0FaG3EdBS/0UQXfge4inHYvbE7F0psaJlnU/bZITU8SM3QweS3WK6ialW/LzYuXNeJMQ6eyS3",
-	"ySuwZ89Tbul/8Hyv126fBRft7mC9fWp72GB0V+JOIb2vmowki4m1UywXIDGawwwJQKDaZTkt2o/vbZTb",
-	"UfKUOISt4qIaeaN0joDQEP/p1o2sy+eNsAdcTNYUsY4nbNxa1uXicsbdYUfK3Kjb/+TDRbv58bOSNqNx",
-	"fzBon51AyNE9IAoJvaXsnoJuDkiAauBabJyhsD7yL1k+s3UZWzkaCu3SCbjYYKSpN8Qx49LFARLfMF6S",
-	"WIOLz6NOq9kNmqNR86o71hHR366a3eCyM2r1e2dXLfWsczlodobts+Bs2PloQqGfhv3e+8AmOfaHQUvn",
-	"A501e+/bw/7VqPDlRXPYHI0u2z3V01ln1Bp2Ljs97cRekS/kexL/KZck5MEjBVY2adufE22rovFTNCeR",
-	"Q0lXe2mIeAg7McdzkswhQhJzdya2I+BaOcGBONgP9IGunQniYv/u0G6Gt3hR2hzvCL43Dxrmgcl9NI/2",
-	"Ynqzaw6IoTiG64SGERZ53rwdx2lI1Ed9TaNwhRK0rm1NqLmqQxY+tvBsotysjEpjJGtVm62Eky2T5GCk",
-	"gzpoX8DlGmZsIYkiduNcyerFyvhufXKSSfkINp/6Y4PFjwkTWw2iBJSfBY+rE12DsJGO3T9SqbCpCmvM",
-	"CvWVe/Qab62yQ4QInuIlsU3r9BRlFN4HiSj5/Aq+yVRxeZqDZrWOtNZnpcDayLuWfljqsTJ3341Ff0k3",
-	"c0/ZSa8Z4rhL6O0yxZbwtawnMToxITvJSQyYhhuersvQWelS50ipTu15XgWcPi8YoxsdtVFbgNj/rts/",
-	"rDd79DDOaTPxvxOcuBTDP7Lna5aA/bCm+yEiYo3eucxLar5BZKmxUqRkZHvMaRQFVl0m96Oy+at7VG3m",
-	"/EgiLvsy3op9U3GTRWgBHcVTnMiF0lGbcQxN3QTuMA/JxOlTKPhwU61P6EV0P0NSoDh2m6lFU6pkMf66",
-	"1kiNkAnep8PpJaqH/GumIETOEeOZTbQsmLVfvvzn74eNd1+NefsP//DtBgcbTUfrDDZNqSfGHgl1mt91",
-	"wLnGltid+D6JmCj5azdxIuNrGcSI1J4PHiASgmT3Sl2d5GeFtUP1egHng9/0gaWEyB6730yihThMHDnF",
-	"K9dwOuu69CBcyPraUo8mI2dtmhOLMV3hJe8X/ONpAmYhqcEHinVmg1pR6rHxqD/GZy4q9HtEw/RA5iNP",
-	"5XBSd8qNszudAYLqDpbptianQJrjOIzr34p5cQgLLJ25mxpZG9Bj6dCOhjVtb6hapZlfWTkFbioxqxPh",
-	"tchcXltl/Hxdtbi3nli2nZyukcTx1RM3qCdK9uVcjdNm70MaPHleZoaZzjhVsJxKeL02+xQduT6i6whF",
-	"FHTZqhK7flYfMSfTxRN905XYbn3pFtcWnp7LWK6OsMEGXA3Rqr6ck0z4Db5EjmIdExxFq+It6r379O7j",
-	"UieqgKtuS51s4npQG1MicfgoJqo33ZeyEMyHvkXK0nguEMeYz8VTMyQywIpq3y/+hnA6wSGuLLUmCGO6",
-	"6+MqbwTcE46hcwY7zbNh4+Dg6GDXB7x3swcTxGHHnlDZ9dWfQRwlwvz6M9qDHpOAKCjp4oNggIDie3MK",
-	"xhw+oUz7wjiOMBL4BN63x7Bvh29obwNEREjt8CZy8cYcoRF7lfIaqPHXV/XPQeNd8PX7of9TTaWQsT08",
-	"9DQS/JGQv4IYCbGhWZZ/7UR+WtRmeRXVuYhqz0Ha5K7HHoJ+/KFhm4O16jC+TqbaHJL6I5yrs6fq/Byx",
-	"0l0et+aTeMoZlY9FR02pJkum/PC99Z1ZxOTEcg68hGMX63w0GVB1h/VreEe9WlFfAd3WvGBhTaaRflOb",
-	"rrfmHFMc1dF9hVt4NbM4nUO5JDOu9gnib4Q9E4eiSNtVmxY2WHP81fcWGPENIkiFXlJErDpwbMl9mRKi",
-	"Ut+HhaXQ0ah91uzp8M64deH53uXgo+d7oyv1r8le93zvY7PnVAlfmAuWjRbd+o0oBll0VgGRAtTM3giY",
-	"oii6Rq74puGVgMXLBq/D17fK3Z1NwqIgnbBv0FsZqDyvdSRz6Enz7PlG9nSJATaailgF1aa7X8VZQSa3",
-	"kOLJnInLRYrJR9O7t2XuhoFDf6if2zIge3DOOCDTk7ZO1QaPQx9uyB0GhX3fvlRNtTAAQoXEKNxbSnjP",
-	"BV5BKTo68NfKv3S1fLrojPV50073Y3vo+d77Yfuz53un3Wbrg+d7prrLaVdX+Tkd9j/1zDft1THSdB2t",
-	"O06fLauNPnSYDK5vM9Fa8g+WbIsjf4XcrTqphFBGA7e00MdRrnEkxQmYBYGiPFHBUG6GBDCKdQv7UemI",
-	"0NHqEim5IM2aHB0eFI8VHb4rnE6qLWhnJavubMV6cCzQu8KbxyzRtasz69gNj7Irn+ymXp82/CjrMfXU",
-	"PtZZHseB21j56WjDFaAMYSdXK52suHoJU8IY0ZCzkju5zl+RduFC/tM96xuY2cXuM7wuQ6FX4SThRC5G",
-	"irHsDo8RN6qw+XWeaqb//DT2bMVRbYmY77JeZ1LGpm4poVO2+tx6HL8R0Bx0YOf0/BzGozP4///vaO9o",
-	"dw8udF1a4YPJDPSB5IVptYhOqNqskUgzfXShN9XXcXrg3XDzFzpBnBMs4NtvjWYcNz4aLvmme/n2W2Ng",
-	"yfPtBAS5oThsEJo2Fkpx4wv41kzkjHHyl47GHMOpnjOYbAvj2AHt2DE5F7rvL/Tbb40zjfNGJ/x2AvNE",
-	"mpPdlc4RhW+Vsrvf9qBPTZ7RhNEp4XMcphWOdvRA8C3EdwG7/Z96NXzb1YX/vtBvetOb42++Pctlzh2Y",
-	"VC2ztZEb2mCJ1KfJtSqKQ9ghIaaSyIWlwc97b3f3QB/6EbbUUrXS0heal1o6AZNnqwcITXUhmGGOfVCm",
-	"KLHn7/RhEJhyNFf2/TedLhojjqn8BqYOMUgGE0YloYkteMjYrW6uvt37QrM0zmNbYqNxrW2abOl7h3sH",
-	"ewepFx/FxDv2fto73DswtvtMs/Y+SuRsP2I3abo/M1JPCRRN4U7oHXtd894v1Wf+3S2Q80/2K/WbH75W",
-	"SgYfHbx1WAya88CmVdv8hzrpn3VXLBP84NtpMRnXzymNSG5nVpqNT60lUFP/+HF1j6sR04eymJM8wQ9L",
-	"+DzY2vClAzKO2sstpXQKW3jnCVTKBa13/PvXnGY2Y6GebjZRNs0veaXUq6Tz/mDipchx0K2H7418Flsm",
-	"3J3WnerplulWr5VkS8rf6yGalYmEbo9m13nR7hvsINd7LNO63i8453QIx5zHusivff3UWSfzOeILff7e",
-	"BqazY1zs3jqkCpWDSnFqIBJ2JkjMGjqpKc8P2PUsBulto1DNuB6NWYHol0VluQ51DUpTgJ+PUh3y1uHh",
-	"tFMf5kjcKiVq0PzcOB02jv6xawKDDswMkgpmXqVQcBRW/8FiYQO6jtAdDrdA0WZoK1nHEbL5fGUCn9io",
-	"EQIhcdzQ1RCUBo7MSjL2j32W8sDBrz5oPlBrJq2fK/a/pz874cOq1ZMVTl5iEMe1Fnmfz7ra4usLkjOb",
-	"T836nGTvn0/OrLM3ArR327d1ywtiL70WJSuDUimPbOmWFyF2EqpLhEwrGL8k8uwQdbhLX29FtpneICaT",
-	"22L9tbeWlUN8LTN+rld7WhwjiYs1dF+rqHPV+d1I1h3+8MVxAsqk1TGKhEdboPcALdYnAAKjrhVynB+7",
-	"Nucx6QJiW9IHSYgwEhLMRQlHR5lY/Oko5aNiydMaUzW5nhOZVTp9rfxTKcv7g3knLwTr2CA1AuVWNskh",
-	"njAeAoKUcNmBoiSOGAqV+mN+wdWwa0sVMgnXCYn0FTGW7sWkTitTKxZ2qXQZEJGpp6ns1mf+ibnTJi0s",
-	"OmUcCDU7nGJlpdZGeCpBbeNsClnttz2TKljebdt5bqBrt/0jwXyRb7dqz9hso63LZ3T3K9mzen3J7TtD",
-	"UI2E0jUJn89k2bVCMeZwnQiiXZchWsBOep8OSDLHuyYaZCqemvJ+mrlSb+ca91daWum1ipRqKawfLFKq",
-	"ladckkWhcStyRfekNGscTYnd6mAndUuzGh/4bpne+9/toaFO+LBvr0jAK5QT+0U9HziU7GyElYvUsdSf",
-	"7S0+eAHG0mXHXHfL2TdPd0HPVzpXLl/Ur2ILvNcJKft2K2qy6eyNyJ0AjF4zxENCb4zVYWIhmZpjkbMf",
-	"mwoTpmid20Fgi1C8VvFUqZHxgx0D9TR+jj9AU0eHp8S+vTRsBRcXr0B8wakWh6nhaQ2y1b9tYctiaPnZ",
-	"bK4NDjvIVDtJJkwHV9ObwNQDHQX0iij8bi/zfNg3ccF6WWwuq0xR+Th+T+8TfWVSNrt/00GzpjAh5i2w",
-	"aY5jG3CtR7K97+XvwfJLmOyl62selm9ldYZYbbPn4n41qt+zvv1k+2HjLYY5i8UKHWxq5wA7jIOdcsGH",
-	"Nkk41xYgJ/Hus7CZbZn7Qtuq65wB54wP8R3B968au/VbVIcCN/A/C2trWZBujwO3v3zLBTt/dIB/Hefr",
-	"92ZHrWbPEAHm9g5TaOg5NCxU3Kv1LNvrRzdzSkRkrssy5ljIQPvpoJgDWc5ndCQzvuTKKBQhdOA+nfCW",
-	"NfQQkWhhQzrCB4rvsZCGhCeAYIaj9PZS7UzSOWWM6ltWtZ9BvTCF+pBgeYTn6Fcfjt5ZSzQulzOs1+zz",
-	"z16tdp+DuNHadCUzPVcT5yS0N5ykITOtS+a11KzgqyZ56NAOkrihlwMOfYjILYZRf7QHWWk1QBHmUiwV",
-	"OEOyUHujeFc+6OJOYtl1aMqrZdXWNg/WbSNS9wLZO5WidT9YNC9XrXMp0IYiXLujtxP+NT1+8ZrclL3v",
-	"f/hf+j6q5nl6H5XmydLxwJU+jkXpFqDNxDfSN3rmiHIeqf76Y72+jiuNVrpW0mOSW0lcIZNZ6UBoKWvF",
-	"3IBdcAKXr73ybVrLQocgijeLLVNy/7skmD/USm1TRKpYw+q5gtt3ygV7XK9eKGxSk+wlmOsFcjyXSnT9",
-	"LT6kv4WxzYRTtSO7mE/ZWbR429kJcDxNBDYqCLSavV5/HIw+dcatC11Y+l7f5MFiARGb3JoqVLo3mpW+",
-	"TGEvX/aXLoK0LsVKWZaXptlIjGW1OerZODsB1W5/0Dfs9cYXziMUy+fDLxkN0UL7oVRrk+F+KMwdu6Yj",
-	"3wlWWinkdQbXchzXMKHIP9hCdsw9xrewY3EpGYwS9WtXseCcUTnLhzs2leBLF/YowYpp6Od16K8XcEvU",
-	"E6thZwry4YEPh4cZu+nMqTWROVPn4vXmphdLpfz7ZabnQgrTEBDoXG7Q5yxttSMb7HgjQFfVSm8lR2pg",
-	"QfQWPJkheoMdB0p+LnPChpnT/wocUa7L8qPzpwsFb5yR2kLG4va0Ze0GZCE+yTLpEPzcMPdD2UxIyRRX",
-	"hM4sSZtSZHjFskXCb3Bjbsq/1G5HaYmYjXajbahULyr409nUyH2FjC0sZjUK5EVstMS++AkmOIqcqoKh",
-	"h74SeV3cRheWea2Ls1T15tVEKfPo0NPdI+ll1OtTHNLKM6+WRpXKOK+GTMPnORgsmUi8eTh5zEn88tFk",
-	"PUqNvNEHPgiFmLMbjoXYYly5gI/v6j/tztPHSsN6Jr5E/LZpP3os/471INsJDTs8nEN92JgySaZkG0yS",
-	"IcVc+LxiYev3lld+KEq2v/jNXP6mpW8GP8duZdpcu71dym6cl/ZvQl07m7+Lvnb40G0s2Zd+5kSEKeLY",
-	"FBQhEogAXatsi/TPLkmt2wYUBc0FqU+l/UvnDhZvma3ZQ/QsXRvH0v2zNLt7dksBv8Ltxunldbr2mQIm",
-	"xEISqudtSa6LR6jNBUU6p9hz0cyEhxo8v0LFGXj6ROSMUBg1zxuDxsG79FZj1csbAZiGJ9pEnjAagukL",
-	"UBiKFEx9DccECbwHZwnXV//rtj4kwgSvliJP5lIXc8FLR4gE/+vLi9JtNT98MxB4iKe1DrjKNUgmGmwA",
-	"3cLJCsMQ6ShEkbOQbaO1siwa9Q9fs9npsHGYHsmq8iwTjwmR7kE/xtp+HxymIEx0UUyzYHkiZCN7TvWZ",
-	"Dh0Ln8xwqAEc9UdqRZv7ALSD8OjgCARaCBDMwbqICDxi4nlS7gX4j/1dxmJ+XcIj+E/RSHHf0cHRNgGx",
-	"10I4ADFvsru/ijDtlLgkoZo70HWEd7fhv+iPcvb/qXCTkb6QLOIYhQt7CqiFogjevXvnXhdpufEV/ud/",
-	"D82rdJfBptmRzzvSoRFeLsFXq+qMMOKTWblU4Ub+vD9KQczV5ehqY6FLeVJZatTPf2dmVBkdjuV3ieRk",
-	"pnQDi93t6Eymbt7yYd+TUqnEKUuorvCPwhBrj+4XLy+h+MUzGpWzhqJX5IzV+W5ZWbyXR/P6eG8G8RPX",
-	"g1/nNw3DtGbfqy0IU6rW+YMPn2UFDR2e0/A5/rhyNZi8ut3vXxUiBeZ3KRkSHnnH3v7doffw9eG/AwAA",
-	"//8=",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

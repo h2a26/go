@@ -30,7 +30,10 @@ type Params struct {
 	RouteTimeout, MatrixTimeout, MatchTimeout time.Duration
 	// RouteCacheTTL keeps identical building-pair routes (TSD §5.1).
 	RouteCacheTTL time.Duration
-	Match         mapmatch.Params
+	// TurnsEnabled sends a route's turns to those who ask (TSD §5.8). Off until spike S-05's
+	// drives pass, and the switch when an error in the map turns out dangerous.
+	TurnsEnabled bool
+	Match        mapmatch.Params
 	// ETAModelVersion names the bands above in every answer.
 	ETAModelVersion string
 }

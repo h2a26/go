@@ -41,7 +41,7 @@ const (
 
 // Valhalla is the routing and matching pools (one locally).
 type Valhalla interface {
-	Route(ctx context.Context, points []geo.Point, costing string, departAt time.Time) (*valhalla.RouteResult, error)
+	RouteWith(ctx context.Context, points []geo.Point, costing string, o valhalla.RouteOptions) (*valhalla.RouteResult, error)
 	Matrix(ctx context.Context, sources, targets []geo.Point, costing string) (*valhalla.MatrixResult, error)
 	EdgeWalk(ctx context.Context, shape []geo.Point, costing string) ([]valhalla.Edge, error)
 	mapmatch.Matcher
@@ -176,10 +176,13 @@ func (s *Service) Route(ctx context.Context, req *mapsv1.RouteRequest) (*mapsv1.
 	if ms := req.GetDepartAtMs(); ms > 0 {
 		depart = time.UnixMilli(ms)
 	}
-	band := s.params().band(depart)
+	p := s.params()
+	band := p.band(depart)
+	opts := valhalla.RouteOptions{Heading: heading(req), Maneuvers: req.GetTurns() && p.TurnsEnabled}
 
 	key := ""
-	if s.Cache != nil && len(pts) == 2 {
+	// A car's direction and its turns are for one car at one moment: not cached (TSD §5.8).
+	if s.Cache != nil && len(pts) == 2 && opts.Heading == nil && !opts.Maneuvers {
 		key = routeKey(cost, from, to, depart)
 		if b, ok, err := s.Cache.Get(ctx, key); err == nil && ok {
 			var r mapsv1.RouteResponse
@@ -189,11 +192,17 @@ func (s *Service) Route(ctx context.Context, req *mapsv1.RouteRequest) (*mapsv1.
 		}
 	}
 
-	rctx, cancel := context.WithTimeout(ctx, s.params().RouteTimeout)
-	start := time.Now()
-	res, err := s.Valhalla.Route(rctx, pts, cost, time.Time{})
-	s.observe(ctx, "route", start)
-	cancel()
+	ask := func() (*valhalla.RouteResult, error) {
+		rctx, cancel := context.WithTimeout(ctx, p.RouteTimeout)
+		defer cancel()
+		defer s.observe(ctx, "route", time.Now())
+		return s.Valhalla.RouteWith(rctx, pts, cost, opts)
+	}
+	res, err := ask()
+	if noRoute(err) && opts.Heading != nil { // no road that way near the car
+		opts.Heading = nil
+		res, err = ask()
+	}
 	if noRoute(err) {
 		return nil, apperr.New(apperr.FailedPrecondition, ReasonNoRoute, "no route between the points")
 	}
@@ -207,6 +216,7 @@ func (s *Service) Route(ctx context.Context, req *mapsv1.RouteRequest) (*mapsv1.
 		DistanceM: int32(math.Round(res.LengthKm * 1000)), DurationS: int32(math.Round(res.TimeS)),
 		EtaP50S: int32(math.Round(p50)), EtaP90S: int32(math.Round(p50 * band.P90Factor)),
 		Polyline: geo.EncodePolyline(res.Shape, 6), Confidence: band.Confidence, Versions: s.versions(),
+		Turns: turns(res.Maneuvers),
 	}
 	if tolls := s.data.Load().Tolls; res.HasToll && !tolls.Empty() {
 		wctx, cancel := context.WithTimeout(ctx, s.params().RouteTimeout)

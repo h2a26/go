@@ -454,6 +454,17 @@ func (r *run) roadAhead(t *testing.T) {
 	if d := geo.Distance(line[len(line)-1], geo.Point{Lat: r.dropoff[0], Lng: r.dropoff[1]}); d > 50 {
 		t.Fatalf("the line ends %.0f m from the drop-off", d)
 	}
+	// Navigation (trip TSD §5.7): the same road from the phone's own position, for the driver
+	// only. Its turns, when turns_enabled is on, end with the arrival.
+	var n driverapi.Navigation
+	at := map[string]any{"position": map[string]float64{"lat": car[0], "lng": car[1]}, "accuracy_m": 6}
+	r.driver.do(t, http.MethodPost, "/trips/"+r.tripID+"/navigation", at).expect(t, http.StatusOK, &n)
+	if n.Route == nil || n.Route.Leg != "TO_DROPOFF" || n.Route.DistanceM <= 0 || n.Turns == nil {
+		t.Fatalf("navigation %+v", n)
+	}
+	if k := len(*n.Turns); k > 0 && !strings.HasPrefix((*n.Turns)[k-1].Kind, "ARRIVE") {
+		t.Fatalf("the last turn is %+v", (*n.Turns)[k-1])
+	}
 }
 
 // drive takes an assigned trip through arrival and start to the drop-off and completes it

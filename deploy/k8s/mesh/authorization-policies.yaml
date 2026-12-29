@@ -822,6 +822,7 @@ spec:
               - "/rh.trip.v1.TripService/CompleteTrip"
               - "/rh.trip.v1.TripService/GetActiveTrip"
               - "/rh.trip.v1.TripService/GetLiveRoute"
+              - "/rh.trip.v1.TripService/GetNavigation"
               - "/rh.trip.v1.TripService/GetTrip"
               - "/rh.trip.v1.TripService/MarkArrived"
               - "/rh.trip.v1.TripService/StartTrip"

@@ -105,6 +105,13 @@ type fakeTrip struct {
 	tripv1.TripServiceClient
 	asked *tripv1.GetLiveRouteRequest
 	route *tripv1.LiveRoute
+	nav   *tripv1.GetNavigationRequest
+	turns []*tripv1.Turn
+}
+
+func (f *fakeTrip) GetNavigation(_ context.Context, r *tripv1.GetNavigationRequest, _ ...grpc.CallOption) (*tripv1.GetNavigationResponse, error) {
+	f.nav = r
+	return &tripv1.GetNavigationResponse{Route: f.route, Turns: f.turns}, nil
 }
 
 func (f *fakeTrip) GetLiveRoute(_ context.Context, r *tripv1.GetLiveRouteRequest, _ ...grpc.CallOption) (*tripv1.GetLiveRouteResponse, error) {
@@ -241,6 +248,41 @@ func TestTripRoute(t *testing.T) {
 	}
 }
 
+// Navigation takes the phone's position in the body, needs no Idempotency-Key, and answers with
+// arrays the app can walk.
+func TestNavigateTrip(t *testing.T) {
+	e := newEnv(t)
+	const path = "/v1/trips/11111111-1111-1111-1111-111111111111/navigation"
+	const body = `{"position":{"lat":3.1579,"lng":101.7123},"accuracy_m":6.4,"heading_deg":359.7,"speed_mps":12.34}`
+	if res, _ := e.do(t, "POST", path, "d1,unconfirmed", body); res.Code != 403 || e.trip.nav != nil {
+		t.Fatalf("unconfirmed device: %d", res.Code)
+	}
+	for _, bad := range []string{`{}`, `{"position":{"lat":3,"lng":101},"heading_deg":361}`, `{"position":{"lat":3,"lng":101},"speed_mps":-1}`} {
+		if res, _ := e.do(t, "POST", path, "d1", bad); res.Code != 422 || e.trip.nav != nil {
+			t.Fatalf("%s: %d", bad, res.Code)
+		}
+	}
+	res, m := e.do(t, "POST", path, "d1", body)
+	n := e.trip.nav
+	if res.Code != 200 || len(m) != 0 || n.GetDriverId() != "d1" || n.GetPosition().GetLatE7() != 31579000 || n.GetPosition().GetLngE7() != 1017123000 ||
+		n.GetAccuracyM() != 6 || n.HeadingDeg == nil || n.GetHeadingDeg() != 360 || n.GetSpeedDmps() != 123 {
+		t.Fatalf("no road: %d %v, asked %v", res.Code, m, n)
+	}
+	e.trip.route = &tripv1.LiveRoute{Leg: "TO_DROPOFF", Polyline: "abc"}
+	if res, m = e.do(t, "POST", path, "d1", `{"position":{"lat":3.1579,"lng":101.7123}}`); res.Code != 200 || e.trip.nav.HeadingDeg != nil ||
+		len(m["turns"].([]any)) != 0 {
+		t.Fatalf("turns switched off: %d %v", res.Code, m)
+	}
+	e.trip.turns = []*tripv1.Turn{{AtIndex: 3, EndIndex: 3, Kind: "EXIT_LEFT", ExitNumber: "222", Lanes: []*tripv1.Lane{{Arrows: []string{"LEFT"}, Use: true}, {}}}}
+	_, m = e.do(t, "POST", path, "d1", body)
+	turn := m["turns"].([]any)[0].(map[string]any)
+	lanes := turn["lanes"].([]any)
+	if turn["kind"] != "EXIT_LEFT" || turn["exit_number"] != "222" || turn["road"] != nil || turn["toward"] == nil || turn["route_numbers"] == nil ||
+		len(lanes) != 2 || lanes[1].(map[string]any)["arrows"] == nil {
+		t.Fatalf("%v", turn)
+	}
+}
+
 // What an app below the minimum version may still call: enough to finish a trip, never to
 // begin one (ADR-0006). A route added here needs that reason.
 func TestOutdatedAppRoutes(t *testing.T) {
@@ -253,6 +295,7 @@ func TestOutdatedAppRoutes(t *testing.T) {
 		"POST /v1/trips/{tripId}/arrived",
 		"POST /v1/trips/{tripId}/cancel",
 		"POST /v1/trips/{tripId}/complete",
+		"POST /v1/trips/{tripId}/navigation",
 		"POST /v1/trips/{tripId}/start",
 	}
 	var got []string

@@ -163,9 +163,42 @@ func (s *Server) GetLiveRoute(ctx context.Context, r *tripv1.GetLiveRouteRequest
 	if err != nil || l == nil {
 		return &tripv1.GetLiveRouteResponse{}, err
 	}
-	// traffic stays empty until maps has live speeds (ADR-0022, MAP-4).
-	return &tripv1.GetLiveRouteResponse{Route: &tripv1.LiveRoute{Leg: l.Leg, Polyline: l.Polyline,
-		DistanceM: l.DistanceM, DurationS: l.DurationS, PositionAtMs: l.PositionAt.UnixMilli()}}, nil
+	return &tripv1.GetLiveRouteResponse{Route: liveRoute(l)}, nil
+}
+
+// liveRoute leaves traffic empty until maps has live speeds (ADR-0022, MAP-4).
+func liveRoute(l *app.LiveRoute) *tripv1.LiveRoute {
+	return &tripv1.LiveRoute{Leg: l.Leg, Polyline: l.Polyline, DistanceM: l.DistanceM, DurationS: l.DurationS,
+		PositionAtMs: l.PositionAt.UnixMilli()}
+}
+
+// GetNavigation implements tripv1.TripServiceServer.
+func (s *Server) GetNavigation(ctx context.Context, r *tripv1.GetNavigationRequest) (*tripv1.GetNavigationResponse, error) {
+	if err := ids("trip_id", r.GetTripId(), "driver_id", r.GetDriverId()); err != nil {
+		return nil, err
+	}
+	p := r.GetPosition()
+	if la, lo := p.GetLatE7(), p.GetLngE7(); (la == 0 && lo == 0) || la < -90e7 || la > 90e7 || lo < -180e7 || lo > 180e7 {
+		return nil, apperr.New(apperr.Invalid, "", "position is required")
+	}
+	if r.GetHeadingDeg() > 360 {
+		return nil, apperr.New(apperr.Invalid, "", "heading_deg must be 0 to 360")
+	}
+	l, err := s.App.Navigation(ctx, r.GetTripId(), r.GetDriverId(), app.Car{At: domain.LatLng{LatE7: p.GetLatE7(), LngE7: p.GetLngE7()},
+		HeadingDeg: r.HeadingDeg, SpeedDmps: r.GetSpeedDmps(), AccuracyM: r.GetAccuracyM()})
+	if err != nil || l == nil {
+		return &tripv1.GetNavigationResponse{}, err
+	}
+	out := &tripv1.GetNavigationResponse{Route: liveRoute(l)}
+	for _, t := range l.Turns {
+		v := &tripv1.Turn{AtIndex: t.AtIndex, EndIndex: t.EndIndex, Kind: t.Kind, Road: t.Road, RouteNumbers: t.RouteNumbers,
+			ExitNumber: t.ExitNumber, Toward: t.Toward, RoundaboutExit: t.RoundaboutExit}
+		for _, a := range t.Lanes {
+			v.Lanes = append(v.Lanes, &tripv1.Lane{Arrows: a.Arrows, Use: a.Use})
+		}
+		out.Turns = append(out.Turns, v)
+	}
+	return out, nil
 }
 
 // GetFareInputs implements tripv1.TripServiceServer.
