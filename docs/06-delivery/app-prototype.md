@@ -191,6 +191,12 @@ player. They replace the older frames of these screens; their images are saved i
 the app steps. Not drawn yet: 200 % text, Malay and
 Chinese.
 
+**Navigation** (page "3 Navigation", drawn and approved 2026-12-29). It grows out of the approved frame
+"D21 On the trip / navigating": the choice of app on D18, and nine states of D36 (turn, roundabout, long road, exit with
+lanes, wrong turn, no connection, no GPS, at the pickup, behind another app), with a board for the voice and the rules
+([design system §5.2](../design/design-system.md#52-navigation-d36)). Roads, signs and lanes are real ones from our own
+map. Not drawn yet: "End trip", voice off, 200 % text, Malay and Chinese.
+
 **Every M1 screen is now designed.** The other screens of this stage belong to M2 and M3 and need their own plan.
 
 Stage 2 is the first version worth showing to others. **App code for the core flow can start once stage 2 is

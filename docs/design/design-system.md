@@ -141,7 +141,35 @@ streets of KL from our own map, with real routes. The traffic in them is an exam
 | Traffic changes | Stretches fade in 0.3 s and never blink. From 3 more minutes, one line says where and how long |
 | Another road | The old one turns pale with its old time, and goes after 6 s |
 | Quicker road, driver | Offered from 3 minutes saved, only when slow or stopped. No answer keeps the road |
-| Navigating | The map tilts and turns with the car, with an arrow on the road at the turn (MAP-3b) |
+| Navigating | The map tilts and turns with the car, with an arrow on the road at the turn (§5.2) |
+
+### 5.2 Navigation (D36)
+*Approved 2026-12-29 with MAP-3b. Figma, page "3 Navigation".*
+
+The phone is in a holder, and Malaysian law allows it there only hands-free. So the driver hears what to do, and looks
+only to confirm it. **One look answers one question: what do I do next, and how soon?**
+
+| Part | Holds | Size |
+|---|---|---|
+| Turn card, top | Arrow, distance, then the road or the sign. **Violet while the turn is near, dark while it is far** | Arrow 84 dp; distance 52 sp; road 28 sp, two lines at most |
+| "Then" | The next turn's arrow, only when it follows within 10 s | 24 sp, arrow 36 dp |
+| Lanes | One arrow per lane; ours are white, the others quiet and smaller | 52 dp each, at most 6 |
+| Map | The road ahead, buildings, the white arrow on the road at the turn, us in the lower third | Tilted 50°, heading up |
+| Speed, left | The car's own speed, from GPS. It is not a speed limit | 68 dp, white |
+| Round buttons, right | Voice; the whole way | 76 dp, 23 dp apart |
+| Bottom panel | Arrival time, minutes and distance, the journey strip; Safety and Close | Time 40 sp; buttons 76 dp high |
+| Near the end | "I've arrived" or "End trip" takes the place of the times | Driver button, 88 dp high |
+
+- **"Near" starts with the first sentence**, about 35 s before the turn. Violet then means "this is next". Tangerine
+  stays for the one main action, so on D36 it appears only on "I've arrived" and "End trip".
+- **Colour never stands alone:** a lane to use is white and also bigger, and has a line under it.
+- **The arrow on the road only repeats the card.** White on the violet route has a contrast of 2.7:1, too little to
+  stand alone. The dark edge around the route separates it from the roads. Check both in daylight on the test drives
+  (S-05).
+- **Nothing pops up over the turn card.** News ("New road", "No GPS") is one line under it, and goes by itself.
+- **No typing, lists or swipes** while driving. Every action is one tap.
+- The sign's exit number is a small plate, as on the road.
+- With less motion asked for, the map does not tilt or turn smoothly: it moves in steps.
 
 ## 6. Motion, sound and touch
 

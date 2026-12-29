@@ -31,7 +31,8 @@ Google's (service terms B.15.2 and B.20.2, [read 2026-12-22][gterms]). An open m
 
 ## Considered options
 
-1. **Our own stack on open data**: MapLibre, our tiles, Photon, Valhalla, Ferrostar.
+1. **Our own stack on open data**: MapLibre, our tiles, Photon, Valhalla, and Ferrostar for navigation (D5
+   replaces it with our own).
 2. Google for the picture, search and navigation (ADR-0002 as written).
 3. A hosted vendor on open data (Stadia, MapTiler, Mapbox and others).
 4. A mix: our map with Google Places. Ruled out by Google's terms.
@@ -55,7 +56,7 @@ Option 1.
 | Place search, reverse geocoding | **Photon** behind the `PlacesProvider` adapter, with our own index; **Nominatim** only while building it | Apache-2.0; GPL-3.0 (a build tool, not shipped); data ODbL | **Built** (MAP-2) |
 | Distance, route, alternatives, ETA, tolls, map matching | **Valhalla** (ADR-0002 D3, D5) | MIT | **Built** |
 | Traffic | Our drivers' speeds in Valhalla (ADR-0002 D4), and a traffic layer on the map | Our data | To build |
-| Turn-by-turn navigation | **Ferrostar**'s core with our own Compose screen, on Valhalla's route | BSD-3 | To build |
+| Turn-by-turn navigation | **Our own**, on the turns Valhalla gives with the route (D5) | Part of our apps | Designed 2026-12-29 ([trip TSD §5.7](../04-tsd/trip.md)) |
 
 **D1. One extract feeds everything.** The weekly build makes routing tiles, map tiles and the search index from the same
 OSM extract, under one version. A new road appears in all three or in none.
@@ -86,8 +87,19 @@ and may its data be used inside our router and beside our map? Until then it is 
 **D5. Navigation.** The driver app navigates inside the app with the same route the fare used, and asks for a new one
 when the driver leaves it. Google Maps and Waze stay as the driver's choice, opened by link: that is a hand-off, not
 use of their data, and today they have live traffic and we do not. In-app navigation becomes the default when it
-passes S-05 and drivers in the closed test prefer it. Valhalla speaks English and Chinese but **has no Malay**; we
-translate its instruction file and offer it to the project.
+passes S-05 and drivers in the closed test prefer it.
+
+*Changed with the design of MAP-3b, approved 2026-12-29:*
+- **No Ferrostar.** Since MAP-3a our apps already do most of what we wanted it for. The reasons are in AND-0014 D5.
+- **The server sends turns as data, the app makes the sentences.** Valhalla's own sentences say "Take the 1 exit on the
+  right" and "Keep right to stay on 2", and it **has no Malay**. From the same answer we take the kind of turn, the
+  road, the exit number, the places on the sign, the roundabout exit and the lanes. Each app words them in its own
+  language, so we translate about 20 short sentences instead of Valhalla's instruction file.
+- **The car's direction goes with the question.** Without it a route can start on the wrong side of a divided road
+  (evidence below).
+- **No choice of roads yet.** Without live traffic the first road is the one we believe is fastest, and the rider's fare
+  was worked out on it. A driver who knows better drives their own way and the app follows. "Quicker road" comes with
+  MAP-4.
 
 **D6. Licences.**
 - "© OpenStreetMap contributors" is visible on every map and listed in the app's licences screen.
@@ -123,6 +135,15 @@ Added by MAP-2, on the same day: our index with Malay, English and Chinese names
 three for 92 % of English, 96 % of Malay and 85 % of Chinese searches, and 66 % with typing mistakes
 ([S-05 §5](../spikes/s05-open-maps.md)).
 
+Added by the design of MAP-3b, on 2026-12-29, on the local Valhalla, KLCC to Sunway:
+
+| Check | Result |
+|---|---|
+| Turns in Valhalla's own answer | 21 for 19.4 km; exit numbers, places on signs, the roundabout exit and lanes are separate fields; 0.1 s |
+| Routes from 37 places along that road, with a GPS error of 12 m to the right | **34 start on the wrong side**, most of them 1 to 5 km longer |
+| The same, with the car's direction | 34: the direction alone changes nothing |
+| The same, with the direction, a search radius of 35 m, and all roads inside it ranked equal | **0** |
+
 The search set of 2026-12-22 is small and was judged against positions we entered by hand. S-05 repeats it with 300 searches and two
 judges.
 
@@ -156,8 +177,8 @@ pickup failures blamed on a wrong place exceed 2 % of trips in the closed test, 
 | MAP-1 | Map tiles in `make maps-basemap`, our style, MapLibre in `:core:maps`. **Built 2026-12-23** | A real map in the rider app; the driver app shows it with its first map screen (M1 step 4) |
 | MAP-2 | Photon in the local stack; `Autocomplete`, `ReverseGeocode`, riders' own places; BFF endpoints. **Built 2026-12-23** | "Where to?" by typing (RID-FR-08) |
 | MAP-3a | Route lines and live arrival times in both apps ([trip TSD §5.6](../04-tsd/trip.md)). **Built 2026-12-24**: the backend and both apps | The road and "4 min away" on R07, R11, R13, D18 and D21, ready for traffic colours |
-| MAP-3b | In-app navigation, with alternatives and Malay voice text; passes S-05's 20 drives first | DRV-FR-07 inside the app |
-| MAP-4 | `traffic-builder` stage 1, then stage 2; the apps already draw its colours on the route ([look](../design/design-system.md#51-the-route)) | Traffic-aware ETAs, then colours |
+| MAP-3b | In-app navigation: turns, lanes and voice ([trip TSD §5.7](../04-tsd/trip.md)). **Design approved 2026-12-29**; passes S-05's 20 drives before drivers get it | DRV-FR-07 inside the app |
+| MAP-4 | `traffic-builder` stage 1, then stage 2; the apps already draw its colours on the route ([look](../design/design-system.md#51-the-route)); quicker roads offered to drivers | Traffic-aware ETAs, then colours |
 | MAP-5 | Pickup points: curated, then learned | Fewer failed pickups |
 
 [grab]: https://www.theregister.com/2022/06/09/grab_maps_as_a_service/

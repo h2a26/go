@@ -26,7 +26,7 @@ static tiles on the CDN), decide dispatch (dispatch). No service calls Valhalla 
 
 | RPC | Caller | Notes |
 |---|---|---|
-| `Route(origin, destination, waypoints[], costing, depart_at)` | pricing, trip (live route, trip TSD §5.6) | Distance, duration, `eta_p50_s`, `eta_p90_s`, polyline, toll plazas on route, `confidence`, versions |
+| `Route(origin, destination, waypoints[], costing, depart_at, heading, turns)` | pricing, trip (live route and navigation, trip TSD §5.6, §5.7) | `heading` and `turns` are for a car on the road (§5.8). Distance, duration, `eta_p50_s`, `eta_p90_s`, polyline, toll plazas on route, `confidence`, versions |
 | `Matrix(sources[], targets[], costing)` | dispatch, pricing | Durations and distances; light correction only (§5.3); max 50 × 1 or 1 × 50 |
 | `MatchTrace(trip_id, points[], costing)` | trip finaliser | Matched distance, duration, toll crossings, confidence, versions (§5.4) |
 | `LookupZones(point)` | pricing, trip, dispatch, rider-bff | City, service area, dispatch region, zone IDs (airport, restricted, surcharge, holding area) — in-memory, p99 < 2 ms |
@@ -194,6 +194,25 @@ drivers on primary/trunk roads and cap at a CPU budget.
 - Provider timeouts at 400 ms; on error return our own entries only with a `provider_unavailable` flag (F9).
 - `PlacesProvider` hides Photon. Indexes: OSM first, with Malay, English and Chinese names; then Overture Places for what
   OSM misses. A table of local aliases ("Mid Valley", "双子塔") is searched with the pickup points.
+
+### 5.8 A car on the road: heading and turns (MAP-3b)
+*Approved 2026-12-29, not built.*
+
+- **Heading.** Sent for a car that moves faster than 3 m/s; below that GPS cannot tell the direction. The origin then
+  goes to Valhalla with `heading`, `heading_tolerance: 45`, `radius: 35` and `rank_candidates: false`. All four are
+  needed: with the heading alone Valhalla still starts at the nearest road, on the wrong side
+  ([ADR-0022](../adr/0022-open-source-maps.md), evidence). No road that way within 35 m: ask again without them.
+  **To check on the drives:** an elevated road above another, both going the same way.
+- **Turns** come from `/route` with `turn_lanes: true`, in the same call as the line. Its manoeuvres become the `Turn`
+  of trip TSD §5.7:
+  - "Drive north" at the start is left out. So is going straight on, unless there are lanes to choose from.
+  - Valhalla mixes names and numbers in `street_names`. What looks like `2`, `E11` or `B9` is a route number, the rest
+    is the name.
+  - Leaving a roundabout is part of entering it, not a second turn.
+- **Cache.** A route with a heading or turns skips `rt:*`: it belongs to one car at one moment.
+- `turns_enabled` is in the `maps` parameter set, off by default.
+- The golden routes (§5.2) also check the turns: no new tile version may lose an exit number or change a turn without an
+  override that explains it.
 
 ## 6. Failure modes and degradation
 

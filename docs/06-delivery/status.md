@@ -127,7 +127,8 @@ Left, for the owner to order:
   **built 2026-12-23**), place search with saved and recent places (MAP-2, **built 2026-12-23**; the rider app uses
   it), route lines and arrival times (MAP-3a, **backend built 2026-12-24** and checked on
   the local stack with a ride through central KL; the **rider and driver apps built 2026-12-24**), in-app
-  navigation (MAP-3b), traffic (MAP-4), pickup points and aliases (MAP-5).
+  navigation (MAP-3b, **design approved 2026-12-29**, backend next), traffic (MAP-4), pickup points and
+  aliases (MAP-5).
 - **Smaller gaps per TSD §12**: ratings (and the 1-star block), trip history, re-quote on change, zones and the
   airport queue, document uploads, appeals.
 - **Later, with real rails**: real PSP, bank and payout adapters; statement PDFs; e-invoices and tax (payments

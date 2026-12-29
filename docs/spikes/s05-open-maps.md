@@ -20,7 +20,10 @@
   Places as a second index.
 - **Map:** ten minutes of panning and zooming, and a 20-minute trip replay, on the emulator and then on the low-end
   phone.
-- **Navigation:** first, traces replayed on the emulator; then 20 drives, with a second person holding the phone.
+- **Navigation:** first, traces replayed on the emulator; then 20 drives, with a second person holding the phone. The
+  drives include the SMART Tunnel, a road under an elevated one, a roundabout with three exits or more, and two exits
+  close together. The second person notes every sentence that came too late, was wrong or could not be understood,
+  above all Malay road names in an English voice.
 - No Google content is used as a reference (ADR-0022 D7).
 
 ## 3. Pass / fail
@@ -33,7 +36,7 @@
 | 4 | App size | < 8 MB added to the arm64 download; inside the budgets of AND-0002 D6 |
 | 5 | Search | Top 3 right ≥ 90 % in Malay and English and ≥ 80 % in Chinese; p99 < 150 ms in `maps` |
 | 6 | Typing mistakes | Top 3 right ≥ 70 % |
-| 7 | Navigation | No wrong or illegal turn in 20 drives; a new route < 3 s after leaving the old one |
+| 7 | Navigation | No wrong or illegal turn in 20 drives; after a wrong turn, the app notices within 5 s and shows the new road within 3 s more (*reworded 2026-12-29: it said "< 3 s after leaving the old one", but two positions are needed to be sure*) |
 | 8 | Battery | Navigation in front stays inside the budget of AND-0006 D7 |
 
 ## 4. Decision rules

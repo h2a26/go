@@ -30,7 +30,7 @@ Status lifecycle: `Proposed` → (spike, if required) → `Accepted` | `Rejected
 | [0019](0019-ci-cd-and-supply-chain.md) | CI/CD and supply chain | Accepted (CI); CD Proposed | AWS deployment phase for CD |
 | [0020](0020-service-types-and-vehicle-catalog.md) | Service types: registry, offer, rules and car models as configuration; behaviour classes in code; pictures served (r2) | Proposed | Counsel on vehicle age (S3, REG-02); revision 2 reviewed by the owner 2026-12-15 |
 | [0021](0021-payment-engine.md) | Payment engine: ledger of record, payment instructions, simulated rails; real rails later as adapters | Accepted (2026-12-17) | — (Finance to review the chart of accounts and the close) |
-| [0022](0022-open-source-maps.md) | Open-source maps: MapLibre, Photon, Valhalla, Ferrostar; no Google geodata | Proposed (direction by the owner, 2026-12-22) | [Spike S-05](../spikes/s05-open-maps.md): tiles, search quality, navigation drives; counsel on ODbL |
+| [0022](0022-open-source-maps.md) | Open-source maps: MapLibre, Photon, Valhalla, our own navigation; no Google geodata | Proposed (direction by the owner, 2026-12-22) | [Spike S-05](../spikes/s05-open-maps.md): tiles, search quality, navigation drives; counsel on ODbL |
 
 ## Gate evidence from the local build (2026-12-15)
 

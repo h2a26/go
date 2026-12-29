@@ -204,8 +204,9 @@ would its time. `rh_trip_live_routes_total` counts the answers by result (`ok`, 
 `location_error`, `maps_error`).
 
 **Known limit.** The line starts at the road nearest to the car, whatever way the car faces. On a divided road a GPS
-error can put it on the wrong side for one answer. The heading in the position could prevent it, if the emulator or the
-drives show that it matters.
+error can put it on the wrong side for one answer. Measured on 2026-12-29: with an error of 12 m to the right, 34 of 37
+places along one road through KL start wrong ([ADR-0022](../adr/0022-open-source-maps.md)). MAP-3b fixes it here too:
+the heading in the position goes to `maps` (maps TSD §5.8).
 
 **Why here and not in the BFFs.** The trip knows its state, driver and who may look, and already calls location and
 maps. In the BFFs the same rule would exist twice, and driver-bff would need the right to read exact positions
@@ -213,6 +214,40 @@ maps. In the BFFs the same rule would exist twice, and driver-bff would need the
 
 **Nothing is stored,** and no fare uses it. The free cancel for a late driver (TRP-BR-04) still needs its own record
 of the arrival time shown at assignment; this call can feed it later. Position and line are P1 data: never logged.
+
+### 5.7 Navigation for the driver (DRV-FR-07)
+*MAP-3b of [ADR-0022](../adr/0022-open-source-maps.md) D5. Approved 2026-12-29, not built.*
+
+`GetNavigation(trip_id, driver_id, from)` answers the trip's driver with the live route of §5.6 and its **turns**. It
+differs from `GetLiveRoute` in three ways:
+
+| | Live route (§5.6) | Navigation |
+|---|---|---|
+| Who may ask | The rider and the driver | The driver |
+| From where | The position the server knows, up to 60 s old | **The phone's own**, in the request: position, accuracy, heading, speed. After a wrong turn the server's is seconds behind |
+| Asked | Every 60 s | At the start, after leaving the road, and for the next leg. Not on a timer: a new answer must not change the road before a turn |
+
+`from` is used for this answer only. It is not stored, not sent to location, and changes no fare: billing uses the
+trace (§5.3).
+
+**A turn** is a place on the line and what to do there. It carries no sentence and no language:
+
+| Field | Example | Notes |
+|---|---|---|
+| `at_index` | 212 | The point of the decoded line where it happens |
+| `kind` | `TURN_RIGHT` | `TURN_`, `SLIGHT_`, `SHARP_LEFT` or `_RIGHT`; `UTURN`; `KEEP_LEFT`, `KEEP_RIGHT`, `KEEP_STRAIGHT`; `EXIT_LEFT`, `EXIT_RIGHT`; `MERGE`; `ROUNDABOUT`; `ARRIVE`, `ARRIVE_LEFT`, `ARRIVE_RIGHT` |
+| `road` | Jalan Sultan Ismail | The road after the turn; empty when it has no name |
+| `route_numbers` | `["2", "E11"]` | Kept apart from the name: "stay on 2" means nothing to a listener |
+| `exit_number` | 222 | |
+| `toward` | `["Ipoh", "Kepong"]` | At most two places from the sign |
+| `roundabout_exit` | 3 | |
+| `lanes` | `[{arrows: [LEFT], use: false}, …]` | From left to right; empty when not known |
+
+- The app shows an unknown `kind` as "Follow the road", without an arrow.
+- `turns` is empty when `maps` has the parameter `turns_enabled` off. The app then offers another navigation app.
+  **It stays off in production until S-05's drives pass**, and it is the switch if a map error turns out dangerous.
+- No position, no road or a `degraded` route: the empty answer, as in §5.6.
+- 300 ms deadline for the trip, 1 s for `maps`. Counted in `rh_trip_live_routes_total` with `kind=navigation`.
 
 ## 6. Failure modes
 
