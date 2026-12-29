@@ -35,11 +35,11 @@ Endpoints are those of `api/openapi/rider.yaml` and `driver.yaml`. "Stream" is t
 | R12 | Driver arrived | RID-FR-18 | Core | Stream, `GET /trips/{tripId}` | Part: as R11, and no arrival time for the waiting clock |
 | R13 | On the trip | RID-FR-20 | Core | Stream, `GET /trips/{tripId}` | Ready |
 | R14 | Cancel, with the fee shown first (sheet) | RID-FR-22 | | `GET /trips/{tripId}/cancel-preview`, `POST /trips/{tripId}/cancel` | Part: the free cancel when the driver asked (TRP-BR-12) is not applied |
-| R15 | Safety: SOS, share trip, trip PIN (sheet) | RID-FR-20, SAF-FR-02, SAF-FR-03, SAF-FR-04 | | `POST /trips/{tripId}/sos`, `POST /trips/{tripId}/share-link`, `DELETE /trips/{tripId}/share-link` | Part: no trip PIN or emergency contacts |
+| R15 | Safety: SOS, share trip, trip PIN (sheet) | RID-FR-20, SAF-FR-02, SAF-FR-03, SAF-FR-04 | | `POST /trips/{tripId}/sos`, `POST /trips/{tripId}/share-link`, `DELETE /trips/{tripId}/share-link` | Part: no trip PIN or emergency contacts; a shared link opens no page yet (N13) |
 | R16 | Call and chat | RID-FR-19, SAF-FR-06 | | – | Gap: no masked calls or chat |
 | R17 | Change destination | RID-FR-21 | | – | Gap |
 | R18 | Trip summary and fare | RID-FR-23 | Core | `GET /trips/{tripId}/receipt`, `GET /trips/{tripId}/payment` | Ready |
-| R19 | Rate, report and block | RID-FR-23, SAF-FR-07, SAF-FR-08 | | `POST /trips/{tripId}/safety-report`, `POST /trips/{tripId}/block-driver` | Part: no ratings |
+| R19 | Rate, report and block | RID-FR-23, SAF-FR-07, SAF-FR-08 | | `POST /trips/{tripId}/safety-report`, `POST /trips/{tripId}/block-driver` | Part: no ratings; a report needs words today (N14) |
 | R20 | Account menu | RID-FR-25 | | `GET /outstanding`, `POST /auth/logout` | Part: no name or phone number (N11) |
 | R21 | Payment methods, add a card | RID-FR-15 | | `POST /payment-methods/setup`, `POST /payment-methods/confirm`, `DELETE /payment-methods/{methodId}`, `GET /payment-methods` | Ready; the default card cannot be changed (N12) |
 | R22 | Outstanding balance | RID-FR-27 | | `GET /outstanding`, `POST /outstanding/pay` | Ready |
@@ -55,8 +55,8 @@ Endpoints are those of `api/openapi/rider.yaml` and `driver.yaml`. "Stream" is t
 | R32 | Pay a balance by FPX or DuitNow | RID-FR-27 | | `POST /outstanding/checkout`, `GET /checkouts/{checkoutId}` | Ready |
 | R33 | Bank account for refunds, confirmed by a code | RID-FR-29 | | `POST /step-up`, `POST /step-up/verify`, `PUT /bank-account` | Ready |
 
-The page a shared link opens (`GET /s/{token}`) is a web page, not an app screen. It needs its own small design before
-launch.
+The page a shared link opens (`/s/{token}`) is a web page, not an app screen. It was drawn on 2026-12-30 with the safety
+screens, and does not exist yet (N13).
 
 ## 2. Driver (Go Driver): 35 screens
 
@@ -128,6 +128,14 @@ Two more gaps, outside the core flow, found on 2026-12-20 while planning the men
 | N11 | The rider's name and phone number (RID-FR-02) | R20 | The menu has no name. The phone number is not kept on the phone |
 | N12 | Choosing the default card. Removing the default leaves none | R08, R21 | The app remembers the last method used on this phone (RID-FR-15) |
 
+Two more, found on 2026-12-30 while designing the safety screens. The changes proposed for them, and for N10, are in
+[trust-safety TSD §13.14](../04-tsd/trust-safety.md#1314-changes-for-the-apps-safety-screens-approved-2026-12-30):
+
+| # | Missing | Screens | Until then |
+|---|---|---|---|
+| N13 | The web page behind a shared link, and its arrival time | R15, and the page itself | Sharing stays hidden: a link that opens raw data helps nobody |
+| N14 | A safety report without words | R19, D32 | The app asks for a few words |
+
 N6 and N7 are small and affect money, so they should come first. N8 is a rule the apps cannot follow: it needs either
 the feature or a decision.
 
@@ -170,6 +178,18 @@ Pickup refused, No-show and Rider cancelled were added on 2026-12-20, while draw
 | Update required, R27 | Play Store cannot open. On a trip there is one line on R13 instead: the update waits for the trip to end |
 | Account menu, D27 | Signing out while online goes offline first. The trip screens have no menu, so nobody can sign out during a trip |
 | Update, or signed out from elsewhere, D30 | Update; on a trip, one line on D21 instead. Signed out because the account is in use on another phone, also with a trip still open; open in two places, with "Use this phone" |
+
+**Safety screens** (M2), drawn and approved by the owner on 2026-12-30:
+
+| Screen | States besides the normal one |
+|---|---|
+| Safety, R15 | Sharing on; alerting our team; team alerted; no connection. On R13, a red strip while an alert is open |
+| Report and block, R19 | What happened; in your words; sent; confirm the block |
+| Trip help, R24 (safety part) | Lost something, sent. Reached from R18, and from R20 for the last trip. Refunds join it with rider money |
+| Ride check, R29 | Car stopped; another road; time is up |
+| Emergency, D24 | Team alerted; no connection. On D36, the Safety button says "Go alerted" |
+| Ride check and report, D32 | Stopped; time is up; as a notification behind another app; what happened, in your words, sent. Reached from D23, and from D27 for the last trip |
+| Shared trip (web page) | On the way; ended |
 
 ## 5. Requirements without a screen
 

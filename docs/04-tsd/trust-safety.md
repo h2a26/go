@@ -653,3 +653,24 @@ Built as §13.12 says:
 Not built in T5b: SAF-BR-03 and chargebacks (the lake, payments E4); payments applies `HOLD_PAYOUT` since its E3b; SAF-BR-05's nightly part
 and payment-method counts (the lake); `LOCK_RIDER`; an e2e step for promo blocks and refund step-up (integration
 tests cover them).
+
+### 13.14 Changes for the apps' safety screens (approved 2026-12-30)
+Found while designing the M2 screens (Figma page "4 Safety"). Approved by the owner with
+SAF-BR-17 to 21. All changes fit the contracts as additions, released as `api/v1.5.0`.
+
+| # | Today | Change |
+|---|---|---|
+| 1 | `RaiseSos` calls `ReplaceLink`, so an SOS, and each retry of it, cancels the link the rider had sent | An SOS makes a link only when none is live. When one is, the answer has no `share_link` and the app uses the one it kept (SAF-BR-17) |
+| 2 | `RespondRideCheck` closes the check on the first `OK` from either person | The driver's `OK` leaves the check open for the rider at night and for `ROUTE_DEVIATION`; the sweep then escalates it like silence (SAF-BR-18) |
+| 3 | `NEED_HELP` on a check that already has a case only adds a line to its timeline | It also raises the case to P1, with P1's times, and pages (SAF-BR-19) |
+| 4 | `SafetyReport.text` needs at least one character | Optional (SAF-BR-21) |
+| 5 | `RideCheckPrompted` is defined in `rh.safety.v1`, which the apps do not copy | The same message, with the same field numbers, in `device.proto` (screens.md N10) |
+| 6 | `SharedTrip` has no arrival time, though SAF-FR-04 asks for it | `arrives_at_ms`, from the live route |
+| 7 | `GET /v1/s/{token}` answers JSON. **A shared link opens no page** | A small web page at `/s/{token}` on rider-bff, on our own map: car, plate, model, first name, arrival time, refreshed every 5 s. `no-store`, `noindex`, no referrer, nothing loaded from other companies, no destination and nothing about the rider |
+
+Still missing, and not part of this: texts to emergency contacts and the text-message fallback without data (both need
+notification), trip PIN, masked calls.
+
+**Tests to add:** an SOS after sharing leaves the first link working; the driver's `OK` with a silent rider escalates at
+night and off the road, and not on a daytime stop; a late `NEED_HELP` raises a P2 case; a report without words; the page
+shows no destination.

@@ -100,6 +100,7 @@ Folding or turning the phone never loses what was typed or which step it was.
 | People and cars | Driver card, Plate, Car, Map car | The plate is the largest item until the ride starts |
 | Trip | Trip leg, Map, Handle | Pickup is a circle, drop-off a square: shape as well as colour |
 | System | Status bar, Gesture bar | Drawn for realism; the phone supplies them |
+| Safety | Emergency button | `danger`, with an icon and words. Only for calling 999 and "I need help"; one per screen. Added 2026-12-30 |
 | Android 17 | Location button | Drawn by Android with fixed wording and icon; we choose only its colours and shape |
 
 Added for the rider screens on 2026-12-20: keyboard (a stand-in for the phone's own), fare line and progress bar.

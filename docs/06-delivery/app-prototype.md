@@ -197,6 +197,18 @@ lanes, wrong turn, no connection, no GPS, at the pickup, behind another app), wi
 ([design system §5.2](../design/design-system.md#52-navigation-d36)). Roads, signs and lanes are real ones from our own
 map. Not drawn yet: "End trip", voice off, 200 % text, Malay and Chinese.
 
+**Safety, the first part of M2** (page "4 Safety", drawn and approved 2026-12-30). 47 frames and a board
+with the rules: R15, R19, R24 (safety part), R29, D24, D32, the ways in from R13, R18, R20, D23, D27 and D36, and the web
+page behind a shared link. The most important ones also at 200 %, and in draft Malay and Chinese. One new component, the
+Emergency button.
+
+- Checked by script: contrast, touch targets (76 dp while driving), text inside its frame, unique names. 32 tap links.
+- Drawing it showed that the backend must change first: [trust-safety TSD §13.14](../04-tsd/trust-safety.md#1314-changes-for-the-apps-safety-screens-approved-2026-12-30).
+- Not drawn: loading states, foldables, and other languages for the report and trip help.
+
+**M2 in four parts**, each designed, approved, then built: safety; driver money (D25, D26, D33 to D35); rider money (R23,
+R24 refunds, R30 to R33); driver sign-up and work (D04 to D09, D12 to D14, D28, D31).
+
 **Every M1 screen is now designed.** The other screens of this stage belong to M2 and M3 and need their own plan.
 
 Stage 2 is the first version worth showing to others. **App code for the core flow can start once stage 2 is

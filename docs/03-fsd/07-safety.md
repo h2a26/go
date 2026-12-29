@@ -73,6 +73,17 @@ Decided 2026-12-17 (owner, slice T5b), thresholds are placeholders for the Trust
 | SAF-BR-14 | **Safety reports (decided 2026-12-17):** the trip's rider or driver may report within `SAF-P-09` of the trip, once per person per trip (later text is added to the same case). Categories and the case they open: **P2** `PHYSICAL_ASSAULT`, `SEXUAL_MISCONDUCT`, `IMPAIRED_DRIVING` (drunk or drugged), `WRONG_DRIVER_OR_CAR` (not the person or plate shown); **P3** `DANGEROUS_DRIVING`, `HARASSMENT`, `DISCRIMINATION`; **P4** `OTHER`. A P2 report by the rider counts as an allegation against the driver: the driver is suspended from new trips until a safety lead clears it, as for an SOS (SAF-BR-10). A report by the driver about the rider opens the case only. (Categories and priorities are placeholders, Ops to confirm.) |
 | SAF-BR-15 | **Lost items (decided 2026-12-17):** a rider's lost-item report opens a P4 `LOST_ITEM` case; the agent arranges the return and closes it `RETURNED` or `NOT_RETURNED`. The driver's third `NOT_RETURNED` within `SAF-P-10` opens a P3 `QUALITY_REVIEW` case about the driver. |
 
+**Decided 2026-12-30 (owner)** with the M2 safety screens. The backend changes they need are in the TSD
+([TSD §13.14](../04-tsd/trust-safety.md#1314-changes-for-the-apps-safety-screens-approved-2026-12-30)):
+
+| ID | Rule |
+|---|---|
+| SAF-BR-17 | **An SOS keeps the link alive.** Calling for help never stops a share link the person has already sent. |
+| SAF-BR-18 | **A driver does not answer for the rider.** At night (`SAF-P-01`), or when the car left the planned road, a rider who stays silent for 60 s goes to the safety team even if the driver said "I'm OK". On a daytime stop, one answer is enough: the rider app cannot be woken while closed, so silence there is common and would flood the team. |
+| SAF-BR-19 | **A late cry for help counts in full.** "I need help" after the 60 s makes the case P1 and pages, also when a case is already open. |
+| SAF-BR-20 | **No way back, and no hint.** An SOS cannot be withdrawn in the app: someone else may hold the phone. The other person's app never shows that an SOS, a report or a block was made, and a driver held for review reads only that our team will contact them. |
+| SAF-BR-21 | **A report needs a category only.** Words are optional: some people cannot write it down. |
+
 ## 4. Parameters
 
 | ID | Name | Default |
