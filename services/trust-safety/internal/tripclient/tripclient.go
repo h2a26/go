@@ -52,6 +52,19 @@ func (c Client) Get(ctx context.Context, id string) (app.Trip, error) {
 	return out, nil
 }
 
+// Arrival implements app.Trips: the end of the live route from the driver's last position.
+func (c Client) Arrival(ctx context.Context, id, riderID string) (time.Time, error) {
+	r, err := c.C.GetLiveRoute(ctx, &tripv1.GetLiveRouteRequest{TripId: id, UserId: riderID})
+	if err != nil {
+		return time.Time{}, grpcx.FromStatus(err)
+	}
+	l := r.GetRoute()
+	if l == nil {
+		return time.Time{}, nil
+	}
+	return time.UnixMilli(l.GetPositionAtMs()).Add(time.Duration(l.GetDurationS()) * time.Second), nil
+}
+
 // Planned implements app.Routes: the planned route trip keeps from the quote.
 func (c Client) Planned(ctx context.Context, id string) (string, error) {
 	r, err := c.C.GetTrip(ctx, &tripv1.GetTripRequest{TripId: id, IncludeRoute: true})

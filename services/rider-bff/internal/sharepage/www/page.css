@@ -1,0 +1,59 @@
+/* Colours and sizes from docs/design/design-system.md (Rider, light). */
+:root {
+  color-scheme: light;
+  --ink: #1b1430;
+  --quiet: #5d5674;
+  --lilac: #f2effa;
+  --plate: #0b0b0d;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: #fff;
+  color: var(--ink);
+  font: 1rem/1.5 Roboto, system-ui, sans-serif;
+}
+
+header {
+  max-width: 32rem;
+  margin: 0 auto;
+  padding: 1rem 1.25rem;
+  font-weight: 700;
+}
+
+main {
+  max-width: 32rem;
+  margin: 0 auto;
+  padding: 1.25rem;
+}
+
+h1 {
+  margin: 0 0 .5rem;
+  font-size: 1.5rem;
+  line-height: 1.3;
+}
+
+p { margin: 0 0 .875rem; }
+
+#plate {
+  padding: .5rem 1rem;
+  border-radius: .75rem;
+  background: var(--plate);
+  color: #fff;
+  font-size: 2.5rem;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+  letter-spacing: .04em;
+}
+
+#car { font-weight: 700; }
+
+#fresh, .quiet { color: var(--quiet); }
+
+a { color: inherit; font-weight: 700; }
+
+/* 999 is easy to hit with a thumb. */
+.quiet a { display: inline-block; padding: .75rem .5rem; margin: -.75rem -.5rem; }

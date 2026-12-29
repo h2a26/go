@@ -125,7 +125,8 @@ with a `reconnect_after_ms` hint spread over 0–60 s → exit after 75 s or whe
 | `OfferWithdrawn` | dispatch | Yes (replaces offer) | per offer | 60 s | No |
 | `TripUpdated` | trip | Yes | per trip (latest state) | 10 min | Yes for assignment, arrival, cancellation |
 | `DriverPosition` | location | No | per trip | 10 s | No |
-| `Notice` | notification, payments, trust-safety (ride check) | Yes | — | 24 h | Configurable; always for ride check |
+| `RideCheckPrompted` | trust-safety | Yes | — | until the answer is due | Always, once push exists |
+| `Notice` | notification, payments | Yes | — | 24 h | Configurable |
 | `ChatMessage` | notification | Yes | — | 1 h | Yes |
 
 The producer names the collapse key in `OutboundMessage.collapse_key` (`pos:<trip_id>` for `DriverPosition`, whose

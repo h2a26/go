@@ -151,9 +151,9 @@ sequenceDiagram
 
 ### 5.2 Share links (SAF-FR-04)
 128-bit random token, stored only as a hash in `share_links`; page served by rider-bff `/s/{token}` with
-`Cache-Control: no-store` and a per-token rate limit; shows first name, plate,
-vehicle, live point (refresh every 5 s) and ETA; no phone numbers. Expires `SAF-P-02` after trip end; revocable by the
-rider.
+`Cache-Control: no-store` and a rate limit per IP; shows first name, plate, vehicle and arrival time (refresh every
+5 s), and later the live point on our map (§13.14); no phone numbers. Expires `SAF-P-02` after trip end; revocable by
+the rider. An SOS keeps a live link (SAF-BR-17).
 
 ### 5.3 Ride check (SAF-FR-05)
 - **Joining pings and trips.** Pings are keyed by `driver_id`, trip events by `trip_id`, so they cannot be joined
@@ -167,8 +167,10 @@ rider.
   of drivers, and adding sums and counts merges them into an average for the whole cell. maps' live traffic (traffic-builder stage 2) can replace this later.
 - **Route deviation:** distance from the polyline > `SAF-P-04` for 2 consecutive minutes.
 - **Long stop:** speed < 3 km/h for > `SAF-P-03`, unless the cell is jammed (`cellspd` below 10 km/h).
-- On detection: `ride_checks` row, `RideCheckPrompted` to both apps ("Are you OK?"); no answer from either within
-  60 s, or `NEED_HELP` → P1 or P2 case (P1 if `NEED_HELP` or both silent at night).
+- On detection: `ride_checks` row, `RideCheckPrompted` to both apps ("Are you OK?"); no answer within 60 s, or
+  `NEED_HELP` → P1 or P2 case (P1 if `NEED_HELP`, or silence at night). On a daytime long stop an `OK` from either
+  person is an answer; at night and off the road only the rider's is (SAF-BR-18). `NEED_HELP` counts at any time
+  (SAF-BR-19).
 - Per trip at most one prompt per kind per 10 min to avoid alarm fatigue.
 
 ### 5.4 Fraud and integrity signals (SAF-BR-01..07)
@@ -326,7 +328,7 @@ integration, an e2e step) and committed before the next.
   ID. trust-safety reads the trip with its own identity: the page has no signed-in user and trip refuses rider-bff
   calls without the rider's token (`USER_TOKEN_REQUIRED`), which stays so. rider-bff adds the driver's first name,
   plate and vehicle (driver-supply) and, while the trip is live, the driver's point (`location.GetPosition`, rider-bff
-  now an allowed caller). The page shows no ETA until the rider view has a trip ETA. `GET /v1/s/{token}` is public, a
+  now an allowed caller). The arrival time came on 2026-12-30 (§13.14). `GET /v1/s/{token}` is public, a
   `Browser` route (no app version gate), limited to 120 a minute per IP, and answered `Cache-Control: no-store`.
 - **Flags:** `RiskFlagged{flag_id, case_id, subject_type, subject_id, flag, action, reason, cleared, actor, at_ms}`,
   key `case_id` (a flag and its clearing share the key). T1 raises `SUSPEND_DRIVER` only: from a rider's SOS
@@ -656,9 +658,10 @@ tests cover them).
 
 ### 13.14 Changes for the apps' safety screens (approved 2026-12-30)
 Found while designing the M2 screens (Figma page "4 Safety"). Approved by the owner with
-SAF-BR-17 to 21. All changes fit the contracts as additions, released as `api/v1.5.0`.
+SAF-BR-17 to 21, and **built on 2026-12-30, except the map on the web page**. All changes fit the contracts as
+additions; they will be released as `api/v1.5.0`.
 
-| # | Today | Change |
+| # | Before | Change |
 |---|---|---|
 | 1 | `RaiseSos` calls `ReplaceLink`, so an SOS, and each retry of it, cancels the link the rider had sent | An SOS makes a link only when none is live. When one is, the answer has no `share_link` and the app uses the one it kept (SAF-BR-17) |
 | 2 | `RespondRideCheck` closes the check on the first `OK` from either person | The driver's `OK` leaves the check open for the rider at night and for `ROUTE_DEVIATION`; the sweep then escalates it like silence (SAF-BR-18) |
@@ -667,6 +670,26 @@ SAF-BR-17 to 21. All changes fit the contracts as additions, released as `api/v1
 | 5 | `RideCheckPrompted` is defined in `rh.safety.v1`, which the apps do not copy | The same message, with the same field numbers, in `device.proto` (screens.md N10) |
 | 6 | `SharedTrip` has no arrival time, though SAF-FR-04 asks for it | `arrives_at_ms`, from the live route |
 | 7 | `GET /v1/s/{token}` answers JSON. **A shared link opens no page** | A small web page at `/s/{token}` on rider-bff, on our own map: car, plate, model, first name, arrival time, refreshed every 5 s. `no-store`, `noindex`, no referrer, nothing loaded from other companies, no destination and nothing about the rider |
+
+**As built**
+- **SOS:** `share_link` is unset when the caller has a live link. An app that lost its token makes a new link with
+  `share-link`, which replaces the old one.
+- **Ride check:** "night" is judged when the check starts. When only the rider was silent, the case's timeline shows the
+  driver's answer. `NEED_HELP` after an `OK` counts too. On a case the team has already closed it opens a new P1 case.
+  A repeated `NEED_HELP` from the same person does not page again.
+- **Arrival time:** trust-safety asks trip's `GetLiveRoute` with its own identity (a new allowed caller), because the
+  page has no signed-in user. It keeps each answer for 30 s and waits at most 500 ms; without one the page shows no time.
+  `DRIVER_ASSIGNED` gives the time at the pickup, `ON_TRIP` at the destination.
+- **Page:** `services/rider-bff/internal/sharepage` serves `/s/{token}` and `/s/assets/`. The page is the same for every
+  link; its script reads `GET /v1/s/{token}`. A strict `Content-Security-Policy` allows this server only. It pauses while
+  nobody looks at it, and asks less often after failures.
+- **In production** the edge must route `/s/*` to rider-bff, and must not log these addresses: they hold the link's
+  secret.
+- **Tests:** trust-safety's database tests had a build tag that `make test-integration` does not set, so that command
+  skipped them. The tag is gone.
+
+**Left:** the map on the page. It needs MapLibre GL JS and the PMTiles reader (both BSD-3-Clause), kept in the
+repository and served by us, and the app's map style as a file.
 
 Still missing, and not part of this: texts to emergency contacts and the text-message fallback without data (both need
 notification), trip PIN, masked calls.

@@ -288,7 +288,7 @@ paths:
     post:
       operationId: answerRideCheck
       summary: Answer "Are you OK?" (SAF-FR-05)
-      description: Never rate-limited, like SOS. NEED_HELP alerts the safety team at once; the first answer stands.
+      description: Never rate-limited, like SOS. NEED_HELP alerts the safety team at once, also after an OK or when the time is up.
       parameters:
         - { name: checkId, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -1060,10 +1060,10 @@ components:
         case_id: { type: string, description: Set when the safety team has a case for the check }
     SafetyReport:
       type: object
-      required: [category, text]
+      required: [category]
       properties:
         category: { type: string, enum: [PHYSICAL_ASSAULT, SEXUAL_MISCONDUCT, IMPAIRED_DRIVING, WRONG_DRIVER_OR_CAR, DANGEROUS_DRIVING, HARASSMENT, DISCRIMINATION, OTHER] }
-        text: { type: string, minLength: 1, maxLength: 4000 }
+        text: { type: string, maxLength: 4000, description: 'Optional (SAF-BR-21)' }
     CaseRef:
       type: object
       required: [case_id]

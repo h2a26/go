@@ -1,5 +1,3 @@
-//go:build integration
-
 package app_test
 
 import (
@@ -24,8 +22,18 @@ import (
 )
 
 type trips struct {
-	m    map[string]app.Trip
-	down bool
+	m       map[string]app.Trip
+	down    bool
+	arrives time.Time
+	asked   int
+}
+
+func (f *trips) Arrival(context.Context, string, string) (time.Time, error) {
+	f.asked++
+	if f.down {
+		return time.Time{}, app.ErrTripUnavailable
+	}
+	return f.arrives, nil
 }
 
 func (f *trips) Get(_ context.Context, id string) (app.Trip, error) {
@@ -101,13 +109,10 @@ func TestSosFromOpenToResolved(t *testing.T) {
 		t.Fatalf("%+v %+v %v", c, link, err)
 	}
 	again, link2, err := e.svc.RaiseSos(ctx, trip, rider, "RIDER", nil)
-	if err != nil || again.ID != c.ID || link2.Token == link.Token {
-		t.Fatalf("second SOS: %+v %v", again, err)
+	if err != nil || again.ID != c.ID || link2.Token != "" {
+		t.Fatalf("second SOS: %+v %+v %v", again, link2, err)
 	}
-	if got, _ := e.svc.ResolveShareLink(ctx, link.Token); got.TripID != "" {
-		t.Fatal("the replaced link still resolves")
-	}
-	if got, err := e.svc.ResolveShareLink(ctx, link2.Token); err != nil || got.TripID != trip || got.DriverID == "" || got.State == "" {
+	if got, err := e.svc.ResolveShareLink(ctx, link.Token); err != nil || got.TripID != trip || got.DriverID == "" || got.State == "" {
 		t.Fatalf("link: %+v %v", got, err)
 	}
 	if count(t, e.pool, "rh.safety.v1.SosRaised") != 1 || count(t, e.pool, "rh.safety.v1.CaseOpened") != 1 ||
@@ -231,6 +236,69 @@ func TestShareLinks(t *testing.T) {
 	}
 	if _, err := e.svc.ResolveShareLink(ctx, l2.Token); apperr.KindOf(err) != apperr.NotFound {
 		t.Fatal("revoked link resolves")
+	}
+}
+
+// SAF-BR-17: an SOS, and its retries, keep the link the rider already sent; without one the
+// first SOS makes one.
+func TestSosKeepsTheSharedLink(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	trip, rider, driver := e.trip("ON_TRIP")
+	sent, err := e.svc.CreateShareLink(ctx, trip, rider)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if _, l, err := e.svc.RaiseSos(ctx, trip, rider, "RIDER", nil); err != nil || l.Token != "" {
+			t.Fatalf("SOS made another link: %+v %v", l, err)
+		}
+	}
+	if _, err := e.svc.ResolveShareLink(ctx, sent.Token); err != nil {
+		t.Fatalf("the SOS stopped the family's link: %v", err)
+	}
+	_, first, err := e.svc.RaiseSos(ctx, trip, driver, "DRIVER", nil)
+	if err != nil || first.Token == "" {
+		t.Fatalf("the driver had no link and got none: %v", err)
+	}
+	if err := e.svc.RevokeShareLink(ctx, trip, rider); err != nil {
+		t.Fatal(err)
+	}
+	if _, l, err := e.svc.RaiseSos(ctx, trip, rider, "RIDER", nil); err != nil || l.Token == "" {
+		t.Fatalf("no link after the rider had stopped sharing: %v", err)
+	}
+}
+
+// SAF-FR-04: the shared trip carries an arrival time while the car moves to a known place; it
+// is asked for twice a minute at most, and its absence does not close the page.
+func TestSharedTripArrival(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	trip, rider, _ := e.trip("ON_TRIP")
+	l, err := e.svc.CreateShareLink(ctx, trip, rider)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.trips.arrives = e.clk.Now().Add(9 * time.Minute)
+	for range 3 {
+		got, err := e.svc.ResolveShareLink(ctx, l.Token)
+		if err != nil || got.Arrives == nil || !got.Arrives.Equal(e.trips.arrives) {
+			t.Fatalf("arrival %+v %v", got, err)
+		}
+	}
+	if e.trips.asked != 1 {
+		t.Fatalf("asked %d times within half a minute", e.trips.asked)
+	}
+	e.clk.Advance(31 * time.Second)
+	e.trips.arrives = time.Time{}
+	if got, err := e.svc.ResolveShareLink(ctx, l.Token); err != nil || got.Arrives != nil || e.trips.asked != 2 {
+		t.Fatalf("not known: %+v %v, asked %d", got, err, e.trips.asked)
+	}
+	tr := e.trips.m[trip]
+	tr.State = "DRIVER_ARRIVED"
+	e.trips.m[trip] = tr
+	if got, err := e.svc.ResolveShareLink(ctx, l.Token); err != nil || got.Arrives != nil || e.trips.asked != 2 {
+		t.Fatalf("a standing car has no arrival time: %+v %v", got, err)
 	}
 }
 

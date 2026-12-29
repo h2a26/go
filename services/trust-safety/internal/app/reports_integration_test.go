@@ -1,5 +1,3 @@
-//go:build integration
-
 package app_test
 
 import (
@@ -78,6 +76,16 @@ func TestReports(t *testing.T) {
 	}
 	if got := caseOf(t, e, c.ID); got.Priority != 2 || openFlags(t, e, driver) != 1 {
 		t.Fatalf("a lesser report changed the case: %+v", got)
+	}
+
+	// SAF-BR-21: a category is enough, on a first report and on a later one.
+	quiet, qr, _ := e.ended(time.Hour)
+	q, err := e.svc.ReportIssue(ctx, quiet, qr, "HARASSMENT", " ")
+	if err != nil || timeline(t, e, q.ID, "OPENED") != 1 || timeline(t, e, q.ID, "REPORT_TEXT") != 0 {
+		t.Fatalf("a report without words: %+v %v", q, err)
+	}
+	if _, err := e.svc.ReportIssue(ctx, quiet, qr, "OTHER", ""); err != nil || timeline(t, e, q.ID, "REPORT_TEXT") != 1 {
+		t.Fatalf("a second report without words: %v", err)
 	}
 
 	// The driver's report about the rider is a case of its own and holds no one.

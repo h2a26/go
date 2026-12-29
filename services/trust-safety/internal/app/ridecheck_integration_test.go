@@ -1,5 +1,3 @@
-//go:build integration
-
 package app_test
 
 import (
@@ -91,10 +89,10 @@ func TestRideCheckAnswers(t *testing.T) {
 	if _, err := e.svc.RespondRideCheck(ctx, stop, uuid.NewString(), domain.AnswerOK); apperr.ReasonOf(err) != domain.ReasonCheckNotFound {
 		t.Fatalf("a stranger answered: %v", err)
 	}
-	if id, err := e.svc.RespondRideCheck(ctx, stop, driver, domain.AnswerOK); err != nil || id != "" {
+	if id, err := e.svc.RespondRideCheck(ctx, stop, rider, domain.AnswerOK); err != nil || id != "" {
 		t.Fatalf("OK: %q %v", id, err)
 	}
-	if c, _ := store.GetCheck(ctx, e.pool, stop, false); c.Closed == nil || c.DriverAnswer != domain.AnswerOK {
+	if c, _ := store.GetCheck(ctx, e.pool, stop, false); c.Closed == nil || c.RiderAnswer != domain.AnswerOK {
 		t.Fatalf("OK did not close the check: %+v", c)
 	}
 
@@ -159,3 +157,96 @@ func TestRideCheckSilence(t *testing.T) {
 }
 
 var _ app.Routes = routes{}
+
+// SAF-BR-18: at night or off the planned road, a driver's OK does not answer for the rider.
+func TestDriverDoesNotAnswerForTheRider(t *testing.T) {
+	ctx := context.Background()
+	day := time.Date(2026, 12, 17, 6, 0, 0, 0, time.UTC)    // 14:00 in Malaysia
+	night := time.Date(2026, 12, 17, 15, 0, 0, 0, time.UTC) // 23:00 in Malaysia
+	for _, tc := range []struct {
+		name, kind string
+		at         time.Time
+		rider      string
+		want       int // cases
+	}{
+		{"day stop", domain.CheckLongStop, day, "", 0},
+		{"night stop", domain.CheckLongStop, night, "", 1},
+		{"day, off the road", domain.CheckRouteDeviation, day, "", 1},
+		{"night stop, the rider answers", domain.CheckLongStop, night, domain.AnswerOK, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := setup(t)
+			e.clk = clock.NewFake(tc.at)
+			e.svc.Clock = e.clk
+			trip, rider, driver := e.trip("ON_TRIP")
+			if sent, err := e.svc.PromptRideCheck(ctx, trip, rider, driver, tc.kind); err != nil || !sent {
+				t.Fatalf("prompt %v %v", sent, err)
+			}
+			var id string
+			if err := e.pool.QueryRow(ctx, `SELECT id::text FROM ride_checks WHERE trip_id = $1`, trip).Scan(&id); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := e.svc.RespondRideCheck(ctx, id, driver, domain.AnswerOK); err != nil {
+				t.Fatal(err)
+			}
+			if tc.rider != "" {
+				if _, err := e.svc.RespondRideCheck(ctx, id, rider, tc.rider); err != nil {
+					t.Fatal(err)
+				}
+			}
+			e.clk.Advance(61 * time.Second)
+			if n, err := e.svc.SweepRideChecks(ctx); err != nil || n != tc.want {
+				t.Fatalf("%d cases, %v; want %d", n, err, tc.want)
+			}
+			if c, _ := store.GetCheck(ctx, e.pool, id, false); tc.want == 1 && timeline(t, e, c.CaseID, "RIDE_CHECK_ANSWER") != 1 {
+				t.Fatal("the team does not see that the driver answered")
+			}
+		})
+	}
+}
+
+// SAF-BR-19: help after the time is up raises the open case to P1 and pages once; help on a
+// case the team has closed opens a new one; help counts after an OK.
+func TestLateHelp(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	e.clk = clock.NewFake(time.Date(2026, 12, 17, 6, 0, 0, 0, time.UTC)) // 14:00 in Malaysia
+	e.svc.Clock = e.clk
+	trip, rider, driver := e.trip("ON_TRIP")
+	if sent, err := e.svc.PromptRideCheck(ctx, trip, rider, driver, domain.CheckLongStop); err != nil || !sent {
+		t.Fatalf("prompt %v %v", sent, err)
+	}
+	var id string
+	if err := e.pool.QueryRow(ctx, `SELECT id::text FROM ride_checks WHERE trip_id = $1`, trip).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	e.clk.Advance(61 * time.Second)
+	if n, err := e.svc.SweepRideChecks(ctx); err != nil || n != 1 {
+		t.Fatalf("sweep %d %v", n, err)
+	}
+	paged := len(e.pages.got)
+	if _, err := e.svc.RespondRideCheck(ctx, id, rider, domain.AnswerOK); err != nil {
+		t.Fatal(err)
+	}
+	var first string
+	for range 2 { // the app retries
+		var err error
+		if first, err = e.svc.RespondRideCheck(ctx, id, rider, domain.AnswerNeedHelp); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c := caseOf(t, e, first)
+	if c.Priority != 1 || !c.AckBy.After(e.clk.Now()) || timeline(t, e, first, "PRIORITY_RAISED") != 1 {
+		t.Fatalf("not raised to P1 once: %+v", c)
+	}
+	if n := len(e.pages.got) - paged; n != 2 {
+		t.Fatalf("%d pages, want the on-call queue and the lead once", n)
+	}
+	if _, err := e.pool.Exec(ctx, `UPDATE cases SET state = 'RESOLVED', resolved_at = now(), resolution_code = 'FALSE_ALARM' WHERE id = $1`, first); err != nil {
+		t.Fatal(err)
+	}
+	second, err := e.svc.RespondRideCheck(ctx, id, driver, domain.AnswerNeedHelp)
+	if err != nil || second == first || caseOf(t, e, second).Priority != 1 {
+		t.Fatalf("help on a closed case: %q %v", second, err)
+	}
+}

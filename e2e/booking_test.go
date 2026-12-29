@@ -1032,6 +1032,17 @@ func (r *run) riderShares(t *testing.T) {
 	if st != http.StatusOK || v.State != "DRIVER_ASSIGNED" || v.DriverFirstName == nil || v.Plate == nil || v.ExpiresAtMs != nil {
 		t.Fatalf("share page %d %+v", st, v)
 	}
+	if v.ArrivesAtMs == nil || *v.ArrivesAtMs < time.Now().Add(-time.Minute).UnixMilli() {
+		t.Fatalf("share page without an arrival time: %+v", v)
+	}
+	res, err := http.Get("http://localhost:8100/s/" + link.Token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = res.Body.Close()
+	if res.StatusCode != http.StatusOK || !strings.HasPrefix(res.Header.Get("Content-Type"), "text/html") {
+		t.Fatalf("the shared link opens no page: %d", res.StatusCode)
+	}
 	r.shareToken = link.Token
 }
 
@@ -1062,14 +1073,14 @@ func (r *run) reportsAndBlocks(t *testing.T) {
 
 	var first, second riderapi.CaseRef
 	r.rider.do(t, http.MethodPost, "/trips/"+r.tripID+"/safety-report", riderapi.SafetyReport{
-		Category: riderapi.SafetyReportCategoryDANGEROUSDRIVING, Text: "e2e: ran a red light"}, withKey(uuid.NewString())).expect(t, http.StatusOK, &first)
+		Category: riderapi.SafetyReportCategoryDANGEROUSDRIVING, Text: ptr("e2e: ran a red light")}, withKey(uuid.NewString())).expect(t, http.StatusOK, &first)
 	var d opsapi.SafetyCaseDetail
 	agent.do(t, http.MethodGet, "/safety/cases/"+first.CaseId, nil).expect(t, http.StatusOK, &d)
 	if d.Case.Kind != "SAFETY_REPORT" || d.Case.Priority != 3 || len(d.Flags) != 0 {
 		t.Fatalf("P3 report: %+v %+v", d.Case, d.Flags)
 	}
 	r.rider.do(t, http.MethodPost, "/trips/"+r.tripID+"/safety-report", riderapi.SafetyReport{
-		Category: riderapi.SafetyReportCategorySEXUALMISCONDUCT, Text: "e2e: and more"}, withKey(uuid.NewString())).expect(t, http.StatusOK, &second)
+		Category: riderapi.SafetyReportCategorySEXUALMISCONDUCT, Text: ptr("e2e: and more")}, withKey(uuid.NewString())).expect(t, http.StatusOK, &second)
 	agent.do(t, http.MethodGet, "/safety/cases/"+first.CaseId, nil).expect(t, http.StatusOK, &d)
 	if second.CaseId != first.CaseId || d.Case.Priority != 2 || len(d.Flags) != 1 {
 		t.Fatalf("raised report: %s %+v %+v", second.CaseId, d.Case, d.Flags)
@@ -1082,7 +1093,7 @@ func (r *run) reportsAndBlocks(t *testing.T) {
 
 	var dr driverapi.CaseRef
 	r.driver.do(t, http.MethodPost, "/trips/"+r.tripID+"/safety-report", driverapi.SafetyReport{
-		Category: driverapi.SafetyReportCategoryOTHER, Text: "e2e: the rider was rude"}, withKey(uuid.NewString())).expect(t, http.StatusOK, &dr)
+		Category: driverapi.SafetyReportCategoryOTHER}, withKey(uuid.NewString())).expect(t, http.StatusOK, &dr)
 	if dr.CaseId == first.CaseId {
 		t.Fatal("the driver's report joined the rider's case")
 	}
@@ -1327,6 +1338,9 @@ func (r *run) sosCase(t *testing.T) {
 	var sos riderapi.SosRaised
 	r.rider.do(t, http.MethodPost, "/trips/"+r.tripID+"/sos", riderapi.SosRequest{
 		Point: riderapi.LatLng{Lat: r.dropoff[0], Lng: r.dropoff[1]}}).expect(t, http.StatusOK, &sos)
+	if _, st := sharedTrip(t, r.shareToken); st != http.StatusOK || sos.ShareLink != nil {
+		t.Fatalf("the SOS replaced the link the rider had sent: %d", st) // SAF-BR-17
+	}
 	driverStatus := func(want string) {
 		t.Helper()
 		if err := eventually(ctx, 15*time.Second, func() error {
@@ -1435,3 +1449,5 @@ func (r *run) caseEvidence(t *testing.T) {
 		t.Fatalf("lift: %+v", h)
 	}
 }
+
+func ptr[T any](v T) *T { return &v }

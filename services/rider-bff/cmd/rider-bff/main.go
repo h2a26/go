@@ -27,6 +27,7 @@ import (
 	"github.com/h2a26/go/internal/kafkax"
 	"github.com/h2a26/go/internal/obs"
 	"github.com/h2a26/go/services/rider-bff/internal/api"
+	"github.com/h2a26/go/services/rider-bff/internal/sharepage"
 )
 
 const service = "rider-bff"
@@ -93,5 +94,5 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		Maps:     mapsv1.NewMapsServiceClient(s.Conns["MAPS"]),
 		SOS:      sos.Raiser{Safety: safety, Producer: producer, Source: "/" + service},
 	}, s.Attestor)
-	return s.Run(ctx, tel, api.Handler(s.Kit, a))
+	return s.Run(ctx, tel, sharepage.Handler(api.Handler(s.Kit, a)))
 }

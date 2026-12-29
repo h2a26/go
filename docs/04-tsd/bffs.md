@@ -43,7 +43,7 @@ generated from the same files (ADR-0006). All paths under `/v1`.
 | `POST /trips/{id}/sos`, `/share-links`, `/safety-reports`, `/ride-check-response`, `POST /drivers/{id}/block`, `/lost-items` | trust-safety | SOS bypasses rate limits |
 | `POST /trips/{id}/chat`, `GET /trips/{id}/chat`, `POST /trips/{id}/call` | notification | Masked contact (RID-FR-19) |
 | `POST /devices/push-token` | notification | |
-| `GET /s/{token}` (web, no auth) | trust-safety, location | Share-trip page (SAF-FR-04) |
+| `GET /s/{token}` (web, no auth) | trust-safety, location, driver-supply | Share-trip page (SAF-FR-04): the page at `/s/{token}`, its data at `/v1/s/{token}` |
 
 ### 2.2 driver-bff (main endpoints)
 

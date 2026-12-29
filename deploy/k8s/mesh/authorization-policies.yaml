@@ -874,6 +874,7 @@ spec:
         - operation:
             paths:
               - "/rh.trip.v1.TripService/GetFareInputs"
+              - "/rh.trip.v1.TripService/GetLiveRoute"
               - "/rh.trip.v1.TripService/GetTrip"
 ---
 apiVersion: security.istio.io/v1

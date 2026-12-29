@@ -28,7 +28,7 @@ cancellation and fee decisions; fare finalisation orchestration; ratings.
 | `ProposeDestinationChange` / `ConfirmDestinationChange` | rider-bff | Two-step with new quote (TRP-FR-06) |
 | `RateTrip(trip_id, rater, stars, tags, comment)` | BFFs | Within TRP-P-07 |
 | `ChangePaymentMethod(trip_id, rider_id, method)` | rider-bff | After a failed pre-auth (PAY-BR-02); emits `PaymentMethodChanged` |
-| `GetLiveRoute(trip_id, user_id)` | rider-bff, driver-bff | The road from the driver to where they go now, with distance and arrival time (§5.6). |
+| `GetLiveRoute(trip_id, user_id)` | rider-bff, driver-bff, trust-safety (the arrival time on a shared trip) | The road from the driver to where they go now, with distance and arrival time (§5.6). |
 | `ListTrips(user_id, page)` | BFFs, ops-bff | History |
 | `GetActiveAssignment(driver_id)` | location reconciler | For state recovery (location TSD §5.5) |
 

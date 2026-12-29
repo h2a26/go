@@ -62,6 +62,7 @@ message ReportIssueRequest {
   // SAF-BR-14: PHYSICAL_ASSAULT, SEXUAL_MISCONDUCT, IMPAIRED_DRIVING, WRONG_DRIVER_OR_CAR,
   // DANGEROUS_DRIVING, HARASSMENT, DISCRIMINATION or OTHER.
   string category = 3;
+  // May be empty (SAF-BR-21).
   string text = 4;
 }
 
@@ -234,6 +235,7 @@ message RaiseSosRequest {
 
 message RaiseSosResponse {
   string case_id = 1;
+  // Unset when the caller already had a live link: that one keeps working (SAF-BR-17).
   ShareLink share_link = 2;
 }
 
@@ -271,6 +273,9 @@ message ResolveShareLinkResponse {
   string state = 3;
   // Empty until a driver is assigned.
   string driver_id = 4;
+  // When the driver reaches the pickup (DRIVER_ASSIGNED) or the destination (ON_TRIP); 0 when
+  // not known. At most half a minute old.
+  int64 arrives_at_ms = 5;
 }
 
 message CheckRiskRequest {

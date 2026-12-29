@@ -1,5 +1,3 @@
-//go:build integration
-
 package blockcache_test
 
 import (

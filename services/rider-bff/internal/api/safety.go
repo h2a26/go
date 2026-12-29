@@ -73,6 +73,9 @@ func (a *API) GetSharedTrip(ctx context.Context, r riderapi.GetSharedTripRequest
 	if e := link.GetExpiresAtMs(); e > 0 {
 		out.ExpiresAtMs = &e
 	}
+	if at := link.GetArrivesAtMs(); at > 0 {
+		out.ArrivesAtMs = &at
+	}
 	if d := link.GetDriverId(); d != "" {
 		cctx, cancel := context.WithTimeout(ctx, 300*time.Millisecond)
 		card, err := a.Supply.GetDriverCard(cctx, &supplyv1.GetDriverCardRequest{DriverId: d})
@@ -115,7 +118,7 @@ func (a *API) AnswerRideCheck(ctx context.Context, r riderapi.AnswerRideCheckReq
 
 func (a *API) ReportSafetyIssue(ctx context.Context, r riderapi.ReportSafetyIssueRequestObject) (riderapi.ReportSafetyIssueResponseObject, error) {
 	res, err := a.Safety.ReportIssue(ctx, &safetyv1.ReportIssueRequest{TripId: r.TripId.String(), UserId: who(ctx).UserID,
-		Category: string(r.Body.Category), Text: r.Body.Text})
+		Category: string(r.Body.Category), Text: deref(r.Body.Text)})
 	if err != nil {
 		return nil, err
 	}

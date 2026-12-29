@@ -243,6 +243,14 @@ func ResolveLink(ctx context.Context, q Q, hash []byte, now time.Time) (string, 
 	return trip, exp, err
 }
 
+// HasLiveLink says whether the owner has a link to the trip that still opens.
+func HasLiveLink(ctx context.Context, q Q, tripID, owner string, now time.Time) (bool, error) {
+	var ok bool
+	err := q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM share_links WHERE trip_id = $1 AND owner_user_id = $2
+		AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > $3))`, tripID, owner, now).Scan(&ok)
+	return ok, err
+}
+
 // ExpireLinks sets the expiry of a trip's live links once it ends.
 func ExpireLinks(ctx context.Context, q Q, tripID string, at time.Time) error {
 	_, err := q.Exec(ctx, `UPDATE share_links SET expires_at = $2 WHERE trip_id = $1 AND expires_at IS NULL`, tripID, at)

@@ -81,7 +81,7 @@ var tables = map[string]grpcx.Policy{
 		tripv1.TripService_CancelPreview_FullMethodName:       callers(RiderBFF),
 		tripv1.TripService_GetTrip_FullMethodName:             {Callers: []string{RiderBFF, DriverBFF, DeviceGateway, Dispatch, Location, Payments, TrustSafety}, Staff: tripReaders},
 		tripv1.TripService_GetActiveTrip_FullMethodName:       callers(RiderBFF, DriverBFF, DeviceGateway),
-		tripv1.TripService_GetLiveRoute_FullMethodName:        callers(RiderBFF, DriverBFF),
+		tripv1.TripService_GetLiveRoute_FullMethodName:        callers(RiderBFF, DriverBFF, TrustSafety), // trust-safety: the arrival time on a shared trip
 		tripv1.TripService_GetNavigation_FullMethodName:       callers(DriverBFF),
 		tripv1.TripService_GetFareInputs_FullMethodName:       callers(Payments, TrustSafety), // trust-safety: the planned route for ride check
 		tripv1.TripService_GetActiveAssignment_FullMethodName: callers(Location),

@@ -1,5 +1,3 @@
-//go:build integration
-
 package cellspeed_test
 
 import (

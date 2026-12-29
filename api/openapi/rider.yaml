@@ -296,7 +296,9 @@ paths:
     post:
       operationId: raiseSos
       summary: SOS (SAF-FR-03); the app has already shown Call 999
-      description: Never rate-limited. Opens a P1 safety case; when trust-safety cannot be reached the SOS is queued and 202 says so.
+      description: |
+        Never rate-limited. Opens a P1 safety case; when trust-safety cannot be reached the SOS is queued and 202 says so.
+        share_link is there only when the caller had no live link; one already sent keeps working (SAF-BR-17).
       parameters:
         - { $ref: '#/components/parameters/TripId' }
       requestBody:
@@ -320,7 +322,7 @@ paths:
     post:
       operationId: answerRideCheck
       summary: Answer "Are you OK?" (SAF-FR-05)
-      description: Never rate-limited, like SOS. NEED_HELP alerts the safety team at once; the first answer stands.
+      description: Never rate-limited, like SOS. NEED_HELP alerts the safety team at once, also after an OK or when the time is up.
       parameters:
         - { name: checkId, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -1166,10 +1168,10 @@ components:
         case_id: { type: string, description: Set when the safety team has a case for the check }
     SafetyReport:
       type: object
-      required: [category, text]
+      required: [category]
       properties:
         category: { type: string, enum: [PHYSICAL_ASSAULT, SEXUAL_MISCONDUCT, IMPAIRED_DRIVING, WRONG_DRIVER_OR_CAR, DANGEROUS_DRIVING, HARASSMENT, DISCRIMINATION, OTHER] }
-        text: { type: string, minLength: 1, maxLength: 4000 }
+        text: { type: string, maxLength: 4000, description: 'Optional (SAF-BR-21)' }
     CaseRef:
       type: object
       required: [case_id]
@@ -1200,7 +1202,7 @@ components:
       type: object
       required: [token]
       properties:
-        token: { type: string, description: 'Shown once; the shareable page is /v1/s/{token}' }
+        token: { type: string, description: 'Shown once; the page to share is /s/{token}' }
         expires_at_ms: { type: integer, format: int64, description: Set once the trip ends }
     SharedTrip:
       type: object
@@ -1212,4 +1214,5 @@ components:
         vehicle: { type: string, description: 'Colour, make and model' }
         position: { $ref: '#/components/schemas/LatLng' }
         position_at_ms: { type: integer, format: int64 }
+        arrives_at_ms: { type: integer, format: int64, description: 'When the driver reaches the pickup, or the car the destination; absent when not known' }
         expires_at_ms: { type: integer, format: int64 }

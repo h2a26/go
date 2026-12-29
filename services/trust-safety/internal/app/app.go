@@ -51,6 +51,8 @@ var ErrTripUnavailable = errors.New("trip unavailable")
 // Trips is the trip service; NotFound is an apperr NotFound, unavailability ErrTripUnavailable.
 type Trips interface {
 	Get(ctx context.Context, tripID string) (Trip, error)
+	// Arrival is when the driver reaches the pickup or the destination, zero when not known.
+	Arrival(ctx context.Context, tripID, riderID string) (time.Time, error)
 }
 
 // Pager pages people about a case: only the case ID and priority leave the service.
@@ -83,6 +85,8 @@ type Service struct {
 	// RuleSet is the four-eyes risk rule set (§13.10); Rules when it is nil (tests).
 	RuleSet *params.Set[domain.RiskRules]
 	Rules   domain.RiskRules
+
+	arrivals arrivals
 }
 
 var (
@@ -143,8 +147,15 @@ func (s *Service) RaiseSos(ctx context.Context, tripID, userID, role string, poi
 		if c, created, err = store.InsertCase(ctx, tx, c); err != nil {
 			return err
 		}
-		if link, err = newLink(ctx, tx, tripID, userID, now); err != nil {
+		// A link already sent to family keeps working (SAF-BR-17).
+		live, err := store.HasLiveLink(ctx, tx, tripID, userID, now)
+		if err != nil {
 			return err
+		}
+		if !live {
+			if link, err = newLink(ctx, tx, tripID, userID, now); err != nil {
+				return err
+			}
 		}
 		if !created {
 			return store.AppendEvent(ctx, tx, c.ID, store.Event{Type: "SOS_REPEATED", Actor: role, At: now})
@@ -269,11 +280,11 @@ func isUUID(s string) bool {
 	return uuid.Validate(s) == nil
 }
 
-// ResolveShareLink is the trip a live link shows.
 // SharedTrip is what a live share link resolves to.
 type SharedTrip struct {
 	TripID, State, DriverID string
 	Expires                 *time.Time
+	Arrives                 *time.Time // nil when not known
 }
 
 // ResolveShareLink serves the public share page (SAF-FR-04): the link's trip with its state
@@ -293,7 +304,11 @@ func (s *Service) ResolveShareLink(ctx context.Context, token string) (SharedTri
 	if err != nil {
 		return SharedTrip{}, err
 	}
-	return SharedTrip{TripID: tripID, State: t.State, DriverID: t.DriverID, Expires: exp}, nil
+	out := SharedTrip{TripID: tripID, State: t.State, DriverID: t.DriverID, Expires: exp}
+	if at := s.arrival(ctx, tripID, t); !at.IsZero() {
+		out.Arrives = &at
+	}
+	return out, nil
 }
 
 // TripEnded starts the share links' expiry (SAF-P-02 after the end) and schedules the

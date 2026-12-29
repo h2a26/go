@@ -366,6 +366,13 @@ func opt(s string) *string {
 	return &s
 }
 
+func deref(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
+}
+
 func optInt(n int) *int {
 	if n == 0 {
 		return nil

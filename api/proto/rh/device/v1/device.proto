@@ -47,7 +47,8 @@ message SubscribeRequest {
 message DeviceEnvelope {
   string msg_id = 1;
   uint64 seq = 2;
-  // OfferCreated, OfferWithdrawn, TripUpdated, DriverPosition, Notice, ChatMessage (gateway TSD §4.1).
+  // OfferCreated, OfferWithdrawn, TripUpdated, DriverPosition, Notice, ChatMessage, RideCheckPrompted
+  // (gateway TSD §4.1).
   string type = 3;
   int64 server_time_ms = 4;
   int64 expires_at_ms = 5;
@@ -113,6 +114,18 @@ message DriverPosition {
   uint32 heading_deg = 4;
   // Gateway receive time of the driver's ping, epoch ms.
   int64 at_ms = 5;
+}
+
+// Payload of a `RideCheckPrompted` envelope to the rider and the driver: "Are you OK?"
+// (SAF-FR-05). The same fields and numbers as rh.safety.v1.RideCheckPrompted, which the sender
+// writes; the apps copy only this file.
+message RideCheckPrompted {
+  string check_id = 1;
+  string trip_id = 2;
+  // LONG_STOP or ROUTE_DEVIATION.
+  string kind = 3;
+  // Answer by then, or the safety team is alerted. A later answer still counts.
+  int64 answer_by_ms = 4;
 }
 
 // Payload of an `OfferWithdrawn` envelope.

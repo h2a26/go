@@ -35,11 +35,11 @@ Endpoints are those of `api/openapi/rider.yaml` and `driver.yaml`. "Stream" is t
 | R12 | Driver arrived | RID-FR-18 | Core | Stream, `GET /trips/{tripId}` | Part: as R11, and no arrival time for the waiting clock |
 | R13 | On the trip | RID-FR-20 | Core | Stream, `GET /trips/{tripId}` | Ready |
 | R14 | Cancel, with the fee shown first (sheet) | RID-FR-22 | | `GET /trips/{tripId}/cancel-preview`, `POST /trips/{tripId}/cancel` | Part: the free cancel when the driver asked (TRP-BR-12) is not applied |
-| R15 | Safety: SOS, share trip, trip PIN (sheet) | RID-FR-20, SAF-FR-02, SAF-FR-03, SAF-FR-04 | | `POST /trips/{tripId}/sos`, `POST /trips/{tripId}/share-link`, `DELETE /trips/{tripId}/share-link` | Part: no trip PIN or emergency contacts; a shared link opens no page yet (N13) |
+| R15 | Safety: SOS, share trip, trip PIN (sheet) | RID-FR-20, SAF-FR-02, SAF-FR-03, SAF-FR-04 | | `POST /trips/{tripId}/sos`, `POST /trips/{tripId}/share-link`, `DELETE /trips/{tripId}/share-link` | Part: no trip PIN or emergency contacts; the page behind a shared link has no map yet (N13) |
 | R16 | Call and chat | RID-FR-19, SAF-FR-06 | | – | Gap: no masked calls or chat |
 | R17 | Change destination | RID-FR-21 | | – | Gap |
 | R18 | Trip summary and fare | RID-FR-23 | Core | `GET /trips/{tripId}/receipt`, `GET /trips/{tripId}/payment` | Ready |
-| R19 | Rate, report and block | RID-FR-23, SAF-FR-07, SAF-FR-08 | | `POST /trips/{tripId}/safety-report`, `POST /trips/{tripId}/block-driver` | Part: no ratings; a report needs words today (N14) |
+| R19 | Rate, report and block | RID-FR-23, SAF-FR-07, SAF-FR-08 | | `POST /trips/{tripId}/safety-report`, `POST /trips/{tripId}/block-driver` | Part: no ratings |
 | R20 | Account menu | RID-FR-25 | | `GET /outstanding`, `POST /auth/logout` | Part: no name or phone number (N11) |
 | R21 | Payment methods, add a card | RID-FR-15 | | `POST /payment-methods/setup`, `POST /payment-methods/confirm`, `DELETE /payment-methods/{methodId}`, `GET /payment-methods` | Ready; the default card cannot be changed (N12) |
 | R22 | Outstanding balance | RID-FR-27 | | `GET /outstanding`, `POST /outstanding/pay` | Ready |
@@ -49,14 +49,14 @@ Endpoints are those of `api/openapi/rider.yaml` and `driver.yaml`. "Stream" is t
 | R26 | Settings: profile, language, delete account | RID-FR-02, RID-FR-04, RID-FR-05 | | – | Gap, except language, which is on the phone |
 | R27 | Update required | ADR-0006 | | Any call answering 426, with no active trip | Ready |
 | R28 | About a service type (sheet) | SVC-FR-03 | | `GET /service-types` | Ready |
-| R29 | Ride check: "Are you OK?" | SAF-FR-05 | | `POST /ride-checks/{checkId}/answer` | Part: the app contract lacks the prompt (N10) |
+| R29 | Ride check: "Are you OK?" | SAF-FR-05 | | `POST /ride-checks/{checkId}/answer` | Ready |
 | R30 | Refund status | RID-FR-29 | | `GET /refunds/{refundId}`, `POST /refunds/{refundId}/to-bank` | Ready |
 | R31 | Vouchers | RID-FR-29 | | `GET /me/vouchers` | Ready |
 | R32 | Pay a balance by FPX or DuitNow | RID-FR-27 | | `POST /outstanding/checkout`, `GET /checkouts/{checkoutId}` | Ready |
 | R33 | Bank account for refunds, confirmed by a code | RID-FR-29 | | `POST /step-up`, `POST /step-up/verify`, `PUT /bank-account` | Ready |
 
 The page a shared link opens (`/s/{token}`) is a web page, not an app screen. It was drawn on 2026-12-30 with the safety
-screens, and does not exist yet (N13).
+screens, and built the same day without its map (N13).
 
 ## 2. Driver (Go Driver): 35 screens
 
@@ -93,7 +93,7 @@ screens, and does not exist yet (N13).
 | D29 | Ratings and acceptance rate | DRV-FR-11, DRV-BR-05 | | – | Gap |
 | D30 | Update required, or signed in elsewhere | ADR-0006, DRV-BR-04 | | Any call answering 426, with no active trip; `SESSION_REVOKED` or `REFRESH_REUSED` | Ready |
 | D31 | Your service types | SVC-FR-05, SVC-FR-06 | | `GET /service-types`, `PUT /service-types/{tier}` | Ready |
-| D32 | Ride check, and reporting a safety issue | SAF-FR-05, SAF-FR-07 | | `POST /ride-checks/{checkId}/answer`, `POST /trips/{tripId}/safety-report` | Part: as R29 (N10) |
+| D32 | Ride check, and reporting a safety issue | SAF-FR-05, SAF-FR-07 | | `POST /ride-checks/{checkId}/answer`, `POST /trips/{tripId}/safety-report` | Ready |
 | D33 | Statements: weekly and monthly | DRV-FR-09 | | `GET /statements` | Ready; no PDF |
 | D34 | Pay what you owe by FPX or DuitNow | DRV-FR-09 | | `GET /balance`, `POST /debt/checkout`, `GET /checkouts/{checkoutId}` | Ready |
 | D35 | Bank account, confirmed by a code | DRV-FR-01, DRV-FR-09 | | `GET /bank-account`, `POST /step-up`, `POST /step-up/verify`, `PUT /bank-account` | Ready |
@@ -119,7 +119,7 @@ app uses the fallback.
 | N7 | Free cancel when the driver asked (TRP-BR-12), or when their arrival slipped badly (TRP-BR-04) | R14 | **Do not show "this is free".** Show the fee from the cancel preview |
 | N8 | Masked call or chat | R11, D19 | None. TRP-BR-06 asks the driver to call or message before a no-show, which they cannot yet do |
 | N9 | Push notifications | R09, R11, D17 | Works only while the app is running |
-| N10 | The ride-check prompt. It is sent to phones, but defined in `safety/v1/events.proto`, not in the `device.proto` the apps copy. Not needed for the core flow | R29, D32 | The app cannot read the prompt, so the screen cannot appear |
+| ~~N10~~ | **Done 2026-12-30:** `device.proto` has it. The ride-check prompt is sent to phones, but defined in `safety/v1/events.proto`, not in the `device.proto` the apps copy. Not needed for the core flow | R29, D32 | The app cannot read the prompt, so the screen cannot appear |
 
 Two more gaps, outside the core flow, found on 2026-12-20 while planning the menus:
 
@@ -128,13 +128,13 @@ Two more gaps, outside the core flow, found on 2026-12-20 while planning the men
 | N11 | The rider's name and phone number (RID-FR-02) | R20 | The menu has no name. The phone number is not kept on the phone |
 | N12 | Choosing the default card. Removing the default leaves none | R08, R21 | The app remembers the last method used on this phone (RID-FR-15) |
 
-Two more, found on 2026-12-30 while designing the safety screens. The changes proposed for them, and for N10, are in
+Two more, found on 2026-12-30 while designing the safety screens. What changed for them, and for N10, is in
 [trust-safety TSD §13.14](../04-tsd/trust-safety.md#1314-changes-for-the-apps-safety-screens-approved-2026-12-30):
 
 | # | Missing | Screens | Until then |
 |---|---|---|---|
-| N13 | The web page behind a shared link, and its arrival time | R15, and the page itself | Sharing stays hidden: a link that opens raw data helps nobody |
-| N14 | A safety report without words | R19, D32 | The app asks for a few words |
+| N13 | The map on the web page behind a shared link. The page and its arrival time are built | The page itself | The page shows the arrival time, plate, car and driver, without a map |
+| ~~N14~~ | **Done 2026-12-30.** A safety report without words | R19, D32 | – |
 
 N6 and N7 are small and affect money, so they should come first. N8 is a rule the apps cannot follow: it needs either
 the feature or a decision.

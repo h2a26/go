@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -80,8 +81,11 @@ func (s *Service) ReportIssue(ctx context.Context, tripID, userID, category, bod
 	if !ok {
 		return store.Case{}, apperr.New(apperr.Invalid, "", "unknown report category")
 	}
-	if err := text(body, 4000); err != nil {
-		return store.Case{}, err
+	body = strings.TrimSpace(body)
+	if body != "" { // words are optional (SAF-BR-21)
+		if err := text(body, 4000); err != nil {
+			return store.Case{}, err
+		}
 	}
 	t, role, err := s.endedTrip(ctx, tripID, userID, false)
 	if err != nil {
@@ -111,6 +115,9 @@ func (s *Service) ReportIssue(ctx context.Context, tripID, userID, category, bod
 			}
 			for _, e := range []store.Event{{Type: "OPENED", Actor: role, Text: "SAFETY_REPORT " + category, At: now},
 				{Type: "REPORT_TEXT", Actor: role, Text: body, At: now}} {
+				if e.Text == "" {
+					continue
+				}
 				if err := store.AppendEvent(ctx, tx, c.ID, e); err != nil {
 					return err
 				}
@@ -132,7 +139,7 @@ func (s *Service) ReportIssue(ctx context.Context, tripID, userID, category, bod
 				return apperr.New(apperr.FailedPrecondition, domain.ReasonCaseResolved, "the report's case is closed")
 			}
 			if err := store.AppendEvent(ctx, tx, c.ID, store.Event{Type: "REPORT_TEXT", Actor: role,
-				Text: category + ": " + body, At: now}); err != nil {
+				Text: strings.TrimSuffix(category+": "+body, ": "), At: now}); err != nil {
 				return err
 			}
 			if prio >= c.Priority {

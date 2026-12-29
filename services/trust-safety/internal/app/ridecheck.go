@@ -141,8 +141,23 @@ func (s *Service) PromptRideCheck(ctx context.Context, tripID, riderID, driverID
 	return sent, err
 }
 
-// RespondRideCheck records a party's answer; NEED_HELP opens a P1 case at once (or adds to
-// the case already open), OK closes the check.
+// keep is the answer that stands: the first one, but help always counts.
+func keep(before, answer string) string {
+	if before == "" || answer == domain.AnswerNeedHelp {
+		return answer
+	}
+	return before
+}
+
+// riderMustAnswer says whether the driver's OK leaves the check open for the rider: at night,
+// or off the planned road (SAF-BR-18).
+func (s *Service) riderMustAnswer(c store.Check) bool {
+	p := s.params()
+	return c.Kind == domain.CheckRouteDeviation || domain.Night(c.Detected.In(myt), p.PinFrom, p.PinTo)
+}
+
+// RespondRideCheck records a party's answer; NEED_HELP opens a P1 case at once, or raises the
+// case already open; OK closes the check, the driver's only where one answer is enough.
 func (s *Service) RespondRideCheck(ctx context.Context, checkID, userID, answer string) (string, error) {
 	if answer != domain.AnswerOK && answer != domain.AnswerNeedHelp {
 		return "", apperr.New(apperr.Invalid, "", "answer must be OK or NEED_HELP")
@@ -161,38 +176,55 @@ func (s *Service) RespondRideCheck(ctx context.Context, checkID, userID, answer 
 		} else if err != nil {
 			return err
 		}
-		role := ""
+		var role, before string
 		switch userID {
 		case c.RiderID:
-			role = "RIDER"
-			if c.RiderAnswer == "" {
-				c.RiderAnswer = answer
-			}
+			role, before = "RIDER", c.RiderAnswer
+			c.RiderAnswer = keep(before, answer)
 		case c.DriverID:
-			role = "DRIVER"
-			if c.DriverAnswer == "" {
-				c.DriverAnswer = answer
-			}
+			role, before = "DRIVER", c.DriverAnswer
+			c.DriverAnswer = keep(before, answer)
 		default:
 			return missing
 		}
-		switch {
-		case c.CaseID != "":
-			// Already a case: the answer goes into its timeline.
-			if _, err := store.GetCase(ctx, tx, c.CaseID, true); err != nil {
+		var cs store.Case
+		if c.CaseID != "" {
+			if cs, err = store.GetCase(ctx, tx, c.CaseID, true); err != nil {
 				return err
 			}
+		}
+		newHelp := answer == domain.AnswerNeedHelp && before != domain.AnswerNeedHelp
+		switch {
+		case c.CaseID != "" && (cs.State != domain.Resolved || !newHelp):
+			// Already a case: the answer goes into its timeline, and a first call for help makes it
+			// a P1 (SAF-BR-19).
 			if err := store.AppendEvent(ctx, tx, c.CaseID, store.Event{Type: "RIDE_CHECK_ANSWER", Actor: role,
 				Text: answer, At: now}); err != nil {
 				return err
 			}
-		case answer == domain.AnswerNeedHelp:
+			if !newHelp {
+				break
+			}
+			if cs.Priority > 1 {
+				cs.Priority = 1
+				cs.AckBy, cs.ResolveBy = s.params().Due(1, now)
+				if err := store.Reprioritize(ctx, tx, cs); err != nil {
+					return err
+				}
+				if err := store.AppendEvent(ctx, tx, cs.ID, store.Event{Type: "PRIORITY_RAISED", Actor: role,
+					Text: answer, At: now}); err != nil {
+					return err
+				}
+			}
+			page = &cs
+		case newHelp:
+			// No case yet, or one the team has already closed: help opens a new one.
 			cs, err := s.escalate(ctx, tx, &c, 1, domain.AnswerNeedHelp, now)
 			if err != nil {
 				return err
 			}
 			page = &cs
-		case c.Closed == nil:
+		case c.Closed == nil && (role == "RIDER" || !s.riderMustAnswer(c)):
 			c.Closed = &now
 		}
 		caseID = c.CaseID
@@ -220,7 +252,7 @@ func (s *Service) SweepRideChecks(ctx context.Context) (int, error) {
 			if err != nil || c.Closed != nil {
 				return err
 			}
-			if c.RiderAnswer != "" || c.DriverAnswer != "" {
+			if c.RiderAnswer != "" || (c.DriverAnswer != "" && !s.riderMustAnswer(c)) {
 				c.Closed = &now
 				return store.SaveCheck(ctx, tx, c)
 			}
@@ -233,6 +265,12 @@ func (s *Service) SweepRideChecks(ctx context.Context) (int, error) {
 				return err
 			}
 			page = &cs
+			if c.DriverAnswer != "" { // the team should know that only the rider is silent
+				if err := store.AppendEvent(ctx, tx, cs.ID, store.Event{Type: "RIDE_CHECK_ANSWER", Actor: "DRIVER",
+					Text: c.DriverAnswer, At: now}); err != nil {
+					return err
+				}
+			}
 			return store.SaveCheck(ctx, tx, c)
 		})
 		if err != nil {

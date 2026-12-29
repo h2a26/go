@@ -32,7 +32,8 @@ type ReportIssueRequest struct {
 	UserId string `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	// SAF-BR-14: PHYSICAL_ASSAULT, SEXUAL_MISCONDUCT, IMPAIRED_DRIVING, WRONG_DRIVER_OR_CAR,
 	// DANGEROUS_DRIVING, HARASSMENT, DISCRIMINATION or OTHER.
-	Category      string `protobuf:"bytes,3,opt,name=category,proto3" json:"category,omitempty"`
+	Category string `protobuf:"bytes,3,opt,name=category,proto3" json:"category,omitempty"`
+	// May be empty (SAF-BR-21).
 	Text          string `protobuf:"bytes,4,opt,name=text,proto3" json:"text,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1692,9 +1693,10 @@ func (x *RaiseSosRequest) GetPoint() *v1.LatLng {
 }
 
 type RaiseSosResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	CaseId        string                 `protobuf:"bytes,1,opt,name=case_id,json=caseId,proto3" json:"case_id,omitempty"`
-	ShareLink     *ShareLink             `protobuf:"bytes,2,opt,name=share_link,json=shareLink,proto3" json:"share_link,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	CaseId string                 `protobuf:"bytes,1,opt,name=case_id,json=caseId,proto3" json:"case_id,omitempty"`
+	// Unset when the caller already had a live link: that one keeps working (SAF-BR-17).
+	ShareLink     *ShareLink `protobuf:"bytes,2,opt,name=share_link,json=shareLink,proto3" json:"share_link,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2032,7 +2034,10 @@ type ResolveShareLinkResponse struct {
 	// read the trip itself (trip refuses BFF calls without the user's token).
 	State string `protobuf:"bytes,3,opt,name=state,proto3" json:"state,omitempty"`
 	// Empty until a driver is assigned.
-	DriverId      string `protobuf:"bytes,4,opt,name=driver_id,json=driverId,proto3" json:"driver_id,omitempty"`
+	DriverId string `protobuf:"bytes,4,opt,name=driver_id,json=driverId,proto3" json:"driver_id,omitempty"`
+	// When the driver reaches the pickup (DRIVER_ASSIGNED) or the destination (ON_TRIP); 0 when
+	// not known. At most half a minute old.
+	ArrivesAtMs   int64 `protobuf:"varint,5,opt,name=arrives_at_ms,json=arrivesAtMs,proto3" json:"arrives_at_ms,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2093,6 +2098,13 @@ func (x *ResolveShareLinkResponse) GetDriverId() string {
 		return x.DriverId
 	}
 	return ""
+}
+
+func (x *ResolveShareLinkResponse) GetArrivesAtMs() int64 {
+	if x != nil {
+		return x.ArrivesAtMs
+	}
+	return 0
 }
 
 type CheckRiskRequest struct {
@@ -3517,12 +3529,13 @@ const file_rh_safety_v1_safety_proto_rawDesc = "" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\"\x19\n" +
 	"\x17RevokeShareLinkResponse\"/\n" +
 	"\x17ResolveShareLinkRequest\x12\x14\n" +
-	"\x05token\x18\x01 \x01(\tR\x05token\"\x8a\x01\n" +
+	"\x05token\x18\x01 \x01(\tR\x05token\"\xae\x01\n" +
 	"\x18ResolveShareLinkResponse\x12\x17\n" +
 	"\atrip_id\x18\x01 \x01(\tR\x06tripId\x12\"\n" +
 	"\rexpires_at_ms\x18\x02 \x01(\x03R\vexpiresAtMs\x12\x14\n" +
 	"\x05state\x18\x03 \x01(\tR\x05state\x12\x1b\n" +
-	"\tdriver_id\x18\x04 \x01(\tR\bdriverId\"\x8b\x01\n" +
+	"\tdriver_id\x18\x04 \x01(\tR\bdriverId\x12\"\n" +
+	"\rarrives_at_ms\x18\x05 \x01(\x03R\varrivesAtMs\"\x8b\x01\n" +
 	"\x10CheckRiskRequest\x12!\n" +
 	"\fsubject_type\x18\x01 \x01(\tR\vsubjectType\x12\x1d\n" +
 	"\n" +

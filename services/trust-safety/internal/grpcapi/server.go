@@ -24,6 +24,9 @@ func ms(t *time.Time) int64 {
 }
 
 func link(l app.Link) *safetyv1.ShareLink {
+	if l.Token == "" {
+		return nil // the live link was kept (SAF-BR-17)
+	}
 	return &safetyv1.ShareLink{Token: l.Token, ExpiresAtMs: ms(l.Expires)}
 }
 
@@ -137,7 +140,8 @@ func (s *Server) ResolveShareLink(ctx context.Context, r *safetyv1.ResolveShareL
 	if err != nil {
 		return nil, err
 	}
-	return &safetyv1.ResolveShareLinkResponse{TripId: t.TripID, ExpiresAtMs: ms(t.Expires), State: t.State, DriverId: t.DriverID}, nil
+	return &safetyv1.ResolveShareLinkResponse{TripId: t.TripID, ExpiresAtMs: ms(t.Expires), State: t.State, DriverId: t.DriverID,
+		ArrivesAtMs: ms(t.Arrives)}, nil
 }
 
 func (s *Server) CheckRisk(ctx context.Context, r *safetyv1.CheckRiskRequest) (*safetyv1.CheckRiskResponse, error) {
