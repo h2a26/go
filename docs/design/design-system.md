@@ -48,8 +48,8 @@ screens.
 Two rules follow. **Never put white text on tangerine, or tangerine text on white.** And `divider` is too faint for the
 edge of a control, so controls use `outline`.
 
-Rider screens are light and driver work screens are dark, whatever the phone's setting. Driver screens used while
-parked (earnings, documents, account) are light.
+Rider screens are light and driver screens are dark, whatever the phone's setting. That includes the driver screens
+used while parked (account, earnings), as approved with D27 and D31: one look, and no bright screen at night.
 
 ## 2. Type
 

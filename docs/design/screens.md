@@ -53,7 +53,7 @@ Endpoints are those of `api/openapi/rider.yaml` and `driver.yaml`. "Stream" is t
 | R30 | Refund status | RID-FR-29 | | `GET /refunds/{refundId}`, `POST /refunds/{refundId}/to-bank` | Ready |
 | R31 | Vouchers | RID-FR-29 | | `GET /me/vouchers` | Ready |
 | R32 | Pay a balance by FPX or DuitNow | RID-FR-27 | | `POST /outstanding/checkout`, `GET /checkouts/{checkoutId}` | Ready |
-| R33 | Bank account for refunds, confirmed by a code | RID-FR-29 | | `POST /step-up`, `POST /step-up/verify`, `PUT /bank-account` | Ready |
+| R33 | Bank account for refunds, confirmed by a code | RID-FR-29 | | `GET /bank-account`, `POST /step-up`, `POST /step-up/verify`, `PUT /bank-account` | Ready |
 
 The page a shared link opens (`/s/{token}`) is a web page, not an app screen. It was drawn on 2026-12-30 with the safety
 screens, and built the same day.
@@ -97,7 +97,7 @@ screens, and built the same day.
 | D33 | Statements: weekly and monthly | DRV-FR-09 | | `GET /statements` | Ready; no PDF |
 | D34 | Pay what you owe by FPX or DuitNow | DRV-FR-09 | | `GET /balance`, `POST /debt/checkout`, `GET /checkouts/{checkoutId}` | Ready |
 | D35 | Bank account, confirmed by a code | DRV-FR-01, DRV-FR-09 | | `GET /bank-account`, `POST /step-up`, `POST /step-up/verify`, `PUT /bank-account` | Ready |
-| D36 | Navigation: turns, lanes and voice, to the pickup and the drop-off | DRV-FR-07 | | `POST /trips/{tripId}/navigation` | Built 2026-12-29 (MAP-3b, [trip TSD §5.7](../04-tsd/trip.md)); test drives S-05 open; the Safety button comes with SOS (M2) |
+| D36 | Navigation: turns, lanes and voice, to the pickup and the drop-off | DRV-FR-07 | | `POST /trips/{tripId}/navigation` | Built 2026-12-29 (MAP-3b, [trip TSD §5.7](../04-tsd/trip.md)); test drives S-05 open; the Safety button was added 2026-12-30 |
 
 **Renumbered on 2026-12-19.** Stage 1 in Figma used R08 and D30 twice. "About a service type" is now **R28** and "Your
 service types" is **D31**; the two frames were renamed on 2026-12-19. R29 to R33 and D32 to D35 are new: the
@@ -135,6 +135,17 @@ Two more, found on 2026-12-30 while designing the safety screens. What changed f
 |---|---|---|---|
 | ~~N13~~ | **Done 2026-12-30.** The web page behind a shared link, with the map | The page itself | – |
 | ~~N14~~ | **Done 2026-12-30.** A safety report without words | R19, D32 | – |
+
+Two more, found on 2026-12-30 while building the driver's safety screens and designing the driver money screens:
+
+| # | Missing | Screens | Until then |
+|---|---|---|---|
+| N15 | The driver's debt limit, and whether cash jobs are stopped now (PAY-P-05) | D26, D10 | Words without a number: "If it grows too large, cash jobs stop until it is paid" |
+| N16 | The street the driver's car is on (`POST /places/at`, as the rider's API has) | D24 | Only the car to tell 999 |
+| N17 | Uploading a photo of a paper (`CreateUploadUrl` in [driver-supply TSD §2](../04-tsd/driver-supply.md)) | D07, D28 | The date and number only, which is not enough to check a paper |
+| N18 | Asking for a review after being stopped (`SubmitAppeal`, DRV-BR-08) | D09 | The reason and the last day, without the button. REG-06 asks for a way to appeal |
+| N19 | The lessons, the questions and the text of the terms | D08 | Short texts inside the app, replaced with an update |
+| N20 | A name for each reason a paper is refused or an account is stopped | D04, D09, D28 | Known codes in words; any other: "Our team will contact you" |
 
 N6 and N7 are small and affect money, so they should come first. N8 is a rule the apps cannot follow: it needs either
 the feature or a decision.
@@ -190,6 +201,45 @@ Pickup refused, No-show and Rider cancelled were added on 2026-12-20, while draw
 | Emergency, D24 | Team alerted; no connection. On D36, the Safety button says "Go alerted" |
 | Ride check and report, D32 | Stopped; time is up; as a notification behind another app; what happened, in your words, sent. Reached from D23, and from D27 for the last trip |
 | Shared trip (web page) | On the way; ended |
+
+**Driver money screens** (M2), drawn on 2026-12-30 and approved by the owner the same day:
+
+| Screen | States besides the normal one |
+|---|---|
+| Earnings, D25 | Week; mostly cash; no trips yet |
+| Balance, D26 | You owe Go; no bank account; money came back from the bank |
+| Statements, D33 | A period that still runs |
+| Pay what you owe, D34 | Another amount; checking; no answer after a minute; paid; not paid |
+| Bank account, D35 | Choose the bank; the code; saved, with the time payouts start; the name does not match; the bank does not know the number |
+| Way in | A row in the menu, D27; "Pay Go first, then go online" on D10 |
+
+**Driver sign-up and work screens** (M2), drawn on 2026-12-30 and approved by the owner the same day:
+
+| Screen | States besides the normal one |
+|---|---|
+| Sign-up steps, D04 | One paper sent back; being checked |
+| About you, D05 | – |
+| Your car, D06 | The plate is on another account |
+| A paper, D07 | Check the photo; it has run out |
+| Lesson and terms, D08 | A question; the terms in short, with the whole text behind them. The words are examples: legal writes the real ones |
+| Stopped, D09 | A paper ran out; stopped by our team; not accepted |
+| Car and cash, D12 | – |
+| Cannot go online, D13 | Insurance ran out; hours for the day. Owing money is on D10 |
+| Where it is busy, D14 | – |
+| Papers and cars, D28 | A paper that ends soon, and one being checked, in the normal frame |
+| Service types, D31 | With switches |
+
+**Rider money screens** (M2), drawn on 2026-12-30 and approved by the owner the same day:
+
+| Screen | States besides the normal one |
+|---|---|
+| Receipt, R23 | With a refund. The list "Your rides" is drawn for M3 |
+| Trip help, R24 (refunds) | What went wrong; in your words; money back at once; a person looks at it |
+| Refund, R30 | Being checked; on its way; as a voucher; to your bank; no refund |
+| Vouchers, R31 | None |
+| Pay a balance, R32 | Checking; paid; not paid |
+| Bank account for refunds, R33 | The code; saved, with the holder's name; account not found |
+| Ways in | R18, R22, and rows in the menu, R20 |
 
 ## 5. Requirements without a screen
 
