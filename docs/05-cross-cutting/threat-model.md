@@ -115,6 +115,7 @@ flowchart LR
 | TM-32 | I | P0 fields read by anyone with SQL access | Field-level encryption with per-domain KMS keys; blind indexes for lookups; human SQL access to prod only through break-glass (§4, B4) | Low |
 | TM-33 | D | Ransomware-style deletion with stolen admin credentials | AWS Backup vault lock in a separate account; deletion protection on Aurora; S3 versioning and Object Lock for audit; SCPs (DR doc §3) | Low |
 | TM-34 | I | Location history kept longer than needed | Retention jobs per REG-03; traces in S3 with lifecycle rules; raw pings 3 days in Kafka | Medium — period not yet set by Legal |
+| TM-35 | I, T | A photo of an IC or licence is read, or swapped, on its way or in the store | Signed URLs for 5 minutes that fix the key, size and checksum; random keys, no public access; URLs and keys never logged; a reviewer's view is audited before the URL is signed (driver-supply TSD §5.8). The app sends the photo without its session headers and keeps none | Low |
 
 ### B4 — Staff and the ops console
 
@@ -205,6 +206,7 @@ rest are recorded there (§3) for the deployment phase.
 | TM-22 | Consumers dead-letter an event whose CloudEvents `source` is not an expected producer of the topic | MSK IAM produce ACLs |
 | TM-23 | Staff metadata refused unless the caller is ops-bff; staff roles checked per RPC in the service | — (mesh mode adds a waypoint DENY policy) |
 | TM-31 | Ledger insert-only by trigger and by grants (`UPDATE`, `DELETE`, `TRUNCATE` revoked) | Daily hash chain to S3 Object Lock |
+| TM-35 | Signed uploads and views, the audit before each view, deletion of unused photos after `DRV-P-12`; tests that a URL takes no other content and that the app sends no session header | The bucket with SSE-KMS and no public access; image checks by the OCR vendor |
 | TM-41 | Four-eyes parameter changes through ops-bff, audited before they are sent | Role limits, JIT elevation, bulk-action four-eyes |
 | TM-50 | `govulncheck` in CI (Go 1.26.12: 0 reachable vulnerabilities), Renovate (no minimum release age since 2026-12-19, ADR-0019), distroless images with SBOM | SCA beyond Go; the workflows have not run on GitHub yet |
 | TM-51 | Actions pinned by SHA, read-only workflow tokens | Branch protection (paid on private repositories), cosign and Kyverno, ArgoCD |

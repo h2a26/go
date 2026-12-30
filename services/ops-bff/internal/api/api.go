@@ -201,10 +201,10 @@ func (a *API) driverBefore(ctx context.Context, id string) map[string]string {
 func (a *API) SuspendDriver(ctx context.Context, r opsapi.SuspendDriverRequestObject) (opsapi.SuspendDriverResponseObject, error) {
 	id, b := r.DriverId.String(), r.Body
 	var out opsapi.SuspendDriver200JSONResponse
-	auditID, err := a.act(ctx, action{Name: "driver.suspend", SubjectType: "DRIVER", SubjectID: id, Reason: b.ReasonCode,
+	auditID, err := a.act(ctx, action{Name: "driver.suspend", SubjectType: "DRIVER", SubjectID: id, Reason: string(b.ReasonCode),
 		Note: b.Note, CaseID: caseID(b.CaseId), Before: a.driverBefore(ctx, id)}, func(ctx context.Context) (map[string]string, error) {
-		res, err := a.Supply.SuspendDriver(ctx, &supplyv1.SuspendDriverRequest{DriverId: id, ReasonCode: b.ReasonCode,
-			EvidenceCategory: b.EvidenceCategory, CaseId: caseID(b.CaseId), Actor: staffID(ctx)})
+		res, err := a.Supply.SuspendDriver(ctx, &supplyv1.SuspendDriverRequest{DriverId: id, ReasonCode: string(b.ReasonCode),
+			EvidenceCategory: string(b.EvidenceCategory), CaseId: caseID(b.CaseId), Actor: staffID(ctx)})
 		if err != nil {
 			return nil, err
 		}
@@ -221,10 +221,10 @@ func (a *API) SuspendDriver(ctx context.Context, r opsapi.SuspendDriverRequestOb
 func (a *API) DeactivateDriver(ctx context.Context, r opsapi.DeactivateDriverRequestObject) (opsapi.DeactivateDriverResponseObject, error) {
 	id, b := r.DriverId.String(), r.Body
 	var out opsapi.DeactivateDriver200JSONResponse
-	auditID, err := a.act(ctx, action{Name: "driver.deactivate", SubjectType: "DRIVER", SubjectID: id, Reason: b.ReasonCode,
+	auditID, err := a.act(ctx, action{Name: "driver.deactivate", SubjectType: "DRIVER", SubjectID: id, Reason: string(b.ReasonCode),
 		Note: b.Note, CaseID: caseID(b.CaseId), Before: a.driverBefore(ctx, id)}, func(ctx context.Context) (map[string]string, error) {
-		res, err := a.Supply.DeactivateDriver(ctx, &supplyv1.DeactivateDriverRequest{DriverId: id, ReasonCode: b.ReasonCode,
-			EvidenceCategory: b.EvidenceCategory, CaseId: caseID(b.CaseId), Actor: staffID(ctx)})
+		res, err := a.Supply.DeactivateDriver(ctx, &supplyv1.DeactivateDriverRequest{DriverId: id, ReasonCode: string(b.ReasonCode),
+			EvidenceCategory: string(b.EvidenceCategory), CaseId: caseID(b.CaseId), Actor: staffID(ctx)})
 		if err != nil {
 			return nil, err
 		}

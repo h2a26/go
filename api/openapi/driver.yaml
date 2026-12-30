@@ -155,10 +155,26 @@ paths:
       responses:
         '200': { description: The colours, content: { application/json: { schema: { $ref: '#/components/schemas/Colours' } } } }
         default: { $ref: '#/components/responses/Problem' }
+  /document-kinds:
+    get:
+      operationId: listDocumentKinds
+      summary: What each kind of paper needs, so the app asks for the right photos and dates
+      responses:
+        '200': { description: The kinds, content: { application/json: { schema: { $ref: '#/components/schemas/DocumentKinds' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /documents/uploads:
+    post:
+      operationId: createUpload
+      summary: A signed URL for one photo of a paper; the app PUTs the JPEG there with exactly the headers given, within five minutes (DRV-BR-11)
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/UploadRequest' } } } }
+      responses:
+        '201': { description: Where to send the photo, content: { application/json: { schema: { $ref: '#/components/schemas/Upload' } } } }
+        default: { $ref: '#/components/responses/Problem' }
   /documents:
     post:
       operationId: submitDocument
-      summary: Record a document the app uploaded (upload URLs are not built yet)
+      summary: Send a paper for review, from its uploaded photos; a renewal does not stop the paper in use (DRV-BR-15)
       parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DocumentRequest' } } } }
       responses:
@@ -172,14 +188,40 @@ paths:
         '200': { description: In review, content: { application/json: { schema: { $ref: '#/components/schemas/Driver' } } } }
         default: { $ref: '#/components/responses/Problem' }
   /training:
+    get:
+      operationId: getTraining
+      summary: The lesson and its questions (DRV-BR-16)
+      parameters:
+        - { name: lang, in: query, required: false, schema: { type: string, enum: [en, ms, zh] } }
+      responses:
+        '200': { description: The lesson, content: { application/json: { schema: { $ref: '#/components/schemas/Training' } } } }
+        default: { $ref: '#/components/responses/Problem' }
     post:
       operationId: completeTraining
+      summary: The answers, which the backend marks; QUIZ_NOT_PASSED when one is wrong or missing
       parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/TrainingRequest' } } } }
       responses:
         '200': { description: Recorded, content: { application/json: { schema: { $ref: '#/components/schemas/Driver' } } } }
         default: { $ref: '#/components/responses/Problem' }
+  /appeals:
+    post:
+      operationId: submitAppeal
+      summary: Ask for a review of a suspension, deactivation or refusal, once and until its last day (DRV-BR-13)
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AppealRequest' } } } }
+      responses:
+        '201': { description: 'Sent: the driver, with the appeal on its action', content: { application/json: { schema: { $ref: '#/components/schemas/Driver' } } } }
+        default: { $ref: '#/components/responses/Problem' }
   /terms:
+    get:
+      operationId: getTerms
+      summary: The terms in short and in full, in their current version
+      parameters:
+        - { name: lang, in: query, required: false, schema: { type: string, enum: [en, ms, zh] } }
+      responses:
+        '200': { description: The terms, content: { application/json: { schema: { $ref: '#/components/schemas/Terms' } } } }
+        default: { $ref: '#/components/responses/Problem' }
     post:
       operationId: acceptTerms
       parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
@@ -712,6 +754,17 @@ components:
         refresh_token: { type: string }
         refresh_expires_at_ms: { type: integer, format: int64 }
         new_user: { type: boolean }
+    OpenAction:
+      type: object
+      required: [action_id, action]
+      properties:
+        action_id: { type: string }
+        action: { type: string }
+        reason_code: { type: string, description: 'One of a fixed list (driver FSD §3.1); an unknown one reads as OTHER' }
+        evidence_category: { type: string, description: 'What the decision was based on: DOCUMENT, LIVENESS, LOCATION_DATA, TRIP_RECORDS, PAYMENT_RECORDS, RIDER_REPORT or SAFETY_CASE' }
+        at_ms: { type: integer, format: int64 }
+        appeal_until_ms: { type: integer, format: int64 }
+        appeal: { $ref: '#/components/schemas/AppealStatus' }
     Driver:
       type: object
       required: [driver_id, status]
@@ -725,16 +778,21 @@ components:
         training_done: { type: boolean }
         terms_version: { type: string }
         documents: { type: array, items: { $ref: '#/components/schemas/Document' } }
-        open_actions:
-          type: array
-          items:
-            type: object
-            required: [action_id, action]
-            properties:
-              action_id: { type: string }
-              action: { type: string }
-              reason_code: { type: string }
-              appeal_until_ms: { type: integer, format: int64 }
+        open_actions: { type: array, items: { $ref: '#/components/schemas/OpenAction' } }
+    AppealStatus:
+      type: object
+      required: [state, created_at_ms]
+      properties:
+        state: { type: string, description: 'OPEN, UPHELD or REFUSED' }
+        created_at_ms: { type: integer, format: int64 }
+        decided_at_ms: { type: integer, format: int64 }
+    AppealRequest:
+      type: object
+      additionalProperties: false
+      required: [action_id]
+      properties:
+        action_id: { type: string, format: uuid }
+        text: { type: string, maxLength: 1000, description: The driver's own words }
     ProfileRequest:
       type: object
       additionalProperties: false
@@ -788,22 +846,121 @@ components:
         vehicle_id: { type: string }
         expires_on: { type: string, format: date }
         state: { type: string }
-        reject_reason_code: { type: string }
+        reject_reason_code: { type: string, description: 'BLURRY, INCOMPLETE, WRONG_DOCUMENT, MISMATCH, EXPIRED or SUSPECTED_FRAUD; an unknown one reads as our team will contact you' }
+    DocumentKinds:
+      type: object
+      required: [kinds]
+      properties:
+        kinds: { type: array, items: { $ref: '#/components/schemas/DocumentKind' } }
+    DocumentKind:
+      type: object
+      required: [kind, for_vehicle, has_expiry, pages]
+      properties:
+        kind: { type: string }
+        for_vehicle: { type: boolean }
+        has_expiry: { type: boolean, description: The paper has a last day; it must be given }
+        pages: { type: array, items: { type: string }, description: 'One photo each: FRONT, BACK, LEFT, RIGHT, INSIDE' }
+    UploadRequest:
+      type: object
+      additionalProperties: false
+      required: [kind, page, size_bytes, sha256]
+      properties:
+        kind: { type: string, enum: [MYKAD, LICENCE, PSV, VEH_REG, EVP, INSURANCE, PHOTO_VEHICLE] }
+        page: { type: string, enum: [FRONT, BACK, LEFT, RIGHT, INSIDE] }
+        vehicle_id: { type: string, format: uuid, description: For a paper of the car }
+        size_bytes: { type: integer, format: int64, minimum: 1, maximum: 4194304 }
+        sha256: { type: string, pattern: '^[0-9a-f]{64}$', description: 'The SHA-256 of the JPEG, in hex' }
+    SignedHeader:
+      type: object
+      required: [name, value]
+      properties:
+        name: { type: string }
+        value: { type: string }
+    Upload:
+      type: object
+      required: [upload_id, url, headers, expires_at_ms]
+      properties:
+        upload_id: { type: string }
+        url: { type: string }
+        headers: { type: array, items: { $ref: '#/components/schemas/SignedHeader' } }
+        expires_at_ms: { type: integer, format: int64 }
     DocumentRequest:
       type: object
       additionalProperties: false
-      required: [kind]
+      required: [kind, upload_ids]
       properties:
         kind: { type: string, enum: [MYKAD, LICENCE, PSV, VEH_REG, EVP, INSURANCE, PHOTO_VEHICLE] }
         vehicle_id: { type: string }
         expires_on: { type: string, format: date }
         number: { type: string, maxLength: 40 }
+        upload_ids: { type: array, minItems: 1, maxItems: 5, items: { type: string, format: uuid }, description: One uploaded photo per page of the kind }
+    QuizAnswer:
+      type: object
+      additionalProperties: false
+      required: [question_id, option_id]
+      properties:
+        question_id: { type: string, maxLength: 40 }
+        option_id: { type: string, maxLength: 40 }
     TrainingRequest:
       type: object
       additionalProperties: false
-      required: [quiz_passed]
+      required: [version, answers]
       properties:
-        quiz_passed: { type: boolean }
+        version: { type: string, maxLength: 16 }
+        answers: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/QuizAnswer' } }
+    Lesson:
+      type: object
+      required: [id, title, text]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        text: { type: string }
+        icon: { type: string }
+    QuizOption:
+      type: object
+      required: [id, text]
+      properties:
+        id: { type: string }
+        text: { type: string }
+    QuizQuestion:
+      type: object
+      required: [id, text, options, right_option_id, why]
+      properties:
+        id: { type: string }
+        text: { type: string }
+        options: { type: array, items: { $ref: '#/components/schemas/QuizOption' } }
+        right_option_id: { type: string, description: 'So the app can explain a wrong answer at once; the backend still marks them' }
+        why: { type: string }
+    Training:
+      type: object
+      required: [version, lang, lessons, questions]
+      properties:
+        version: { type: string }
+        lang: { type: string, description: The language of the texts; English when there is none in the one asked for }
+        lessons: { type: array, items: { $ref: '#/components/schemas/Lesson' } }
+        questions: { type: array, items: { $ref: '#/components/schemas/QuizQuestion' } }
+    TermsPoint:
+      type: object
+      required: [title, text]
+      properties:
+        title: { type: string }
+        text: { type: string }
+        icon: { type: string }
+    TermsSection:
+      type: object
+      required: [title, text]
+      properties:
+        title: { type: string }
+        text: { type: string }
+    Terms:
+      type: object
+      required: [version, lang, in_short, sections, draft]
+      properties:
+        version: { type: string }
+        lang: { type: string }
+        in_short: { type: array, items: { $ref: '#/components/schemas/TermsPoint' } }
+        sections: { type: array, items: { $ref: '#/components/schemas/TermsSection' } }
+        draft: { type: boolean, description: True until legal has written the text }
     TermsRequest:
       type: object
       additionalProperties: false

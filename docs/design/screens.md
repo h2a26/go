@@ -142,12 +142,13 @@ Two more, found on 2026-12-30 while building the driver's safety screens and des
 |---|---|---|---|
 | N15 | The driver's debt limit, and whether cash jobs are stopped now (PAY-P-05) | D26, D10 | Words without a number: "If it grows too large, cash jobs stop until it is paid" |
 | N16 | The street the driver's car is on (`POST /places/at`, as the rider's API has) | D24 | Only the car to tell 999 |
-| N17 | Uploading a photo of a paper (`CreateUploadUrl` in [driver-supply TSD §2](../04-tsd/driver-supply.md)) | D07, D28 | The date and number only, which is not enough to check a paper |
-| N18 | Asking for a review after being stopped (`SubmitAppeal`, DRV-BR-08) | D09 | The reason and the last day, without the button. REG-06 asks for a way to appeal |
-| N19 | The lessons, the questions and the text of the terms | D08 | Short texts inside the app, replaced with an update |
-| N20 | A name for each reason a paper is refused or an account is stopped | D04, D09, D28 | Known codes in words; any other: "Our team will contact you" |
+| ~~N17~~ | **Done 2026-12-30** ([driver-supply TSD §5.8](../04-tsd/driver-supply.md)). Uploading the photos of a paper | D07, D28 | – |
+| ~~N18~~ | **Done 2026-12-30** (driver-supply TSD §5.9). Asking for a review after being stopped | D09 | – |
+| ~~N19~~ | **Done 2026-12-30** (driver-supply TSD §5.10). The lessons, the questions and the text of the terms. The texts are drafts: legal writes the terms | D08 | – |
+| ~~N20~~ | **Done 2026-12-30** ([driver FSD §3.1](../03-fsd/06-driver.md)). A name for each reason a paper is refused or an account is stopped. The app says any other as "Our team will contact you" | D04, D09, D28 | – |
 | N21 | Which refund a voucher came from, and the day it was used (`GET /me/vouchers`) | R30, R31 | The last day on R30 only when one voucher fits by its amount; "Used" without a day |
 | ~~N22~~ | **Done 2026-12-30** ([payments TSD §5.9](../04-tsd/payments-ledger.md#59-refunds-refund-refund_id-pay-br-06-1416)). Refunds for a card ride that was paid later from the balance. They go back to what paid it | R24, R30 | – |
+| N23 | A message on the device stream when the server takes a driver offline (`DriverWentOffline` has the reason) | D09, D11 | The driver app asks `Sync()` every 60 s while online, and D11 cannot say why |
 
 N6 and N7 are small and affect money, so they should come first. N8 is a rule the apps cannot follow: it needs either
 the feature or a decision.

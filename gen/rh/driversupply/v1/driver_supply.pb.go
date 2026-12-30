@@ -473,7 +473,8 @@ type Driver struct {
 	TrainingDone     bool   `protobuf:"varint,7,opt,name=training_done,json=trainingDone,proto3" json:"training_done,omitempty"`
 	TermsVersion     string `protobuf:"bytes,8,opt,name=terms_version,json=termsVersion,proto3" json:"terms_version,omitempty"`
 	LastLivenessAtMs int64  `protobuf:"varint,9,opt,name=last_liveness_at_ms,json=lastLivenessAtMs,proto3" json:"last_liveness_at_ms,omitempty"`
-	// Reasons of the open suspensions, with how to appeal (DRV-BR-08).
+	// The open suspensions, and the deactivation or refusal in force, with how to appeal
+	// (DRV-BR-08).
 	OpenActions []*DriverAction `protobuf:"bytes,10,rep,name=open_actions,json=openActions,proto3" json:"open_actions,omitempty"`
 	// Documents and their review state, for the progress tracker (DRV-FR-01).
 	Documents     []*Document `protobuf:"bytes,11,rep,name=documents,proto3" json:"documents,omitempty"`
@@ -1416,7 +1417,9 @@ type SubmitDocumentRequest struct {
 	VehicleId string `protobuf:"bytes,3,opt,name=vehicle_id,json=vehicleId,proto3" json:"vehicle_id,omitempty"`
 	ExpiresOn string `protobuf:"bytes,4,opt,name=expires_on,json=expiresOn,proto3" json:"expires_on,omitempty"`
 	// Document number; stored field-encrypted.
-	Number        string `protobuf:"bytes,5,opt,name=number,proto3" json:"number,omitempty"`
+	Number string `protobuf:"bytes,5,opt,name=number,proto3" json:"number,omitempty"`
+	// The photos, from CreateUploadUrl: one per page of the kind.
+	UploadIds     []string `protobuf:"bytes,6,rep,name=upload_ids,json=uploadIds,proto3" json:"upload_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1486,6 +1489,525 @@ func (x *SubmitDocumentRequest) GetNumber() string {
 	return ""
 }
 
+func (x *SubmitDocumentRequest) GetUploadIds() []string {
+	if x != nil {
+		return x.UploadIds
+	}
+	return nil
+}
+
+type ListDocumentKindsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListDocumentKindsRequest) Reset() {
+	*x = ListDocumentKindsRequest{}
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListDocumentKindsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListDocumentKindsRequest) ProtoMessage() {}
+
+func (x *ListDocumentKindsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListDocumentKindsRequest.ProtoReflect.Descriptor instead.
+func (*ListDocumentKindsRequest) Descriptor() ([]byte, []int) {
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{22}
+}
+
+type DocumentKind struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Kind       string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	ForVehicle bool                   `protobuf:"varint,2,opt,name=for_vehicle,json=forVehicle,proto3" json:"for_vehicle,omitempty"`
+	// The paper has a last day, which must be given.
+	HasExpiry bool `protobuf:"varint,3,opt,name=has_expiry,json=hasExpiry,proto3" json:"has_expiry,omitempty"`
+	// FRONT, BACK, LEFT, RIGHT, INSIDE; one photo each.
+	Pages         []string `protobuf:"bytes,4,rep,name=pages,proto3" json:"pages,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DocumentKind) Reset() {
+	*x = DocumentKind{}
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DocumentKind) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DocumentKind) ProtoMessage() {}
+
+func (x *DocumentKind) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DocumentKind.ProtoReflect.Descriptor instead.
+func (*DocumentKind) Descriptor() ([]byte, []int) {
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *DocumentKind) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *DocumentKind) GetForVehicle() bool {
+	if x != nil {
+		return x.ForVehicle
+	}
+	return false
+}
+
+func (x *DocumentKind) GetHasExpiry() bool {
+	if x != nil {
+		return x.HasExpiry
+	}
+	return false
+}
+
+func (x *DocumentKind) GetPages() []string {
+	if x != nil {
+		return x.Pages
+	}
+	return nil
+}
+
+type ListDocumentKindsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Kinds         []*DocumentKind        `protobuf:"bytes,1,rep,name=kinds,proto3" json:"kinds,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListDocumentKindsResponse) Reset() {
+	*x = ListDocumentKindsResponse{}
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListDocumentKindsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListDocumentKindsResponse) ProtoMessage() {}
+
+func (x *ListDocumentKindsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListDocumentKindsResponse.ProtoReflect.Descriptor instead.
+func (*ListDocumentKindsResponse) Descriptor() ([]byte, []int) {
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *ListDocumentKindsResponse) GetKinds() []*DocumentKind {
+	if x != nil {
+		return x.Kinds
+	}
+	return nil
+}
+
+type CreateUploadUrlRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	DriverId  string                 `protobuf:"bytes,1,opt,name=driver_id,json=driverId,proto3" json:"driver_id,omitempty"`
+	Kind      string                 `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
+	Page      string                 `protobuf:"bytes,3,opt,name=page,proto3" json:"page,omitempty"`
+	VehicleId string                 `protobuf:"bytes,4,opt,name=vehicle_id,json=vehicleId,proto3" json:"vehicle_id,omitempty"`
+	// The JPEG's size and SHA-256, which the signature pins.
+	SizeBytes     int64  `protobuf:"varint,5,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	Sha256        []byte `protobuf:"bytes,6,opt,name=sha256,proto3" json:"sha256,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateUploadUrlRequest) Reset() {
+	*x = CreateUploadUrlRequest{}
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateUploadUrlRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateUploadUrlRequest) ProtoMessage() {}
+
+func (x *CreateUploadUrlRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateUploadUrlRequest.ProtoReflect.Descriptor instead.
+func (*CreateUploadUrlRequest) Descriptor() ([]byte, []int) {
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *CreateUploadUrlRequest) GetDriverId() string {
+	if x != nil {
+		return x.DriverId
+	}
+	return ""
+}
+
+func (x *CreateUploadUrlRequest) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *CreateUploadUrlRequest) GetPage() string {
+	if x != nil {
+		return x.Page
+	}
+	return ""
+}
+
+func (x *CreateUploadUrlRequest) GetVehicleId() string {
+	if x != nil {
+		return x.VehicleId
+	}
+	return ""
+}
+
+func (x *CreateUploadUrlRequest) GetSizeBytes() int64 {
+	if x != nil {
+		return x.SizeBytes
+	}
+	return 0
+}
+
+func (x *CreateUploadUrlRequest) GetSha256() []byte {
+	if x != nil {
+		return x.Sha256
+	}
+	return nil
+}
+
+type SignedHeader struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Value         string                 `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SignedHeader) Reset() {
+	*x = SignedHeader{}
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SignedHeader) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SignedHeader) ProtoMessage() {}
+
+func (x *SignedHeader) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SignedHeader.ProtoReflect.Descriptor instead.
+func (*SignedHeader) Descriptor() ([]byte, []int) {
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *SignedHeader) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *SignedHeader) GetValue() string {
+	if x != nil {
+		return x.Value
+	}
+	return ""
+}
+
+type CreateUploadUrlResponse struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	UploadId string                 `protobuf:"bytes,1,opt,name=upload_id,json=uploadId,proto3" json:"upload_id,omitempty"`
+	// PUT the photo here with exactly these headers.
+	Url           string          `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
+	Headers       []*SignedHeader `protobuf:"bytes,3,rep,name=headers,proto3" json:"headers,omitempty"`
+	ExpiresAtMs   int64           `protobuf:"varint,4,opt,name=expires_at_ms,json=expiresAtMs,proto3" json:"expires_at_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateUploadUrlResponse) Reset() {
+	*x = CreateUploadUrlResponse{}
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateUploadUrlResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateUploadUrlResponse) ProtoMessage() {}
+
+func (x *CreateUploadUrlResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateUploadUrlResponse.ProtoReflect.Descriptor instead.
+func (*CreateUploadUrlResponse) Descriptor() ([]byte, []int) {
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *CreateUploadUrlResponse) GetUploadId() string {
+	if x != nil {
+		return x.UploadId
+	}
+	return ""
+}
+
+func (x *CreateUploadUrlResponse) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *CreateUploadUrlResponse) GetHeaders() []*SignedHeader {
+	if x != nil {
+		return x.Headers
+	}
+	return nil
+}
+
+func (x *CreateUploadUrlResponse) GetExpiresAtMs() int64 {
+	if x != nil {
+		return x.ExpiresAtMs
+	}
+	return 0
+}
+
+type GetDocumentPhotosRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DocumentId    string                 `protobuf:"bytes,1,opt,name=document_id,json=documentId,proto3" json:"document_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetDocumentPhotosRequest) Reset() {
+	*x = GetDocumentPhotosRequest{}
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetDocumentPhotosRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetDocumentPhotosRequest) ProtoMessage() {}
+
+func (x *GetDocumentPhotosRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetDocumentPhotosRequest.ProtoReflect.Descriptor instead.
+func (*GetDocumentPhotosRequest) Descriptor() ([]byte, []int) {
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *GetDocumentPhotosRequest) GetDocumentId() string {
+	if x != nil {
+		return x.DocumentId
+	}
+	return ""
+}
+
+type DocumentPhoto struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Page          string                 `protobuf:"bytes,1,opt,name=page,proto3" json:"page,omitempty"`
+	Url           string                 `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DocumentPhoto) Reset() {
+	*x = DocumentPhoto{}
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DocumentPhoto) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DocumentPhoto) ProtoMessage() {}
+
+func (x *DocumentPhoto) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DocumentPhoto.ProtoReflect.Descriptor instead.
+func (*DocumentPhoto) Descriptor() ([]byte, []int) {
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *DocumentPhoto) GetPage() string {
+	if x != nil {
+		return x.Page
+	}
+	return ""
+}
+
+func (x *DocumentPhoto) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+type GetDocumentPhotosResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Photos        []*DocumentPhoto       `protobuf:"bytes,1,rep,name=photos,proto3" json:"photos,omitempty"`
+	ExpiresAtMs   int64                  `protobuf:"varint,2,opt,name=expires_at_ms,json=expiresAtMs,proto3" json:"expires_at_ms,omitempty"`
+	DriverId      string                 `protobuf:"bytes,3,opt,name=driver_id,json=driverId,proto3" json:"driver_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetDocumentPhotosResponse) Reset() {
+	*x = GetDocumentPhotosResponse{}
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetDocumentPhotosResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetDocumentPhotosResponse) ProtoMessage() {}
+
+func (x *GetDocumentPhotosResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetDocumentPhotosResponse.ProtoReflect.Descriptor instead.
+func (*GetDocumentPhotosResponse) Descriptor() ([]byte, []int) {
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *GetDocumentPhotosResponse) GetPhotos() []*DocumentPhoto {
+	if x != nil {
+		return x.Photos
+	}
+	return nil
+}
+
+func (x *GetDocumentPhotosResponse) GetExpiresAtMs() int64 {
+	if x != nil {
+		return x.ExpiresAtMs
+	}
+	return 0
+}
+
+func (x *GetDocumentPhotosResponse) GetDriverId() string {
+	if x != nil {
+		return x.DriverId
+	}
+	return ""
+}
+
 type SubmitDocumentResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Document      *Document              `protobuf:"bytes,1,opt,name=document,proto3" json:"document,omitempty"`
@@ -1495,7 +2017,7 @@ type SubmitDocumentResponse struct {
 
 func (x *SubmitDocumentResponse) Reset() {
 	*x = SubmitDocumentResponse{}
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[22]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1507,7 +2029,7 @@ func (x *SubmitDocumentResponse) String() string {
 func (*SubmitDocumentResponse) ProtoMessage() {}
 
 func (x *SubmitDocumentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[22]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1520,7 +2042,7 @@ func (x *SubmitDocumentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitDocumentResponse.ProtoReflect.Descriptor instead.
 func (*SubmitDocumentResponse) Descriptor() ([]byte, []int) {
-	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{22}
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *SubmitDocumentResponse) GetDocument() *Document {
@@ -1539,7 +2061,7 @@ type SubmitForReviewRequest struct {
 
 func (x *SubmitForReviewRequest) Reset() {
 	*x = SubmitForReviewRequest{}
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[23]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1551,7 +2073,7 @@ func (x *SubmitForReviewRequest) String() string {
 func (*SubmitForReviewRequest) ProtoMessage() {}
 
 func (x *SubmitForReviewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[23]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1564,7 +2086,7 @@ func (x *SubmitForReviewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitForReviewRequest.ProtoReflect.Descriptor instead.
 func (*SubmitForReviewRequest) Descriptor() ([]byte, []int) {
-	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{23}
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *SubmitForReviewRequest) GetDriverId() string {
@@ -1575,16 +2097,21 @@ func (x *SubmitForReviewRequest) GetDriverId() string {
 }
 
 type CompleteTrainingRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	DriverId      string                 `protobuf:"bytes,1,opt,name=driver_id,json=driverId,proto3" json:"driver_id,omitempty"`
-	QuizPassed    bool                   `protobuf:"varint,2,opt,name=quiz_passed,json=quizPassed,proto3" json:"quiz_passed,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	DriverId string                 `protobuf:"bytes,1,opt,name=driver_id,json=driverId,proto3" json:"driver_id,omitempty"`
+	// Ignored: the backend marks the answers.
+	//
+	// Deprecated: Marked as deprecated in rh/driversupply/v1/driver_supply.proto.
+	QuizPassed    bool          `protobuf:"varint,2,opt,name=quiz_passed,json=quizPassed,proto3" json:"quiz_passed,omitempty"`
+	Version       string        `protobuf:"bytes,3,opt,name=version,proto3" json:"version,omitempty"`
+	Answers       []*QuizAnswer `protobuf:"bytes,4,rep,name=answers,proto3" json:"answers,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CompleteTrainingRequest) Reset() {
 	*x = CompleteTrainingRequest{}
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[24]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1596,7 +2123,7 @@ func (x *CompleteTrainingRequest) String() string {
 func (*CompleteTrainingRequest) ProtoMessage() {}
 
 func (x *CompleteTrainingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[24]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1609,7 +2136,7 @@ func (x *CompleteTrainingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteTrainingRequest.ProtoReflect.Descriptor instead.
 func (*CompleteTrainingRequest) Descriptor() ([]byte, []int) {
-	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{24}
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *CompleteTrainingRequest) GetDriverId() string {
@@ -1619,11 +2146,1219 @@ func (x *CompleteTrainingRequest) GetDriverId() string {
 	return ""
 }
 
+// Deprecated: Marked as deprecated in rh/driversupply/v1/driver_supply.proto.
 func (x *CompleteTrainingRequest) GetQuizPassed() bool {
 	if x != nil {
 		return x.QuizPassed
 	}
 	return false
+}
+
+func (x *CompleteTrainingRequest) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *CompleteTrainingRequest) GetAnswers() []*QuizAnswer {
+	if x != nil {
+		return x.Answers
+	}
+	return nil
+}
+
+type QuizAnswer struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	QuestionId    string                 `protobuf:"bytes,1,opt,name=question_id,json=questionId,proto3" json:"question_id,omitempty"`
+	OptionId      string                 `protobuf:"bytes,2,opt,name=option_id,json=optionId,proto3" json:"option_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *QuizAnswer) Reset() {
+	*x = QuizAnswer{}
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *QuizAnswer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*QuizAnswer) ProtoMessage() {}
+
+func (x *QuizAnswer) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use QuizAnswer.ProtoReflect.Descriptor instead.
+func (*QuizAnswer) Descriptor() ([]byte, []int) {
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *QuizAnswer) GetQuestionId() string {
+	if x != nil {
+		return x.QuestionId
+	}
+	return ""
+}
+
+func (x *QuizAnswer) GetOptionId() string {
+	if x != nil {
+		return x.OptionId
+	}
+	return ""
+}
+
+type GetTrainingRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// en, ms or zh; a language without a text answers in English.
+	Lang          string `protobuf:"bytes,1,opt,name=lang,proto3" json:"lang,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetTrainingRequest) Reset() {
+	*x = GetTrainingRequest{}
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetTrainingRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetTrainingRequest) ProtoMessage() {}
+
+func (x *GetTrainingRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetTrainingRequest.ProtoReflect.Descriptor instead.
+func (*GetTrainingRequest) Descriptor() ([]byte, []int) {
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *GetTrainingRequest) GetLang() string {
+	if x != nil {
+		return x.Lang
+	}
+	return ""
+}
+
+type Lesson struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Title string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Text  string                 `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
+	// An icon name of the design system; an app that does not know it shows none.
+	Icon          string `protobuf:"bytes,4,opt,name=icon,proto3" json:"icon,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Lesson) Reset() {
+	*x = Lesson{}
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Lesson) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Lesson) ProtoMessage() {}
+
+func (x *Lesson) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Lesson.ProtoReflect.Descriptor instead.
+func (*Lesson) Descriptor() ([]byte, []int) {
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *Lesson) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Lesson) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *Lesson) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *Lesson) GetIcon() string {
+	if x != nil {
+		return x.Icon
+	}
+	return ""
+}
+
+type QuizOption struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Text          string                 `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *QuizOption) Reset() {
+	*x = QuizOption{}
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *QuizOption) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*QuizOption) ProtoMessage() {}
+
+func (x *QuizOption) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use QuizOption.ProtoReflect.Descriptor instead.
+func (*QuizOption) Descriptor() ([]byte, []int) {
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *QuizOption) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *QuizOption) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+type QuizQuestion struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Text          string                 `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
+	Options       []*QuizOption          `protobuf:"bytes,3,rep,name=options,proto3" json:"options,omitempty"`
+	RightOptionId string                 `protobuf:"bytes,4,opt,name=right_option_id,json=rightOptionId,proto3" json:"right_option_id,omitempty"`
+	// Why that answer is right, shown after a wrong one.
+	Why           string `protobuf:"bytes,5,opt,name=why,proto3" json:"why,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *QuizQuestion) Reset() {
+	*x = QuizQuestion{}
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *QuizQuestion) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*QuizQuestion) ProtoMessage() {}
+
+func (x *QuizQuestion) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use QuizQuestion.ProtoReflect.Descriptor instead.
+func (*QuizQuestion) Descriptor() ([]byte, []int) {
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *QuizQuestion) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *QuizQuestion) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *QuizQuestion) GetOptions() []*QuizOption {
+	if x != nil {
+		return x.Options
+	}
+	return nil
+}
+
+func (x *QuizQuestion) GetRightOptionId() string {
+	if x != nil {
+		return x.RightOptionId
+	}
+	return ""
+}
+
+func (x *QuizQuestion) GetWhy() string {
+	if x != nil {
+		return x.Why
+	}
+	return ""
+}
+
+type GetTrainingResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Version       string                 `protobuf:"bytes,1,opt,name=version,proto3" json:"version,omitempty"`
+	Lang          string                 `protobuf:"bytes,2,opt,name=lang,proto3" json:"lang,omitempty"`
+	Lessons       []*Lesson              `protobuf:"bytes,3,rep,name=lessons,proto3" json:"lessons,omitempty"`
+	Questions     []*QuizQuestion        `protobuf:"bytes,4,rep,name=questions,proto3" json:"questions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetTrainingResponse) Reset() {
+	*x = GetTrainingResponse{}
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetTrainingResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetTrainingResponse) ProtoMessage() {}
+
+func (x *GetTrainingResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetTrainingResponse.ProtoReflect.Descriptor instead.
+func (*GetTrainingResponse) Descriptor() ([]byte, []int) {
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *GetTrainingResponse) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *GetTrainingResponse) GetLang() string {
+	if x != nil {
+		return x.Lang
+	}
+	return ""
+}
+
+func (x *GetTrainingResponse) GetLessons() []*Lesson {
+	if x != nil {
+		return x.Lessons
+	}
+	return nil
+}
+
+func (x *GetTrainingResponse) GetQuestions() []*QuizQuestion {
+	if x != nil {
+		return x.Questions
+	}
+	return nil
+}
+
+type GetTermsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Lang          string                 `protobuf:"bytes,1,opt,name=lang,proto3" json:"lang,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetTermsRequest) Reset() {
+	*x = GetTermsRequest{}
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetTermsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetTermsRequest) ProtoMessage() {}
+
+func (x *GetTermsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetTermsRequest.ProtoReflect.Descriptor instead.
+func (*GetTermsRequest) Descriptor() ([]byte, []int) {
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *GetTermsRequest) GetLang() string {
+	if x != nil {
+		return x.Lang
+	}
+	return ""
+}
+
+type TermsPoint struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Title         string                 `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
+	Text          string                 `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
+	Icon          string                 `protobuf:"bytes,3,opt,name=icon,proto3" json:"icon,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TermsPoint) Reset() {
+	*x = TermsPoint{}
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[41]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TermsPoint) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TermsPoint) ProtoMessage() {}
+
+func (x *TermsPoint) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[41]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TermsPoint.ProtoReflect.Descriptor instead.
+func (*TermsPoint) Descriptor() ([]byte, []int) {
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{41}
+}
+
+func (x *TermsPoint) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *TermsPoint) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *TermsPoint) GetIcon() string {
+	if x != nil {
+		return x.Icon
+	}
+	return ""
+}
+
+type TermsSection struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Title         string                 `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
+	Text          string                 `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TermsSection) Reset() {
+	*x = TermsSection{}
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[42]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TermsSection) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TermsSection) ProtoMessage() {}
+
+func (x *TermsSection) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[42]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TermsSection.ProtoReflect.Descriptor instead.
+func (*TermsSection) Descriptor() ([]byte, []int) {
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{42}
+}
+
+func (x *TermsSection) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *TermsSection) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+type GetTermsResponse struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Version string                 `protobuf:"bytes,1,opt,name=version,proto3" json:"version,omitempty"`
+	Lang    string                 `protobuf:"bytes,2,opt,name=lang,proto3" json:"lang,omitempty"`
+	// The terms in short, then the whole text.
+	InShort  []*TermsPoint   `protobuf:"bytes,3,rep,name=in_short,json=inShort,proto3" json:"in_short,omitempty"`
+	Sections []*TermsSection `protobuf:"bytes,4,rep,name=sections,proto3" json:"sections,omitempty"`
+	// True until legal has written the text: the app says so.
+	Draft         bool `protobuf:"varint,5,opt,name=draft,proto3" json:"draft,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetTermsResponse) Reset() {
+	*x = GetTermsResponse{}
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[43]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetTermsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetTermsResponse) ProtoMessage() {}
+
+func (x *GetTermsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[43]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetTermsResponse.ProtoReflect.Descriptor instead.
+func (*GetTermsResponse) Descriptor() ([]byte, []int) {
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{43}
+}
+
+func (x *GetTermsResponse) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *GetTermsResponse) GetLang() string {
+	if x != nil {
+		return x.Lang
+	}
+	return ""
+}
+
+func (x *GetTermsResponse) GetInShort() []*TermsPoint {
+	if x != nil {
+		return x.InShort
+	}
+	return nil
+}
+
+func (x *GetTermsResponse) GetSections() []*TermsSection {
+	if x != nil {
+		return x.Sections
+	}
+	return nil
+}
+
+func (x *GetTermsResponse) GetDraft() bool {
+	if x != nil {
+		return x.Draft
+	}
+	return false
+}
+
+type SubmitAppealRequest struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	DriverId string                 `protobuf:"bytes,1,opt,name=driver_id,json=driverId,proto3" json:"driver_id,omitempty"`
+	ActionId string                 `protobuf:"bytes,2,opt,name=action_id,json=actionId,proto3" json:"action_id,omitempty"`
+	// The driver's own words, optional; stored field-encrypted.
+	Text          string `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SubmitAppealRequest) Reset() {
+	*x = SubmitAppealRequest{}
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[44]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SubmitAppealRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SubmitAppealRequest) ProtoMessage() {}
+
+func (x *SubmitAppealRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[44]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SubmitAppealRequest.ProtoReflect.Descriptor instead.
+func (*SubmitAppealRequest) Descriptor() ([]byte, []int) {
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{44}
+}
+
+func (x *SubmitAppealRequest) GetDriverId() string {
+	if x != nil {
+		return x.DriverId
+	}
+	return ""
+}
+
+func (x *SubmitAppealRequest) GetActionId() string {
+	if x != nil {
+		return x.ActionId
+	}
+	return ""
+}
+
+func (x *SubmitAppealRequest) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+type SubmitAppealResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Driver        *Driver                `protobuf:"bytes,1,opt,name=driver,proto3" json:"driver,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SubmitAppealResponse) Reset() {
+	*x = SubmitAppealResponse{}
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[45]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SubmitAppealResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SubmitAppealResponse) ProtoMessage() {}
+
+func (x *SubmitAppealResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[45]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SubmitAppealResponse.ProtoReflect.Descriptor instead.
+func (*SubmitAppealResponse) Descriptor() ([]byte, []int) {
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{45}
+}
+
+func (x *SubmitAppealResponse) GetDriver() *Driver {
+	if x != nil {
+		return x.Driver
+	}
+	return nil
+}
+
+type AppealStatus struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// OPEN, UPHELD or REFUSED.
+	State         string `protobuf:"bytes,1,opt,name=state,proto3" json:"state,omitempty"`
+	CreatedAtMs   int64  `protobuf:"varint,2,opt,name=created_at_ms,json=createdAtMs,proto3" json:"created_at_ms,omitempty"`
+	DecidedAtMs   int64  `protobuf:"varint,3,opt,name=decided_at_ms,json=decidedAtMs,proto3" json:"decided_at_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AppealStatus) Reset() {
+	*x = AppealStatus{}
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AppealStatus) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AppealStatus) ProtoMessage() {}
+
+func (x *AppealStatus) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AppealStatus.ProtoReflect.Descriptor instead.
+func (*AppealStatus) Descriptor() ([]byte, []int) {
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{46}
+}
+
+func (x *AppealStatus) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *AppealStatus) GetCreatedAtMs() int64 {
+	if x != nil {
+		return x.CreatedAtMs
+	}
+	return 0
+}
+
+func (x *AppealStatus) GetDecidedAtMs() int64 {
+	if x != nil {
+		return x.DecidedAtMs
+	}
+	return 0
+}
+
+type Appeal struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	AppealId string                 `protobuf:"bytes,1,opt,name=appeal_id,json=appealId,proto3" json:"appeal_id,omitempty"`
+	DriverId string                 `protobuf:"bytes,2,opt,name=driver_id,json=driverId,proto3" json:"driver_id,omitempty"`
+	State    string                 `protobuf:"bytes,3,opt,name=state,proto3" json:"state,omitempty"`
+	Text     string                 `protobuf:"bytes,4,opt,name=text,proto3" json:"text,omitempty"`
+	Action   *DriverAction          `protobuf:"bytes,5,opt,name=action,proto3" json:"action,omitempty"`
+	// Who took the action; that person may not decide the appeal.
+	ActionActor   string `protobuf:"bytes,6,opt,name=action_actor,json=actionActor,proto3" json:"action_actor,omitempty"`
+	CreatedAtMs   int64  `protobuf:"varint,7,opt,name=created_at_ms,json=createdAtMs,proto3" json:"created_at_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Appeal) Reset() {
+	*x = Appeal{}
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Appeal) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Appeal) ProtoMessage() {}
+
+func (x *Appeal) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Appeal.ProtoReflect.Descriptor instead.
+func (*Appeal) Descriptor() ([]byte, []int) {
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *Appeal) GetAppealId() string {
+	if x != nil {
+		return x.AppealId
+	}
+	return ""
+}
+
+func (x *Appeal) GetDriverId() string {
+	if x != nil {
+		return x.DriverId
+	}
+	return ""
+}
+
+func (x *Appeal) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *Appeal) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *Appeal) GetAction() *DriverAction {
+	if x != nil {
+		return x.Action
+	}
+	return nil
+}
+
+func (x *Appeal) GetActionActor() string {
+	if x != nil {
+		return x.ActionActor
+	}
+	return ""
+}
+
+func (x *Appeal) GetCreatedAtMs() int64 {
+	if x != nil {
+		return x.CreatedAtMs
+	}
+	return 0
+}
+
+type ListAppealsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Limit         int32                  `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAppealsRequest) Reset() {
+	*x = ListAppealsRequest{}
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAppealsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAppealsRequest) ProtoMessage() {}
+
+func (x *ListAppealsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAppealsRequest.ProtoReflect.Descriptor instead.
+func (*ListAppealsRequest) Descriptor() ([]byte, []int) {
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{48}
+}
+
+func (x *ListAppealsRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type ListAppealsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Appeals       []*Appeal              `protobuf:"bytes,1,rep,name=appeals,proto3" json:"appeals,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAppealsResponse) Reset() {
+	*x = ListAppealsResponse{}
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[49]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAppealsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAppealsResponse) ProtoMessage() {}
+
+func (x *ListAppealsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[49]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAppealsResponse.ProtoReflect.Descriptor instead.
+func (*ListAppealsResponse) Descriptor() ([]byte, []int) {
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{49}
+}
+
+func (x *ListAppealsResponse) GetAppeals() []*Appeal {
+	if x != nil {
+		return x.Appeals
+	}
+	return nil
+}
+
+type DecideAppealRequest struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	AppealId string                 `protobuf:"bytes,1,opt,name=appeal_id,json=appealId,proto3" json:"appeal_id,omitempty"`
+	Uphold   bool                   `protobuf:"varint,2,opt,name=uphold,proto3" json:"uphold,omitempty"`
+	// For the team; never shown to the driver.
+	Note          string `protobuf:"bytes,3,opt,name=note,proto3" json:"note,omitempty"`
+	Actor         string `protobuf:"bytes,4,opt,name=actor,proto3" json:"actor,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DecideAppealRequest) Reset() {
+	*x = DecideAppealRequest{}
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[50]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DecideAppealRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DecideAppealRequest) ProtoMessage() {}
+
+func (x *DecideAppealRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[50]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DecideAppealRequest.ProtoReflect.Descriptor instead.
+func (*DecideAppealRequest) Descriptor() ([]byte, []int) {
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{50}
+}
+
+func (x *DecideAppealRequest) GetAppealId() string {
+	if x != nil {
+		return x.AppealId
+	}
+	return ""
+}
+
+func (x *DecideAppealRequest) GetUphold() bool {
+	if x != nil {
+		return x.Uphold
+	}
+	return false
+}
+
+func (x *DecideAppealRequest) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
+func (x *DecideAppealRequest) GetActor() string {
+	if x != nil {
+		return x.Actor
+	}
+	return ""
+}
+
+type DecideAppealResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	State         string                 `protobuf:"bytes,1,opt,name=state,proto3" json:"state,omitempty"`
+	DriverId      string                 `protobuf:"bytes,2,opt,name=driver_id,json=driverId,proto3" json:"driver_id,omitempty"`
+	DriverStatus  string                 `protobuf:"bytes,3,opt,name=driver_status,json=driverStatus,proto3" json:"driver_status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DecideAppealResponse) Reset() {
+	*x = DecideAppealResponse{}
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[51]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DecideAppealResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DecideAppealResponse) ProtoMessage() {}
+
+func (x *DecideAppealResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[51]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DecideAppealResponse.ProtoReflect.Descriptor instead.
+func (*DecideAppealResponse) Descriptor() ([]byte, []int) {
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{51}
+}
+
+func (x *DecideAppealResponse) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *DecideAppealResponse) GetDriverId() string {
+	if x != nil {
+		return x.DriverId
+	}
+	return ""
+}
+
+func (x *DecideAppealResponse) GetDriverStatus() string {
+	if x != nil {
+		return x.DriverStatus
+	}
+	return ""
+}
+
+type RejectDriverRequest struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	DriverId         string                 `protobuf:"bytes,1,opt,name=driver_id,json=driverId,proto3" json:"driver_id,omitempty"`
+	ReasonCode       string                 `protobuf:"bytes,2,opt,name=reason_code,json=reasonCode,proto3" json:"reason_code,omitempty"`
+	EvidenceCategory string                 `protobuf:"bytes,3,opt,name=evidence_category,json=evidenceCategory,proto3" json:"evidence_category,omitempty"`
+	Actor            string                 `protobuf:"bytes,4,opt,name=actor,proto3" json:"actor,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *RejectDriverRequest) Reset() {
+	*x = RejectDriverRequest{}
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[52]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RejectDriverRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RejectDriverRequest) ProtoMessage() {}
+
+func (x *RejectDriverRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[52]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RejectDriverRequest.ProtoReflect.Descriptor instead.
+func (*RejectDriverRequest) Descriptor() ([]byte, []int) {
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{52}
+}
+
+func (x *RejectDriverRequest) GetDriverId() string {
+	if x != nil {
+		return x.DriverId
+	}
+	return ""
+}
+
+func (x *RejectDriverRequest) GetReasonCode() string {
+	if x != nil {
+		return x.ReasonCode
+	}
+	return ""
+}
+
+func (x *RejectDriverRequest) GetEvidenceCategory() string {
+	if x != nil {
+		return x.EvidenceCategory
+	}
+	return ""
+}
+
+func (x *RejectDriverRequest) GetActor() string {
+	if x != nil {
+		return x.Actor
+	}
+	return ""
+}
+
+type RejectDriverResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Action        *DriverAction          `protobuf:"bytes,1,opt,name=action,proto3" json:"action,omitempty"`
+	DriverStatus  string                 `protobuf:"bytes,2,opt,name=driver_status,json=driverStatus,proto3" json:"driver_status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RejectDriverResponse) Reset() {
+	*x = RejectDriverResponse{}
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[53]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RejectDriverResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RejectDriverResponse) ProtoMessage() {}
+
+func (x *RejectDriverResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[53]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RejectDriverResponse.ProtoReflect.Descriptor instead.
+func (*RejectDriverResponse) Descriptor() ([]byte, []int) {
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{53}
+}
+
+func (x *RejectDriverResponse) GetAction() *DriverAction {
+	if x != nil {
+		return x.Action
+	}
+	return nil
+}
+
+func (x *RejectDriverResponse) GetDriverStatus() string {
+	if x != nil {
+		return x.DriverStatus
+	}
+	return ""
 }
 
 type AcceptTermsRequest struct {
@@ -1636,7 +3371,7 @@ type AcceptTermsRequest struct {
 
 func (x *AcceptTermsRequest) Reset() {
 	*x = AcceptTermsRequest{}
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[25]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1648,7 +3383,7 @@ func (x *AcceptTermsRequest) String() string {
 func (*AcceptTermsRequest) ProtoMessage() {}
 
 func (x *AcceptTermsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[25]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1661,7 +3396,7 @@ func (x *AcceptTermsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AcceptTermsRequest.ProtoReflect.Descriptor instead.
 func (*AcceptTermsRequest) Descriptor() ([]byte, []int) {
-	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{25}
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *AcceptTermsRequest) GetDriverId() string {
@@ -1690,7 +3425,7 @@ type StartLivenessRequest struct {
 
 func (x *StartLivenessRequest) Reset() {
 	*x = StartLivenessRequest{}
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[26]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1702,7 +3437,7 @@ func (x *StartLivenessRequest) String() string {
 func (*StartLivenessRequest) ProtoMessage() {}
 
 func (x *StartLivenessRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[26]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1715,7 +3450,7 @@ func (x *StartLivenessRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartLivenessRequest.ProtoReflect.Descriptor instead.
 func (*StartLivenessRequest) Descriptor() ([]byte, []int) {
-	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{26}
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *StartLivenessRequest) GetDriverId() string {
@@ -1750,7 +3485,7 @@ type StartLivenessResponse struct {
 
 func (x *StartLivenessResponse) Reset() {
 	*x = StartLivenessResponse{}
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[27]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1762,7 +3497,7 @@ func (x *StartLivenessResponse) String() string {
 func (*StartLivenessResponse) ProtoMessage() {}
 
 func (x *StartLivenessResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[27]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1775,7 +3510,7 @@ func (x *StartLivenessResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartLivenessResponse.ProtoReflect.Descriptor instead.
 func (*StartLivenessResponse) Descriptor() ([]byte, []int) {
-	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{27}
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *StartLivenessResponse) GetSessionId() string {
@@ -1801,7 +3536,7 @@ type CompleteLivenessRequest struct {
 
 func (x *CompleteLivenessRequest) Reset() {
 	*x = CompleteLivenessRequest{}
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[28]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1813,7 +3548,7 @@ func (x *CompleteLivenessRequest) String() string {
 func (*CompleteLivenessRequest) ProtoMessage() {}
 
 func (x *CompleteLivenessRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[28]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1826,7 +3561,7 @@ func (x *CompleteLivenessRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteLivenessRequest.ProtoReflect.Descriptor instead.
 func (*CompleteLivenessRequest) Descriptor() ([]byte, []int) {
-	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{28}
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *CompleteLivenessRequest) GetSessionId() string {
@@ -1846,7 +3581,7 @@ type CompleteLivenessResponse struct {
 
 func (x *CompleteLivenessResponse) Reset() {
 	*x = CompleteLivenessResponse{}
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[29]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1858,7 +3593,7 @@ func (x *CompleteLivenessResponse) String() string {
 func (*CompleteLivenessResponse) ProtoMessage() {}
 
 func (x *CompleteLivenessResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[29]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1871,7 +3606,7 @@ func (x *CompleteLivenessResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteLivenessResponse.ProtoReflect.Descriptor instead.
 func (*CompleteLivenessResponse) Descriptor() ([]byte, []int) {
-	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{29}
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *CompleteLivenessResponse) GetResult() string {
@@ -1890,7 +3625,7 @@ type ListReviewQueueRequest struct {
 
 func (x *ListReviewQueueRequest) Reset() {
 	*x = ListReviewQueueRequest{}
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[30]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1902,7 +3637,7 @@ func (x *ListReviewQueueRequest) String() string {
 func (*ListReviewQueueRequest) ProtoMessage() {}
 
 func (x *ListReviewQueueRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[30]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1915,7 +3650,7 @@ func (x *ListReviewQueueRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListReviewQueueRequest.ProtoReflect.Descriptor instead.
 func (*ListReviewQueueRequest) Descriptor() ([]byte, []int) {
-	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{30}
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *ListReviewQueueRequest) GetLimit() int32 {
@@ -1934,7 +3669,7 @@ type ListReviewQueueResponse struct {
 
 func (x *ListReviewQueueResponse) Reset() {
 	*x = ListReviewQueueResponse{}
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[31]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1946,7 +3681,7 @@ func (x *ListReviewQueueResponse) String() string {
 func (*ListReviewQueueResponse) ProtoMessage() {}
 
 func (x *ListReviewQueueResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[31]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1959,7 +3694,7 @@ func (x *ListReviewQueueResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListReviewQueueResponse.ProtoReflect.Descriptor instead.
 func (*ListReviewQueueResponse) Descriptor() ([]byte, []int) {
-	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{31}
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *ListReviewQueueResponse) GetDocuments() []*Document {
@@ -1981,7 +3716,7 @@ type ReviewDocumentRequest struct {
 
 func (x *ReviewDocumentRequest) Reset() {
 	*x = ReviewDocumentRequest{}
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[32]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1993,7 +3728,7 @@ func (x *ReviewDocumentRequest) String() string {
 func (*ReviewDocumentRequest) ProtoMessage() {}
 
 func (x *ReviewDocumentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[32]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2006,7 +3741,7 @@ func (x *ReviewDocumentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReviewDocumentRequest.ProtoReflect.Descriptor instead.
 func (*ReviewDocumentRequest) Descriptor() ([]byte, []int) {
-	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{32}
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *ReviewDocumentRequest) GetDocumentId() string {
@@ -2048,7 +3783,7 @@ type ReviewDocumentResponse struct {
 
 func (x *ReviewDocumentResponse) Reset() {
 	*x = ReviewDocumentResponse{}
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[33]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2060,7 +3795,7 @@ func (x *ReviewDocumentResponse) String() string {
 func (*ReviewDocumentResponse) ProtoMessage() {}
 
 func (x *ReviewDocumentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[33]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2073,7 +3808,7 @@ func (x *ReviewDocumentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReviewDocumentResponse.ProtoReflect.Descriptor instead.
 func (*ReviewDocumentResponse) Descriptor() ([]byte, []int) {
-	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{33}
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *ReviewDocumentResponse) GetDocument() *Document {
@@ -2093,20 +3828,22 @@ func (x *ReviewDocumentResponse) GetDriverStatus() string {
 type DriverAction struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	ActionId string                 `protobuf:"bytes,1,opt,name=action_id,json=actionId,proto3" json:"action_id,omitempty"`
-	// SUSPEND, REACTIVATE or DEACTIVATE.
-	Action           string `protobuf:"bytes,2,opt,name=action,proto3" json:"action,omitempty"`
-	ReasonCode       string `protobuf:"bytes,3,opt,name=reason_code,json=reasonCode,proto3" json:"reason_code,omitempty"`
-	EvidenceCategory string `protobuf:"bytes,4,opt,name=evidence_category,json=evidenceCategory,proto3" json:"evidence_category,omitempty"`
-	CaseId           string `protobuf:"bytes,5,opt,name=case_id,json=caseId,proto3" json:"case_id,omitempty"`
-	AppealUntilMs    int64  `protobuf:"varint,6,opt,name=appeal_until_ms,json=appealUntilMs,proto3" json:"appeal_until_ms,omitempty"`
-	AtMs             int64  `protobuf:"varint,7,opt,name=at_ms,json=atMs,proto3" json:"at_ms,omitempty"`
+	// SUSPEND, REACTIVATE, DEACTIVATE or REJECT.
+	Action string `protobuf:"bytes,2,opt,name=action,proto3" json:"action,omitempty"`
+	// One of the FSD's list (driver FSD §3.1).
+	ReasonCode       string        `protobuf:"bytes,3,opt,name=reason_code,json=reasonCode,proto3" json:"reason_code,omitempty"`
+	EvidenceCategory string        `protobuf:"bytes,4,opt,name=evidence_category,json=evidenceCategory,proto3" json:"evidence_category,omitempty"`
+	CaseId           string        `protobuf:"bytes,5,opt,name=case_id,json=caseId,proto3" json:"case_id,omitempty"`
+	AppealUntilMs    int64         `protobuf:"varint,6,opt,name=appeal_until_ms,json=appealUntilMs,proto3" json:"appeal_until_ms,omitempty"`
+	AtMs             int64         `protobuf:"varint,7,opt,name=at_ms,json=atMs,proto3" json:"at_ms,omitempty"`
+	Appeal           *AppealStatus `protobuf:"bytes,8,opt,name=appeal,proto3" json:"appeal,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
 
 func (x *DriverAction) Reset() {
 	*x = DriverAction{}
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[34]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2118,7 +3855,7 @@ func (x *DriverAction) String() string {
 func (*DriverAction) ProtoMessage() {}
 
 func (x *DriverAction) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[34]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2131,7 +3868,7 @@ func (x *DriverAction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DriverAction.ProtoReflect.Descriptor instead.
 func (*DriverAction) Descriptor() ([]byte, []int) {
-	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{34}
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *DriverAction) GetActionId() string {
@@ -2183,6 +3920,13 @@ func (x *DriverAction) GetAtMs() int64 {
 	return 0
 }
 
+func (x *DriverAction) GetAppeal() *AppealStatus {
+	if x != nil {
+		return x.Appeal
+	}
+	return nil
+}
+
 type SuspendDriverRequest struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
 	DriverId         string                 `protobuf:"bytes,1,opt,name=driver_id,json=driverId,proto3" json:"driver_id,omitempty"`
@@ -2196,7 +3940,7 @@ type SuspendDriverRequest struct {
 
 func (x *SuspendDriverRequest) Reset() {
 	*x = SuspendDriverRequest{}
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[35]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2208,7 +3952,7 @@ func (x *SuspendDriverRequest) String() string {
 func (*SuspendDriverRequest) ProtoMessage() {}
 
 func (x *SuspendDriverRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[35]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2221,7 +3965,7 @@ func (x *SuspendDriverRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SuspendDriverRequest.ProtoReflect.Descriptor instead.
 func (*SuspendDriverRequest) Descriptor() ([]byte, []int) {
-	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{35}
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *SuspendDriverRequest) GetDriverId() string {
@@ -2271,7 +4015,7 @@ type ReactivateDriverRequest struct {
 
 func (x *ReactivateDriverRequest) Reset() {
 	*x = ReactivateDriverRequest{}
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[36]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2283,7 +4027,7 @@ func (x *ReactivateDriverRequest) String() string {
 func (*ReactivateDriverRequest) ProtoMessage() {}
 
 func (x *ReactivateDriverRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[36]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2296,7 +4040,7 @@ func (x *ReactivateDriverRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReactivateDriverRequest.ProtoReflect.Descriptor instead.
 func (*ReactivateDriverRequest) Descriptor() ([]byte, []int) {
-	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{36}
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *ReactivateDriverRequest) GetDriverId() string {
@@ -2333,7 +4077,7 @@ type DeactivateDriverRequest struct {
 
 func (x *DeactivateDriverRequest) Reset() {
 	*x = DeactivateDriverRequest{}
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[37]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2345,7 +4089,7 @@ func (x *DeactivateDriverRequest) String() string {
 func (*DeactivateDriverRequest) ProtoMessage() {}
 
 func (x *DeactivateDriverRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[37]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2358,7 +4102,7 @@ func (x *DeactivateDriverRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeactivateDriverRequest.ProtoReflect.Descriptor instead.
 func (*DeactivateDriverRequest) Descriptor() ([]byte, []int) {
-	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{37}
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *DeactivateDriverRequest) GetDriverId() string {
@@ -2405,7 +4149,7 @@ type SetOfflineResponse struct {
 
 func (x *SetOfflineResponse) Reset() {
 	*x = SetOfflineResponse{}
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[38]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2417,7 +4161,7 @@ func (x *SetOfflineResponse) String() string {
 func (*SetOfflineResponse) ProtoMessage() {}
 
 func (x *SetOfflineResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[38]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2430,7 +4174,7 @@ func (x *SetOfflineResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetOfflineResponse.ProtoReflect.Descriptor instead.
 func (*SetOfflineResponse) Descriptor() ([]byte, []int) {
-	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{38}
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *SetOfflineResponse) GetStatus() string {
@@ -2449,7 +4193,7 @@ type UpsertProfileResponse struct {
 
 func (x *UpsertProfileResponse) Reset() {
 	*x = UpsertProfileResponse{}
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[39]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2461,7 +4205,7 @@ func (x *UpsertProfileResponse) String() string {
 func (*UpsertProfileResponse) ProtoMessage() {}
 
 func (x *UpsertProfileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[39]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2474,7 +4218,7 @@ func (x *UpsertProfileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertProfileResponse.ProtoReflect.Descriptor instead.
 func (*UpsertProfileResponse) Descriptor() ([]byte, []int) {
-	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{39}
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *UpsertProfileResponse) GetDriver() *Driver {
@@ -2493,7 +4237,7 @@ type SubmitForReviewResponse struct {
 
 func (x *SubmitForReviewResponse) Reset() {
 	*x = SubmitForReviewResponse{}
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[40]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2505,7 +4249,7 @@ func (x *SubmitForReviewResponse) String() string {
 func (*SubmitForReviewResponse) ProtoMessage() {}
 
 func (x *SubmitForReviewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[40]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2518,7 +4262,7 @@ func (x *SubmitForReviewResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitForReviewResponse.ProtoReflect.Descriptor instead.
 func (*SubmitForReviewResponse) Descriptor() ([]byte, []int) {
-	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{40}
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *SubmitForReviewResponse) GetDriver() *Driver {
@@ -2537,7 +4281,7 @@ type CompleteTrainingResponse struct {
 
 func (x *CompleteTrainingResponse) Reset() {
 	*x = CompleteTrainingResponse{}
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[41]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2549,7 +4293,7 @@ func (x *CompleteTrainingResponse) String() string {
 func (*CompleteTrainingResponse) ProtoMessage() {}
 
 func (x *CompleteTrainingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[41]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2562,7 +4306,7 @@ func (x *CompleteTrainingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteTrainingResponse.ProtoReflect.Descriptor instead.
 func (*CompleteTrainingResponse) Descriptor() ([]byte, []int) {
-	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{41}
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *CompleteTrainingResponse) GetDriver() *Driver {
@@ -2581,7 +4325,7 @@ type AcceptTermsResponse struct {
 
 func (x *AcceptTermsResponse) Reset() {
 	*x = AcceptTermsResponse{}
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[42]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2593,7 +4337,7 @@ func (x *AcceptTermsResponse) String() string {
 func (*AcceptTermsResponse) ProtoMessage() {}
 
 func (x *AcceptTermsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[42]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2606,7 +4350,7 @@ func (x *AcceptTermsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AcceptTermsResponse.ProtoReflect.Descriptor instead.
 func (*AcceptTermsResponse) Descriptor() ([]byte, []int) {
-	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{42}
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *AcceptTermsResponse) GetDriver() *Driver {
@@ -2626,7 +4370,7 @@ type SuspendDriverResponse struct {
 
 func (x *SuspendDriverResponse) Reset() {
 	*x = SuspendDriverResponse{}
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[43]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2638,7 +4382,7 @@ func (x *SuspendDriverResponse) String() string {
 func (*SuspendDriverResponse) ProtoMessage() {}
 
 func (x *SuspendDriverResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[43]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2651,7 +4395,7 @@ func (x *SuspendDriverResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SuspendDriverResponse.ProtoReflect.Descriptor instead.
 func (*SuspendDriverResponse) Descriptor() ([]byte, []int) {
-	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{43}
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *SuspendDriverResponse) GetAction() *DriverAction {
@@ -2678,7 +4422,7 @@ type ReactivateDriverResponse struct {
 
 func (x *ReactivateDriverResponse) Reset() {
 	*x = ReactivateDriverResponse{}
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[44]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2690,7 +4434,7 @@ func (x *ReactivateDriverResponse) String() string {
 func (*ReactivateDriverResponse) ProtoMessage() {}
 
 func (x *ReactivateDriverResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[44]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2703,7 +4447,7 @@ func (x *ReactivateDriverResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReactivateDriverResponse.ProtoReflect.Descriptor instead.
 func (*ReactivateDriverResponse) Descriptor() ([]byte, []int) {
-	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{44}
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *ReactivateDriverResponse) GetAction() *DriverAction {
@@ -2730,7 +4474,7 @@ type DeactivateDriverResponse struct {
 
 func (x *DeactivateDriverResponse) Reset() {
 	*x = DeactivateDriverResponse{}
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[45]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2742,7 +4486,7 @@ func (x *DeactivateDriverResponse) String() string {
 func (*DeactivateDriverResponse) ProtoMessage() {}
 
 func (x *DeactivateDriverResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[45]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2755,7 +4499,7 @@ func (x *DeactivateDriverResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeactivateDriverResponse.ProtoReflect.Descriptor instead.
 func (*DeactivateDriverResponse) Descriptor() ([]byte, []int) {
-	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{45}
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *DeactivateDriverResponse) GetAction() *DriverAction {
@@ -2781,7 +4525,7 @@ type GetServiceTypesRequest struct {
 
 func (x *GetServiceTypesRequest) Reset() {
 	*x = GetServiceTypesRequest{}
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[46]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2793,7 +4537,7 @@ func (x *GetServiceTypesRequest) String() string {
 func (*GetServiceTypesRequest) ProtoMessage() {}
 
 func (x *GetServiceTypesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[46]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2806,7 +4550,7 @@ func (x *GetServiceTypesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetServiceTypesRequest.ProtoReflect.Descriptor instead.
 func (*GetServiceTypesRequest) Descriptor() ([]byte, []int) {
-	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{46}
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *GetServiceTypesRequest) GetDriverId() string {
@@ -2828,7 +4572,7 @@ type RuleFailure struct {
 
 func (x *RuleFailure) Reset() {
 	*x = RuleFailure{}
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[47]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2840,7 +4584,7 @@ func (x *RuleFailure) String() string {
 func (*RuleFailure) ProtoMessage() {}
 
 func (x *RuleFailure) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[47]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2853,7 +4597,7 @@ func (x *RuleFailure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RuleFailure.ProtoReflect.Descriptor instead.
 func (*RuleFailure) Descriptor() ([]byte, []int) {
-	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{47}
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *RuleFailure) GetRule() string {
@@ -2891,7 +4635,7 @@ type DriverServiceType struct {
 
 func (x *DriverServiceType) Reset() {
 	*x = DriverServiceType{}
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[48]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2903,7 +4647,7 @@ func (x *DriverServiceType) String() string {
 func (*DriverServiceType) ProtoMessage() {}
 
 func (x *DriverServiceType) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[48]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2916,7 +4660,7 @@ func (x *DriverServiceType) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DriverServiceType.ProtoReflect.Descriptor instead.
 func (*DriverServiceType) Descriptor() ([]byte, []int) {
-	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{48}
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *DriverServiceType) GetTier() string {
@@ -2966,7 +4710,7 @@ type GetServiceTypesResponse struct {
 
 func (x *GetServiceTypesResponse) Reset() {
 	*x = GetServiceTypesResponse{}
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[49]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2978,7 +4722,7 @@ func (x *GetServiceTypesResponse) String() string {
 func (*GetServiceTypesResponse) ProtoMessage() {}
 
 func (x *GetServiceTypesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[49]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2991,7 +4735,7 @@ func (x *GetServiceTypesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetServiceTypesResponse.ProtoReflect.Descriptor instead.
 func (*GetServiceTypesResponse) Descriptor() ([]byte, []int) {
-	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{49}
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *GetServiceTypesResponse) GetTypes() []*DriverServiceType {
@@ -3026,7 +4770,7 @@ type SetServiceTypeOffRequest struct {
 
 func (x *SetServiceTypeOffRequest) Reset() {
 	*x = SetServiceTypeOffRequest{}
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[50]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3038,7 +4782,7 @@ func (x *SetServiceTypeOffRequest) String() string {
 func (*SetServiceTypeOffRequest) ProtoMessage() {}
 
 func (x *SetServiceTypeOffRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[50]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3051,7 +4795,7 @@ func (x *SetServiceTypeOffRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetServiceTypeOffRequest.ProtoReflect.Descriptor instead.
 func (*SetServiceTypeOffRequest) Descriptor() ([]byte, []int) {
-	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{50}
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *SetServiceTypeOffRequest) GetDriverId() string {
@@ -3084,7 +4828,7 @@ type SetServiceTypeOffResponse struct {
 
 func (x *SetServiceTypeOffResponse) Reset() {
 	*x = SetServiceTypeOffResponse{}
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[51]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3096,7 +4840,7 @@ func (x *SetServiceTypeOffResponse) String() string {
 func (*SetServiceTypeOffResponse) ProtoMessage() {}
 
 func (x *SetServiceTypeOffResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[51]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3109,7 +4853,7 @@ func (x *SetServiceTypeOffResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetServiceTypeOffResponse.ProtoReflect.Descriptor instead.
 func (*SetServiceTypeOffResponse) Descriptor() ([]byte, []int) {
-	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{51}
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *SetServiceTypeOffResponse) GetServiceTypes() *GetServiceTypesResponse {
@@ -3130,7 +4874,7 @@ type SearchVehicleModelsRequest struct {
 
 func (x *SearchVehicleModelsRequest) Reset() {
 	*x = SearchVehicleModelsRequest{}
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[52]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3142,7 +4886,7 @@ func (x *SearchVehicleModelsRequest) String() string {
 func (*SearchVehicleModelsRequest) ProtoMessage() {}
 
 func (x *SearchVehicleModelsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[52]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3155,7 +4899,7 @@ func (x *SearchVehicleModelsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchVehicleModelsRequest.ProtoReflect.Descriptor instead.
 func (*SearchVehicleModelsRequest) Descriptor() ([]byte, []int) {
-	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{52}
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *SearchVehicleModelsRequest) GetQuery() string {
@@ -3187,7 +4931,7 @@ type VehicleModel struct {
 
 func (x *VehicleModel) Reset() {
 	*x = VehicleModel{}
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[53]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3199,7 +4943,7 @@ func (x *VehicleModel) String() string {
 func (*VehicleModel) ProtoMessage() {}
 
 func (x *VehicleModel) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[53]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3212,7 +4956,7 @@ func (x *VehicleModel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VehicleModel.ProtoReflect.Descriptor instead.
 func (*VehicleModel) Descriptor() ([]byte, []int) {
-	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{53}
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *VehicleModel) GetModelId() string {
@@ -3266,7 +5010,7 @@ type SearchVehicleModelsResponse struct {
 
 func (x *SearchVehicleModelsResponse) Reset() {
 	*x = SearchVehicleModelsResponse{}
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[54]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3278,7 +5022,7 @@ func (x *SearchVehicleModelsResponse) String() string {
 func (*SearchVehicleModelsResponse) ProtoMessage() {}
 
 func (x *SearchVehicleModelsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[54]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3291,7 +5035,7 @@ func (x *SearchVehicleModelsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchVehicleModelsResponse.ProtoReflect.Descriptor instead.
 func (*SearchVehicleModelsResponse) Descriptor() ([]byte, []int) {
-	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{54}
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{83}
 }
 
 func (x *SearchVehicleModelsResponse) GetModels() []*VehicleModel {
@@ -3309,7 +5053,7 @@ type ListColoursRequest struct {
 
 func (x *ListColoursRequest) Reset() {
 	*x = ListColoursRequest{}
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[55]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3321,7 +5065,7 @@ func (x *ListColoursRequest) String() string {
 func (*ListColoursRequest) ProtoMessage() {}
 
 func (x *ListColoursRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[55]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3334,7 +5078,7 @@ func (x *ListColoursRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListColoursRequest.ProtoReflect.Descriptor instead.
 func (*ListColoursRequest) Descriptor() ([]byte, []int) {
-	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{55}
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{84}
 }
 
 type ListColoursResponse struct {
@@ -3346,7 +5090,7 @@ type ListColoursResponse struct {
 
 func (x *ListColoursResponse) Reset() {
 	*x = ListColoursResponse{}
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[56]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3358,7 +5102,7 @@ func (x *ListColoursResponse) String() string {
 func (*ListColoursResponse) ProtoMessage() {}
 
 func (x *ListColoursResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[56]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3371,7 +5115,7 @@ func (x *ListColoursResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListColoursResponse.ProtoReflect.Descriptor instead.
 func (*ListColoursResponse) Descriptor() ([]byte, []int) {
-	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{56}
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *ListColoursResponse) GetColours() []string {
@@ -3391,7 +5135,7 @@ type CheckLegalNameRequest struct {
 
 func (x *CheckLegalNameRequest) Reset() {
 	*x = CheckLegalNameRequest{}
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[57]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3403,7 +5147,7 @@ func (x *CheckLegalNameRequest) String() string {
 func (*CheckLegalNameRequest) ProtoMessage() {}
 
 func (x *CheckLegalNameRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[57]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3416,7 +5160,7 @@ func (x *CheckLegalNameRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckLegalNameRequest.ProtoReflect.Descriptor instead.
 func (*CheckLegalNameRequest) Descriptor() ([]byte, []int) {
-	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{57}
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{86}
 }
 
 func (x *CheckLegalNameRequest) GetDriverId() string {
@@ -3442,7 +5186,7 @@ type CheckLegalNameResponse struct {
 
 func (x *CheckLegalNameResponse) Reset() {
 	*x = CheckLegalNameResponse{}
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[58]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3454,7 +5198,7 @@ func (x *CheckLegalNameResponse) String() string {
 func (*CheckLegalNameResponse) ProtoMessage() {}
 
 func (x *CheckLegalNameResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[58]
+	mi := &file_rh_driversupply_v1_driver_supply_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3467,7 +5211,7 @@ func (x *CheckLegalNameResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckLegalNameResponse.ProtoReflect.Descriptor instead.
 func (*CheckLegalNameResponse) Descriptor() ([]byte, []int) {
-	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{58}
+	return file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP(), []int{87}
 }
 
 func (x *CheckLegalNameResponse) GetMatch() bool {
@@ -3596,7 +5340,7 @@ const file_rh_driversupply_v1_driver_supply_proto_rawDesc = "" +
 	"expires_on\x18\x04 \x01(\tR\texpiresOn\x12\x14\n" +
 	"\x05state\x18\x05 \x01(\tR\x05state\x12,\n" +
 	"\x12reject_reason_code\x18\x06 \x01(\tR\x10rejectReasonCode\x12\x1b\n" +
-	"\tdriver_id\x18\a \x01(\tR\bdriverId\"\x9e\x01\n" +
+	"\tdriver_id\x18\a \x01(\tR\bdriverId\"\xbd\x01\n" +
 	"\x15SubmitDocumentRequest\x12\x1b\n" +
 	"\tdriver_id\x18\x01 \x01(\tR\bdriverId\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x1d\n" +
@@ -3604,15 +5348,139 @@ const file_rh_driversupply_v1_driver_supply_proto_rawDesc = "" +
 	"vehicle_id\x18\x03 \x01(\tR\tvehicleId\x12\x1d\n" +
 	"\n" +
 	"expires_on\x18\x04 \x01(\tR\texpiresOn\x12\x16\n" +
-	"\x06number\x18\x05 \x01(\tR\x06number\"R\n" +
+	"\x06number\x18\x05 \x01(\tR\x06number\x12\x1d\n" +
+	"\n" +
+	"upload_ids\x18\x06 \x03(\tR\tuploadIds\"\x1a\n" +
+	"\x18ListDocumentKindsRequest\"x\n" +
+	"\fDocumentKind\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x1f\n" +
+	"\vfor_vehicle\x18\x02 \x01(\bR\n" +
+	"forVehicle\x12\x1d\n" +
+	"\n" +
+	"has_expiry\x18\x03 \x01(\bR\thasExpiry\x12\x14\n" +
+	"\x05pages\x18\x04 \x03(\tR\x05pages\"S\n" +
+	"\x19ListDocumentKindsResponse\x126\n" +
+	"\x05kinds\x18\x01 \x03(\v2 .rh.driversupply.v1.DocumentKindR\x05kinds\"\xb3\x01\n" +
+	"\x16CreateUploadUrlRequest\x12\x1b\n" +
+	"\tdriver_id\x18\x01 \x01(\tR\bdriverId\x12\x12\n" +
+	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x12\n" +
+	"\x04page\x18\x03 \x01(\tR\x04page\x12\x1d\n" +
+	"\n" +
+	"vehicle_id\x18\x04 \x01(\tR\tvehicleId\x12\x1d\n" +
+	"\n" +
+	"size_bytes\x18\x05 \x01(\x03R\tsizeBytes\x12\x16\n" +
+	"\x06sha256\x18\x06 \x01(\fR\x06sha256\"8\n" +
+	"\fSignedHeader\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value\"\xa8\x01\n" +
+	"\x17CreateUploadUrlResponse\x12\x1b\n" +
+	"\tupload_id\x18\x01 \x01(\tR\buploadId\x12\x10\n" +
+	"\x03url\x18\x02 \x01(\tR\x03url\x12:\n" +
+	"\aheaders\x18\x03 \x03(\v2 .rh.driversupply.v1.SignedHeaderR\aheaders\x12\"\n" +
+	"\rexpires_at_ms\x18\x04 \x01(\x03R\vexpiresAtMs\";\n" +
+	"\x18GetDocumentPhotosRequest\x12\x1f\n" +
+	"\vdocument_id\x18\x01 \x01(\tR\n" +
+	"documentId\"5\n" +
+	"\rDocumentPhoto\x12\x12\n" +
+	"\x04page\x18\x01 \x01(\tR\x04page\x12\x10\n" +
+	"\x03url\x18\x02 \x01(\tR\x03url\"\x97\x01\n" +
+	"\x19GetDocumentPhotosResponse\x129\n" +
+	"\x06photos\x18\x01 \x03(\v2!.rh.driversupply.v1.DocumentPhotoR\x06photos\x12\"\n" +
+	"\rexpires_at_ms\x18\x02 \x01(\x03R\vexpiresAtMs\x12\x1b\n" +
+	"\tdriver_id\x18\x03 \x01(\tR\bdriverId\"R\n" +
 	"\x16SubmitDocumentResponse\x128\n" +
 	"\bdocument\x18\x01 \x01(\v2\x1c.rh.driversupply.v1.DocumentR\bdocument\"5\n" +
 	"\x16SubmitForReviewRequest\x12\x1b\n" +
-	"\tdriver_id\x18\x01 \x01(\tR\bdriverId\"W\n" +
+	"\tdriver_id\x18\x01 \x01(\tR\bdriverId\"\xaf\x01\n" +
 	"\x17CompleteTrainingRequest\x12\x1b\n" +
+	"\tdriver_id\x18\x01 \x01(\tR\bdriverId\x12#\n" +
+	"\vquiz_passed\x18\x02 \x01(\bB\x02\x18\x01R\n" +
+	"quizPassed\x12\x18\n" +
+	"\aversion\x18\x03 \x01(\tR\aversion\x128\n" +
+	"\aanswers\x18\x04 \x03(\v2\x1e.rh.driversupply.v1.QuizAnswerR\aanswers\"J\n" +
+	"\n" +
+	"QuizAnswer\x12\x1f\n" +
+	"\vquestion_id\x18\x01 \x01(\tR\n" +
+	"questionId\x12\x1b\n" +
+	"\toption_id\x18\x02 \x01(\tR\boptionId\"(\n" +
+	"\x12GetTrainingRequest\x12\x12\n" +
+	"\x04lang\x18\x01 \x01(\tR\x04lang\"V\n" +
+	"\x06Lesson\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
+	"\x04text\x18\x03 \x01(\tR\x04text\x12\x12\n" +
+	"\x04icon\x18\x04 \x01(\tR\x04icon\"0\n" +
+	"\n" +
+	"QuizOption\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\"\xa6\x01\n" +
+	"\fQuizQuestion\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\x128\n" +
+	"\aoptions\x18\x03 \x03(\v2\x1e.rh.driversupply.v1.QuizOptionR\aoptions\x12&\n" +
+	"\x0fright_option_id\x18\x04 \x01(\tR\rrightOptionId\x12\x10\n" +
+	"\x03why\x18\x05 \x01(\tR\x03why\"\xb9\x01\n" +
+	"\x13GetTrainingResponse\x12\x18\n" +
+	"\aversion\x18\x01 \x01(\tR\aversion\x12\x12\n" +
+	"\x04lang\x18\x02 \x01(\tR\x04lang\x124\n" +
+	"\alessons\x18\x03 \x03(\v2\x1a.rh.driversupply.v1.LessonR\alessons\x12>\n" +
+	"\tquestions\x18\x04 \x03(\v2 .rh.driversupply.v1.QuizQuestionR\tquestions\"%\n" +
+	"\x0fGetTermsRequest\x12\x12\n" +
+	"\x04lang\x18\x01 \x01(\tR\x04lang\"J\n" +
+	"\n" +
+	"TermsPoint\x12\x14\n" +
+	"\x05title\x18\x01 \x01(\tR\x05title\x12\x12\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\x12\x12\n" +
+	"\x04icon\x18\x03 \x01(\tR\x04icon\"8\n" +
+	"\fTermsSection\x12\x14\n" +
+	"\x05title\x18\x01 \x01(\tR\x05title\x12\x12\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\"\xcf\x01\n" +
+	"\x10GetTermsResponse\x12\x18\n" +
+	"\aversion\x18\x01 \x01(\tR\aversion\x12\x12\n" +
+	"\x04lang\x18\x02 \x01(\tR\x04lang\x129\n" +
+	"\bin_short\x18\x03 \x03(\v2\x1e.rh.driversupply.v1.TermsPointR\ainShort\x12<\n" +
+	"\bsections\x18\x04 \x03(\v2 .rh.driversupply.v1.TermsSectionR\bsections\x12\x14\n" +
+	"\x05draft\x18\x05 \x01(\bR\x05draft\"c\n" +
+	"\x13SubmitAppealRequest\x12\x1b\n" +
+	"\tdriver_id\x18\x01 \x01(\tR\bdriverId\x12\x1b\n" +
+	"\taction_id\x18\x02 \x01(\tR\bactionId\x12\x12\n" +
+	"\x04text\x18\x03 \x01(\tR\x04text\"J\n" +
+	"\x14SubmitAppealResponse\x122\n" +
+	"\x06driver\x18\x01 \x01(\v2\x1a.rh.driversupply.v1.DriverR\x06driver\"l\n" +
+	"\fAppealStatus\x12\x14\n" +
+	"\x05state\x18\x01 \x01(\tR\x05state\x12\"\n" +
+	"\rcreated_at_ms\x18\x02 \x01(\x03R\vcreatedAtMs\x12\"\n" +
+	"\rdecided_at_ms\x18\x03 \x01(\x03R\vdecidedAtMs\"\xed\x01\n" +
+	"\x06Appeal\x12\x1b\n" +
+	"\tappeal_id\x18\x01 \x01(\tR\bappealId\x12\x1b\n" +
+	"\tdriver_id\x18\x02 \x01(\tR\bdriverId\x12\x14\n" +
+	"\x05state\x18\x03 \x01(\tR\x05state\x12\x12\n" +
+	"\x04text\x18\x04 \x01(\tR\x04text\x128\n" +
+	"\x06action\x18\x05 \x01(\v2 .rh.driversupply.v1.DriverActionR\x06action\x12!\n" +
+	"\faction_actor\x18\x06 \x01(\tR\vactionActor\x12\"\n" +
+	"\rcreated_at_ms\x18\a \x01(\x03R\vcreatedAtMs\"*\n" +
+	"\x12ListAppealsRequest\x12\x14\n" +
+	"\x05limit\x18\x01 \x01(\x05R\x05limit\"K\n" +
+	"\x13ListAppealsResponse\x124\n" +
+	"\aappeals\x18\x01 \x03(\v2\x1a.rh.driversupply.v1.AppealR\aappeals\"t\n" +
+	"\x13DecideAppealRequest\x12\x1b\n" +
+	"\tappeal_id\x18\x01 \x01(\tR\bappealId\x12\x16\n" +
+	"\x06uphold\x18\x02 \x01(\bR\x06uphold\x12\x12\n" +
+	"\x04note\x18\x03 \x01(\tR\x04note\x12\x14\n" +
+	"\x05actor\x18\x04 \x01(\tR\x05actor\"n\n" +
+	"\x14DecideAppealResponse\x12\x14\n" +
+	"\x05state\x18\x01 \x01(\tR\x05state\x12\x1b\n" +
+	"\tdriver_id\x18\x02 \x01(\tR\bdriverId\x12#\n" +
+	"\rdriver_status\x18\x03 \x01(\tR\fdriverStatus\"\x96\x01\n" +
+	"\x13RejectDriverRequest\x12\x1b\n" +
 	"\tdriver_id\x18\x01 \x01(\tR\bdriverId\x12\x1f\n" +
-	"\vquiz_passed\x18\x02 \x01(\bR\n" +
-	"quizPassed\"K\n" +
+	"\vreason_code\x18\x02 \x01(\tR\n" +
+	"reasonCode\x12+\n" +
+	"\x11evidence_category\x18\x03 \x01(\tR\x10evidenceCategory\x12\x14\n" +
+	"\x05actor\x18\x04 \x01(\tR\x05actor\"u\n" +
+	"\x14RejectDriverResponse\x128\n" +
+	"\x06action\x18\x01 \x01(\v2 .rh.driversupply.v1.DriverActionR\x06action\x12#\n" +
+	"\rdriver_status\x18\x02 \x01(\tR\fdriverStatus\"K\n" +
 	"\x12AcceptTermsRequest\x12\x1b\n" +
 	"\tdriver_id\x18\x01 \x01(\tR\bdriverId\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\tR\aversion\"j\n" +
@@ -3642,7 +5510,7 @@ const file_rh_driversupply_v1_driver_supply_proto_rawDesc = "" +
 	"\breviewer\x18\x04 \x01(\tR\breviewer\"w\n" +
 	"\x16ReviewDocumentResponse\x128\n" +
 	"\bdocument\x18\x01 \x01(\v2\x1c.rh.driversupply.v1.DocumentR\bdocument\x12#\n" +
-	"\rdriver_status\x18\x02 \x01(\tR\fdriverStatus\"\xe7\x01\n" +
+	"\rdriver_status\x18\x02 \x01(\tR\fdriverStatus\"\xa1\x02\n" +
 	"\fDriverAction\x12\x1b\n" +
 	"\taction_id\x18\x01 \x01(\tR\bactionId\x12\x16\n" +
 	"\x06action\x18\x02 \x01(\tR\x06action\x12\x1f\n" +
@@ -3651,7 +5519,8 @@ const file_rh_driversupply_v1_driver_supply_proto_rawDesc = "" +
 	"\x11evidence_category\x18\x04 \x01(\tR\x10evidenceCategory\x12\x17\n" +
 	"\acase_id\x18\x05 \x01(\tR\x06caseId\x12&\n" +
 	"\x0fappeal_until_ms\x18\x06 \x01(\x03R\rappealUntilMs\x12\x13\n" +
-	"\x05at_ms\x18\a \x01(\x03R\x04atMs\"\xb0\x01\n" +
+	"\x05at_ms\x18\a \x01(\x03R\x04atMs\x128\n" +
+	"\x06appeal\x18\b \x01(\v2 .rh.driversupply.v1.AppealStatusR\x06appeal\"\xb0\x01\n" +
 	"\x14SuspendDriverRequest\x12\x1b\n" +
 	"\tdriver_id\x18\x01 \x01(\tR\bdriverId\x12\x1f\n" +
 	"\vreason_code\x18\x02 \x01(\tR\n" +
@@ -3732,7 +5601,7 @@ const file_rh_driversupply_v1_driver_supply_proto_rawDesc = "" +
 	"\vholder_name\x18\x02 \x01(\tR\n" +
 	"holderName\".\n" +
 	"\x16CheckLegalNameResponse\x12\x14\n" +
-	"\x05match\x18\x01 \x01(\bR\x05match2\x8f\x15\n" +
+	"\x05match\x18\x01 \x01(\bR\x05match2\x9f\x1c\n" +
 	"\x13DriverSupplyService\x12U\n" +
 	"\bGoOnline\x12#.rh.driversupply.v1.GoOnlineRequest\x1a$.rh.driversupply.v1.GoOnlineResponse\x12X\n" +
 	"\tGoOffline\x12$.rh.driversupply.v1.GoOfflineRequest\x1a%.rh.driversupply.v1.GoOfflineResponse\x12[\n" +
@@ -3746,15 +5615,24 @@ const file_rh_driversupply_v1_driver_supply_proto_rawDesc = "" +
 	"\n" +
 	"AddVehicle\x12%.rh.driversupply.v1.AddVehicleRequest\x1a&.rh.driversupply.v1.AddVehicleResponse\x12a\n" +
 	"\fListVehicles\x12'.rh.driversupply.v1.ListVehiclesRequest\x1a(.rh.driversupply.v1.ListVehiclesResponse\x12g\n" +
-	"\x0eSetPreferences\x12).rh.driversupply.v1.SetPreferencesRequest\x1a*.rh.driversupply.v1.SetPreferencesResponse\x12g\n" +
+	"\x0eSetPreferences\x12).rh.driversupply.v1.SetPreferencesRequest\x1a*.rh.driversupply.v1.SetPreferencesResponse\x12p\n" +
+	"\x11ListDocumentKinds\x12,.rh.driversupply.v1.ListDocumentKindsRequest\x1a-.rh.driversupply.v1.ListDocumentKindsResponse\x12j\n" +
+	"\x0fCreateUploadUrl\x12*.rh.driversupply.v1.CreateUploadUrlRequest\x1a+.rh.driversupply.v1.CreateUploadUrlResponse\x12g\n" +
 	"\x0eSubmitDocument\x12).rh.driversupply.v1.SubmitDocumentRequest\x1a*.rh.driversupply.v1.SubmitDocumentResponse\x12j\n" +
-	"\x0fSubmitForReview\x12*.rh.driversupply.v1.SubmitForReviewRequest\x1a+.rh.driversupply.v1.SubmitForReviewResponse\x12m\n" +
-	"\x10CompleteTraining\x12+.rh.driversupply.v1.CompleteTrainingRequest\x1a,.rh.driversupply.v1.CompleteTrainingResponse\x12^\n" +
-	"\vAcceptTerms\x12&.rh.driversupply.v1.AcceptTermsRequest\x1a'.rh.driversupply.v1.AcceptTermsResponse\x12d\n" +
+	"\x0fSubmitForReview\x12*.rh.driversupply.v1.SubmitForReviewRequest\x1a+.rh.driversupply.v1.SubmitForReviewResponse\x12^\n" +
+	"\vGetTraining\x12&.rh.driversupply.v1.GetTrainingRequest\x1a'.rh.driversupply.v1.GetTrainingResponse\x12m\n" +
+	"\x10CompleteTraining\x12+.rh.driversupply.v1.CompleteTrainingRequest\x1a,.rh.driversupply.v1.CompleteTrainingResponse\x12U\n" +
+	"\bGetTerms\x12#.rh.driversupply.v1.GetTermsRequest\x1a$.rh.driversupply.v1.GetTermsResponse\x12^\n" +
+	"\vAcceptTerms\x12&.rh.driversupply.v1.AcceptTermsRequest\x1a'.rh.driversupply.v1.AcceptTermsResponse\x12a\n" +
+	"\fSubmitAppeal\x12'.rh.driversupply.v1.SubmitAppealRequest\x1a(.rh.driversupply.v1.SubmitAppealResponse\x12d\n" +
 	"\rStartLiveness\x12(.rh.driversupply.v1.StartLivenessRequest\x1a).rh.driversupply.v1.StartLivenessResponse\x12m\n" +
 	"\x10CompleteLiveness\x12+.rh.driversupply.v1.CompleteLivenessRequest\x1a,.rh.driversupply.v1.CompleteLivenessResponse\x12j\n" +
 	"\x0fListReviewQueue\x12*.rh.driversupply.v1.ListReviewQueueRequest\x1a+.rh.driversupply.v1.ListReviewQueueResponse\x12g\n" +
-	"\x0eReviewDocument\x12).rh.driversupply.v1.ReviewDocumentRequest\x1a*.rh.driversupply.v1.ReviewDocumentResponse\x12d\n" +
+	"\x0eReviewDocument\x12).rh.driversupply.v1.ReviewDocumentRequest\x1a*.rh.driversupply.v1.ReviewDocumentResponse\x12p\n" +
+	"\x11GetDocumentPhotos\x12,.rh.driversupply.v1.GetDocumentPhotosRequest\x1a-.rh.driversupply.v1.GetDocumentPhotosResponse\x12a\n" +
+	"\fRejectDriver\x12'.rh.driversupply.v1.RejectDriverRequest\x1a(.rh.driversupply.v1.RejectDriverResponse\x12^\n" +
+	"\vListAppeals\x12&.rh.driversupply.v1.ListAppealsRequest\x1a'.rh.driversupply.v1.ListAppealsResponse\x12a\n" +
+	"\fDecideAppeal\x12'.rh.driversupply.v1.DecideAppealRequest\x1a(.rh.driversupply.v1.DecideAppealResponse\x12d\n" +
 	"\rSuspendDriver\x12(.rh.driversupply.v1.SuspendDriverRequest\x1a).rh.driversupply.v1.SuspendDriverResponse\x12m\n" +
 	"\x10ReactivateDriver\x12+.rh.driversupply.v1.ReactivateDriverRequest\x1a,.rh.driversupply.v1.ReactivateDriverResponse\x12m\n" +
 	"\x10DeactivateDriver\x12+.rh.driversupply.v1.DeactivateDriverRequest\x1a,.rh.driversupply.v1.DeactivateDriverResponse\x12j\n" +
@@ -3776,7 +5654,7 @@ func file_rh_driversupply_v1_driver_supply_proto_rawDescGZIP() []byte {
 	return file_rh_driversupply_v1_driver_supply_proto_rawDescData
 }
 
-var file_rh_driversupply_v1_driver_supply_proto_msgTypes = make([]protoimpl.MessageInfo, 59)
+var file_rh_driversupply_v1_driver_supply_proto_msgTypes = make([]protoimpl.MessageInfo, 88)
 var file_rh_driversupply_v1_driver_supply_proto_goTypes = []any{
 	(*GoOnlineRequest)(nil),             // 0: rh.driversupply.v1.GoOnlineRequest
 	(*GoOnlineResponse)(nil),            // 1: rh.driversupply.v1.GoOnlineResponse
@@ -3800,121 +5678,182 @@ var file_rh_driversupply_v1_driver_supply_proto_goTypes = []any{
 	(*SetPreferencesResponse)(nil),      // 19: rh.driversupply.v1.SetPreferencesResponse
 	(*Document)(nil),                    // 20: rh.driversupply.v1.Document
 	(*SubmitDocumentRequest)(nil),       // 21: rh.driversupply.v1.SubmitDocumentRequest
-	(*SubmitDocumentResponse)(nil),      // 22: rh.driversupply.v1.SubmitDocumentResponse
-	(*SubmitForReviewRequest)(nil),      // 23: rh.driversupply.v1.SubmitForReviewRequest
-	(*CompleteTrainingRequest)(nil),     // 24: rh.driversupply.v1.CompleteTrainingRequest
-	(*AcceptTermsRequest)(nil),          // 25: rh.driversupply.v1.AcceptTermsRequest
-	(*StartLivenessRequest)(nil),        // 26: rh.driversupply.v1.StartLivenessRequest
-	(*StartLivenessResponse)(nil),       // 27: rh.driversupply.v1.StartLivenessResponse
-	(*CompleteLivenessRequest)(nil),     // 28: rh.driversupply.v1.CompleteLivenessRequest
-	(*CompleteLivenessResponse)(nil),    // 29: rh.driversupply.v1.CompleteLivenessResponse
-	(*ListReviewQueueRequest)(nil),      // 30: rh.driversupply.v1.ListReviewQueueRequest
-	(*ListReviewQueueResponse)(nil),     // 31: rh.driversupply.v1.ListReviewQueueResponse
-	(*ReviewDocumentRequest)(nil),       // 32: rh.driversupply.v1.ReviewDocumentRequest
-	(*ReviewDocumentResponse)(nil),      // 33: rh.driversupply.v1.ReviewDocumentResponse
-	(*DriverAction)(nil),                // 34: rh.driversupply.v1.DriverAction
-	(*SuspendDriverRequest)(nil),        // 35: rh.driversupply.v1.SuspendDriverRequest
-	(*ReactivateDriverRequest)(nil),     // 36: rh.driversupply.v1.ReactivateDriverRequest
-	(*DeactivateDriverRequest)(nil),     // 37: rh.driversupply.v1.DeactivateDriverRequest
-	(*SetOfflineResponse)(nil),          // 38: rh.driversupply.v1.SetOfflineResponse
-	(*UpsertProfileResponse)(nil),       // 39: rh.driversupply.v1.UpsertProfileResponse
-	(*SubmitForReviewResponse)(nil),     // 40: rh.driversupply.v1.SubmitForReviewResponse
-	(*CompleteTrainingResponse)(nil),    // 41: rh.driversupply.v1.CompleteTrainingResponse
-	(*AcceptTermsResponse)(nil),         // 42: rh.driversupply.v1.AcceptTermsResponse
-	(*SuspendDriverResponse)(nil),       // 43: rh.driversupply.v1.SuspendDriverResponse
-	(*ReactivateDriverResponse)(nil),    // 44: rh.driversupply.v1.ReactivateDriverResponse
-	(*DeactivateDriverResponse)(nil),    // 45: rh.driversupply.v1.DeactivateDriverResponse
-	(*GetServiceTypesRequest)(nil),      // 46: rh.driversupply.v1.GetServiceTypesRequest
-	(*RuleFailure)(nil),                 // 47: rh.driversupply.v1.RuleFailure
-	(*DriverServiceType)(nil),           // 48: rh.driversupply.v1.DriverServiceType
-	(*GetServiceTypesResponse)(nil),     // 49: rh.driversupply.v1.GetServiceTypesResponse
-	(*SetServiceTypeOffRequest)(nil),    // 50: rh.driversupply.v1.SetServiceTypeOffRequest
-	(*SetServiceTypeOffResponse)(nil),   // 51: rh.driversupply.v1.SetServiceTypeOffResponse
-	(*SearchVehicleModelsRequest)(nil),  // 52: rh.driversupply.v1.SearchVehicleModelsRequest
-	(*VehicleModel)(nil),                // 53: rh.driversupply.v1.VehicleModel
-	(*SearchVehicleModelsResponse)(nil), // 54: rh.driversupply.v1.SearchVehicleModelsResponse
-	(*ListColoursRequest)(nil),          // 55: rh.driversupply.v1.ListColoursRequest
-	(*ListColoursResponse)(nil),         // 56: rh.driversupply.v1.ListColoursResponse
-	(*CheckLegalNameRequest)(nil),       // 57: rh.driversupply.v1.CheckLegalNameRequest
-	(*CheckLegalNameResponse)(nil),      // 58: rh.driversupply.v1.CheckLegalNameResponse
+	(*ListDocumentKindsRequest)(nil),    // 22: rh.driversupply.v1.ListDocumentKindsRequest
+	(*DocumentKind)(nil),                // 23: rh.driversupply.v1.DocumentKind
+	(*ListDocumentKindsResponse)(nil),   // 24: rh.driversupply.v1.ListDocumentKindsResponse
+	(*CreateUploadUrlRequest)(nil),      // 25: rh.driversupply.v1.CreateUploadUrlRequest
+	(*SignedHeader)(nil),                // 26: rh.driversupply.v1.SignedHeader
+	(*CreateUploadUrlResponse)(nil),     // 27: rh.driversupply.v1.CreateUploadUrlResponse
+	(*GetDocumentPhotosRequest)(nil),    // 28: rh.driversupply.v1.GetDocumentPhotosRequest
+	(*DocumentPhoto)(nil),               // 29: rh.driversupply.v1.DocumentPhoto
+	(*GetDocumentPhotosResponse)(nil),   // 30: rh.driversupply.v1.GetDocumentPhotosResponse
+	(*SubmitDocumentResponse)(nil),      // 31: rh.driversupply.v1.SubmitDocumentResponse
+	(*SubmitForReviewRequest)(nil),      // 32: rh.driversupply.v1.SubmitForReviewRequest
+	(*CompleteTrainingRequest)(nil),     // 33: rh.driversupply.v1.CompleteTrainingRequest
+	(*QuizAnswer)(nil),                  // 34: rh.driversupply.v1.QuizAnswer
+	(*GetTrainingRequest)(nil),          // 35: rh.driversupply.v1.GetTrainingRequest
+	(*Lesson)(nil),                      // 36: rh.driversupply.v1.Lesson
+	(*QuizOption)(nil),                  // 37: rh.driversupply.v1.QuizOption
+	(*QuizQuestion)(nil),                // 38: rh.driversupply.v1.QuizQuestion
+	(*GetTrainingResponse)(nil),         // 39: rh.driversupply.v1.GetTrainingResponse
+	(*GetTermsRequest)(nil),             // 40: rh.driversupply.v1.GetTermsRequest
+	(*TermsPoint)(nil),                  // 41: rh.driversupply.v1.TermsPoint
+	(*TermsSection)(nil),                // 42: rh.driversupply.v1.TermsSection
+	(*GetTermsResponse)(nil),            // 43: rh.driversupply.v1.GetTermsResponse
+	(*SubmitAppealRequest)(nil),         // 44: rh.driversupply.v1.SubmitAppealRequest
+	(*SubmitAppealResponse)(nil),        // 45: rh.driversupply.v1.SubmitAppealResponse
+	(*AppealStatus)(nil),                // 46: rh.driversupply.v1.AppealStatus
+	(*Appeal)(nil),                      // 47: rh.driversupply.v1.Appeal
+	(*ListAppealsRequest)(nil),          // 48: rh.driversupply.v1.ListAppealsRequest
+	(*ListAppealsResponse)(nil),         // 49: rh.driversupply.v1.ListAppealsResponse
+	(*DecideAppealRequest)(nil),         // 50: rh.driversupply.v1.DecideAppealRequest
+	(*DecideAppealResponse)(nil),        // 51: rh.driversupply.v1.DecideAppealResponse
+	(*RejectDriverRequest)(nil),         // 52: rh.driversupply.v1.RejectDriverRequest
+	(*RejectDriverResponse)(nil),        // 53: rh.driversupply.v1.RejectDriverResponse
+	(*AcceptTermsRequest)(nil),          // 54: rh.driversupply.v1.AcceptTermsRequest
+	(*StartLivenessRequest)(nil),        // 55: rh.driversupply.v1.StartLivenessRequest
+	(*StartLivenessResponse)(nil),       // 56: rh.driversupply.v1.StartLivenessResponse
+	(*CompleteLivenessRequest)(nil),     // 57: rh.driversupply.v1.CompleteLivenessRequest
+	(*CompleteLivenessResponse)(nil),    // 58: rh.driversupply.v1.CompleteLivenessResponse
+	(*ListReviewQueueRequest)(nil),      // 59: rh.driversupply.v1.ListReviewQueueRequest
+	(*ListReviewQueueResponse)(nil),     // 60: rh.driversupply.v1.ListReviewQueueResponse
+	(*ReviewDocumentRequest)(nil),       // 61: rh.driversupply.v1.ReviewDocumentRequest
+	(*ReviewDocumentResponse)(nil),      // 62: rh.driversupply.v1.ReviewDocumentResponse
+	(*DriverAction)(nil),                // 63: rh.driversupply.v1.DriverAction
+	(*SuspendDriverRequest)(nil),        // 64: rh.driversupply.v1.SuspendDriverRequest
+	(*ReactivateDriverRequest)(nil),     // 65: rh.driversupply.v1.ReactivateDriverRequest
+	(*DeactivateDriverRequest)(nil),     // 66: rh.driversupply.v1.DeactivateDriverRequest
+	(*SetOfflineResponse)(nil),          // 67: rh.driversupply.v1.SetOfflineResponse
+	(*UpsertProfileResponse)(nil),       // 68: rh.driversupply.v1.UpsertProfileResponse
+	(*SubmitForReviewResponse)(nil),     // 69: rh.driversupply.v1.SubmitForReviewResponse
+	(*CompleteTrainingResponse)(nil),    // 70: rh.driversupply.v1.CompleteTrainingResponse
+	(*AcceptTermsResponse)(nil),         // 71: rh.driversupply.v1.AcceptTermsResponse
+	(*SuspendDriverResponse)(nil),       // 72: rh.driversupply.v1.SuspendDriverResponse
+	(*ReactivateDriverResponse)(nil),    // 73: rh.driversupply.v1.ReactivateDriverResponse
+	(*DeactivateDriverResponse)(nil),    // 74: rh.driversupply.v1.DeactivateDriverResponse
+	(*GetServiceTypesRequest)(nil),      // 75: rh.driversupply.v1.GetServiceTypesRequest
+	(*RuleFailure)(nil),                 // 76: rh.driversupply.v1.RuleFailure
+	(*DriverServiceType)(nil),           // 77: rh.driversupply.v1.DriverServiceType
+	(*GetServiceTypesResponse)(nil),     // 78: rh.driversupply.v1.GetServiceTypesResponse
+	(*SetServiceTypeOffRequest)(nil),    // 79: rh.driversupply.v1.SetServiceTypeOffRequest
+	(*SetServiceTypeOffResponse)(nil),   // 80: rh.driversupply.v1.SetServiceTypeOffResponse
+	(*SearchVehicleModelsRequest)(nil),  // 81: rh.driversupply.v1.SearchVehicleModelsRequest
+	(*VehicleModel)(nil),                // 82: rh.driversupply.v1.VehicleModel
+	(*SearchVehicleModelsResponse)(nil), // 83: rh.driversupply.v1.SearchVehicleModelsResponse
+	(*ListColoursRequest)(nil),          // 84: rh.driversupply.v1.ListColoursRequest
+	(*ListColoursResponse)(nil),         // 85: rh.driversupply.v1.ListColoursResponse
+	(*CheckLegalNameRequest)(nil),       // 86: rh.driversupply.v1.CheckLegalNameRequest
+	(*CheckLegalNameResponse)(nil),      // 87: rh.driversupply.v1.CheckLegalNameResponse
 }
 var file_rh_driversupply_v1_driver_supply_proto_depIdxs = []int32{
-	34, // 0: rh.driversupply.v1.Driver.open_actions:type_name -> rh.driversupply.v1.DriverAction
+	63, // 0: rh.driversupply.v1.Driver.open_actions:type_name -> rh.driversupply.v1.DriverAction
 	20, // 1: rh.driversupply.v1.Driver.documents:type_name -> rh.driversupply.v1.Document
 	8,  // 2: rh.driversupply.v1.GetDriverResponse.driver:type_name -> rh.driversupply.v1.Driver
 	13, // 3: rh.driversupply.v1.AddVehicleResponse.vehicle:type_name -> rh.driversupply.v1.Vehicle
 	13, // 4: rh.driversupply.v1.ListVehiclesResponse.vehicles:type_name -> rh.driversupply.v1.Vehicle
-	20, // 5: rh.driversupply.v1.SubmitDocumentResponse.document:type_name -> rh.driversupply.v1.Document
-	20, // 6: rh.driversupply.v1.ListReviewQueueResponse.documents:type_name -> rh.driversupply.v1.Document
-	20, // 7: rh.driversupply.v1.ReviewDocumentResponse.document:type_name -> rh.driversupply.v1.Document
-	8,  // 8: rh.driversupply.v1.UpsertProfileResponse.driver:type_name -> rh.driversupply.v1.Driver
-	8,  // 9: rh.driversupply.v1.SubmitForReviewResponse.driver:type_name -> rh.driversupply.v1.Driver
-	8,  // 10: rh.driversupply.v1.CompleteTrainingResponse.driver:type_name -> rh.driversupply.v1.Driver
-	8,  // 11: rh.driversupply.v1.AcceptTermsResponse.driver:type_name -> rh.driversupply.v1.Driver
-	34, // 12: rh.driversupply.v1.SuspendDriverResponse.action:type_name -> rh.driversupply.v1.DriverAction
-	34, // 13: rh.driversupply.v1.ReactivateDriverResponse.action:type_name -> rh.driversupply.v1.DriverAction
-	34, // 14: rh.driversupply.v1.DeactivateDriverResponse.action:type_name -> rh.driversupply.v1.DriverAction
-	47, // 15: rh.driversupply.v1.DriverServiceType.failing:type_name -> rh.driversupply.v1.RuleFailure
-	48, // 16: rh.driversupply.v1.GetServiceTypesResponse.types:type_name -> rh.driversupply.v1.DriverServiceType
-	49, // 17: rh.driversupply.v1.SetServiceTypeOffResponse.service_types:type_name -> rh.driversupply.v1.GetServiceTypesResponse
-	53, // 18: rh.driversupply.v1.SearchVehicleModelsResponse.models:type_name -> rh.driversupply.v1.VehicleModel
-	0,  // 19: rh.driversupply.v1.DriverSupplyService.GoOnline:input_type -> rh.driversupply.v1.GoOnlineRequest
-	2,  // 20: rh.driversupply.v1.DriverSupplyService.GoOffline:input_type -> rh.driversupply.v1.GoOfflineRequest
-	3,  // 21: rh.driversupply.v1.DriverSupplyService.SetOffline:input_type -> rh.driversupply.v1.SetOfflineRequest
-	5,  // 22: rh.driversupply.v1.DriverSupplyService.GetOnlineStatus:input_type -> rh.driversupply.v1.GetOnlineStatusRequest
-	7,  // 23: rh.driversupply.v1.DriverSupplyService.GetDriver:input_type -> rh.driversupply.v1.GetDriverRequest
-	10, // 24: rh.driversupply.v1.DriverSupplyService.GetDriverCard:input_type -> rh.driversupply.v1.GetDriverCardRequest
-	57, // 25: rh.driversupply.v1.DriverSupplyService.CheckLegalName:input_type -> rh.driversupply.v1.CheckLegalNameRequest
-	12, // 26: rh.driversupply.v1.DriverSupplyService.UpsertProfile:input_type -> rh.driversupply.v1.UpsertProfileRequest
-	14, // 27: rh.driversupply.v1.DriverSupplyService.AddVehicle:input_type -> rh.driversupply.v1.AddVehicleRequest
-	16, // 28: rh.driversupply.v1.DriverSupplyService.ListVehicles:input_type -> rh.driversupply.v1.ListVehiclesRequest
-	18, // 29: rh.driversupply.v1.DriverSupplyService.SetPreferences:input_type -> rh.driversupply.v1.SetPreferencesRequest
-	21, // 30: rh.driversupply.v1.DriverSupplyService.SubmitDocument:input_type -> rh.driversupply.v1.SubmitDocumentRequest
-	23, // 31: rh.driversupply.v1.DriverSupplyService.SubmitForReview:input_type -> rh.driversupply.v1.SubmitForReviewRequest
-	24, // 32: rh.driversupply.v1.DriverSupplyService.CompleteTraining:input_type -> rh.driversupply.v1.CompleteTrainingRequest
-	25, // 33: rh.driversupply.v1.DriverSupplyService.AcceptTerms:input_type -> rh.driversupply.v1.AcceptTermsRequest
-	26, // 34: rh.driversupply.v1.DriverSupplyService.StartLiveness:input_type -> rh.driversupply.v1.StartLivenessRequest
-	28, // 35: rh.driversupply.v1.DriverSupplyService.CompleteLiveness:input_type -> rh.driversupply.v1.CompleteLivenessRequest
-	30, // 36: rh.driversupply.v1.DriverSupplyService.ListReviewQueue:input_type -> rh.driversupply.v1.ListReviewQueueRequest
-	32, // 37: rh.driversupply.v1.DriverSupplyService.ReviewDocument:input_type -> rh.driversupply.v1.ReviewDocumentRequest
-	35, // 38: rh.driversupply.v1.DriverSupplyService.SuspendDriver:input_type -> rh.driversupply.v1.SuspendDriverRequest
-	36, // 39: rh.driversupply.v1.DriverSupplyService.ReactivateDriver:input_type -> rh.driversupply.v1.ReactivateDriverRequest
-	37, // 40: rh.driversupply.v1.DriverSupplyService.DeactivateDriver:input_type -> rh.driversupply.v1.DeactivateDriverRequest
-	46, // 41: rh.driversupply.v1.DriverSupplyService.GetServiceTypes:input_type -> rh.driversupply.v1.GetServiceTypesRequest
-	50, // 42: rh.driversupply.v1.DriverSupplyService.SetServiceTypeOff:input_type -> rh.driversupply.v1.SetServiceTypeOffRequest
-	52, // 43: rh.driversupply.v1.DriverSupplyService.SearchVehicleModels:input_type -> rh.driversupply.v1.SearchVehicleModelsRequest
-	55, // 44: rh.driversupply.v1.DriverSupplyService.ListColours:input_type -> rh.driversupply.v1.ListColoursRequest
-	1,  // 45: rh.driversupply.v1.DriverSupplyService.GoOnline:output_type -> rh.driversupply.v1.GoOnlineResponse
-	4,  // 46: rh.driversupply.v1.DriverSupplyService.GoOffline:output_type -> rh.driversupply.v1.GoOfflineResponse
-	38, // 47: rh.driversupply.v1.DriverSupplyService.SetOffline:output_type -> rh.driversupply.v1.SetOfflineResponse
-	6,  // 48: rh.driversupply.v1.DriverSupplyService.GetOnlineStatus:output_type -> rh.driversupply.v1.GetOnlineStatusResponse
-	9,  // 49: rh.driversupply.v1.DriverSupplyService.GetDriver:output_type -> rh.driversupply.v1.GetDriverResponse
-	11, // 50: rh.driversupply.v1.DriverSupplyService.GetDriverCard:output_type -> rh.driversupply.v1.GetDriverCardResponse
-	58, // 51: rh.driversupply.v1.DriverSupplyService.CheckLegalName:output_type -> rh.driversupply.v1.CheckLegalNameResponse
-	39, // 52: rh.driversupply.v1.DriverSupplyService.UpsertProfile:output_type -> rh.driversupply.v1.UpsertProfileResponse
-	15, // 53: rh.driversupply.v1.DriverSupplyService.AddVehicle:output_type -> rh.driversupply.v1.AddVehicleResponse
-	17, // 54: rh.driversupply.v1.DriverSupplyService.ListVehicles:output_type -> rh.driversupply.v1.ListVehiclesResponse
-	19, // 55: rh.driversupply.v1.DriverSupplyService.SetPreferences:output_type -> rh.driversupply.v1.SetPreferencesResponse
-	22, // 56: rh.driversupply.v1.DriverSupplyService.SubmitDocument:output_type -> rh.driversupply.v1.SubmitDocumentResponse
-	40, // 57: rh.driversupply.v1.DriverSupplyService.SubmitForReview:output_type -> rh.driversupply.v1.SubmitForReviewResponse
-	41, // 58: rh.driversupply.v1.DriverSupplyService.CompleteTraining:output_type -> rh.driversupply.v1.CompleteTrainingResponse
-	42, // 59: rh.driversupply.v1.DriverSupplyService.AcceptTerms:output_type -> rh.driversupply.v1.AcceptTermsResponse
-	27, // 60: rh.driversupply.v1.DriverSupplyService.StartLiveness:output_type -> rh.driversupply.v1.StartLivenessResponse
-	29, // 61: rh.driversupply.v1.DriverSupplyService.CompleteLiveness:output_type -> rh.driversupply.v1.CompleteLivenessResponse
-	31, // 62: rh.driversupply.v1.DriverSupplyService.ListReviewQueue:output_type -> rh.driversupply.v1.ListReviewQueueResponse
-	33, // 63: rh.driversupply.v1.DriverSupplyService.ReviewDocument:output_type -> rh.driversupply.v1.ReviewDocumentResponse
-	43, // 64: rh.driversupply.v1.DriverSupplyService.SuspendDriver:output_type -> rh.driversupply.v1.SuspendDriverResponse
-	44, // 65: rh.driversupply.v1.DriverSupplyService.ReactivateDriver:output_type -> rh.driversupply.v1.ReactivateDriverResponse
-	45, // 66: rh.driversupply.v1.DriverSupplyService.DeactivateDriver:output_type -> rh.driversupply.v1.DeactivateDriverResponse
-	49, // 67: rh.driversupply.v1.DriverSupplyService.GetServiceTypes:output_type -> rh.driversupply.v1.GetServiceTypesResponse
-	51, // 68: rh.driversupply.v1.DriverSupplyService.SetServiceTypeOff:output_type -> rh.driversupply.v1.SetServiceTypeOffResponse
-	54, // 69: rh.driversupply.v1.DriverSupplyService.SearchVehicleModels:output_type -> rh.driversupply.v1.SearchVehicleModelsResponse
-	56, // 70: rh.driversupply.v1.DriverSupplyService.ListColours:output_type -> rh.driversupply.v1.ListColoursResponse
-	45, // [45:71] is the sub-list for method output_type
-	19, // [19:45] is the sub-list for method input_type
-	19, // [19:19] is the sub-list for extension type_name
-	19, // [19:19] is the sub-list for extension extendee
-	0,  // [0:19] is the sub-list for field type_name
+	23, // 5: rh.driversupply.v1.ListDocumentKindsResponse.kinds:type_name -> rh.driversupply.v1.DocumentKind
+	26, // 6: rh.driversupply.v1.CreateUploadUrlResponse.headers:type_name -> rh.driversupply.v1.SignedHeader
+	29, // 7: rh.driversupply.v1.GetDocumentPhotosResponse.photos:type_name -> rh.driversupply.v1.DocumentPhoto
+	20, // 8: rh.driversupply.v1.SubmitDocumentResponse.document:type_name -> rh.driversupply.v1.Document
+	34, // 9: rh.driversupply.v1.CompleteTrainingRequest.answers:type_name -> rh.driversupply.v1.QuizAnswer
+	37, // 10: rh.driversupply.v1.QuizQuestion.options:type_name -> rh.driversupply.v1.QuizOption
+	36, // 11: rh.driversupply.v1.GetTrainingResponse.lessons:type_name -> rh.driversupply.v1.Lesson
+	38, // 12: rh.driversupply.v1.GetTrainingResponse.questions:type_name -> rh.driversupply.v1.QuizQuestion
+	41, // 13: rh.driversupply.v1.GetTermsResponse.in_short:type_name -> rh.driversupply.v1.TermsPoint
+	42, // 14: rh.driversupply.v1.GetTermsResponse.sections:type_name -> rh.driversupply.v1.TermsSection
+	8,  // 15: rh.driversupply.v1.SubmitAppealResponse.driver:type_name -> rh.driversupply.v1.Driver
+	63, // 16: rh.driversupply.v1.Appeal.action:type_name -> rh.driversupply.v1.DriverAction
+	47, // 17: rh.driversupply.v1.ListAppealsResponse.appeals:type_name -> rh.driversupply.v1.Appeal
+	63, // 18: rh.driversupply.v1.RejectDriverResponse.action:type_name -> rh.driversupply.v1.DriverAction
+	20, // 19: rh.driversupply.v1.ListReviewQueueResponse.documents:type_name -> rh.driversupply.v1.Document
+	20, // 20: rh.driversupply.v1.ReviewDocumentResponse.document:type_name -> rh.driversupply.v1.Document
+	46, // 21: rh.driversupply.v1.DriverAction.appeal:type_name -> rh.driversupply.v1.AppealStatus
+	8,  // 22: rh.driversupply.v1.UpsertProfileResponse.driver:type_name -> rh.driversupply.v1.Driver
+	8,  // 23: rh.driversupply.v1.SubmitForReviewResponse.driver:type_name -> rh.driversupply.v1.Driver
+	8,  // 24: rh.driversupply.v1.CompleteTrainingResponse.driver:type_name -> rh.driversupply.v1.Driver
+	8,  // 25: rh.driversupply.v1.AcceptTermsResponse.driver:type_name -> rh.driversupply.v1.Driver
+	63, // 26: rh.driversupply.v1.SuspendDriverResponse.action:type_name -> rh.driversupply.v1.DriverAction
+	63, // 27: rh.driversupply.v1.ReactivateDriverResponse.action:type_name -> rh.driversupply.v1.DriverAction
+	63, // 28: rh.driversupply.v1.DeactivateDriverResponse.action:type_name -> rh.driversupply.v1.DriverAction
+	76, // 29: rh.driversupply.v1.DriverServiceType.failing:type_name -> rh.driversupply.v1.RuleFailure
+	77, // 30: rh.driversupply.v1.GetServiceTypesResponse.types:type_name -> rh.driversupply.v1.DriverServiceType
+	78, // 31: rh.driversupply.v1.SetServiceTypeOffResponse.service_types:type_name -> rh.driversupply.v1.GetServiceTypesResponse
+	82, // 32: rh.driversupply.v1.SearchVehicleModelsResponse.models:type_name -> rh.driversupply.v1.VehicleModel
+	0,  // 33: rh.driversupply.v1.DriverSupplyService.GoOnline:input_type -> rh.driversupply.v1.GoOnlineRequest
+	2,  // 34: rh.driversupply.v1.DriverSupplyService.GoOffline:input_type -> rh.driversupply.v1.GoOfflineRequest
+	3,  // 35: rh.driversupply.v1.DriverSupplyService.SetOffline:input_type -> rh.driversupply.v1.SetOfflineRequest
+	5,  // 36: rh.driversupply.v1.DriverSupplyService.GetOnlineStatus:input_type -> rh.driversupply.v1.GetOnlineStatusRequest
+	7,  // 37: rh.driversupply.v1.DriverSupplyService.GetDriver:input_type -> rh.driversupply.v1.GetDriverRequest
+	10, // 38: rh.driversupply.v1.DriverSupplyService.GetDriverCard:input_type -> rh.driversupply.v1.GetDriverCardRequest
+	86, // 39: rh.driversupply.v1.DriverSupplyService.CheckLegalName:input_type -> rh.driversupply.v1.CheckLegalNameRequest
+	12, // 40: rh.driversupply.v1.DriverSupplyService.UpsertProfile:input_type -> rh.driversupply.v1.UpsertProfileRequest
+	14, // 41: rh.driversupply.v1.DriverSupplyService.AddVehicle:input_type -> rh.driversupply.v1.AddVehicleRequest
+	16, // 42: rh.driversupply.v1.DriverSupplyService.ListVehicles:input_type -> rh.driversupply.v1.ListVehiclesRequest
+	18, // 43: rh.driversupply.v1.DriverSupplyService.SetPreferences:input_type -> rh.driversupply.v1.SetPreferencesRequest
+	22, // 44: rh.driversupply.v1.DriverSupplyService.ListDocumentKinds:input_type -> rh.driversupply.v1.ListDocumentKindsRequest
+	25, // 45: rh.driversupply.v1.DriverSupplyService.CreateUploadUrl:input_type -> rh.driversupply.v1.CreateUploadUrlRequest
+	21, // 46: rh.driversupply.v1.DriverSupplyService.SubmitDocument:input_type -> rh.driversupply.v1.SubmitDocumentRequest
+	32, // 47: rh.driversupply.v1.DriverSupplyService.SubmitForReview:input_type -> rh.driversupply.v1.SubmitForReviewRequest
+	35, // 48: rh.driversupply.v1.DriverSupplyService.GetTraining:input_type -> rh.driversupply.v1.GetTrainingRequest
+	33, // 49: rh.driversupply.v1.DriverSupplyService.CompleteTraining:input_type -> rh.driversupply.v1.CompleteTrainingRequest
+	40, // 50: rh.driversupply.v1.DriverSupplyService.GetTerms:input_type -> rh.driversupply.v1.GetTermsRequest
+	54, // 51: rh.driversupply.v1.DriverSupplyService.AcceptTerms:input_type -> rh.driversupply.v1.AcceptTermsRequest
+	44, // 52: rh.driversupply.v1.DriverSupplyService.SubmitAppeal:input_type -> rh.driversupply.v1.SubmitAppealRequest
+	55, // 53: rh.driversupply.v1.DriverSupplyService.StartLiveness:input_type -> rh.driversupply.v1.StartLivenessRequest
+	57, // 54: rh.driversupply.v1.DriverSupplyService.CompleteLiveness:input_type -> rh.driversupply.v1.CompleteLivenessRequest
+	59, // 55: rh.driversupply.v1.DriverSupplyService.ListReviewQueue:input_type -> rh.driversupply.v1.ListReviewQueueRequest
+	61, // 56: rh.driversupply.v1.DriverSupplyService.ReviewDocument:input_type -> rh.driversupply.v1.ReviewDocumentRequest
+	28, // 57: rh.driversupply.v1.DriverSupplyService.GetDocumentPhotos:input_type -> rh.driversupply.v1.GetDocumentPhotosRequest
+	52, // 58: rh.driversupply.v1.DriverSupplyService.RejectDriver:input_type -> rh.driversupply.v1.RejectDriverRequest
+	48, // 59: rh.driversupply.v1.DriverSupplyService.ListAppeals:input_type -> rh.driversupply.v1.ListAppealsRequest
+	50, // 60: rh.driversupply.v1.DriverSupplyService.DecideAppeal:input_type -> rh.driversupply.v1.DecideAppealRequest
+	64, // 61: rh.driversupply.v1.DriverSupplyService.SuspendDriver:input_type -> rh.driversupply.v1.SuspendDriverRequest
+	65, // 62: rh.driversupply.v1.DriverSupplyService.ReactivateDriver:input_type -> rh.driversupply.v1.ReactivateDriverRequest
+	66, // 63: rh.driversupply.v1.DriverSupplyService.DeactivateDriver:input_type -> rh.driversupply.v1.DeactivateDriverRequest
+	75, // 64: rh.driversupply.v1.DriverSupplyService.GetServiceTypes:input_type -> rh.driversupply.v1.GetServiceTypesRequest
+	79, // 65: rh.driversupply.v1.DriverSupplyService.SetServiceTypeOff:input_type -> rh.driversupply.v1.SetServiceTypeOffRequest
+	81, // 66: rh.driversupply.v1.DriverSupplyService.SearchVehicleModels:input_type -> rh.driversupply.v1.SearchVehicleModelsRequest
+	84, // 67: rh.driversupply.v1.DriverSupplyService.ListColours:input_type -> rh.driversupply.v1.ListColoursRequest
+	1,  // 68: rh.driversupply.v1.DriverSupplyService.GoOnline:output_type -> rh.driversupply.v1.GoOnlineResponse
+	4,  // 69: rh.driversupply.v1.DriverSupplyService.GoOffline:output_type -> rh.driversupply.v1.GoOfflineResponse
+	67, // 70: rh.driversupply.v1.DriverSupplyService.SetOffline:output_type -> rh.driversupply.v1.SetOfflineResponse
+	6,  // 71: rh.driversupply.v1.DriverSupplyService.GetOnlineStatus:output_type -> rh.driversupply.v1.GetOnlineStatusResponse
+	9,  // 72: rh.driversupply.v1.DriverSupplyService.GetDriver:output_type -> rh.driversupply.v1.GetDriverResponse
+	11, // 73: rh.driversupply.v1.DriverSupplyService.GetDriverCard:output_type -> rh.driversupply.v1.GetDriverCardResponse
+	87, // 74: rh.driversupply.v1.DriverSupplyService.CheckLegalName:output_type -> rh.driversupply.v1.CheckLegalNameResponse
+	68, // 75: rh.driversupply.v1.DriverSupplyService.UpsertProfile:output_type -> rh.driversupply.v1.UpsertProfileResponse
+	15, // 76: rh.driversupply.v1.DriverSupplyService.AddVehicle:output_type -> rh.driversupply.v1.AddVehicleResponse
+	17, // 77: rh.driversupply.v1.DriverSupplyService.ListVehicles:output_type -> rh.driversupply.v1.ListVehiclesResponse
+	19, // 78: rh.driversupply.v1.DriverSupplyService.SetPreferences:output_type -> rh.driversupply.v1.SetPreferencesResponse
+	24, // 79: rh.driversupply.v1.DriverSupplyService.ListDocumentKinds:output_type -> rh.driversupply.v1.ListDocumentKindsResponse
+	27, // 80: rh.driversupply.v1.DriverSupplyService.CreateUploadUrl:output_type -> rh.driversupply.v1.CreateUploadUrlResponse
+	31, // 81: rh.driversupply.v1.DriverSupplyService.SubmitDocument:output_type -> rh.driversupply.v1.SubmitDocumentResponse
+	69, // 82: rh.driversupply.v1.DriverSupplyService.SubmitForReview:output_type -> rh.driversupply.v1.SubmitForReviewResponse
+	39, // 83: rh.driversupply.v1.DriverSupplyService.GetTraining:output_type -> rh.driversupply.v1.GetTrainingResponse
+	70, // 84: rh.driversupply.v1.DriverSupplyService.CompleteTraining:output_type -> rh.driversupply.v1.CompleteTrainingResponse
+	43, // 85: rh.driversupply.v1.DriverSupplyService.GetTerms:output_type -> rh.driversupply.v1.GetTermsResponse
+	71, // 86: rh.driversupply.v1.DriverSupplyService.AcceptTerms:output_type -> rh.driversupply.v1.AcceptTermsResponse
+	45, // 87: rh.driversupply.v1.DriverSupplyService.SubmitAppeal:output_type -> rh.driversupply.v1.SubmitAppealResponse
+	56, // 88: rh.driversupply.v1.DriverSupplyService.StartLiveness:output_type -> rh.driversupply.v1.StartLivenessResponse
+	58, // 89: rh.driversupply.v1.DriverSupplyService.CompleteLiveness:output_type -> rh.driversupply.v1.CompleteLivenessResponse
+	60, // 90: rh.driversupply.v1.DriverSupplyService.ListReviewQueue:output_type -> rh.driversupply.v1.ListReviewQueueResponse
+	62, // 91: rh.driversupply.v1.DriverSupplyService.ReviewDocument:output_type -> rh.driversupply.v1.ReviewDocumentResponse
+	30, // 92: rh.driversupply.v1.DriverSupplyService.GetDocumentPhotos:output_type -> rh.driversupply.v1.GetDocumentPhotosResponse
+	53, // 93: rh.driversupply.v1.DriverSupplyService.RejectDriver:output_type -> rh.driversupply.v1.RejectDriverResponse
+	49, // 94: rh.driversupply.v1.DriverSupplyService.ListAppeals:output_type -> rh.driversupply.v1.ListAppealsResponse
+	51, // 95: rh.driversupply.v1.DriverSupplyService.DecideAppeal:output_type -> rh.driversupply.v1.DecideAppealResponse
+	72, // 96: rh.driversupply.v1.DriverSupplyService.SuspendDriver:output_type -> rh.driversupply.v1.SuspendDriverResponse
+	73, // 97: rh.driversupply.v1.DriverSupplyService.ReactivateDriver:output_type -> rh.driversupply.v1.ReactivateDriverResponse
+	74, // 98: rh.driversupply.v1.DriverSupplyService.DeactivateDriver:output_type -> rh.driversupply.v1.DeactivateDriverResponse
+	78, // 99: rh.driversupply.v1.DriverSupplyService.GetServiceTypes:output_type -> rh.driversupply.v1.GetServiceTypesResponse
+	80, // 100: rh.driversupply.v1.DriverSupplyService.SetServiceTypeOff:output_type -> rh.driversupply.v1.SetServiceTypeOffResponse
+	83, // 101: rh.driversupply.v1.DriverSupplyService.SearchVehicleModels:output_type -> rh.driversupply.v1.SearchVehicleModelsResponse
+	85, // 102: rh.driversupply.v1.DriverSupplyService.ListColours:output_type -> rh.driversupply.v1.ListColoursResponse
+	68, // [68:103] is the sub-list for method output_type
+	33, // [33:68] is the sub-list for method input_type
+	33, // [33:33] is the sub-list for extension type_name
+	33, // [33:33] is the sub-list for extension extendee
+	0,  // [0:33] is the sub-list for field type_name
 }
 
 func init() { file_rh_driversupply_v1_driver_supply_proto_init() }
@@ -3928,7 +5867,7 @@ func file_rh_driversupply_v1_driver_supply_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_rh_driversupply_v1_driver_supply_proto_rawDesc), len(file_rh_driversupply_v1_driver_supply_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   59,
+			NumMessages:   88,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

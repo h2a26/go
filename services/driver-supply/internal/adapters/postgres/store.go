@@ -55,7 +55,8 @@ func (s Store) DocumentsExpiredBy(ctx context.Context, day domain.Date) ([]domai
 type txn struct{ tx pgx.Tx }
 
 const selectDriver = `SELECT id::text, status, city, display_name, legal_name_enc IS NOT NULL, accept_cash,
-	coalesce(active_vehicle_id::text, ''), training_done_at, terms_version, last_liveness_at FROM drivers WHERE id = $1`
+	coalesce(active_vehicle_id::text, ''), training_done_at, terms_version, last_liveness_at,
+	training_version, activated_at FROM drivers WHERE id = $1`
 
 func (x txn) Driver(ctx context.Context, id string, lock bool) (domain.Driver, error) {
 	q := selectDriver
@@ -64,13 +65,13 @@ func (x txn) Driver(ctx context.Context, id string, lock bool) (domain.Driver, e
 	}
 	var d domain.Driver
 	var status string
-	var training, liveness *time.Time
+	var training, liveness, activated *time.Time
 	err := x.tx.QueryRow(ctx, q, id).Scan(&d.ID, &status, &d.City, &d.DisplayName, &d.ProfileComplete, &d.AcceptCash,
-		&d.ActiveVehicleID, &training, &d.TermsVersion, &liveness)
+		&d.ActiveVehicleID, &training, &d.TermsVersion, &liveness, &d.TrainingVersion, &activated)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return d, apperr.New(apperr.NotFound, domain.ReasonDriverNotFound, "driver not found")
 	}
-	d.Status, d.TrainingDoneAt, d.LastLivenessAt = domain.Status(status), val(training), val(liveness)
+	d.Status, d.TrainingDoneAt, d.LastLivenessAt, d.ActivatedAt = domain.Status(status), val(training), val(liveness), val(activated)
 	return d, err
 }
 
@@ -109,17 +110,22 @@ func (x txn) UpdateDriver(ctx context.Context, d domain.Driver, now time.Time) e
 	}
 	_, err := x.tx.Exec(ctx, `UPDATE drivers SET status = $2, city = $3, display_name = $4, accept_cash = $5,
 		active_vehicle_id = $6, training_done_at = $7, terms_version = $8, last_liveness_at = $9,
-		version = version + 1, updated_at = $10 WHERE id = $1`,
+		training_version = $11, activated_at = $12, version = version + 1, updated_at = $10 WHERE id = $1`,
 		d.ID, string(d.Status), d.City, d.DisplayName, d.AcceptCash, vehicle, ptr(d.TrainingDoneAt), d.TermsVersion,
-		ptr(d.LastLivenessAt), now)
-	return err
+		ptr(d.LastLivenessAt), now, d.TrainingVersion, ptr(d.ActivatedAt))
+	return icTaken(err)
 }
 
 func (x txn) SetIdentity(ctx context.Context, driverID string, nameEnc, icEnc, icBidx []byte) error {
 	_, err := x.tx.Exec(ctx, `UPDATE drivers SET legal_name_enc = $2, ic_number_enc = $3, ic_bidx = $4 WHERE id = $1`,
 		driverID, nameEnc, icEnc, icBidx)
+	return icTaken(err) // a match against a DEACTIVATED driver is allowed here and routed to review (§5.1)
+}
+
+// icTaken names the refusal of a second open account for one person; undoing a deactivation
+// meets it too, when the person signed up again.
+func icTaken(err error) error {
 	if pgdb.UniqueViolation(err, "drivers_ic") {
-		// A match against a DEACTIVATED driver is allowed here and routed to review (§5.1).
 		return apperr.New(apperr.AlreadyExists, domain.ReasonICTaken, "this IC is already registered to another driver")
 	}
 	return err

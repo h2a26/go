@@ -100,6 +100,12 @@ func (s *Service) GoOnline(ctx context.Context, r GoOnline) (Online, error) {
 		if d.Status != domain.Active {
 			return apperr.New(apperr.FailedPrecondition, domain.ReasonNotActive, "cannot go online: "+domain.ReasonNotActive)
 		}
+		if d.ActiveVehicleID != e.Vehicle.ID { // the car in use is the one service types and expiry follow
+			d.ActiveVehicleID = e.Vehicle.ID
+			if err := tx.UpdateDriver(ctx, d, now); err != nil {
+				return err
+			}
+		}
 		rows, _, err := s.assess(ctx, tx, d, false, now) // no session yet, so no mask to follow
 		if err != nil {
 			return err

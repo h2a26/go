@@ -226,7 +226,7 @@
       "name": "00 Setup"
     },
     {
-      "description": "A new driver signs in by phone OTP, fills in the profile, picks the car from the catalog, and submits the seven documents for review.",
+      "description": "A new driver signs in by phone OTP, fills in the profile, picks the car from the catalog, and submits the seven documents, each from its photos, for review.",
       "item": [
         {
           "event": [
@@ -523,15 +523,63 @@
               "listen": "test",
               "script": {
                 "exec": [
-                  "pm.test(\"answers 201\", () =\u003e pm.response.to.have.status(201));",
-                  "let j = {}; try { j = pm.response.json(); } catch (e) {}"
+                  "pm.test(\"answers 200\", () =\u003e pm.response.to.have.status(200));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"seven kinds\", () =\u003e pm.expect(j.kinds.length === 7).to.be.true);",
+                  "const shots = j.kinds.flatMap(k =\u003e k.pages.map((page, i) =\u003e ({ kind: k.kind, page, car: k.for_vehicle, ends: k.has_expiry, last: i === k.pages.length - 1 })));",
+                  "pm.collectionVariables.set(\"_shots\", JSON.stringify(shots));",
+                  "pm.collectionVariables.set(\"_uploads\", \"[]\");"
                 ],
                 "type": "text/javascript"
               }
             }
           ],
-          "id": "7013eb03-cc4b-516d-8ce4-ad41894fb048",
-          "name": "Driver: document MYKAD",
+          "id": "13195a67-b097-54d7-82c0-612258108e43",
+          "name": "Driver: what each paper needs",
+          "request": {
+            "header": [
+              {
+                "description": "replaced by the collection's script",
+                "key": "X-Go-App",
+                "value": "driver"
+              }
+            ],
+            "method": "GET",
+            "url": "{{driver}}/document-kinds"
+          }
+        },
+        {
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "const shots = JSON.parse(pm.collectionVariables.get(\"_shots\") || \"[]\");",
+                  "const shot = shots.shift();",
+                  "pm.collectionVariables.set(\"_shot\", JSON.stringify(shot));",
+                  "pm.collectionVariables.set(\"_shots\", JSON.stringify(shots));",
+                  "const upload = { kind: shot.kind, page: shot.page, size_bytes: 31, sha256: \"d784c9b4ab850d48cf40a76a50f68bf4c7ebd49fa2a17edfcb159f3c81923180\" };",
+                  "if (shot.car) upload.vehicle_id = pm.collectionVariables.get(\"vehicle_id\");",
+                  "pm.collectionVariables.set(\"_upload\", JSON.stringify(upload));"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"answers 201\", () =\u003e pm.response.to.have.status(201));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.collectionVariables.set(\"_upload_url\", j.url);",
+                  "pm.collectionVariables.set(\"_uploads\", JSON.stringify(JSON.parse(pm.collectionVariables.get(\"_uploads\")).concat(j.upload_id)));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "id": "ba875b7b-0631-528d-a50e-6a429e9cbf4b",
+          "name": "Driver: announce a photo",
           "request": {
             "body": {
               "mode": "raw",
@@ -540,8 +588,9 @@
                   "language": "json"
                 }
               },
-              "raw": "{\"kind\": \"MYKAD\"}"
+              "raw": "{{_upload}}"
             },
+            "description": "Runs once per photo in the Runner: it answers with a link that takes exactly this photo for five minutes.",
             "header": [
               {
                 "description": "replaced by the collection's script",
@@ -554,7 +603,7 @@
               }
             ],
             "method": "POST",
-            "url": "{{driver}}/documents"
+            "url": "{{driver}}/documents/uploads"
           }
         },
         {
@@ -563,55 +612,65 @@
               "listen": "test",
               "script": {
                 "exec": [
-                  "pm.test(\"answers 201\", () =\u003e pm.response.to.have.status(201));",
-                  "let j = {}; try { j = pm.response.json(); } catch (e) {}"
+                  "pm.test(\"200\", () =\u003e pm.response.to.have.status(200));",
+                  "if (!JSON.parse(pm.collectionVariables.get(\"_shot\")).last) postman.setNextRequest(\"Driver: announce a photo\");"
                 ],
                 "type": "text/javascript"
               }
             }
           ],
-          "id": "59831197-d7fd-5a0c-8399-81d1bad1482c",
-          "name": "Driver: document LICENCE",
+          "id": "12cbaa36-6e23-5def-88a8-e2c4c632e68c",
+          "name": "Driver: send the photo to the store",
           "request": {
             "body": {
               "mode": "raw",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              },
-              "raw": "{\"kind\": \"LICENCE\", \"expires_on\": \"2027-12-31\"}"
+              "raw": "a photo of a paper, for testing"
             },
+            "description": "Straight to the photo store, without the app's token: the link is the permission.",
             "header": [
               {
-                "description": "replaced by the collection's script",
-                "key": "X-Go-App",
-                "value": "driver"
+                "key": "Content-Type",
+                "value": "image/jpeg"
               },
               {
-                "key": "Content-Type",
-                "value": "application/json"
+                "key": "X-Amz-Checksum-Sha256",
+                "value": "14TJtKuFDUjPQKdqUPaL9Mfr1J+ioX7fyxWfPIGSMYA="
               }
             ],
-            "method": "POST",
-            "url": "{{driver}}/documents"
+            "method": "PUT",
+            "url": "{{_upload_url}}"
           }
         },
         {
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "const shot = JSON.parse(pm.collectionVariables.get(\"_shot\"));",
+                  "const paper = { kind: shot.kind, upload_ids: JSON.parse(pm.collectionVariables.get(\"_uploads\")) };",
+                  "if (shot.car) paper.vehicle_id = pm.collectionVariables.get(\"vehicle_id\");",
+                  "if (shot.ends) paper.expires_on = \"2027-12-31\";",
+                  "pm.collectionVariables.set(\"_paper\", JSON.stringify(paper));",
+                  "pm.collectionVariables.set(\"_uploads\", \"[]\");"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "exec": [
                   "pm.test(\"answers 201\", () =\u003e pm.response.to.have.status(201));",
-                  "let j = {}; try { j = pm.response.json(); } catch (e) {}"
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "if (JSON.parse(pm.collectionVariables.get(\"_shots\")).length) postman.setNextRequest(\"Driver: announce a photo\");"
                 ],
                 "type": "text/javascript"
               }
             }
           ],
-          "id": "da4844b1-b2ec-5d05-a6e8-e42e917d463b",
-          "name": "Driver: document PSV",
+          "id": "bce91914-bdd2-53db-8858-21d2d77a225b",
+          "name": "Driver: send the paper",
           "request": {
             "body": {
               "mode": "raw",
@@ -620,168 +679,9 @@
                   "language": "json"
                 }
               },
-              "raw": "{\"kind\": \"PSV\", \"expires_on\": \"2027-12-31\"}"
+              "raw": "{{_paper}}"
             },
-            "header": [
-              {
-                "description": "replaced by the collection's script",
-                "key": "X-Go-App",
-                "value": "driver"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "method": "POST",
-            "url": "{{driver}}/documents"
-          }
-        },
-        {
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "pm.test(\"answers 201\", () =\u003e pm.response.to.have.status(201));",
-                  "let j = {}; try { j = pm.response.json(); } catch (e) {}"
-                ],
-                "type": "text/javascript"
-              }
-            }
-          ],
-          "id": "b90c83f9-f1b6-5591-8d11-d5d428431e2f",
-          "name": "Driver: document VEH_REG",
-          "request": {
-            "body": {
-              "mode": "raw",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              },
-              "raw": "{\"kind\": \"VEH_REG\", \"vehicle_id\": \"{{vehicle_id}}\"}"
-            },
-            "header": [
-              {
-                "description": "replaced by the collection's script",
-                "key": "X-Go-App",
-                "value": "driver"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "method": "POST",
-            "url": "{{driver}}/documents"
-          }
-        },
-        {
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "pm.test(\"answers 201\", () =\u003e pm.response.to.have.status(201));",
-                  "let j = {}; try { j = pm.response.json(); } catch (e) {}"
-                ],
-                "type": "text/javascript"
-              }
-            }
-          ],
-          "id": "d62108a3-ed08-5062-b423-cec3022d82bc",
-          "name": "Driver: document EVP",
-          "request": {
-            "body": {
-              "mode": "raw",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              },
-              "raw": "{\"kind\": \"EVP\", \"vehicle_id\": \"{{vehicle_id}}\", \"expires_on\": \"2027-12-31\"}"
-            },
-            "header": [
-              {
-                "description": "replaced by the collection's script",
-                "key": "X-Go-App",
-                "value": "driver"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "method": "POST",
-            "url": "{{driver}}/documents"
-          }
-        },
-        {
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "pm.test(\"answers 201\", () =\u003e pm.response.to.have.status(201));",
-                  "let j = {}; try { j = pm.response.json(); } catch (e) {}"
-                ],
-                "type": "text/javascript"
-              }
-            }
-          ],
-          "id": "50005453-3180-5dbe-a3aa-0c16ff9d8623",
-          "name": "Driver: document INSURANCE",
-          "request": {
-            "body": {
-              "mode": "raw",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              },
-              "raw": "{\"kind\": \"INSURANCE\", \"vehicle_id\": \"{{vehicle_id}}\", \"expires_on\": \"2027-12-31\"}"
-            },
-            "header": [
-              {
-                "description": "replaced by the collection's script",
-                "key": "X-Go-App",
-                "value": "driver"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "method": "POST",
-            "url": "{{driver}}/documents"
-          }
-        },
-        {
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "pm.test(\"answers 201\", () =\u003e pm.response.to.have.status(201));",
-                  "let j = {}; try { j = pm.response.json(); } catch (e) {}"
-                ],
-                "type": "text/javascript"
-              }
-            }
-          ],
-          "id": "f9cfd161-c2c7-54f6-8f97-62613a34753c",
-          "name": "Driver: document PHOTO_VEHICLE",
-          "request": {
-            "body": {
-              "mode": "raw",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              },
-              "raw": "{\"kind\": \"PHOTO_VEHICLE\", \"vehicle_id\": \"{{vehicle_id}}\"}"
-            },
+            "description": "Runs once per paper in the Runner, with the photos of all its pages.",
             "header": [
               {
                 "description": "replaced by the collection's script",
@@ -869,6 +769,7 @@
                   "pm.test(\"answers 200\", () =\u003e pm.response.to.have.status(200));",
                   "let j = {}; try { j = pm.response.json(); } catch (e) {}",
                   "pm.test(\"seven documents\", () =\u003e pm.expect(j.documents.length === 7).to.be.true);",
+                  "pm.collectionVariables.set(\"_first_doc\", j.documents[0].document_id);",
                   "pm.collectionVariables.set(\"_docs\", JSON.stringify(j.documents.map(d =\u003e d.document_id)));"
                 ],
                 "type": "text/javascript"
@@ -890,6 +791,38 @@
             ],
             "method": "GET",
             "url": "{{ops}}/drivers/{{driver_id}}"
+          }
+        },
+        {
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"answers 200\", () =\u003e pm.response.to.have.status(200));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"a photo\", () =\u003e pm.expect(j.photos.length \u003e 0).to.be.true);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "id": "c188ecd6-d730-593d-a31a-3a4ccdd9b50f",
+          "name": "Reviewer: the photos of a document",
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "request": {
+            "description": "Links for five minutes; the call is audited before a link is made.",
+            "header": [
+              {
+                "description": "replaced by the collection's script",
+                "key": "X-Go-Staff",
+                "value": "reviewer"
+              }
+            ],
+            "method": "GET",
+            "url": "{{ops}}/documents/{{_first_doc}}/photos"
           }
         },
         {
@@ -960,14 +893,42 @@
               "script": {
                 "exec": [
                   "pm.test(\"answers 200\", () =\u003e pm.response.to.have.status(200));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.collectionVariables.set(\"_answers\", JSON.stringify({ version: j.version, answers: j.questions.map(q =\u003e ({ question_id: q.id, option_id: q.right_option_id })) }));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "id": "9ffd54a1-d368-5edb-b40a-df1b08222034",
+          "name": "Driver: the lesson",
+          "request": {
+            "header": [
+              {
+                "description": "replaced by the collection's script",
+                "key": "X-Go-App",
+                "value": "driver"
+              }
+            ],
+            "method": "GET",
+            "url": "{{driver}}/training?lang=en"
+          }
+        },
+        {
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"answers 200\", () =\u003e pm.response.to.have.status(200));",
                   "let j = {}; try { j = pm.response.json(); } catch (e) {}"
                 ],
                 "type": "text/javascript"
               }
             }
           ],
-          "id": "e93edbb5-297f-52c0-b8fd-7d61807da4a5",
-          "name": "Driver: training passed",
+          "id": "09be4ff1-a42e-5989-add6-7d0f6f0fee37",
+          "name": "Driver: the answers",
           "request": {
             "body": {
               "mode": "raw",
@@ -976,7 +937,7 @@
                   "language": "json"
                 }
               },
-              "raw": "{\"quiz_passed\": true}"
+              "raw": "{{_answers}}"
             },
             "header": [
               {
@@ -991,6 +952,34 @@
             ],
             "method": "POST",
             "url": "{{driver}}/training"
+          }
+        },
+        {
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"answers 200\", () =\u003e pm.response.to.have.status(200));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.collectionVariables.set(\"terms_version\", j.version);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "id": "39b4341b-6a1e-5edb-b45e-e1cef131433f",
+          "name": "Driver: the terms",
+          "request": {
+            "header": [
+              {
+                "description": "replaced by the collection's script",
+                "key": "X-Go-App",
+                "value": "driver"
+              }
+            ],
+            "method": "GET",
+            "url": "{{driver}}/terms?lang=en"
           }
         },
         {
@@ -1017,7 +1006,7 @@
                   "language": "json"
                 }
               },
-              "raw": "{\"version\": \"2026-11\"}"
+              "raw": "{\"version\": \"{{terms_version}}\"}"
             },
             "header": [
               {
@@ -4646,7 +4635,7 @@
       "name": "10 Finance: books, reconciliation, payouts, chargebacks"
     },
     {
-      "description": "City ops may read but not change parameters; one admin proposes a dispatch change and a second approves it (four-eyes). A safety agent suspends the driver with a case and reactivates them.",
+      "description": "City ops may read but not change parameters; one admin proposes a dispatch change and a second approves it (four-eyes). A safety agent suspends the driver with a case and reactivates them; the driver appeals a second suspension and the safety lead upholds it.",
       "item": [
         {
           "event": [
@@ -4978,6 +4967,166 @@
             ],
             "method": "POST",
             "url": "{{ops}}/drivers/{{driver_id}}/reactivate"
+          }
+        },
+        {
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"answers 200\", () =\u003e pm.response.to.have.status(200));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.collectionVariables.set(\"action_id\", j.action_id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "id": "a45dd25e-96b9-567a-ab7c-22df9e0e3b2f",
+          "name": "Safety agent: suspend again, without a case",
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "request": {
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{\"reason_code\": \"CANCELLATIONS\", \"evidence_category\": \"TRIP_RECORDS\", \"note\": \"too many cancelled trips\"}"
+            },
+            "header": [
+              {
+                "description": "replaced by the collection's script",
+                "key": "X-Go-Staff",
+                "value": "safety"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "url": "{{ops}}/drivers/{{driver_id}}/suspend"
+          }
+        },
+        {
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"answers 201\", () =\u003e pm.response.to.have.status(201));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"the appeal is open\", () =\u003e pm.expect(j.open_actions[0].appeal.state === \"OPEN\").to.be.true);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "id": "5bbc97c1-fad3-5499-93a1-8c7d135d1490",
+          "name": "Driver: ask for a review",
+          "request": {
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{\"action_id\": \"{{action_id}}\", \"text\": \"The riders did not come.\"}"
+            },
+            "header": [
+              {
+                "description": "replaced by the collection's script",
+                "key": "X-Go-App",
+                "value": "driver"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "url": "{{driver}}/appeals"
+          }
+        },
+        {
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"answers 200\", () =\u003e pm.response.to.have.status(200));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.collectionVariables.set(\"appeal_id\", j.appeals.find(a =\u003e a.action_id === pm.collectionVariables.get(\"action_id\")).appeal_id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "id": "21877697-3c62-520d-9a26-8c8caa4c9fb1",
+          "name": "Safety lead: open appeals",
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "request": {
+            "header": [
+              {
+                "description": "replaced by the collection's script",
+                "key": "X-Go-Staff",
+                "value": "safetylead"
+              }
+            ],
+            "method": "GET",
+            "url": "{{ops}}/appeals?limit=200"
+          }
+        },
+        {
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"answers 200\", () =\u003e pm.response.to.have.status(200));",
+                  "let j = {}; try { j = pm.response.json(); } catch (e) {}",
+                  "pm.test(\"ACTIVE\", () =\u003e pm.expect(j.driver_status === \"ACTIVE\").to.be.true);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "id": "6b16f435-0e1b-5412-b7bb-6199a42002ab",
+          "name": "Safety lead: uphold the appeal",
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
+          "request": {
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{\"uphold\": true, \"note\": \"the riders did not come\"}"
+            },
+            "header": [
+              {
+                "description": "replaced by the collection's script",
+                "key": "X-Go-Staff",
+                "value": "safetylead"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "url": "{{ops}}/appeals/{{appeal_id}}/decide"
           }
         }
       ],

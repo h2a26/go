@@ -28,13 +28,18 @@ func Routes() bffkit.Routes {
 		"GET /v1/trips/{tripId}":         read(CSL1, CSL2, Safety, Finance, CityOps),
 		"POST /v1/trips/{tripId}/cancel": write(CSL2, Safety),
 
-		"GET /v1/drivers/{driverId}":             read(CSL1, CSL2, Onboarding, Safety),
+		"GET /v1/drivers/{driverId}":             read(CSL1, CSL2, Onboarding, Safety, SafetyLead),
 		"POST /v1/drivers/{driverId}/suspend":    write(Safety),
 		"POST /v1/drivers/{driverId}/deactivate": write(Safety),
 		"POST /v1/drivers/{driverId}/reactivate": write(Safety),
+		// Refusing a driver in review is the reviewer's (DRV-BR-14); appeals are the lead's (DRV-BR-13).
+		"POST /v1/drivers/{driverId}/reject": write(Onboarding),
+		"GET /v1/appeals":                    read(SafetyLead),
+		"POST /v1/appeals/{appealId}/decide": write(SafetyLead),
 
 		"GET /v1/review-queue":                   read(Onboarding),
 		"POST /v1/documents/{documentId}/review": write(Onboarding),
+		"GET /v1/documents/{documentId}/photos":  read(Onboarding),
 
 		"GET /v1/ops-map": read(CityOps, Safety),
 

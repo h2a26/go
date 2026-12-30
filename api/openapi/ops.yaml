@@ -90,6 +90,15 @@ paths:
       responses:
         '200': { description: Deactivated, content: { application/json: { schema: { $ref: '#/components/schemas/ActionResult' } } } }
         default: { $ref: '#/components/responses/Problem' }
+  /drivers/{driverId}/reject:
+    post:
+      operationId: rejectDriver
+      summary: Refuse a driver in review (DRV-BR-14)
+      parameters: [{ $ref: '#/components/parameters/DriverId' }, { $ref: '#/components/parameters/CSRF' }, { $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/EnforcementRequest' } } } }
+      responses:
+        '200': { description: Refused, content: { application/json: { schema: { $ref: '#/components/schemas/ActionResult' } } } }
+        default: { $ref: '#/components/responses/Problem' }
   /drivers/{driverId}/reactivate:
     post:
       operationId: reactivateDriver
@@ -285,6 +294,36 @@ paths:
         - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
       responses:
         '200': { description: The queue, content: { application/json: { schema: { $ref: '#/components/schemas/ReviewQueue' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /documents/{documentId}/photos:
+    get:
+      operationId: getDocumentPhotos
+      summary: Links to a paper's photos for five minutes; every call is recorded before a link is made (DRV-BR-11)
+      parameters:
+        - { name: documentId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: The photos, content: { application/json: { schema: { $ref: '#/components/schemas/DocumentPhotos' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /appeals:
+    get:
+      operationId: listAppeals
+      summary: Drivers' open appeals, oldest first (DRV-BR-13)
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        '200': { description: The appeals, content: { application/json: { schema: { $ref: '#/components/schemas/Appeals' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+  /appeals/{appealId}/decide:
+    post:
+      operationId: decideAppeal
+      summary: Uphold (undo the action) or refuse an appeal; a safety lead who did not take the action
+      parameters:
+        - { name: appealId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/CSRF' }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AppealDecision' } } } }
+      responses:
+        '200': { description: Decided, content: { application/json: { schema: { $ref: '#/components/schemas/ActionResult' } } } }
         default: { $ref: '#/components/responses/Problem' }
   /documents/{documentId}/review:
     post:
@@ -780,15 +819,55 @@ components:
       required: [approve, note]
       properties:
         approve: { type: boolean }
-        reject_reason_code: { type: string, enum: [BLURRY, EXPIRED, MISMATCH, INCOMPLETE, SUSPECTED_FRAUD] }
+        reject_reason_code: { type: string, enum: [BLURRY, EXPIRED, MISMATCH, INCOMPLETE, WRONG_DOCUMENT, SUSPECTED_FRAUD] }
+        note: { type: string, minLength: 3, maxLength: 1000 }
+    DocumentPhoto:
+      type: object
+      required: [page, url]
+      properties:
+        page: { type: string }
+        url: { type: string }
+    DocumentPhotos:
+      type: object
+      required: [audit_id, photos, expires_at_ms]
+      properties:
+        audit_id: { type: string }
+        expires_at_ms: { type: integer, format: int64 }
+        photos: { type: array, items: { $ref: '#/components/schemas/DocumentPhoto' } }
+    Appeal:
+      type: object
+      required: [appeal_id, driver_id, action_id, action, reason_code, action_actor, at_ms, created_at_ms]
+      properties:
+        appeal_id: { type: string }
+        driver_id: { type: string }
+        text: { type: string, description: The driver's own words }
+        action_id: { type: string }
+        action: { type: string }
+        reason_code: { type: string }
+        evidence_category: { type: string }
+        case_id: { type: string }
+        action_actor: { type: string, description: Who took the action; that person may not decide }
+        at_ms: { type: integer, format: int64, description: When the action was taken }
+        created_at_ms: { type: integer, format: int64 }
+    Appeals:
+      type: object
+      required: [appeals]
+      properties:
+        appeals: { type: array, items: { $ref: '#/components/schemas/Appeal' } }
+    AppealDecision:
+      type: object
+      additionalProperties: false
+      required: [uphold, note]
+      properties:
+        uphold: { type: boolean }
         note: { type: string, minLength: 3, maxLength: 1000 }
     EnforcementRequest:
       type: object
       additionalProperties: false
       required: [reason_code, evidence_category, note]
       properties:
-        reason_code: { type: string, minLength: 2, maxLength: 40 }
-        evidence_category: { type: string, minLength: 2, maxLength: 40 }
+        reason_code: { type: string, description: 'Shown to the driver in their language (driver FSD §3.1)', enum: [DOCUMENT_EXPIRED, SELFIE_MISMATCH, MOCK_LOCATION, SAFETY_REPORT, CANCELLATIONS, LOW_RATING, ACCOUNT_SHARING, SUSPECTED_FRAUD, TERMS_BROKEN, VEHICLE_TOO_OLD, VEHICLE_NOT_ALLOWED, NOT_ELIGIBLE, OTHER] }
+        evidence_category: { type: string, enum: [DOCUMENT, LIVENESS, LOCATION_DATA, TRIP_RECORDS, PAYMENT_RECORDS, RIDER_REPORT, SAFETY_CASE] }
         case_id: { type: string, format: uuid }
         note: { type: string, minLength: 3, maxLength: 1000 }
     ReactivateRequest:

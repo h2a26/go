@@ -113,7 +113,7 @@ func (r *run) reconciled(t *testing.T) {
 		Note: "e2e: we know who sent it"}).refused(t, http.StatusUnprocessableEntity, "https://errors.payments.rh/ADJUSTMENT_REQUIRED")
 
 	// It was the driver paying their commission debt by transfer: out of suspense, four-eyes.
-	move := opsapi.AdjustmentProposal{Kind: opsapi.MANUAL, ReasonCode: opsapi.CORRECTION,
+	move := opsapi.AdjustmentProposal{Kind: opsapi.MANUAL, ReasonCode: opsapi.AdjustmentProposalReasonCodeCORRECTION,
 		Note: "e2e: the driver paid their commission debt by bank transfer", Lines: &[]opsapi.AdjustmentLine{
 			{AccountCode: "suspense", Direction: opsapi.AdjustmentLineDirectionD, AmountMinor: stray},
 			{AccountCode: "driver_commission_receivable:" + r.driverID, Direction: opsapi.AdjustmentLineDirectionC, AmountMinor: stray}}}

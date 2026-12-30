@@ -8,6 +8,9 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -38,6 +41,7 @@ type req struct {
 	Staff       string // a devidp login: the console's session cookie and CSRF token
 	Header      [][2]string
 	Body        string      // raw JSON
+	Raw         string      // raw body of the type in Header
 	Form        [][2]string // x-www-form-urlencoded
 	Pre, Test   []string
 	NoRedirect  bool
@@ -158,7 +162,7 @@ func folders() []folder {
 					"console.log(\"signed in\", login, j.roles);",
 					"if (JSON.parse(pm.collectionVariables.get(\"_staff_queue\") || \"[]\").length) postman.setNextRequest(\"Staff sign-in 1: start at ops-bff\");")},
 		}},
-		{"01 Driver signs up and onboards", "A new driver signs in by phone OTP, fills in the profile, picks the car from the catalog, and submits the seven documents for review.", []req{
+		{"01 Driver signs up and onboards", "A new driver signs in by phone OTP, fills in the profile, picks the car from the catalog, and submits the seven documents, each from its photos, for review.", []req{
 			{Name: "Driver: start OTP", Method: "POST", URL: "{{driver}}/auth/otp", App: "driver",
 				Pre:  []string{save("driver_phone", "\"+60139\" + "+digits(6)), save("driver_device", "\"drv-\" + pm.variables.replaceIn(\"{{$guid}}\").slice(0, 8)")},
 				Body: `{"phone": "{{driver_phone}}", "device_id": "{{driver_device}}", "attestation": "{{attestation}}"}`,
@@ -179,15 +183,41 @@ func folders() []folder {
 				Pre:  []string{save("plate", "\"WXY \" + "+digits(4))},
 				Body: `{"plate": "{{plate}}", "model_id": "{{model_id}}", "colour_code": "SILVER", "year": 2023}`,
 				Test: ok(201, check("from the catalog", "j.make === \"Perodua\" && j.seats === 4"), save("vehicle_id", "j.vehicle_id"))},
-			doc("MYKAD", false, false), doc("LICENCE", false, true), doc("PSV", false, true), doc("VEH_REG", true, false),
-			doc("EVP", true, true), doc("INSURANCE", true, true), doc("PHOTO_VEHICLE", true, false),
+			{Name: "Driver: what each paper needs", Method: "GET", URL: "{{driver}}/document-kinds", App: "driver",
+				Test: ok(200, check("seven kinds", "j.kinds.length === 7"),
+					"const shots = j.kinds.flatMap(k => k.pages.map((page, i) => ({ kind: k.kind, page, car: k.for_vehicle, ends: k.has_expiry, last: i === k.pages.length - 1 })));",
+					save("_shots", "JSON.stringify(shots)"), save("_uploads", "\"[]\""))},
+			{Name: "Driver: announce a photo", Method: "POST", URL: "{{driver}}/documents/uploads", App: "driver",
+				Desc: "Runs once per photo in the Runner: it answers with a link that takes exactly this photo for five minutes.",
+				Pre: []string{"const shots = JSON.parse(pm.collectionVariables.get(\"_shots\") || \"[]\");", "const shot = shots.shift();",
+					save("_shot", "JSON.stringify(shot)"), save("_shots", "JSON.stringify(shots)"),
+					"const upload = { kind: shot.kind, page: shot.page, size_bytes: " + fmt.Sprint(len(testPhoto)) + ", sha256: \"" + photoSum(hex.EncodeToString) + "\" };",
+					"if (shot.car) upload.vehicle_id = pm.collectionVariables.get(\"vehicle_id\");", save("_upload", "JSON.stringify(upload)")},
+				Body: "{{_upload}}",
+				Test: ok(201, save("_upload_url", "j.url"),
+					save("_uploads", "JSON.stringify(JSON.parse(pm.collectionVariables.get(\"_uploads\")).concat(j.upload_id))"))},
+			{Name: "Driver: send the photo to the store", Method: "PUT", URL: "{{_upload_url}}", Raw: testPhoto,
+				Header: [][2]string{{"Content-Type", "image/jpeg"}, {"X-Amz-Checksum-Sha256", photoSum(base64.StdEncoding.EncodeToString)}},
+				Desc:   "Straight to the photo store, without the app's token: the link is the permission.",
+				Test: []string{"pm.test(\"200\", () => pm.response.to.have.status(200));",
+					"if (!JSON.parse(pm.collectionVariables.get(\"_shot\")).last) postman.setNextRequest(\"Driver: announce a photo\");"}},
+			{Name: "Driver: send the paper", Method: "POST", URL: "{{driver}}/documents", App: "driver",
+				Desc: "Runs once per paper in the Runner, with the photos of all its pages.",
+				Pre: []string{"const shot = JSON.parse(pm.collectionVariables.get(\"_shot\"));",
+					"const paper = { kind: shot.kind, upload_ids: JSON.parse(pm.collectionVariables.get(\"_uploads\")) };",
+					"if (shot.car) paper.vehicle_id = pm.collectionVariables.get(\"vehicle_id\");",
+					"if (shot.ends) paper.expires_on = \"2027-12-31\";", save("_paper", "JSON.stringify(paper)"), save("_uploads", "\"[]\"")},
+				Body: "{{_paper}}",
+				Test: ok(201, "if (JSON.parse(pm.collectionVariables.get(\"_shots\")).length) postman.setNextRequest(\"Driver: announce a photo\");")},
 			{Name: "Driver: submit for review", Method: "POST", URL: "{{driver}}/onboarding/submit", App: "driver", Test: ok(200)},
 		}},
 		{"02 Ops reviews the documents", "A document reviewer opens the driver and approves each document (audited before and after).", []req{
 			{Name: "Reviewer: review queue", Method: "GET", URL: "{{ops}}/review-queue?limit=10", Staff: "reviewer", Test: ok(200)},
 			{Name: "Reviewer: the driver and their documents", Method: "GET", URL: "{{ops}}/drivers/{{driver_id}}", Staff: "reviewer",
 				Test: ok(200, check("seven documents", "j.documents.length === 7"),
-					save("_docs", "JSON.stringify(j.documents.map(d => d.document_id))"))},
+					save("_first_doc", "j.documents[0].document_id"), save("_docs", "JSON.stringify(j.documents.map(d => d.document_id))"))},
+			{Name: "Reviewer: the photos of a document", Method: "GET", URL: "{{ops}}/documents/{{_first_doc}}/photos", Staff: "reviewer",
+				Desc: "Links for five minutes; the call is audited before a link is made.", Test: ok(200, check("a photo", "j.photos.length > 0"))},
 			{Name: "Reviewer: approve a document", Method: "POST", URL: "{{ops}}/documents/{{_doc}}/review", Staff: "reviewer",
 				Desc: "Runs once per document in the Runner.",
 				Pre: []string{"const docs = JSON.parse(pm.collectionVariables.get(\"_docs\") || \"[]\");",
@@ -196,8 +226,11 @@ func folders() []folder {
 				Test: ok(200, "if (JSON.parse(pm.collectionVariables.get(\"_docs\")).length) postman.setNextRequest(pm.info.requestId);")},
 		}},
 		{"03 Driver goes online", "Training and terms make the driver ACTIVE; liveness confirms the device; the phone (make driver-phone) holds the stream and reports the position.", []req{
-			{Name: "Driver: training passed", Method: "POST", URL: "{{driver}}/training", App: "driver", Body: `{"quiz_passed": true}`, Test: ok(200)},
-			{Name: "Driver: accept the terms", Method: "POST", URL: "{{driver}}/terms", App: "driver", Body: `{"version": "2026-11"}`,
+			{Name: "Driver: the lesson", Method: "GET", URL: "{{driver}}/training?lang=en", App: "driver",
+				Test: ok(200, save("_answers", "JSON.stringify({ version: j.version, answers: j.questions.map(q => ({ question_id: q.id, option_id: q.right_option_id })) })"))},
+			{Name: "Driver: the answers", Method: "POST", URL: "{{driver}}/training", App: "driver", Body: "{{_answers}}", Test: ok(200)},
+			{Name: "Driver: the terms", Method: "GET", URL: "{{driver}}/terms?lang=en", App: "driver", Test: ok(200, save("terms_version", "j.version"))},
+			{Name: "Driver: accept the terms", Method: "POST", URL: "{{driver}}/terms", App: "driver", Body: `{"version": "{{terms_version}}"}`,
 				Test: ok(200, check("ACTIVE", "j.status === \"ACTIVE\""))},
 			{Name: "Driver: online refused before liveness", Method: "POST", URL: "{{driver}}/online", App: "driver",
 				Body: `{"vehicle_id": "{{vehicle_id}}"}`, Test: problem(403, "https://errors.identity.rh/DEVICE_NOT_CONFIRMED")},
@@ -429,7 +462,7 @@ func folders() []folder {
 			{Name: "Card scheme sandbox: decide the case", Method: "POST", URL: "{{psp}}/sandbox/disputes/{{dispute_case}}/decide", Body: `{}`, Test: []string{status(200)}},
 			{Name: "Finance: won", Method: "GET", URL: "{{ops}}/chargebacks/{{chargeback_id}}", Staff: "finance", Test: poll("WON", "j.state === \"WON\"")},
 		}},
-		{"11 Ops: parameters and enforcement", "City ops may read but not change parameters; one admin proposes a dispatch change and a second approves it (four-eyes). A safety agent suspends the driver with a case and reactivates them.", []req{
+		{"11 Ops: parameters and enforcement", "City ops may read but not change parameters; one admin proposes a dispatch change and a second approves it (four-eyes). A safety agent suspends the driver with a case and reactivates them; the driver appeals a second suspension and the safety lead upholds it.", []req{
 			{Name: "City ops: dispatch parameters", Method: "GET", URL: "{{ops}}/params/dispatch", Staff: "cityops", Test: ok(200)},
 			{Name: "City ops: may not propose", Method: "POST", URL: "{{ops}}/params/dispatch/dispatch/proposals", Staff: "cityops",
 				Body: `{"patch": {"RetryEmpty": "6s"}, "note": "Postman: retry empty searches later"}`, Test: problem(403, "https://errors.ops-bff.rh/ROLE_REQUIRED")},
@@ -448,6 +481,16 @@ func folders() []folder {
 				Test: ok(200, save("action_id", "j.actions.find(a => a.case_id === pm.collectionVariables.get(\"enforce_case\")).action_id"))},
 			{Name: "Safety agent: reactivate", Method: "POST", URL: "{{ops}}/drivers/{{driver_id}}/reactivate", Staff: "safety",
 				Body: `{"action_id": "{{action_id}}", "reason_code": "CLEARED", "note": "report not substantiated"}`, Test: ok(200)},
+			{Name: "Safety agent: suspend again, without a case", Method: "POST", URL: "{{ops}}/drivers/{{driver_id}}/suspend", Staff: "safety",
+				Body: `{"reason_code": "CANCELLATIONS", "evidence_category": "TRIP_RECORDS", "note": "too many cancelled trips"}`,
+				Test: ok(200, save("action_id", "j.action_id"))},
+			{Name: "Driver: ask for a review", Method: "POST", URL: "{{driver}}/appeals", App: "driver",
+				Body: `{"action_id": "{{action_id}}", "text": "The riders did not come."}`,
+				Test: ok(201, check("the appeal is open", "j.open_actions[0].appeal.state === \"OPEN\""))},
+			{Name: "Safety lead: open appeals", Method: "GET", URL: "{{ops}}/appeals?limit=200", Staff: "safetylead",
+				Test: ok(200, save("appeal_id", "j.appeals.find(a => a.action_id === pm.collectionVariables.get(\"action_id\")).appeal_id"))},
+			{Name: "Safety lead: uphold the appeal", Method: "POST", URL: "{{ops}}/appeals/{{appeal_id}}/decide", Staff: "safetylead",
+				Body: `{"uphold": true, "note": "the riders did not come"}`, Test: ok(200, check("ACTIVE", "j.driver_status === \"ACTIVE\""))},
 		}},
 		{"12 Trust and safety", "SOS holds the driver until the safety lead clears it; the case keeps its evidence and a legal hold; reports, a lost item and a block reach the safety team and dispatch; a mock-location app suspends the driver.", []req{
 			{Name: "Rider: SOS", Method: "POST", URL: "{{rider}}/trips/{{trip_id}}/sos", App: "rider",
@@ -510,15 +553,12 @@ func folders() []folder {
 	}
 }
 
-func doc(kind string, vehicle, expires bool) req {
-	body := fmt.Sprintf(`{"kind": %q`, kind)
-	if vehicle {
-		body += `, "vehicle_id": "{{vehicle_id}}"`
-	}
-	if expires {
-		body += `, "expires_on": "2027-12-31"`
-	}
-	return req{Name: "Driver: document " + kind, Method: "POST", URL: "{{driver}}/documents", App: "driver", Body: body + "}", Test: ok(201)}
+// testPhoto stands in for every photo of a paper: the store checks its size and SHA-256 only.
+const testPhoto = "a photo of a paper, for testing"
+
+func photoSum(enc func([]byte) string) string {
+	sum := sha256.Sum256([]byte(testPhoto))
+	return enc(sum[:])
 }
 
 // readyChecks asks each service's admin port for /readyz from the test script.
@@ -617,6 +657,8 @@ func item(folderName string, r req) map[string]any {
 		hdr = append(hdr, map[string]any{"key": "Content-Type", "value": "application/json"})
 		rq["header"] = hdr
 		rq["body"] = map[string]any{"mode": "raw", "raw": r.Body, "options": map[string]any{"raw": map[string]any{"language": "json"}}}
+	case r.Raw != "":
+		rq["body"] = map[string]any{"mode": "raw", "raw": r.Raw}
 	case r.Form != nil:
 		var kv []any
 		for _, f := range r.Form {

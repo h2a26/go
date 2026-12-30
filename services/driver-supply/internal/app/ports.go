@@ -48,6 +48,13 @@ type Store interface {
 	// DocumentsExpiredBy lists approved tracked documents with expires_on ≤ day.
 	DocumentsExpiredBy(ctx context.Context, day domain.Date) ([]domain.Document, error)
 
+	// UnusedPhotosBefore lists photos without a document created before t.
+	UnusedPhotosBefore(ctx context.Context, t time.Time, limit int) ([]domain.Photo, error)
+	// DeletePhoto removes a photo's row, unless a document uses it.
+	DeletePhoto(ctx context.Context, id string) error
+	// OpenAppeals lists open appeals with their action, oldest first.
+	OpenAppeals(ctx context.Context, limit int) ([]AppealRow, error)
+
 	// SearchVehicleModels finds active catalog models by make and model (SVC-FR-04).
 	SearchVehicleModels(ctx context.Context, q string, limit int) ([]domain.VehicleModel, error)
 	// ActiveDriversAfter pages ACTIVE driver IDs in ID order (the weekly run).
@@ -74,6 +81,8 @@ type Tx interface {
 	LegalName(ctx context.Context, driverID string) ([]byte, error)
 
 	Vehicles(ctx context.Context, driverID string) ([]domain.Vehicle, error)
+	// PlateActive reports whether the plate is in use on another driver's account.
+	PlateActive(ctx context.Context, plate, exceptDriver string) (bool, error)
 	InsertVehicle(ctx context.Context, v domain.Vehicle) error
 	// SetVehicleState fails with PLATE_TAKEN when activating a plate active elsewhere.
 	SetVehicleState(ctx context.Context, id string, s domain.VehicleState) error
@@ -92,6 +101,15 @@ type Tx interface {
 	Documents(ctx context.Context, driverID string) ([]domain.Document, error)
 	Document(ctx context.Context, id string) (domain.Document, error)
 	InsertDocument(ctx context.Context, d domain.Document, numberEnc []byte) error
+	// SupersedeWaiting marks earlier copies of the same paper that wait for review or were
+	// sent back SUPERSEDED; an approved one stays in use (DRV-BR-15).
+	SupersedeWaiting(ctx context.Context, d domain.Document) error
+	InsertPhoto(ctx context.Context, p domain.Photo) error
+	// UnusedPhotos reads the driver's photos among ids that no document uses.
+	UnusedPhotos(ctx context.Context, driverID string, ids []string) ([]domain.Photo, error)
+	// UsePhotos gives unused photos to a document; false when one was used meanwhile.
+	UsePhotos(ctx context.Context, documentID, driverID string, ids []string) (bool, error)
+	DocumentPhotos(ctx context.Context, documentID string) ([]domain.Photo, error)
 	SetDocumentState(ctx context.Context, id string, s domain.DocState, reason, reviewer string) error
 	// SupersedeOthers marks every other document of the same driver, kind and vehicle SUPERSEDED.
 	SupersedeOthers(ctx context.Context, d domain.Document) error
@@ -100,6 +118,13 @@ type Tx interface {
 
 	Actions(ctx context.Context, driverID string) ([]domain.Action, error)
 	InsertAction(ctx context.Context, a domain.Action) error
+	// Appeals are the driver's appeals by action ID.
+	Appeals(ctx context.Context, driverID string) (map[string]domain.Appeal, error)
+	Appeal(ctx context.Context, id string) (domain.Appeal, error)
+	// InsertAppeal fails with APPEAL_EXISTS when the action has one.
+	InsertAppeal(ctx context.Context, a domain.Appeal, textEnc []byte) error
+	// CloseAppeal decides the action's open appeal; without one it does nothing.
+	CloseAppeal(ctx context.Context, actionID string, s domain.AppealState, actor, note string, now time.Time) error
 
 	OpenSession(ctx context.Context, driverID string) (Session, bool, error)
 	// InsertSession opens s; when the driver already has an open session, it returns that
@@ -128,6 +153,13 @@ type Tx interface {
 	SetLivenessResult(ctx context.Context, id, result string, score float64, now time.Time) error
 
 	Publish(ctx context.Context, events ...Event) error
+}
+
+// AppealRow is an open appeal as stored; the text is sealed.
+type AppealRow struct {
+	Appeal  domain.Appeal
+	Action  domain.Action
+	TextEnc []byte
 }
 
 // Event is one outbox message on supply.driver.status.v1, keyed by driver.

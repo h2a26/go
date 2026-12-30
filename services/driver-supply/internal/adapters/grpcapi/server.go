@@ -118,7 +118,11 @@ func driverMsg(v app.DriverView) *supplyv1.Driver {
 		AcceptCash: d.AcceptCash, ActiveVehicleId: d.ActiveVehicleID, TrainingDone: !d.TrainingDoneAt.IsZero(),
 		TermsVersion: d.TermsVersion, LastLivenessAtMs: ms(d.LastLivenessAt)}
 	for _, a := range v.Open {
-		out.OpenActions = append(out.OpenActions, actionMsg(a))
+		m := actionMsg(a)
+		if ap, ok := v.Appeals[a.ID]; ok {
+			m.Appeal = &supplyv1.AppealStatus{State: string(ap.State), CreatedAtMs: ms(ap.CreatedAt), DecidedAtMs: ms(ap.DecidedAt)}
+		}
+		out.OpenActions = append(out.OpenActions, m)
 	}
 	for _, doc := range v.Documents {
 		if doc.State != domain.DocSuperseded {
@@ -227,8 +231,13 @@ func (s *Server) SubmitDocument(ctx context.Context, r *supplyv1.SubmitDocumentR
 			return nil, err
 		}
 	}
+	for _, id := range r.GetUploadIds() {
+		if err := isUUID("upload_ids", id); err != nil {
+			return nil, err
+		}
+	}
 	d, err := s.App.SubmitDocument(ctx, app.NewDocument{DriverID: r.GetDriverId(), VehicleID: r.GetVehicleId(),
-		Kind: domain.DocKind(r.GetKind()), ExpiresOn: r.GetExpiresOn(), Number: r.GetNumber()})
+		Kind: domain.DocKind(r.GetKind()), ExpiresOn: r.GetExpiresOn(), Number: r.GetNumber(), UploadIDs: r.GetUploadIds()})
 	if err != nil {
 		return nil, err
 	}
@@ -250,7 +259,11 @@ func (s *Server) CompleteTraining(ctx context.Context, r *supplyv1.CompleteTrain
 	if err := self(ctx, r.GetDriverId()); err != nil {
 		return nil, err
 	}
-	v, err := s.App.CompleteTraining(ctx, r.GetDriverId(), r.GetQuizPassed())
+	answers := make(map[string]string, len(r.GetAnswers()))
+	for _, a := range r.GetAnswers() {
+		answers[a.GetQuestionId()] = a.GetOptionId()
+	}
+	v, err := s.App.CompleteTraining(ctx, r.GetDriverId(), r.GetVersion(), answers)
 	if err != nil {
 		return nil, err
 	}

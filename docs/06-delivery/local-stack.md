@@ -53,6 +53,7 @@ The e2e test can run against this stack instead of starting its own: `E2E_EXTERN
 | rider-bff, driver-bff, ops-bff | <http://localhost:8100/v1>, <http://localhost:8200/v1>, <http://localhost:8300/v1> | apps: phone OTP `123456`; console: devidp |
 | devidp (staff IdP stand-in) | <http://localhost:8400> | pick a user: `reviewer`, `cs1`, `cs2`, `admin`, `admin2`, `cityops`, `finance`, `finance2`, `safety`, `safetylead` |
 | Simulated PSP and bank | <http://localhost:9912> | none; card and checkout pages, `/sandbox/...` controls |
+| Photos of drivers' papers | `localhost:9302`, files in `data/driver-documents`, sealed | signed links only, from driver-bff and ops-bff |
 | Domain services (gRPC, mTLS) | trip 9100, identity 9200, driver-supply 9300, location 9400, pricing 9500, dispatch 9600, device-gateway 9700, ledger 9900, payments 9910, maps 9920, trust-safety 9930 | the developer certificate (§7) |
 | Each service's admin port | main port + 1 (push-router 9801): `/readyz`, `/healthz` | none |
 

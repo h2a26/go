@@ -70,18 +70,33 @@ const (
 	// DriverSupplyServiceSetPreferencesProcedure is the fully-qualified name of the
 	// DriverSupplyService's SetPreferences RPC.
 	DriverSupplyServiceSetPreferencesProcedure = "/rh.driversupply.v1.DriverSupplyService/SetPreferences"
+	// DriverSupplyServiceListDocumentKindsProcedure is the fully-qualified name of the
+	// DriverSupplyService's ListDocumentKinds RPC.
+	DriverSupplyServiceListDocumentKindsProcedure = "/rh.driversupply.v1.DriverSupplyService/ListDocumentKinds"
+	// DriverSupplyServiceCreateUploadUrlProcedure is the fully-qualified name of the
+	// DriverSupplyService's CreateUploadUrl RPC.
+	DriverSupplyServiceCreateUploadUrlProcedure = "/rh.driversupply.v1.DriverSupplyService/CreateUploadUrl"
 	// DriverSupplyServiceSubmitDocumentProcedure is the fully-qualified name of the
 	// DriverSupplyService's SubmitDocument RPC.
 	DriverSupplyServiceSubmitDocumentProcedure = "/rh.driversupply.v1.DriverSupplyService/SubmitDocument"
 	// DriverSupplyServiceSubmitForReviewProcedure is the fully-qualified name of the
 	// DriverSupplyService's SubmitForReview RPC.
 	DriverSupplyServiceSubmitForReviewProcedure = "/rh.driversupply.v1.DriverSupplyService/SubmitForReview"
+	// DriverSupplyServiceGetTrainingProcedure is the fully-qualified name of the DriverSupplyService's
+	// GetTraining RPC.
+	DriverSupplyServiceGetTrainingProcedure = "/rh.driversupply.v1.DriverSupplyService/GetTraining"
 	// DriverSupplyServiceCompleteTrainingProcedure is the fully-qualified name of the
 	// DriverSupplyService's CompleteTraining RPC.
 	DriverSupplyServiceCompleteTrainingProcedure = "/rh.driversupply.v1.DriverSupplyService/CompleteTraining"
+	// DriverSupplyServiceGetTermsProcedure is the fully-qualified name of the DriverSupplyService's
+	// GetTerms RPC.
+	DriverSupplyServiceGetTermsProcedure = "/rh.driversupply.v1.DriverSupplyService/GetTerms"
 	// DriverSupplyServiceAcceptTermsProcedure is the fully-qualified name of the DriverSupplyService's
 	// AcceptTerms RPC.
 	DriverSupplyServiceAcceptTermsProcedure = "/rh.driversupply.v1.DriverSupplyService/AcceptTerms"
+	// DriverSupplyServiceSubmitAppealProcedure is the fully-qualified name of the DriverSupplyService's
+	// SubmitAppeal RPC.
+	DriverSupplyServiceSubmitAppealProcedure = "/rh.driversupply.v1.DriverSupplyService/SubmitAppeal"
 	// DriverSupplyServiceStartLivenessProcedure is the fully-qualified name of the
 	// DriverSupplyService's StartLiveness RPC.
 	DriverSupplyServiceStartLivenessProcedure = "/rh.driversupply.v1.DriverSupplyService/StartLiveness"
@@ -94,6 +109,18 @@ const (
 	// DriverSupplyServiceReviewDocumentProcedure is the fully-qualified name of the
 	// DriverSupplyService's ReviewDocument RPC.
 	DriverSupplyServiceReviewDocumentProcedure = "/rh.driversupply.v1.DriverSupplyService/ReviewDocument"
+	// DriverSupplyServiceGetDocumentPhotosProcedure is the fully-qualified name of the
+	// DriverSupplyService's GetDocumentPhotos RPC.
+	DriverSupplyServiceGetDocumentPhotosProcedure = "/rh.driversupply.v1.DriverSupplyService/GetDocumentPhotos"
+	// DriverSupplyServiceRejectDriverProcedure is the fully-qualified name of the DriverSupplyService's
+	// RejectDriver RPC.
+	DriverSupplyServiceRejectDriverProcedure = "/rh.driversupply.v1.DriverSupplyService/RejectDriver"
+	// DriverSupplyServiceListAppealsProcedure is the fully-qualified name of the DriverSupplyService's
+	// ListAppeals RPC.
+	DriverSupplyServiceListAppealsProcedure = "/rh.driversupply.v1.DriverSupplyService/ListAppeals"
+	// DriverSupplyServiceDecideAppealProcedure is the fully-qualified name of the DriverSupplyService's
+	// DecideAppeal RPC.
+	DriverSupplyServiceDecideAppealProcedure = "/rh.driversupply.v1.DriverSupplyService/DecideAppeal"
 	// DriverSupplyServiceSuspendDriverProcedure is the fully-qualified name of the
 	// DriverSupplyService's SuspendDriver RPC.
 	DriverSupplyServiceSuspendDriverProcedure = "/rh.driversupply.v1.DriverSupplyService/SuspendDriver"
@@ -140,18 +167,33 @@ type DriverSupplyServiceClient interface {
 	AddVehicle(context.Context, *connect.Request[v1.AddVehicleRequest]) (*connect.Response[v1.AddVehicleResponse], error)
 	ListVehicles(context.Context, *connect.Request[v1.ListVehiclesRequest]) (*connect.Response[v1.ListVehiclesResponse], error)
 	SetPreferences(context.Context, *connect.Request[v1.SetPreferencesRequest]) (*connect.Response[v1.SetPreferencesResponse], error)
-	// Records an uploaded document. Stands in for CreateUploadUrl and the app's upload until
-	// the S3 adapter exists.
+	// What each kind of paper needs: the car's or the driver's, a last day, and its photos.
+	ListDocumentKinds(context.Context, *connect.Request[v1.ListDocumentKindsRequest]) (*connect.Response[v1.ListDocumentKindsResponse], error)
+	// A signed PUT for one photo (§5.8); the app sends the photo straight to the store.
+	CreateUploadUrl(context.Context, *connect.Request[v1.CreateUploadUrlRequest]) (*connect.Response[v1.CreateUploadUrlResponse], error)
+	// Records a document from its uploaded photos, for review.
 	SubmitDocument(context.Context, *connect.Request[v1.SubmitDocumentRequest]) (*connect.Response[v1.SubmitDocumentResponse], error)
 	SubmitForReview(context.Context, *connect.Request[v1.SubmitForReviewRequest]) (*connect.Response[v1.SubmitForReviewResponse], error)
+	// The lesson, its questions and the terms, as served content (§5.10).
+	GetTraining(context.Context, *connect.Request[v1.GetTrainingRequest]) (*connect.Response[v1.GetTrainingResponse], error)
 	CompleteTraining(context.Context, *connect.Request[v1.CompleteTrainingRequest]) (*connect.Response[v1.CompleteTrainingResponse], error)
+	GetTerms(context.Context, *connect.Request[v1.GetTermsRequest]) (*connect.Response[v1.GetTermsResponse], error)
 	AcceptTerms(context.Context, *connect.Request[v1.AcceptTermsRequest]) (*connect.Response[v1.AcceptTermsResponse], error)
+	// The driver asks for a review of a suspension, deactivation or refusal (DRV-BR-13, §5.9).
+	SubmitAppeal(context.Context, *connect.Request[v1.SubmitAppealRequest]) (*connect.Response[v1.SubmitAppealResponse], error)
 	// Selfie liveness (§5.5).
 	StartLiveness(context.Context, *connect.Request[v1.StartLivenessRequest]) (*connect.Response[v1.StartLivenessResponse], error)
 	CompleteLiveness(context.Context, *connect.Request[v1.CompleteLivenessRequest]) (*connect.Response[v1.CompleteLivenessResponse], error)
 	// Ops (ops-bff, onboarding reviewer and supply roles).
 	ListReviewQueue(context.Context, *connect.Request[v1.ListReviewQueueRequest]) (*connect.Response[v1.ListReviewQueueResponse], error)
 	ReviewDocument(context.Context, *connect.Request[v1.ReviewDocumentRequest]) (*connect.Response[v1.ReviewDocumentResponse], error)
+	// Signed GETs for the reviewer's browser; ops-bff audits the call first.
+	GetDocumentPhotos(context.Context, *connect.Request[v1.GetDocumentPhotosRequest]) (*connect.Response[v1.GetDocumentPhotosResponse], error)
+	// Refuses a driver in review (DRV-BR-14).
+	RejectDriver(context.Context, *connect.Request[v1.RejectDriverRequest]) (*connect.Response[v1.RejectDriverResponse], error)
+	// Open appeals, oldest first, and their decision by a safety lead (DRV-BR-13).
+	ListAppeals(context.Context, *connect.Request[v1.ListAppealsRequest]) (*connect.Response[v1.ListAppealsResponse], error)
+	DecideAppeal(context.Context, *connect.Request[v1.DecideAppealRequest]) (*connect.Response[v1.DecideAppealResponse], error)
 	SuspendDriver(context.Context, *connect.Request[v1.SuspendDriverRequest]) (*connect.Response[v1.SuspendDriverResponse], error)
 	ReactivateDriver(context.Context, *connect.Request[v1.ReactivateDriverRequest]) (*connect.Response[v1.ReactivateDriverResponse], error)
 	DeactivateDriver(context.Context, *connect.Request[v1.DeactivateDriverRequest]) (*connect.Response[v1.DeactivateDriverResponse], error)
@@ -242,6 +284,18 @@ func NewDriverSupplyServiceClient(httpClient connect.HTTPClient, baseURL string,
 			connect.WithSchema(driverSupplyServiceMethods.ByName("SetPreferences")),
 			connect.WithClientOptions(opts...),
 		),
+		listDocumentKinds: connect.NewClient[v1.ListDocumentKindsRequest, v1.ListDocumentKindsResponse](
+			httpClient,
+			baseURL+DriverSupplyServiceListDocumentKindsProcedure,
+			connect.WithSchema(driverSupplyServiceMethods.ByName("ListDocumentKinds")),
+			connect.WithClientOptions(opts...),
+		),
+		createUploadUrl: connect.NewClient[v1.CreateUploadUrlRequest, v1.CreateUploadUrlResponse](
+			httpClient,
+			baseURL+DriverSupplyServiceCreateUploadUrlProcedure,
+			connect.WithSchema(driverSupplyServiceMethods.ByName("CreateUploadUrl")),
+			connect.WithClientOptions(opts...),
+		),
 		submitDocument: connect.NewClient[v1.SubmitDocumentRequest, v1.SubmitDocumentResponse](
 			httpClient,
 			baseURL+DriverSupplyServiceSubmitDocumentProcedure,
@@ -254,16 +308,34 @@ func NewDriverSupplyServiceClient(httpClient connect.HTTPClient, baseURL string,
 			connect.WithSchema(driverSupplyServiceMethods.ByName("SubmitForReview")),
 			connect.WithClientOptions(opts...),
 		),
+		getTraining: connect.NewClient[v1.GetTrainingRequest, v1.GetTrainingResponse](
+			httpClient,
+			baseURL+DriverSupplyServiceGetTrainingProcedure,
+			connect.WithSchema(driverSupplyServiceMethods.ByName("GetTraining")),
+			connect.WithClientOptions(opts...),
+		),
 		completeTraining: connect.NewClient[v1.CompleteTrainingRequest, v1.CompleteTrainingResponse](
 			httpClient,
 			baseURL+DriverSupplyServiceCompleteTrainingProcedure,
 			connect.WithSchema(driverSupplyServiceMethods.ByName("CompleteTraining")),
 			connect.WithClientOptions(opts...),
 		),
+		getTerms: connect.NewClient[v1.GetTermsRequest, v1.GetTermsResponse](
+			httpClient,
+			baseURL+DriverSupplyServiceGetTermsProcedure,
+			connect.WithSchema(driverSupplyServiceMethods.ByName("GetTerms")),
+			connect.WithClientOptions(opts...),
+		),
 		acceptTerms: connect.NewClient[v1.AcceptTermsRequest, v1.AcceptTermsResponse](
 			httpClient,
 			baseURL+DriverSupplyServiceAcceptTermsProcedure,
 			connect.WithSchema(driverSupplyServiceMethods.ByName("AcceptTerms")),
+			connect.WithClientOptions(opts...),
+		),
+		submitAppeal: connect.NewClient[v1.SubmitAppealRequest, v1.SubmitAppealResponse](
+			httpClient,
+			baseURL+DriverSupplyServiceSubmitAppealProcedure,
+			connect.WithSchema(driverSupplyServiceMethods.ByName("SubmitAppeal")),
 			connect.WithClientOptions(opts...),
 		),
 		startLiveness: connect.NewClient[v1.StartLivenessRequest, v1.StartLivenessResponse](
@@ -288,6 +360,30 @@ func NewDriverSupplyServiceClient(httpClient connect.HTTPClient, baseURL string,
 			httpClient,
 			baseURL+DriverSupplyServiceReviewDocumentProcedure,
 			connect.WithSchema(driverSupplyServiceMethods.ByName("ReviewDocument")),
+			connect.WithClientOptions(opts...),
+		),
+		getDocumentPhotos: connect.NewClient[v1.GetDocumentPhotosRequest, v1.GetDocumentPhotosResponse](
+			httpClient,
+			baseURL+DriverSupplyServiceGetDocumentPhotosProcedure,
+			connect.WithSchema(driverSupplyServiceMethods.ByName("GetDocumentPhotos")),
+			connect.WithClientOptions(opts...),
+		),
+		rejectDriver: connect.NewClient[v1.RejectDriverRequest, v1.RejectDriverResponse](
+			httpClient,
+			baseURL+DriverSupplyServiceRejectDriverProcedure,
+			connect.WithSchema(driverSupplyServiceMethods.ByName("RejectDriver")),
+			connect.WithClientOptions(opts...),
+		),
+		listAppeals: connect.NewClient[v1.ListAppealsRequest, v1.ListAppealsResponse](
+			httpClient,
+			baseURL+DriverSupplyServiceListAppealsProcedure,
+			connect.WithSchema(driverSupplyServiceMethods.ByName("ListAppeals")),
+			connect.WithClientOptions(opts...),
+		),
+		decideAppeal: connect.NewClient[v1.DecideAppealRequest, v1.DecideAppealResponse](
+			httpClient,
+			baseURL+DriverSupplyServiceDecideAppealProcedure,
+			connect.WithSchema(driverSupplyServiceMethods.ByName("DecideAppeal")),
 			connect.WithClientOptions(opts...),
 		),
 		suspendDriver: connect.NewClient[v1.SuspendDriverRequest, v1.SuspendDriverResponse](
@@ -348,14 +444,23 @@ type driverSupplyServiceClient struct {
 	addVehicle          *connect.Client[v1.AddVehicleRequest, v1.AddVehicleResponse]
 	listVehicles        *connect.Client[v1.ListVehiclesRequest, v1.ListVehiclesResponse]
 	setPreferences      *connect.Client[v1.SetPreferencesRequest, v1.SetPreferencesResponse]
+	listDocumentKinds   *connect.Client[v1.ListDocumentKindsRequest, v1.ListDocumentKindsResponse]
+	createUploadUrl     *connect.Client[v1.CreateUploadUrlRequest, v1.CreateUploadUrlResponse]
 	submitDocument      *connect.Client[v1.SubmitDocumentRequest, v1.SubmitDocumentResponse]
 	submitForReview     *connect.Client[v1.SubmitForReviewRequest, v1.SubmitForReviewResponse]
+	getTraining         *connect.Client[v1.GetTrainingRequest, v1.GetTrainingResponse]
 	completeTraining    *connect.Client[v1.CompleteTrainingRequest, v1.CompleteTrainingResponse]
+	getTerms            *connect.Client[v1.GetTermsRequest, v1.GetTermsResponse]
 	acceptTerms         *connect.Client[v1.AcceptTermsRequest, v1.AcceptTermsResponse]
+	submitAppeal        *connect.Client[v1.SubmitAppealRequest, v1.SubmitAppealResponse]
 	startLiveness       *connect.Client[v1.StartLivenessRequest, v1.StartLivenessResponse]
 	completeLiveness    *connect.Client[v1.CompleteLivenessRequest, v1.CompleteLivenessResponse]
 	listReviewQueue     *connect.Client[v1.ListReviewQueueRequest, v1.ListReviewQueueResponse]
 	reviewDocument      *connect.Client[v1.ReviewDocumentRequest, v1.ReviewDocumentResponse]
+	getDocumentPhotos   *connect.Client[v1.GetDocumentPhotosRequest, v1.GetDocumentPhotosResponse]
+	rejectDriver        *connect.Client[v1.RejectDriverRequest, v1.RejectDriverResponse]
+	listAppeals         *connect.Client[v1.ListAppealsRequest, v1.ListAppealsResponse]
+	decideAppeal        *connect.Client[v1.DecideAppealRequest, v1.DecideAppealResponse]
 	suspendDriver       *connect.Client[v1.SuspendDriverRequest, v1.SuspendDriverResponse]
 	reactivateDriver    *connect.Client[v1.ReactivateDriverRequest, v1.ReactivateDriverResponse]
 	deactivateDriver    *connect.Client[v1.DeactivateDriverRequest, v1.DeactivateDriverResponse]
@@ -420,6 +525,16 @@ func (c *driverSupplyServiceClient) SetPreferences(ctx context.Context, req *con
 	return c.setPreferences.CallUnary(ctx, req)
 }
 
+// ListDocumentKinds calls rh.driversupply.v1.DriverSupplyService.ListDocumentKinds.
+func (c *driverSupplyServiceClient) ListDocumentKinds(ctx context.Context, req *connect.Request[v1.ListDocumentKindsRequest]) (*connect.Response[v1.ListDocumentKindsResponse], error) {
+	return c.listDocumentKinds.CallUnary(ctx, req)
+}
+
+// CreateUploadUrl calls rh.driversupply.v1.DriverSupplyService.CreateUploadUrl.
+func (c *driverSupplyServiceClient) CreateUploadUrl(ctx context.Context, req *connect.Request[v1.CreateUploadUrlRequest]) (*connect.Response[v1.CreateUploadUrlResponse], error) {
+	return c.createUploadUrl.CallUnary(ctx, req)
+}
+
 // SubmitDocument calls rh.driversupply.v1.DriverSupplyService.SubmitDocument.
 func (c *driverSupplyServiceClient) SubmitDocument(ctx context.Context, req *connect.Request[v1.SubmitDocumentRequest]) (*connect.Response[v1.SubmitDocumentResponse], error) {
 	return c.submitDocument.CallUnary(ctx, req)
@@ -430,14 +545,29 @@ func (c *driverSupplyServiceClient) SubmitForReview(ctx context.Context, req *co
 	return c.submitForReview.CallUnary(ctx, req)
 }
 
+// GetTraining calls rh.driversupply.v1.DriverSupplyService.GetTraining.
+func (c *driverSupplyServiceClient) GetTraining(ctx context.Context, req *connect.Request[v1.GetTrainingRequest]) (*connect.Response[v1.GetTrainingResponse], error) {
+	return c.getTraining.CallUnary(ctx, req)
+}
+
 // CompleteTraining calls rh.driversupply.v1.DriverSupplyService.CompleteTraining.
 func (c *driverSupplyServiceClient) CompleteTraining(ctx context.Context, req *connect.Request[v1.CompleteTrainingRequest]) (*connect.Response[v1.CompleteTrainingResponse], error) {
 	return c.completeTraining.CallUnary(ctx, req)
 }
 
+// GetTerms calls rh.driversupply.v1.DriverSupplyService.GetTerms.
+func (c *driverSupplyServiceClient) GetTerms(ctx context.Context, req *connect.Request[v1.GetTermsRequest]) (*connect.Response[v1.GetTermsResponse], error) {
+	return c.getTerms.CallUnary(ctx, req)
+}
+
 // AcceptTerms calls rh.driversupply.v1.DriverSupplyService.AcceptTerms.
 func (c *driverSupplyServiceClient) AcceptTerms(ctx context.Context, req *connect.Request[v1.AcceptTermsRequest]) (*connect.Response[v1.AcceptTermsResponse], error) {
 	return c.acceptTerms.CallUnary(ctx, req)
+}
+
+// SubmitAppeal calls rh.driversupply.v1.DriverSupplyService.SubmitAppeal.
+func (c *driverSupplyServiceClient) SubmitAppeal(ctx context.Context, req *connect.Request[v1.SubmitAppealRequest]) (*connect.Response[v1.SubmitAppealResponse], error) {
+	return c.submitAppeal.CallUnary(ctx, req)
 }
 
 // StartLiveness calls rh.driversupply.v1.DriverSupplyService.StartLiveness.
@@ -458,6 +588,26 @@ func (c *driverSupplyServiceClient) ListReviewQueue(ctx context.Context, req *co
 // ReviewDocument calls rh.driversupply.v1.DriverSupplyService.ReviewDocument.
 func (c *driverSupplyServiceClient) ReviewDocument(ctx context.Context, req *connect.Request[v1.ReviewDocumentRequest]) (*connect.Response[v1.ReviewDocumentResponse], error) {
 	return c.reviewDocument.CallUnary(ctx, req)
+}
+
+// GetDocumentPhotos calls rh.driversupply.v1.DriverSupplyService.GetDocumentPhotos.
+func (c *driverSupplyServiceClient) GetDocumentPhotos(ctx context.Context, req *connect.Request[v1.GetDocumentPhotosRequest]) (*connect.Response[v1.GetDocumentPhotosResponse], error) {
+	return c.getDocumentPhotos.CallUnary(ctx, req)
+}
+
+// RejectDriver calls rh.driversupply.v1.DriverSupplyService.RejectDriver.
+func (c *driverSupplyServiceClient) RejectDriver(ctx context.Context, req *connect.Request[v1.RejectDriverRequest]) (*connect.Response[v1.RejectDriverResponse], error) {
+	return c.rejectDriver.CallUnary(ctx, req)
+}
+
+// ListAppeals calls rh.driversupply.v1.DriverSupplyService.ListAppeals.
+func (c *driverSupplyServiceClient) ListAppeals(ctx context.Context, req *connect.Request[v1.ListAppealsRequest]) (*connect.Response[v1.ListAppealsResponse], error) {
+	return c.listAppeals.CallUnary(ctx, req)
+}
+
+// DecideAppeal calls rh.driversupply.v1.DriverSupplyService.DecideAppeal.
+func (c *driverSupplyServiceClient) DecideAppeal(ctx context.Context, req *connect.Request[v1.DecideAppealRequest]) (*connect.Response[v1.DecideAppealResponse], error) {
+	return c.decideAppeal.CallUnary(ctx, req)
 }
 
 // SuspendDriver calls rh.driversupply.v1.DriverSupplyService.SuspendDriver.
@@ -519,18 +669,33 @@ type DriverSupplyServiceHandler interface {
 	AddVehicle(context.Context, *connect.Request[v1.AddVehicleRequest]) (*connect.Response[v1.AddVehicleResponse], error)
 	ListVehicles(context.Context, *connect.Request[v1.ListVehiclesRequest]) (*connect.Response[v1.ListVehiclesResponse], error)
 	SetPreferences(context.Context, *connect.Request[v1.SetPreferencesRequest]) (*connect.Response[v1.SetPreferencesResponse], error)
-	// Records an uploaded document. Stands in for CreateUploadUrl and the app's upload until
-	// the S3 adapter exists.
+	// What each kind of paper needs: the car's or the driver's, a last day, and its photos.
+	ListDocumentKinds(context.Context, *connect.Request[v1.ListDocumentKindsRequest]) (*connect.Response[v1.ListDocumentKindsResponse], error)
+	// A signed PUT for one photo (§5.8); the app sends the photo straight to the store.
+	CreateUploadUrl(context.Context, *connect.Request[v1.CreateUploadUrlRequest]) (*connect.Response[v1.CreateUploadUrlResponse], error)
+	// Records a document from its uploaded photos, for review.
 	SubmitDocument(context.Context, *connect.Request[v1.SubmitDocumentRequest]) (*connect.Response[v1.SubmitDocumentResponse], error)
 	SubmitForReview(context.Context, *connect.Request[v1.SubmitForReviewRequest]) (*connect.Response[v1.SubmitForReviewResponse], error)
+	// The lesson, its questions and the terms, as served content (§5.10).
+	GetTraining(context.Context, *connect.Request[v1.GetTrainingRequest]) (*connect.Response[v1.GetTrainingResponse], error)
 	CompleteTraining(context.Context, *connect.Request[v1.CompleteTrainingRequest]) (*connect.Response[v1.CompleteTrainingResponse], error)
+	GetTerms(context.Context, *connect.Request[v1.GetTermsRequest]) (*connect.Response[v1.GetTermsResponse], error)
 	AcceptTerms(context.Context, *connect.Request[v1.AcceptTermsRequest]) (*connect.Response[v1.AcceptTermsResponse], error)
+	// The driver asks for a review of a suspension, deactivation or refusal (DRV-BR-13, §5.9).
+	SubmitAppeal(context.Context, *connect.Request[v1.SubmitAppealRequest]) (*connect.Response[v1.SubmitAppealResponse], error)
 	// Selfie liveness (§5.5).
 	StartLiveness(context.Context, *connect.Request[v1.StartLivenessRequest]) (*connect.Response[v1.StartLivenessResponse], error)
 	CompleteLiveness(context.Context, *connect.Request[v1.CompleteLivenessRequest]) (*connect.Response[v1.CompleteLivenessResponse], error)
 	// Ops (ops-bff, onboarding reviewer and supply roles).
 	ListReviewQueue(context.Context, *connect.Request[v1.ListReviewQueueRequest]) (*connect.Response[v1.ListReviewQueueResponse], error)
 	ReviewDocument(context.Context, *connect.Request[v1.ReviewDocumentRequest]) (*connect.Response[v1.ReviewDocumentResponse], error)
+	// Signed GETs for the reviewer's browser; ops-bff audits the call first.
+	GetDocumentPhotos(context.Context, *connect.Request[v1.GetDocumentPhotosRequest]) (*connect.Response[v1.GetDocumentPhotosResponse], error)
+	// Refuses a driver in review (DRV-BR-14).
+	RejectDriver(context.Context, *connect.Request[v1.RejectDriverRequest]) (*connect.Response[v1.RejectDriverResponse], error)
+	// Open appeals, oldest first, and their decision by a safety lead (DRV-BR-13).
+	ListAppeals(context.Context, *connect.Request[v1.ListAppealsRequest]) (*connect.Response[v1.ListAppealsResponse], error)
+	DecideAppeal(context.Context, *connect.Request[v1.DecideAppealRequest]) (*connect.Response[v1.DecideAppealResponse], error)
 	SuspendDriver(context.Context, *connect.Request[v1.SuspendDriverRequest]) (*connect.Response[v1.SuspendDriverResponse], error)
 	ReactivateDriver(context.Context, *connect.Request[v1.ReactivateDriverRequest]) (*connect.Response[v1.ReactivateDriverResponse], error)
 	DeactivateDriver(context.Context, *connect.Request[v1.DeactivateDriverRequest]) (*connect.Response[v1.DeactivateDriverResponse], error)
@@ -617,6 +782,18 @@ func NewDriverSupplyServiceHandler(svc DriverSupplyServiceHandler, opts ...conne
 		connect.WithSchema(driverSupplyServiceMethods.ByName("SetPreferences")),
 		connect.WithHandlerOptions(opts...),
 	)
+	driverSupplyServiceListDocumentKindsHandler := connect.NewUnaryHandler(
+		DriverSupplyServiceListDocumentKindsProcedure,
+		svc.ListDocumentKinds,
+		connect.WithSchema(driverSupplyServiceMethods.ByName("ListDocumentKinds")),
+		connect.WithHandlerOptions(opts...),
+	)
+	driverSupplyServiceCreateUploadUrlHandler := connect.NewUnaryHandler(
+		DriverSupplyServiceCreateUploadUrlProcedure,
+		svc.CreateUploadUrl,
+		connect.WithSchema(driverSupplyServiceMethods.ByName("CreateUploadUrl")),
+		connect.WithHandlerOptions(opts...),
+	)
 	driverSupplyServiceSubmitDocumentHandler := connect.NewUnaryHandler(
 		DriverSupplyServiceSubmitDocumentProcedure,
 		svc.SubmitDocument,
@@ -629,16 +806,34 @@ func NewDriverSupplyServiceHandler(svc DriverSupplyServiceHandler, opts ...conne
 		connect.WithSchema(driverSupplyServiceMethods.ByName("SubmitForReview")),
 		connect.WithHandlerOptions(opts...),
 	)
+	driverSupplyServiceGetTrainingHandler := connect.NewUnaryHandler(
+		DriverSupplyServiceGetTrainingProcedure,
+		svc.GetTraining,
+		connect.WithSchema(driverSupplyServiceMethods.ByName("GetTraining")),
+		connect.WithHandlerOptions(opts...),
+	)
 	driverSupplyServiceCompleteTrainingHandler := connect.NewUnaryHandler(
 		DriverSupplyServiceCompleteTrainingProcedure,
 		svc.CompleteTraining,
 		connect.WithSchema(driverSupplyServiceMethods.ByName("CompleteTraining")),
 		connect.WithHandlerOptions(opts...),
 	)
+	driverSupplyServiceGetTermsHandler := connect.NewUnaryHandler(
+		DriverSupplyServiceGetTermsProcedure,
+		svc.GetTerms,
+		connect.WithSchema(driverSupplyServiceMethods.ByName("GetTerms")),
+		connect.WithHandlerOptions(opts...),
+	)
 	driverSupplyServiceAcceptTermsHandler := connect.NewUnaryHandler(
 		DriverSupplyServiceAcceptTermsProcedure,
 		svc.AcceptTerms,
 		connect.WithSchema(driverSupplyServiceMethods.ByName("AcceptTerms")),
+		connect.WithHandlerOptions(opts...),
+	)
+	driverSupplyServiceSubmitAppealHandler := connect.NewUnaryHandler(
+		DriverSupplyServiceSubmitAppealProcedure,
+		svc.SubmitAppeal,
+		connect.WithSchema(driverSupplyServiceMethods.ByName("SubmitAppeal")),
 		connect.WithHandlerOptions(opts...),
 	)
 	driverSupplyServiceStartLivenessHandler := connect.NewUnaryHandler(
@@ -663,6 +858,30 @@ func NewDriverSupplyServiceHandler(svc DriverSupplyServiceHandler, opts ...conne
 		DriverSupplyServiceReviewDocumentProcedure,
 		svc.ReviewDocument,
 		connect.WithSchema(driverSupplyServiceMethods.ByName("ReviewDocument")),
+		connect.WithHandlerOptions(opts...),
+	)
+	driverSupplyServiceGetDocumentPhotosHandler := connect.NewUnaryHandler(
+		DriverSupplyServiceGetDocumentPhotosProcedure,
+		svc.GetDocumentPhotos,
+		connect.WithSchema(driverSupplyServiceMethods.ByName("GetDocumentPhotos")),
+		connect.WithHandlerOptions(opts...),
+	)
+	driverSupplyServiceRejectDriverHandler := connect.NewUnaryHandler(
+		DriverSupplyServiceRejectDriverProcedure,
+		svc.RejectDriver,
+		connect.WithSchema(driverSupplyServiceMethods.ByName("RejectDriver")),
+		connect.WithHandlerOptions(opts...),
+	)
+	driverSupplyServiceListAppealsHandler := connect.NewUnaryHandler(
+		DriverSupplyServiceListAppealsProcedure,
+		svc.ListAppeals,
+		connect.WithSchema(driverSupplyServiceMethods.ByName("ListAppeals")),
+		connect.WithHandlerOptions(opts...),
+	)
+	driverSupplyServiceDecideAppealHandler := connect.NewUnaryHandler(
+		DriverSupplyServiceDecideAppealProcedure,
+		svc.DecideAppeal,
+		connect.WithSchema(driverSupplyServiceMethods.ByName("DecideAppeal")),
 		connect.WithHandlerOptions(opts...),
 	)
 	driverSupplyServiceSuspendDriverHandler := connect.NewUnaryHandler(
@@ -731,14 +950,24 @@ func NewDriverSupplyServiceHandler(svc DriverSupplyServiceHandler, opts ...conne
 			driverSupplyServiceListVehiclesHandler.ServeHTTP(w, r)
 		case DriverSupplyServiceSetPreferencesProcedure:
 			driverSupplyServiceSetPreferencesHandler.ServeHTTP(w, r)
+		case DriverSupplyServiceListDocumentKindsProcedure:
+			driverSupplyServiceListDocumentKindsHandler.ServeHTTP(w, r)
+		case DriverSupplyServiceCreateUploadUrlProcedure:
+			driverSupplyServiceCreateUploadUrlHandler.ServeHTTP(w, r)
 		case DriverSupplyServiceSubmitDocumentProcedure:
 			driverSupplyServiceSubmitDocumentHandler.ServeHTTP(w, r)
 		case DriverSupplyServiceSubmitForReviewProcedure:
 			driverSupplyServiceSubmitForReviewHandler.ServeHTTP(w, r)
+		case DriverSupplyServiceGetTrainingProcedure:
+			driverSupplyServiceGetTrainingHandler.ServeHTTP(w, r)
 		case DriverSupplyServiceCompleteTrainingProcedure:
 			driverSupplyServiceCompleteTrainingHandler.ServeHTTP(w, r)
+		case DriverSupplyServiceGetTermsProcedure:
+			driverSupplyServiceGetTermsHandler.ServeHTTP(w, r)
 		case DriverSupplyServiceAcceptTermsProcedure:
 			driverSupplyServiceAcceptTermsHandler.ServeHTTP(w, r)
+		case DriverSupplyServiceSubmitAppealProcedure:
+			driverSupplyServiceSubmitAppealHandler.ServeHTTP(w, r)
 		case DriverSupplyServiceStartLivenessProcedure:
 			driverSupplyServiceStartLivenessHandler.ServeHTTP(w, r)
 		case DriverSupplyServiceCompleteLivenessProcedure:
@@ -747,6 +976,14 @@ func NewDriverSupplyServiceHandler(svc DriverSupplyServiceHandler, opts ...conne
 			driverSupplyServiceListReviewQueueHandler.ServeHTTP(w, r)
 		case DriverSupplyServiceReviewDocumentProcedure:
 			driverSupplyServiceReviewDocumentHandler.ServeHTTP(w, r)
+		case DriverSupplyServiceGetDocumentPhotosProcedure:
+			driverSupplyServiceGetDocumentPhotosHandler.ServeHTTP(w, r)
+		case DriverSupplyServiceRejectDriverProcedure:
+			driverSupplyServiceRejectDriverHandler.ServeHTTP(w, r)
+		case DriverSupplyServiceListAppealsProcedure:
+			driverSupplyServiceListAppealsHandler.ServeHTTP(w, r)
+		case DriverSupplyServiceDecideAppealProcedure:
+			driverSupplyServiceDecideAppealHandler.ServeHTTP(w, r)
 		case DriverSupplyServiceSuspendDriverProcedure:
 			driverSupplyServiceSuspendDriverHandler.ServeHTTP(w, r)
 		case DriverSupplyServiceReactivateDriverProcedure:
@@ -814,6 +1051,14 @@ func (UnimplementedDriverSupplyServiceHandler) SetPreferences(context.Context, *
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.driversupply.v1.DriverSupplyService.SetPreferences is not implemented"))
 }
 
+func (UnimplementedDriverSupplyServiceHandler) ListDocumentKinds(context.Context, *connect.Request[v1.ListDocumentKindsRequest]) (*connect.Response[v1.ListDocumentKindsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.driversupply.v1.DriverSupplyService.ListDocumentKinds is not implemented"))
+}
+
+func (UnimplementedDriverSupplyServiceHandler) CreateUploadUrl(context.Context, *connect.Request[v1.CreateUploadUrlRequest]) (*connect.Response[v1.CreateUploadUrlResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.driversupply.v1.DriverSupplyService.CreateUploadUrl is not implemented"))
+}
+
 func (UnimplementedDriverSupplyServiceHandler) SubmitDocument(context.Context, *connect.Request[v1.SubmitDocumentRequest]) (*connect.Response[v1.SubmitDocumentResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.driversupply.v1.DriverSupplyService.SubmitDocument is not implemented"))
 }
@@ -822,12 +1067,24 @@ func (UnimplementedDriverSupplyServiceHandler) SubmitForReview(context.Context, 
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.driversupply.v1.DriverSupplyService.SubmitForReview is not implemented"))
 }
 
+func (UnimplementedDriverSupplyServiceHandler) GetTraining(context.Context, *connect.Request[v1.GetTrainingRequest]) (*connect.Response[v1.GetTrainingResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.driversupply.v1.DriverSupplyService.GetTraining is not implemented"))
+}
+
 func (UnimplementedDriverSupplyServiceHandler) CompleteTraining(context.Context, *connect.Request[v1.CompleteTrainingRequest]) (*connect.Response[v1.CompleteTrainingResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.driversupply.v1.DriverSupplyService.CompleteTraining is not implemented"))
 }
 
+func (UnimplementedDriverSupplyServiceHandler) GetTerms(context.Context, *connect.Request[v1.GetTermsRequest]) (*connect.Response[v1.GetTermsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.driversupply.v1.DriverSupplyService.GetTerms is not implemented"))
+}
+
 func (UnimplementedDriverSupplyServiceHandler) AcceptTerms(context.Context, *connect.Request[v1.AcceptTermsRequest]) (*connect.Response[v1.AcceptTermsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.driversupply.v1.DriverSupplyService.AcceptTerms is not implemented"))
+}
+
+func (UnimplementedDriverSupplyServiceHandler) SubmitAppeal(context.Context, *connect.Request[v1.SubmitAppealRequest]) (*connect.Response[v1.SubmitAppealResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.driversupply.v1.DriverSupplyService.SubmitAppeal is not implemented"))
 }
 
 func (UnimplementedDriverSupplyServiceHandler) StartLiveness(context.Context, *connect.Request[v1.StartLivenessRequest]) (*connect.Response[v1.StartLivenessResponse], error) {
@@ -844,6 +1101,22 @@ func (UnimplementedDriverSupplyServiceHandler) ListReviewQueue(context.Context, 
 
 func (UnimplementedDriverSupplyServiceHandler) ReviewDocument(context.Context, *connect.Request[v1.ReviewDocumentRequest]) (*connect.Response[v1.ReviewDocumentResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.driversupply.v1.DriverSupplyService.ReviewDocument is not implemented"))
+}
+
+func (UnimplementedDriverSupplyServiceHandler) GetDocumentPhotos(context.Context, *connect.Request[v1.GetDocumentPhotosRequest]) (*connect.Response[v1.GetDocumentPhotosResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.driversupply.v1.DriverSupplyService.GetDocumentPhotos is not implemented"))
+}
+
+func (UnimplementedDriverSupplyServiceHandler) RejectDriver(context.Context, *connect.Request[v1.RejectDriverRequest]) (*connect.Response[v1.RejectDriverResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.driversupply.v1.DriverSupplyService.RejectDriver is not implemented"))
+}
+
+func (UnimplementedDriverSupplyServiceHandler) ListAppeals(context.Context, *connect.Request[v1.ListAppealsRequest]) (*connect.Response[v1.ListAppealsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.driversupply.v1.DriverSupplyService.ListAppeals is not implemented"))
+}
+
+func (UnimplementedDriverSupplyServiceHandler) DecideAppeal(context.Context, *connect.Request[v1.DecideAppealRequest]) (*connect.Response[v1.DecideAppealResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.driversupply.v1.DriverSupplyService.DecideAppeal is not implemented"))
 }
 
 func (UnimplementedDriverSupplyServiceHandler) SuspendDriver(context.Context, *connect.Request[v1.SuspendDriverRequest]) (*connect.Response[v1.SuspendDriverResponse], error) {

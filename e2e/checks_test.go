@@ -49,7 +49,9 @@ func (r *run) auditRecorded(t *testing.T) {
 			if a.GetPhase() == "RESULT" && a.GetOutcome() != "OK" {
 				t.Errorf("audit %s %s: outcome %s", a.GetAuditId(), a.GetAction(), a.GetOutcome())
 			}
-			if a.GetStaffId() == "" || a.GetTraceId() == "" || a.GetRequestId() == "" {
+			// The request ID is the Idempotency-Key, which a read does not have.
+			read := a.GetAction() == "document.view_photos"
+			if a.GetStaffId() == "" || a.GetTraceId() == "" || (a.GetRequestId() == "" && !read) {
 				t.Errorf("audit %s %s lacks staff, trace or request: %v", a.GetAuditId(), a.GetPhase(), &a)
 			}
 			delete(want, a.GetAuditId()+"/"+a.GetPhase())
@@ -151,7 +153,8 @@ func (r *run) logsClean(t *testing.T) {
 			pii = append(pii, strconv.FormatFloat(v, 'f', 5, 64), strconv.Itoa(int(v*1e7)))
 		}
 	}
-	pii = append(pii, strings.TrimPrefix(r.driverPhone, "+"), strings.TrimPrefix(r.riderPhone, "+"))
+	pii = append(pii, strings.TrimPrefix(r.driverPhone, "+"), strings.TrimPrefix(r.riderPhone, "+"),
+		appealWords, "binti Ali", "signature=")
 	inTrace := map[string]bool{}
 	matched := 0.0 // the ride's match confidence
 	for _, sv := range append(slices.Clone(services), service{name: "devidp"}) {

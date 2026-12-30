@@ -34,14 +34,23 @@ const (
 	DriverSupplyService_AddVehicle_FullMethodName          = "/rh.driversupply.v1.DriverSupplyService/AddVehicle"
 	DriverSupplyService_ListVehicles_FullMethodName        = "/rh.driversupply.v1.DriverSupplyService/ListVehicles"
 	DriverSupplyService_SetPreferences_FullMethodName      = "/rh.driversupply.v1.DriverSupplyService/SetPreferences"
+	DriverSupplyService_ListDocumentKinds_FullMethodName   = "/rh.driversupply.v1.DriverSupplyService/ListDocumentKinds"
+	DriverSupplyService_CreateUploadUrl_FullMethodName     = "/rh.driversupply.v1.DriverSupplyService/CreateUploadUrl"
 	DriverSupplyService_SubmitDocument_FullMethodName      = "/rh.driversupply.v1.DriverSupplyService/SubmitDocument"
 	DriverSupplyService_SubmitForReview_FullMethodName     = "/rh.driversupply.v1.DriverSupplyService/SubmitForReview"
+	DriverSupplyService_GetTraining_FullMethodName         = "/rh.driversupply.v1.DriverSupplyService/GetTraining"
 	DriverSupplyService_CompleteTraining_FullMethodName    = "/rh.driversupply.v1.DriverSupplyService/CompleteTraining"
+	DriverSupplyService_GetTerms_FullMethodName            = "/rh.driversupply.v1.DriverSupplyService/GetTerms"
 	DriverSupplyService_AcceptTerms_FullMethodName         = "/rh.driversupply.v1.DriverSupplyService/AcceptTerms"
+	DriverSupplyService_SubmitAppeal_FullMethodName        = "/rh.driversupply.v1.DriverSupplyService/SubmitAppeal"
 	DriverSupplyService_StartLiveness_FullMethodName       = "/rh.driversupply.v1.DriverSupplyService/StartLiveness"
 	DriverSupplyService_CompleteLiveness_FullMethodName    = "/rh.driversupply.v1.DriverSupplyService/CompleteLiveness"
 	DriverSupplyService_ListReviewQueue_FullMethodName     = "/rh.driversupply.v1.DriverSupplyService/ListReviewQueue"
 	DriverSupplyService_ReviewDocument_FullMethodName      = "/rh.driversupply.v1.DriverSupplyService/ReviewDocument"
+	DriverSupplyService_GetDocumentPhotos_FullMethodName   = "/rh.driversupply.v1.DriverSupplyService/GetDocumentPhotos"
+	DriverSupplyService_RejectDriver_FullMethodName        = "/rh.driversupply.v1.DriverSupplyService/RejectDriver"
+	DriverSupplyService_ListAppeals_FullMethodName         = "/rh.driversupply.v1.DriverSupplyService/ListAppeals"
+	DriverSupplyService_DecideAppeal_FullMethodName        = "/rh.driversupply.v1.DriverSupplyService/DecideAppeal"
 	DriverSupplyService_SuspendDriver_FullMethodName       = "/rh.driversupply.v1.DriverSupplyService/SuspendDriver"
 	DriverSupplyService_ReactivateDriver_FullMethodName    = "/rh.driversupply.v1.DriverSupplyService/ReactivateDriver"
 	DriverSupplyService_DeactivateDriver_FullMethodName    = "/rh.driversupply.v1.DriverSupplyService/DeactivateDriver"
@@ -76,18 +85,33 @@ type DriverSupplyServiceClient interface {
 	AddVehicle(ctx context.Context, in *AddVehicleRequest, opts ...grpc.CallOption) (*AddVehicleResponse, error)
 	ListVehicles(ctx context.Context, in *ListVehiclesRequest, opts ...grpc.CallOption) (*ListVehiclesResponse, error)
 	SetPreferences(ctx context.Context, in *SetPreferencesRequest, opts ...grpc.CallOption) (*SetPreferencesResponse, error)
-	// Records an uploaded document. Stands in for CreateUploadUrl and the app's upload until
-	// the S3 adapter exists.
+	// What each kind of paper needs: the car's or the driver's, a last day, and its photos.
+	ListDocumentKinds(ctx context.Context, in *ListDocumentKindsRequest, opts ...grpc.CallOption) (*ListDocumentKindsResponse, error)
+	// A signed PUT for one photo (§5.8); the app sends the photo straight to the store.
+	CreateUploadUrl(ctx context.Context, in *CreateUploadUrlRequest, opts ...grpc.CallOption) (*CreateUploadUrlResponse, error)
+	// Records a document from its uploaded photos, for review.
 	SubmitDocument(ctx context.Context, in *SubmitDocumentRequest, opts ...grpc.CallOption) (*SubmitDocumentResponse, error)
 	SubmitForReview(ctx context.Context, in *SubmitForReviewRequest, opts ...grpc.CallOption) (*SubmitForReviewResponse, error)
+	// The lesson, its questions and the terms, as served content (§5.10).
+	GetTraining(ctx context.Context, in *GetTrainingRequest, opts ...grpc.CallOption) (*GetTrainingResponse, error)
 	CompleteTraining(ctx context.Context, in *CompleteTrainingRequest, opts ...grpc.CallOption) (*CompleteTrainingResponse, error)
+	GetTerms(ctx context.Context, in *GetTermsRequest, opts ...grpc.CallOption) (*GetTermsResponse, error)
 	AcceptTerms(ctx context.Context, in *AcceptTermsRequest, opts ...grpc.CallOption) (*AcceptTermsResponse, error)
+	// The driver asks for a review of a suspension, deactivation or refusal (DRV-BR-13, §5.9).
+	SubmitAppeal(ctx context.Context, in *SubmitAppealRequest, opts ...grpc.CallOption) (*SubmitAppealResponse, error)
 	// Selfie liveness (§5.5).
 	StartLiveness(ctx context.Context, in *StartLivenessRequest, opts ...grpc.CallOption) (*StartLivenessResponse, error)
 	CompleteLiveness(ctx context.Context, in *CompleteLivenessRequest, opts ...grpc.CallOption) (*CompleteLivenessResponse, error)
 	// Ops (ops-bff, onboarding reviewer and supply roles).
 	ListReviewQueue(ctx context.Context, in *ListReviewQueueRequest, opts ...grpc.CallOption) (*ListReviewQueueResponse, error)
 	ReviewDocument(ctx context.Context, in *ReviewDocumentRequest, opts ...grpc.CallOption) (*ReviewDocumentResponse, error)
+	// Signed GETs for the reviewer's browser; ops-bff audits the call first.
+	GetDocumentPhotos(ctx context.Context, in *GetDocumentPhotosRequest, opts ...grpc.CallOption) (*GetDocumentPhotosResponse, error)
+	// Refuses a driver in review (DRV-BR-14).
+	RejectDriver(ctx context.Context, in *RejectDriverRequest, opts ...grpc.CallOption) (*RejectDriverResponse, error)
+	// Open appeals, oldest first, and their decision by a safety lead (DRV-BR-13).
+	ListAppeals(ctx context.Context, in *ListAppealsRequest, opts ...grpc.CallOption) (*ListAppealsResponse, error)
+	DecideAppeal(ctx context.Context, in *DecideAppealRequest, opts ...grpc.CallOption) (*DecideAppealResponse, error)
 	SuspendDriver(ctx context.Context, in *SuspendDriverRequest, opts ...grpc.CallOption) (*SuspendDriverResponse, error)
 	ReactivateDriver(ctx context.Context, in *ReactivateDriverRequest, opts ...grpc.CallOption) (*ReactivateDriverResponse, error)
 	DeactivateDriver(ctx context.Context, in *DeactivateDriverRequest, opts ...grpc.CallOption) (*DeactivateDriverResponse, error)
@@ -219,6 +243,26 @@ func (c *driverSupplyServiceClient) SetPreferences(ctx context.Context, in *SetP
 	return out, nil
 }
 
+func (c *driverSupplyServiceClient) ListDocumentKinds(ctx context.Context, in *ListDocumentKindsRequest, opts ...grpc.CallOption) (*ListDocumentKindsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListDocumentKindsResponse)
+	err := c.cc.Invoke(ctx, DriverSupplyService_ListDocumentKinds_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *driverSupplyServiceClient) CreateUploadUrl(ctx context.Context, in *CreateUploadUrlRequest, opts ...grpc.CallOption) (*CreateUploadUrlResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateUploadUrlResponse)
+	err := c.cc.Invoke(ctx, DriverSupplyService_CreateUploadUrl_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *driverSupplyServiceClient) SubmitDocument(ctx context.Context, in *SubmitDocumentRequest, opts ...grpc.CallOption) (*SubmitDocumentResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(SubmitDocumentResponse)
@@ -239,6 +283,16 @@ func (c *driverSupplyServiceClient) SubmitForReview(ctx context.Context, in *Sub
 	return out, nil
 }
 
+func (c *driverSupplyServiceClient) GetTraining(ctx context.Context, in *GetTrainingRequest, opts ...grpc.CallOption) (*GetTrainingResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetTrainingResponse)
+	err := c.cc.Invoke(ctx, DriverSupplyService_GetTraining_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *driverSupplyServiceClient) CompleteTraining(ctx context.Context, in *CompleteTrainingRequest, opts ...grpc.CallOption) (*CompleteTrainingResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(CompleteTrainingResponse)
@@ -249,10 +303,30 @@ func (c *driverSupplyServiceClient) CompleteTraining(ctx context.Context, in *Co
 	return out, nil
 }
 
+func (c *driverSupplyServiceClient) GetTerms(ctx context.Context, in *GetTermsRequest, opts ...grpc.CallOption) (*GetTermsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetTermsResponse)
+	err := c.cc.Invoke(ctx, DriverSupplyService_GetTerms_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *driverSupplyServiceClient) AcceptTerms(ctx context.Context, in *AcceptTermsRequest, opts ...grpc.CallOption) (*AcceptTermsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(AcceptTermsResponse)
 	err := c.cc.Invoke(ctx, DriverSupplyService_AcceptTerms_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *driverSupplyServiceClient) SubmitAppeal(ctx context.Context, in *SubmitAppealRequest, opts ...grpc.CallOption) (*SubmitAppealResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SubmitAppealResponse)
+	err := c.cc.Invoke(ctx, DriverSupplyService_SubmitAppeal_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -293,6 +367,46 @@ func (c *driverSupplyServiceClient) ReviewDocument(ctx context.Context, in *Revi
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ReviewDocumentResponse)
 	err := c.cc.Invoke(ctx, DriverSupplyService_ReviewDocument_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *driverSupplyServiceClient) GetDocumentPhotos(ctx context.Context, in *GetDocumentPhotosRequest, opts ...grpc.CallOption) (*GetDocumentPhotosResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetDocumentPhotosResponse)
+	err := c.cc.Invoke(ctx, DriverSupplyService_GetDocumentPhotos_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *driverSupplyServiceClient) RejectDriver(ctx context.Context, in *RejectDriverRequest, opts ...grpc.CallOption) (*RejectDriverResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RejectDriverResponse)
+	err := c.cc.Invoke(ctx, DriverSupplyService_RejectDriver_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *driverSupplyServiceClient) ListAppeals(ctx context.Context, in *ListAppealsRequest, opts ...grpc.CallOption) (*ListAppealsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListAppealsResponse)
+	err := c.cc.Invoke(ctx, DriverSupplyService_ListAppeals_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *driverSupplyServiceClient) DecideAppeal(ctx context.Context, in *DecideAppealRequest, opts ...grpc.CallOption) (*DecideAppealResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DecideAppealResponse)
+	err := c.cc.Invoke(ctx, DriverSupplyService_DecideAppeal_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -394,18 +508,33 @@ type DriverSupplyServiceServer interface {
 	AddVehicle(context.Context, *AddVehicleRequest) (*AddVehicleResponse, error)
 	ListVehicles(context.Context, *ListVehiclesRequest) (*ListVehiclesResponse, error)
 	SetPreferences(context.Context, *SetPreferencesRequest) (*SetPreferencesResponse, error)
-	// Records an uploaded document. Stands in for CreateUploadUrl and the app's upload until
-	// the S3 adapter exists.
+	// What each kind of paper needs: the car's or the driver's, a last day, and its photos.
+	ListDocumentKinds(context.Context, *ListDocumentKindsRequest) (*ListDocumentKindsResponse, error)
+	// A signed PUT for one photo (§5.8); the app sends the photo straight to the store.
+	CreateUploadUrl(context.Context, *CreateUploadUrlRequest) (*CreateUploadUrlResponse, error)
+	// Records a document from its uploaded photos, for review.
 	SubmitDocument(context.Context, *SubmitDocumentRequest) (*SubmitDocumentResponse, error)
 	SubmitForReview(context.Context, *SubmitForReviewRequest) (*SubmitForReviewResponse, error)
+	// The lesson, its questions and the terms, as served content (§5.10).
+	GetTraining(context.Context, *GetTrainingRequest) (*GetTrainingResponse, error)
 	CompleteTraining(context.Context, *CompleteTrainingRequest) (*CompleteTrainingResponse, error)
+	GetTerms(context.Context, *GetTermsRequest) (*GetTermsResponse, error)
 	AcceptTerms(context.Context, *AcceptTermsRequest) (*AcceptTermsResponse, error)
+	// The driver asks for a review of a suspension, deactivation or refusal (DRV-BR-13, §5.9).
+	SubmitAppeal(context.Context, *SubmitAppealRequest) (*SubmitAppealResponse, error)
 	// Selfie liveness (§5.5).
 	StartLiveness(context.Context, *StartLivenessRequest) (*StartLivenessResponse, error)
 	CompleteLiveness(context.Context, *CompleteLivenessRequest) (*CompleteLivenessResponse, error)
 	// Ops (ops-bff, onboarding reviewer and supply roles).
 	ListReviewQueue(context.Context, *ListReviewQueueRequest) (*ListReviewQueueResponse, error)
 	ReviewDocument(context.Context, *ReviewDocumentRequest) (*ReviewDocumentResponse, error)
+	// Signed GETs for the reviewer's browser; ops-bff audits the call first.
+	GetDocumentPhotos(context.Context, *GetDocumentPhotosRequest) (*GetDocumentPhotosResponse, error)
+	// Refuses a driver in review (DRV-BR-14).
+	RejectDriver(context.Context, *RejectDriverRequest) (*RejectDriverResponse, error)
+	// Open appeals, oldest first, and their decision by a safety lead (DRV-BR-13).
+	ListAppeals(context.Context, *ListAppealsRequest) (*ListAppealsResponse, error)
+	DecideAppeal(context.Context, *DecideAppealRequest) (*DecideAppealResponse, error)
 	SuspendDriver(context.Context, *SuspendDriverRequest) (*SuspendDriverResponse, error)
 	ReactivateDriver(context.Context, *ReactivateDriverRequest) (*ReactivateDriverResponse, error)
 	DeactivateDriver(context.Context, *DeactivateDriverRequest) (*DeactivateDriverResponse, error)
@@ -460,17 +589,32 @@ func (UnimplementedDriverSupplyServiceServer) ListVehicles(context.Context, *Lis
 func (UnimplementedDriverSupplyServiceServer) SetPreferences(context.Context, *SetPreferencesRequest) (*SetPreferencesResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SetPreferences not implemented")
 }
+func (UnimplementedDriverSupplyServiceServer) ListDocumentKinds(context.Context, *ListDocumentKindsRequest) (*ListDocumentKindsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListDocumentKinds not implemented")
+}
+func (UnimplementedDriverSupplyServiceServer) CreateUploadUrl(context.Context, *CreateUploadUrlRequest) (*CreateUploadUrlResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method CreateUploadUrl not implemented")
+}
 func (UnimplementedDriverSupplyServiceServer) SubmitDocument(context.Context, *SubmitDocumentRequest) (*SubmitDocumentResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SubmitDocument not implemented")
 }
 func (UnimplementedDriverSupplyServiceServer) SubmitForReview(context.Context, *SubmitForReviewRequest) (*SubmitForReviewResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SubmitForReview not implemented")
 }
+func (UnimplementedDriverSupplyServiceServer) GetTraining(context.Context, *GetTrainingRequest) (*GetTrainingResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetTraining not implemented")
+}
 func (UnimplementedDriverSupplyServiceServer) CompleteTraining(context.Context, *CompleteTrainingRequest) (*CompleteTrainingResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CompleteTraining not implemented")
 }
+func (UnimplementedDriverSupplyServiceServer) GetTerms(context.Context, *GetTermsRequest) (*GetTermsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetTerms not implemented")
+}
 func (UnimplementedDriverSupplyServiceServer) AcceptTerms(context.Context, *AcceptTermsRequest) (*AcceptTermsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method AcceptTerms not implemented")
+}
+func (UnimplementedDriverSupplyServiceServer) SubmitAppeal(context.Context, *SubmitAppealRequest) (*SubmitAppealResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SubmitAppeal not implemented")
 }
 func (UnimplementedDriverSupplyServiceServer) StartLiveness(context.Context, *StartLivenessRequest) (*StartLivenessResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method StartLiveness not implemented")
@@ -483,6 +627,18 @@ func (UnimplementedDriverSupplyServiceServer) ListReviewQueue(context.Context, *
 }
 func (UnimplementedDriverSupplyServiceServer) ReviewDocument(context.Context, *ReviewDocumentRequest) (*ReviewDocumentResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ReviewDocument not implemented")
+}
+func (UnimplementedDriverSupplyServiceServer) GetDocumentPhotos(context.Context, *GetDocumentPhotosRequest) (*GetDocumentPhotosResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetDocumentPhotos not implemented")
+}
+func (UnimplementedDriverSupplyServiceServer) RejectDriver(context.Context, *RejectDriverRequest) (*RejectDriverResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method RejectDriver not implemented")
+}
+func (UnimplementedDriverSupplyServiceServer) ListAppeals(context.Context, *ListAppealsRequest) (*ListAppealsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListAppeals not implemented")
+}
+func (UnimplementedDriverSupplyServiceServer) DecideAppeal(context.Context, *DecideAppealRequest) (*DecideAppealResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method DecideAppeal not implemented")
 }
 func (UnimplementedDriverSupplyServiceServer) SuspendDriver(context.Context, *SuspendDriverRequest) (*SuspendDriverResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SuspendDriver not implemented")
@@ -724,6 +880,42 @@ func _DriverSupplyService_SetPreferences_Handler(srv interface{}, ctx context.Co
 	return interceptor(ctx, in, info, handler)
 }
 
+func _DriverSupplyService_ListDocumentKinds_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListDocumentKindsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DriverSupplyServiceServer).ListDocumentKinds(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DriverSupplyService_ListDocumentKinds_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DriverSupplyServiceServer).ListDocumentKinds(ctx, req.(*ListDocumentKindsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DriverSupplyService_CreateUploadUrl_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateUploadUrlRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DriverSupplyServiceServer).CreateUploadUrl(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DriverSupplyService_CreateUploadUrl_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DriverSupplyServiceServer).CreateUploadUrl(ctx, req.(*CreateUploadUrlRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _DriverSupplyService_SubmitDocument_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(SubmitDocumentRequest)
 	if err := dec(in); err != nil {
@@ -760,6 +952,24 @@ func _DriverSupplyService_SubmitForReview_Handler(srv interface{}, ctx context.C
 	return interceptor(ctx, in, info, handler)
 }
 
+func _DriverSupplyService_GetTraining_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetTrainingRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DriverSupplyServiceServer).GetTraining(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DriverSupplyService_GetTraining_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DriverSupplyServiceServer).GetTraining(ctx, req.(*GetTrainingRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _DriverSupplyService_CompleteTraining_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(CompleteTrainingRequest)
 	if err := dec(in); err != nil {
@@ -778,6 +988,24 @@ func _DriverSupplyService_CompleteTraining_Handler(srv interface{}, ctx context.
 	return interceptor(ctx, in, info, handler)
 }
 
+func _DriverSupplyService_GetTerms_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetTermsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DriverSupplyServiceServer).GetTerms(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DriverSupplyService_GetTerms_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DriverSupplyServiceServer).GetTerms(ctx, req.(*GetTermsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _DriverSupplyService_AcceptTerms_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(AcceptTermsRequest)
 	if err := dec(in); err != nil {
@@ -792,6 +1020,24 @@ func _DriverSupplyService_AcceptTerms_Handler(srv interface{}, ctx context.Conte
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(DriverSupplyServiceServer).AcceptTerms(ctx, req.(*AcceptTermsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DriverSupplyService_SubmitAppeal_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SubmitAppealRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DriverSupplyServiceServer).SubmitAppeal(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DriverSupplyService_SubmitAppeal_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DriverSupplyServiceServer).SubmitAppeal(ctx, req.(*SubmitAppealRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -864,6 +1110,78 @@ func _DriverSupplyService_ReviewDocument_Handler(srv interface{}, ctx context.Co
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(DriverSupplyServiceServer).ReviewDocument(ctx, req.(*ReviewDocumentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DriverSupplyService_GetDocumentPhotos_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetDocumentPhotosRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DriverSupplyServiceServer).GetDocumentPhotos(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DriverSupplyService_GetDocumentPhotos_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DriverSupplyServiceServer).GetDocumentPhotos(ctx, req.(*GetDocumentPhotosRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DriverSupplyService_RejectDriver_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RejectDriverRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DriverSupplyServiceServer).RejectDriver(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DriverSupplyService_RejectDriver_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DriverSupplyServiceServer).RejectDriver(ctx, req.(*RejectDriverRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DriverSupplyService_ListAppeals_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListAppealsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DriverSupplyServiceServer).ListAppeals(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DriverSupplyService_ListAppeals_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DriverSupplyServiceServer).ListAppeals(ctx, req.(*ListAppealsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _DriverSupplyService_DecideAppeal_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DecideAppealRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(DriverSupplyServiceServer).DecideAppeal(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: DriverSupplyService_DecideAppeal_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(DriverSupplyServiceServer).DecideAppeal(ctx, req.(*DecideAppealRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1046,6 +1364,14 @@ var DriverSupplyService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _DriverSupplyService_SetPreferences_Handler,
 		},
 		{
+			MethodName: "ListDocumentKinds",
+			Handler:    _DriverSupplyService_ListDocumentKinds_Handler,
+		},
+		{
+			MethodName: "CreateUploadUrl",
+			Handler:    _DriverSupplyService_CreateUploadUrl_Handler,
+		},
+		{
 			MethodName: "SubmitDocument",
 			Handler:    _DriverSupplyService_SubmitDocument_Handler,
 		},
@@ -1054,12 +1380,24 @@ var DriverSupplyService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _DriverSupplyService_SubmitForReview_Handler,
 		},
 		{
+			MethodName: "GetTraining",
+			Handler:    _DriverSupplyService_GetTraining_Handler,
+		},
+		{
 			MethodName: "CompleteTraining",
 			Handler:    _DriverSupplyService_CompleteTraining_Handler,
 		},
 		{
+			MethodName: "GetTerms",
+			Handler:    _DriverSupplyService_GetTerms_Handler,
+		},
+		{
 			MethodName: "AcceptTerms",
 			Handler:    _DriverSupplyService_AcceptTerms_Handler,
+		},
+		{
+			MethodName: "SubmitAppeal",
+			Handler:    _DriverSupplyService_SubmitAppeal_Handler,
 		},
 		{
 			MethodName: "StartLiveness",
@@ -1076,6 +1414,22 @@ var DriverSupplyService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ReviewDocument",
 			Handler:    _DriverSupplyService_ReviewDocument_Handler,
+		},
+		{
+			MethodName: "GetDocumentPhotos",
+			Handler:    _DriverSupplyService_GetDocumentPhotos_Handler,
+		},
+		{
+			MethodName: "RejectDriver",
+			Handler:    _DriverSupplyService_RejectDriver_Handler,
+		},
+		{
+			MethodName: "ListAppeals",
+			Handler:    _DriverSupplyService_ListAppeals_Handler,
+		},
+		{
+			MethodName: "DecideAppeal",
+			Handler:    _DriverSupplyService_DecideAppeal_Handler,
 		},
 		{
 			MethodName: "SuspendDriver",

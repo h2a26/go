@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/http"
 	"os"
 	"sync"
 	"time"
@@ -38,6 +39,7 @@ import (
 	"github.com/h2a26/go/internal/run"
 	"github.com/h2a26/go/internal/svctypes"
 	"github.com/h2a26/go/internal/valkeyx"
+	"github.com/h2a26/go/services/driver-supply/internal/adapters/devstore"
 	"github.com/h2a26/go/services/driver-supply/internal/adapters/devvendor"
 	"github.com/h2a26/go/services/driver-supply/internal/adapters/events"
 	"github.com/h2a26/go/services/driver-supply/internal/adapters/grpcapi"
@@ -89,6 +91,9 @@ type settings struct {
 	jwksURL        string
 	localSecret    string
 	devLiveness    string
+	devstoreAddr   string
+	devstoreURL    string
+	devstoreDir    string
 	migrateOnStart bool
 	sweepEvery     time.Duration
 	expiryEvery    time.Duration
@@ -110,10 +115,15 @@ func load() (settings, error) {
 		tokenIssuer: e.String("SUPPLY_TOKEN_ISSUER", "http://localhost:9202"),
 		localSecret: e.String("SUPPLY_LOCAL_SECRET", ""),
 		devLiveness: e.String("SUPPLY_DEV_LIVENESS", devvendor.Pass),
-		sweepEvery:  e.Duration("SUPPLY_SWEEP_EVERY", time.Minute),
-		expiryEvery: e.Duration("SUPPLY_EXPIRY_EVERY", 5*time.Minute),
-		kafka:       kafkax.ConfigFromEnv(e, service),
-		valkey:      valkeyx.ConfigFromEnv(e),
+		// The local stand-in for the photo bucket (TSD §5.8): where it listens, the address
+		// phones and browsers reach it at, and its folder.
+		devstoreAddr: e.String("SUPPLY_DEVSTORE_ADDR", ":9302"),
+		devstoreURL:  e.String("SUPPLY_DEVSTORE_URL", "http://localhost:9302"),
+		devstoreDir:  e.String("SUPPLY_DEVSTORE_DIR", "data/driver-documents"),
+		sweepEvery:   e.Duration("SUPPLY_SWEEP_EVERY", time.Minute),
+		expiryEvery:  e.Duration("SUPPLY_EXPIRY_EVERY", 5*time.Minute),
+		kafka:        kafkax.ConfigFromEnv(e, service),
+		valkey:       valkeyx.ConfigFromEnv(e),
 	}
 	s.jwksURL = e.String("SUPPLY_JWKS_URL", s.tokenIssuer+"/.well-known/jwks.json")
 	s.migrateOnStart = e.Bool("SUPPLY_MIGRATE_ON_START", s.env == "local")
@@ -192,7 +202,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	// ops-bff with four-eyes approval.
 	paramStore := &params.Store{Pool: pool, Service: service, Clock: clock.System{}, Emit: params.Outbox(service)}
 	paramSet := params.Register(paramStore, params.Def[domain.Params]{Name: service, FourEyes: true,
-		Default: domain.DefaultParams, Validate: params.Validator(domain.Params.Validate),
+		Default: domain.DefaultParams, Validate: params.Validator(app.ValidateParams),
 		Stamp: func(p *domain.Params, v params.Version) { p.Ref = v.Ref },
 	})
 	// The service type registry is pricing's (ADR-0020 r2): read at start and polled; the
@@ -213,7 +223,8 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		pool.Close()
 		return err
 	}
-	svc := app.New(app.Deps{Store: postgres.Store{Pool: pool}, State: driverstate.Store{Client: vk}, Risk: riskclient.New(safetyConn),
+	photos := &devstore.Store{Dir: s.devstoreDir, BaseURL: s.devstoreURL, Crypto: crypto}
+	svc := app.New(app.Deps{Objects: photos, Store: postgres.Store{Pool: pool}, State: driverstate.Store{Client: vk}, Risk: riskclient.New(safetyConn),
 		Vendor: devvendor.NewLiveness(s.devLiveness), Identity: identityclient.New(identityConn), Crypto: crypto,
 		Clock: clock.System{}, ParamSet: paramSet, RuleSet: ruleSet, Types: types, LivenessSecret: crypto.Index("liveness-draw")})
 
@@ -258,6 +269,17 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	}
 	lc.ReadyCheck(pool.Ping)
 	lc.Go("grpc", func(context.Context) error { return srv.Serve(ln) })
+	photoLn, err := net.Listen("tcp", s.devstoreAddr)
+	if err != nil {
+		return err
+	}
+	photoSrv := &http.Server{Handler: photos, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: time.Minute}
+	lc.Go("photo store", func(context.Context) error {
+		if err := photoSrv.Serve(photoLn); !errors.Is(err, http.ErrServerClosed) {
+			return err
+		}
+		return nil
+	})
 	lc.Go("admin", func(context.Context) error { return admin.Serve(adminLn) })
 	lc.Go("consumer accounts", accounts.Run)
 	lc.Go("consumer trips", trips.Run)
@@ -278,6 +300,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	}
 	job("sweeper", s.sweepEvery, func(ctx context.Context) error { _, err := svc.Sweep(ctx); return err })
 	job("document-expiry", s.expiryEvery, func(ctx context.Context) error { _, err := svc.ExpireDocuments(ctx); return err })
+	job("unused-photos", time.Hour, func(ctx context.Context) error { _, err := svc.DeleteUnusedPhotos(ctx); return err })
 	// Checks every 5 minutes whether a weekly service-type run is due (SVC-P-08).
 	job("service-types", 5*time.Minute, func(ctx context.Context) error { _, err := svc.RunServiceTypes(ctx); return err })
 
@@ -286,6 +309,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		return errors.Join(accounts.Stop(ctx), trips.Stop(ctx), debts.Stop(ctx), safety.Stop(ctx))
 	})
 	lc.OnStop("drain rpcs", srv.Drain)
+	lc.OnStop("photo store", photoSrv.Shutdown)
 	lc.OnStop("stop jobs", func(context.Context) error { stopJobs(); jobs.Wait(); return nil })
 	lc.OnStop("publish outbox", relay.Stop)
 	lc.OnStop("flush producer", func(ctx context.Context) error { defer producer.Close(); return producer.Flush(ctx) })

@@ -174,6 +174,9 @@ func (a *API) AddVehicle(ctx context.Context, r driverapi.AddVehicleRequestObjec
 func (a *API) SubmitDocument(ctx context.Context, r driverapi.SubmitDocumentRequestObject) (driverapi.SubmitDocumentResponseObject, error) {
 	b := r.Body
 	req := &supplyv1.SubmitDocumentRequest{DriverId: me(ctx).UserID, Kind: string(b.Kind), VehicleId: str(b.VehicleId), Number: str(b.Number)}
+	for _, u := range b.UploadIds {
+		req.UploadIds = append(req.UploadIds, id(u))
+	}
 	if b.ExpiresOn != nil {
 		req.ExpiresOn = b.ExpiresOn.Format(time.DateOnly)
 	}
@@ -190,14 +193,6 @@ func (a *API) SubmitForReview(ctx context.Context, _ driverapi.SubmitForReviewRe
 		return nil, err
 	}
 	return driverapi.SubmitForReview200JSONResponse(driver(res.GetDriver())), nil
-}
-
-func (a *API) CompleteTraining(ctx context.Context, r driverapi.CompleteTrainingRequestObject) (driverapi.CompleteTrainingResponseObject, error) {
-	res, err := a.Supply.CompleteTraining(ctx, &supplyv1.CompleteTrainingRequest{DriverId: me(ctx).UserID, QuizPassed: r.Body.QuizPassed})
-	if err != nil {
-		return nil, err
-	}
-	return driverapi.CompleteTraining200JSONResponse(driver(res.GetDriver())), nil
 }
 
 func (a *API) AcceptTerms(ctx context.Context, r driverapi.AcceptTermsRequestObject) (driverapi.AcceptTermsResponseObject, error) {
@@ -479,19 +474,9 @@ func driver(d *supplyv1.Driver) driverapi.Driver {
 		docs = append(docs, document(x))
 	}
 	out.Documents = &docs
-	type action = struct {
-		Action        string  `json:"action"`
-		ActionId      string  `json:"action_id"`
-		AppealUntilMs *int64  `json:"appeal_until_ms,omitempty"`
-		ReasonCode    *string `json:"reason_code,omitempty"`
-	}
-	acts := make([]action, 0, len(d.GetOpenActions()))
+	acts := make([]driverapi.OpenAction, 0, len(d.GetOpenActions()))
 	for _, x := range d.GetOpenActions() {
-		a := action{Action: x.GetAction(), ActionId: x.GetActionId(), ReasonCode: opt(x.GetReasonCode())}
-		if u := x.GetAppealUntilMs(); u > 0 {
-			a.AppealUntilMs = &u
-		}
-		acts = append(acts, a)
+		acts = append(acts, openAction(x))
 	}
 	out.OpenActions = &acts
 	return out

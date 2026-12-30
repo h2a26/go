@@ -81,8 +81,7 @@ func (e *Error) With(format string, args ...any) *Error {
 
 // KindOf returns the kind of the first *Error in err's chain, or Internal.
 func KindOf(err error) Kind {
-	var e *Error
-	if errors.As(err, &e) {
+	if e, ok := errors.AsType[*Error](err); ok {
 		return e.Kind
 	}
 	return Internal
@@ -90,8 +89,7 @@ func KindOf(err error) Kind {
 
 // ReasonOf returns the reason of the first *Error in err's chain, or "".
 func ReasonOf(err error) string {
-	var e *Error
-	if errors.As(err, &e) {
+	if e, ok := errors.AsType[*Error](err); ok {
 		return e.Reason
 	}
 	return ""

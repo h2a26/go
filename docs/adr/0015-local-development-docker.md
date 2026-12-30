@@ -53,7 +53,7 @@ and Secrets Manager; MSK, Aurora and ElastiCache are reached through their open 
 | Temporal | Temporal dev server (SQLite) with its UI | `temporalio/temporal:1.10.0` (`server start-dev`) | Same SDK and namespaces |
 | OTel collector, Tempo, Prometheus, CloudWatch/Managed Grafana | Grafana LGTM (collector, Loki, Tempo, Prometheus, Grafana) | `grafana/otel-lgtm:0.40.0` | Trace ↔ log links by `trace_id` (ADR-0014 D6) |
 | Valhalla | Valhalla container with Klang Valley tiles | Pinned when the maps service is built | Needs the OSM extract download; until then dispatch uses its haversine fallback (ADR-0002 D6) |
-| S3, KMS, Secrets Manager | Not emulated yet | — | Added (an S3-compatible container; envelope encryption with a local key) when the first service needs them; secrets come from `.env` files that never hold real credentials |
+| S3, KMS, Secrets Manager | Not emulated; driver-supply has a stand-in with the same signed URLs ([TSD §5.8](../04-tsd/driver-supply.md)) | — | Added (an S3-compatible container; envelope encryption with a local key) when the first service needs them; secrets come from `.env` files that never hold real credentials |
 | PSPs, SMS/WhatsApp, FCM/APNs | Fakes behind each adapter (in the service or `tools/`) | — | Never call real vendors from a laptop |
 
 ### D2. Layout and commands

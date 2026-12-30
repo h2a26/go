@@ -20,6 +20,7 @@ type Deps struct {
 	State    DriverState
 	Risk     Risk
 	Vendor   LivenessVendor
+	Objects  ObjectStore
 	Identity Identity
 	Crypto   Crypto
 	Clock    clock.Clock
@@ -53,10 +54,12 @@ func illegal(msg string) error {
 	return apperr.New(apperr.FailedPrecondition, domain.ReasonIllegalStatus, msg)
 }
 
-// DriverView is a driver with what the app shows: open actions and documents.
+// DriverView is a driver with what the app shows: the actions in force, their appeals by
+// action ID, and documents.
 type DriverView struct {
 	Driver    domain.Driver
 	Open      []domain.Action
+	Appeals   map[string]domain.Appeal
 	Documents []domain.Document
 }
 
@@ -79,8 +82,12 @@ func view(ctx context.Context, tx Tx, id string, lock bool) (DriverView, error) 
 	if err != nil {
 		return DriverView{}, err
 	}
+	appeals, err := tx.Appeals(ctx, id)
+	if err != nil {
+		return DriverView{}, err
+	}
 	docs, err := tx.Documents(ctx, id)
-	return DriverView{Driver: d, Open: domain.OpenSuspensions(acts), Documents: docs}, err
+	return DriverView{Driver: d, Open: domain.Standing(acts), Appeals: appeals, Documents: docs}, err
 }
 
 // Card is what a rider may see about the assigned driver (SAF-FR-01).

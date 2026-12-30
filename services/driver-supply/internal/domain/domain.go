@@ -47,6 +47,19 @@ const (
 	ReasonLegalNameMissing    = "LEGAL_NAME_MISSING"
 	ReasonActionNotFound      = "ACTION_NOT_FOUND"
 	ReasonLivenessNotFound    = "LIVENESS_NOT_FOUND"
+
+	ReasonPhotosIncomplete = "PHOTOS_INCOMPLETE"
+	ReasonUploadNotFound   = "UPLOAD_NOT_FOUND"
+	ReasonUploadMismatch   = "UPLOAD_MISMATCH"
+	ReasonQuizNotPassed    = "QUIZ_NOT_PASSED"
+	ReasonTrainingOutdated = "TRAINING_OUTDATED"
+	ReasonTermsOutdated    = "TERMS_OUTDATED"
+	ReasonAppealExists     = "APPEAL_EXISTS"
+	ReasonAppealClosed     = "APPEAL_CLOSED"
+	ReasonAppealNotFound   = "APPEAL_NOT_FOUND"
+	ReasonAppealOwnAction  = "APPEAL_OWN_ACTION"
+	ReasonSafetyCaseOpen   = "SAFETY_CASE_OPEN"
+	ReasonUnknownReason    = "UNKNOWN_REASON"
 )
 
 // Suspension reason codes the service itself uses.
@@ -64,6 +77,7 @@ const (
 	OfflineSuspended   = "SUSPENDED"
 	OfflineDeactivated = "DEACTIVATED"
 	OfflineRaced       = "STATUS_CHANGED"
+	OfflineDocument    = "DOCUMENT_EXPIRED"
 )
 
 // Params are DRV-P-* and the eligibility limits (FSD §4; internal/params later).
@@ -73,6 +87,7 @@ type Params struct {
 	AppealWindow      time.Duration // DRV-P-09
 	MaxOnlineHours    time.Duration // DRV-P-10; 0 = no limit
 	LivenessGrace     time.Duration // DRV-P-11
+	UnusedPhotoMax    time.Duration // DRV-P-12
 	AttestationMaxAge time.Duration
 	NoSignal          time.Duration
 	TermsVersion      string
@@ -85,7 +100,7 @@ type Params struct {
 // DefaultParams are the FSD's illustrative defaults.
 func DefaultParams() Params {
 	return Params{LivenessMax: 7 * 24 * time.Hour, RandomLivenessPct: 10, AppealWindow: 14 * 24 * time.Hour,
-		LivenessGrace: 24 * time.Hour, AttestationMaxAge: 24 * time.Hour, NoSignal: 5 * time.Minute,
+		LivenessGrace: 24 * time.Hour, UnusedPhotoMax: 24 * time.Hour, AttestationMaxAge: 24 * time.Hour, NoSignal: 5 * time.Minute,
 		TermsVersion: "2026-11", ExpiryReminders: []int{30, 7, 1}}
 }
 
@@ -136,8 +151,10 @@ type Driver struct {
 	AcceptCash            bool
 	ActiveVehicleID       string
 	TrainingDoneAt        time.Time
+	TrainingVersion       string
 	TermsVersion          string
 	LastLivenessAt        time.Time
+	ActivatedAt           time.Time // first time ACTIVE
 }
 
 // NormalizePlate uppercases and strips spaces and hyphens ("wxy 1234" → "WXY1234").
@@ -165,6 +182,8 @@ func (p Params) Validate() error {
 		return errors.New("RandomLivenessPct is a percentage")
 	case p.LivenessMax <= 0 || p.NoSignal <= 0 || p.AttestationMaxAge <= 0:
 		return errors.New("LivenessMax, NoSignal and AttestationMaxAge must be positive")
+	case p.UnusedPhotoMax < time.Hour:
+		return errors.New("UnusedPhotoMax must be at least an hour, so a driver can finish a paper")
 	}
 	return nil
 }

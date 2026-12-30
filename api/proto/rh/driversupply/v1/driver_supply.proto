@@ -29,12 +29,21 @@ service DriverSupplyService {
   rpc AddVehicle(AddVehicleRequest) returns (AddVehicleResponse);
   rpc ListVehicles(ListVehiclesRequest) returns (ListVehiclesResponse);
   rpc SetPreferences(SetPreferencesRequest) returns (SetPreferencesResponse);
-  // Records an uploaded document. Stands in for CreateUploadUrl and the app's upload until
-  // the S3 adapter exists.
+  // What each kind of paper needs: the car's or the driver's, a last day, and its photos.
+  rpc ListDocumentKinds(ListDocumentKindsRequest) returns (ListDocumentKindsResponse);
+  // A signed PUT for one photo (§5.8); the app sends the photo straight to the store.
+  rpc CreateUploadUrl(CreateUploadUrlRequest) returns (CreateUploadUrlResponse);
+  // Records a document from its uploaded photos, for review.
   rpc SubmitDocument(SubmitDocumentRequest) returns (SubmitDocumentResponse);
   rpc SubmitForReview(SubmitForReviewRequest) returns (SubmitForReviewResponse);
+  // The lesson, its questions and the terms, as served content (§5.10).
+  rpc GetTraining(GetTrainingRequest) returns (GetTrainingResponse);
   rpc CompleteTraining(CompleteTrainingRequest) returns (CompleteTrainingResponse);
+  rpc GetTerms(GetTermsRequest) returns (GetTermsResponse);
   rpc AcceptTerms(AcceptTermsRequest) returns (AcceptTermsResponse);
+
+  // The driver asks for a review of a suspension, deactivation or refusal (DRV-BR-13, §5.9).
+  rpc SubmitAppeal(SubmitAppealRequest) returns (SubmitAppealResponse);
 
   // Selfie liveness (§5.5).
   rpc StartLiveness(StartLivenessRequest) returns (StartLivenessResponse);
@@ -43,6 +52,13 @@ service DriverSupplyService {
   // Ops (ops-bff, onboarding reviewer and supply roles).
   rpc ListReviewQueue(ListReviewQueueRequest) returns (ListReviewQueueResponse);
   rpc ReviewDocument(ReviewDocumentRequest) returns (ReviewDocumentResponse);
+  // Signed GETs for the reviewer's browser; ops-bff audits the call first.
+  rpc GetDocumentPhotos(GetDocumentPhotosRequest) returns (GetDocumentPhotosResponse);
+  // Refuses a driver in review (DRV-BR-14).
+  rpc RejectDriver(RejectDriverRequest) returns (RejectDriverResponse);
+  // Open appeals, oldest first, and their decision by a safety lead (DRV-BR-13).
+  rpc ListAppeals(ListAppealsRequest) returns (ListAppealsResponse);
+  rpc DecideAppeal(DecideAppealRequest) returns (DecideAppealResponse);
   rpc SuspendDriver(SuspendDriverRequest) returns (SuspendDriverResponse);
   rpc ReactivateDriver(ReactivateDriverRequest) returns (ReactivateDriverResponse);
   rpc DeactivateDriver(DeactivateDriverRequest) returns (DeactivateDriverResponse);
@@ -114,7 +130,8 @@ message Driver {
   bool training_done = 7;
   string terms_version = 8;
   int64 last_liveness_at_ms = 9;
-  // Reasons of the open suspensions, with how to appeal (DRV-BR-08).
+  // The open suspensions, and the deactivation or refusal in force, with how to appeal
+  // (DRV-BR-08).
   repeated DriverAction open_actions = 10;
   // Documents and their review state, for the progress tracker (DRV-FR-01).
   repeated Document documents = 11;
@@ -222,6 +239,61 @@ message SubmitDocumentRequest {
   string expires_on = 4;
   // Document number; stored field-encrypted.
   string number = 5;
+  // The photos, from CreateUploadUrl: one per page of the kind.
+  repeated string upload_ids = 6;
+}
+
+message ListDocumentKindsRequest {}
+
+message DocumentKind {
+  string kind = 1;
+  bool for_vehicle = 2;
+  // The paper has a last day, which must be given.
+  bool has_expiry = 3;
+  // FRONT, BACK, LEFT, RIGHT, INSIDE; one photo each.
+  repeated string pages = 4;
+}
+
+message ListDocumentKindsResponse {
+  repeated DocumentKind kinds = 1;
+}
+
+message CreateUploadUrlRequest {
+  string driver_id = 1;
+  string kind = 2;
+  string page = 3;
+  string vehicle_id = 4;
+  // The JPEG's size and SHA-256, which the signature pins.
+  int64 size_bytes = 5;
+  bytes sha256 = 6;
+}
+
+message SignedHeader {
+  string name = 1;
+  string value = 2;
+}
+
+message CreateUploadUrlResponse {
+  string upload_id = 1;
+  // PUT the photo here with exactly these headers.
+  string url = 2;
+  repeated SignedHeader headers = 3;
+  int64 expires_at_ms = 4;
+}
+
+message GetDocumentPhotosRequest {
+  string document_id = 1;
+}
+
+message DocumentPhoto {
+  string page = 1;
+  string url = 2;
+}
+
+message GetDocumentPhotosResponse {
+  repeated DocumentPhoto photos = 1;
+  int64 expires_at_ms = 2;
+  string driver_id = 3;
 }
 
 message SubmitDocumentResponse {
@@ -234,7 +306,137 @@ message SubmitForReviewRequest {
 
 message CompleteTrainingRequest {
   string driver_id = 1;
-  bool quiz_passed = 2;
+  // Ignored: the backend marks the answers.
+  bool quiz_passed = 2 [deprecated = true];
+  string version = 3;
+  repeated QuizAnswer answers = 4;
+}
+
+message QuizAnswer {
+  string question_id = 1;
+  string option_id = 2;
+}
+
+message GetTrainingRequest {
+  // en, ms or zh; a language without a text answers in English.
+  string lang = 1;
+}
+
+message Lesson {
+  string id = 1;
+  string title = 2;
+  string text = 3;
+  // An icon name of the design system; an app that does not know it shows none.
+  string icon = 4;
+}
+
+message QuizOption {
+  string id = 1;
+  string text = 2;
+}
+
+message QuizQuestion {
+  string id = 1;
+  string text = 2;
+  repeated QuizOption options = 3;
+  string right_option_id = 4;
+  // Why that answer is right, shown after a wrong one.
+  string why = 5;
+}
+
+message GetTrainingResponse {
+  string version = 1;
+  string lang = 2;
+  repeated Lesson lessons = 3;
+  repeated QuizQuestion questions = 4;
+}
+
+message GetTermsRequest {
+  string lang = 1;
+}
+
+message TermsPoint {
+  string title = 1;
+  string text = 2;
+  string icon = 3;
+}
+
+message TermsSection {
+  string title = 1;
+  string text = 2;
+}
+
+message GetTermsResponse {
+  string version = 1;
+  string lang = 2;
+  // The terms in short, then the whole text.
+  repeated TermsPoint in_short = 3;
+  repeated TermsSection sections = 4;
+  // True until legal has written the text: the app says so.
+  bool draft = 5;
+}
+
+message SubmitAppealRequest {
+  string driver_id = 1;
+  string action_id = 2;
+  // The driver's own words, optional; stored field-encrypted.
+  string text = 3;
+}
+
+message SubmitAppealResponse {
+  Driver driver = 1;
+}
+
+message AppealStatus {
+  // OPEN, UPHELD or REFUSED.
+  string state = 1;
+  int64 created_at_ms = 2;
+  int64 decided_at_ms = 3;
+}
+
+message Appeal {
+  string appeal_id = 1;
+  string driver_id = 2;
+  string state = 3;
+  string text = 4;
+  DriverAction action = 5;
+  // Who took the action; that person may not decide the appeal.
+  string action_actor = 6;
+  int64 created_at_ms = 7;
+}
+
+message ListAppealsRequest {
+  int32 limit = 1;
+}
+
+message ListAppealsResponse {
+  repeated Appeal appeals = 1;
+}
+
+message DecideAppealRequest {
+  string appeal_id = 1;
+  bool uphold = 2;
+  // For the team; never shown to the driver.
+  string note = 3;
+  string actor = 4;
+}
+
+message DecideAppealResponse {
+  string state = 1;
+  string driver_id = 2;
+  string driver_status = 3;
+}
+
+message RejectDriverRequest {
+  string driver_id = 1;
+  string reason_code = 2;
+  string evidence_category = 3;
+  string actor = 4;
+}
+
+message RejectDriverResponse {
+  DriverAction action = 1;
+  string driver_status = 2;
 }
 
 message AcceptTermsRequest {
@@ -287,13 +489,15 @@ message ReviewDocumentResponse {
 
 message DriverAction {
   string action_id = 1;
-  // SUSPEND, REACTIVATE or DEACTIVATE.
+  // SUSPEND, REACTIVATE, DEACTIVATE or REJECT.
   string action = 2;
+  // One of the FSD's list (driver FSD §3.1).
   string reason_code = 3;
   string evidence_category = 4;
   string case_id = 5;
   int64 appeal_until_ms = 6;
   int64 at_ms = 7;
+  AppealStatus appeal = 8;
 }
 
 message SuspendDriverRequest {

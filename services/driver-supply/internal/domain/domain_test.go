@@ -95,7 +95,7 @@ func TestSuspensionsResolve(t *testing.T) {
 	if StatusAfterActions(acts) != Active {
 		t.Fatal("all resolved must be active")
 	}
-	if StatusAfterActions(append(acts, Action{Kind: Deactivate})) != Deactivated {
+	if StatusAfterActions(append(acts, Action{ID: "d1", Kind: Deactivate})) != Deactivated {
 		t.Fatal("deactivation is final")
 	}
 }

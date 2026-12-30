@@ -1,0 +1,25 @@
+{
+  "lessons": [
+    {"id": "jobs", "icon": "notifications", "title": "When a job comes",
+     "text": "You see what you keep, how far the pickup is, and how long the ride takes. Take it or let it go. Saying no does not stop you from getting jobs."},
+    {"id": "arrive", "icon": "directions_car", "title": "When you arrive",
+     "text": "Stop where it is safe. Tap “I’ve arrived”, then wait. Long waits are paid."},
+    {"id": "money", "icon": "payments", "title": "Card and cash",
+     "text": "A card ride is paid in the app: ask the rider for nothing. For a cash ride, collect the amount on the screen. Go’s share of cash rides is taken from your balance."},
+    {"id": "safe", "icon": "shield", "title": "Keep everyone safe",
+     "text": "Put the phone in a holder and drive with both hands. Stop when you are tired. If something is wrong, tap Safety: you can call 999 or alert our team."},
+    {"id": "account", "icon": "person", "title": "Only you drive",
+     "text": "Your account is yours alone. We ask for a selfie now and then. Never let someone else drive with it."}
+  ],
+  "questions": [
+    {"id": "no_rider", "text": "Your rider isn’t there. What do you do first?",
+     "options": [{"id": "leave", "text": "Drive on to the next job"}, {"id": "wait", "text": "Wait until the waiting time is over"}, {"id": "end", "text": "End the trip"}],
+     "right": "wait", "why": "Tap “I’ve arrived” and wait. After the waiting time you can cancel, and the rider pays a fee."},
+    {"id": "card_paid", "text": "It is a card ride. What do you ask the rider to pay you?",
+     "options": [{"id": "nothing", "text": "Nothing. It is paid in the app"}, {"id": "tolls", "text": "The tolls, in cash"}, {"id": "all", "text": "The whole fare, in cash"}],
+     "right": "nothing", "why": "Everything is paid in the app, tolls too."},
+    {"id": "tired", "text": "You are tired, and a job comes. What do you do?",
+     "options": [{"id": "quick", "text": "Take it, but drive slowly"}, {"id": "offline", "text": "Go offline and rest"}, {"id": "friend", "text": "Let a friend drive for you"}],
+     "right": "offline", "why": "Rest first. The jobs will still be there, and nobody else may drive with your account."}
+  ]
+}

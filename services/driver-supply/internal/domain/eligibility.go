@@ -33,7 +33,8 @@ type Eligibility struct {
 	Now         time.Time
 }
 
-// Eligible returns the reasons the driver may not go online; none means eligible.
+// Eligible returns the reasons the driver may not go online, the one that takes longest to
+// solve first (DRV-BR-17); none means eligible.
 // Liveness is decided separately (LivenessDue), after these pass.
 func Eligible(e Eligibility, p Params) []string {
 	var r []string
@@ -48,7 +49,7 @@ func Eligible(e Eligibility, p Params) []string {
 	if e.Vehicle != nil {
 		vehicleID = e.Vehicle.ID
 	}
-	cur := Current(e.Documents, vehicleID)
+	cur := Current(e.Documents, vehicleID, day)
 	for _, k := range Required(vehicleID) {
 		if d, ok := cur[k]; !ok || !d.ValidOn(day) {
 			r = append(r, ReasonDocumentExpired)
@@ -73,7 +74,7 @@ func Eligible(e Eligibility, p Params) []string {
 	if p.MaxOnlineHours > 0 && e.OnlineToday >= p.MaxOnlineHours {
 		r = append(r, ReasonDailyHoursReached)
 	}
-	return r
+	return longestFirst(r)
 }
 
 // Liveness purposes.

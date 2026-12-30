@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| As of | 2026-12-19 |
+| As of | 2026-12-30 |
 | Sources | Each TSD's implementation-status section (the detail lives there), [ADR index](../adr/README.md), [threat model §9](../05-cross-cutting/threat-model.md) |
 | Next | Backend: the owner picks from the queue (§3.2). Apps: the [Figma prototype](app-prototype.md) stages 1 and 2, up to the core flow, were approved on 2026-12-20 (§6); and so were the six other screens of the first release. Next is their app code, which needs a plan. Local tooling to explore the stack: [local-stack.md](local-stack.md) (§7) |
 
@@ -21,6 +21,8 @@ implementation-status section, the TSD is right and this page is stale.
   statements, FPX/DuitNow checkout for debts, chargebacks.
 - **Trust and safety:** SOS, cases, evidence, ride check, reports and blocks, integrity and fraud rules.
 - **Service types:** Economy, Comfort and Plus, with the model catalog.
+- **Driver sign-up** (2026-12-30): photos of papers, the lesson and the terms from the backend, reasons from a fixed
+  list, appeals and refusals (driver-supply TSD §5.8 to §5.10).
 - **Ops console:** reviews, suspensions, parameters with four-eyes approval, refund review, safety cases and
   Finance's books. Every write is audited first.
 
@@ -132,7 +134,7 @@ Left, for the owner to order:
   and checked on the local stack from KLCC to Sunway; its test drives, S-05, are open), traffic (MAP-4), pickup points and
   aliases (MAP-5).
 - **Smaller gaps per TSD §12**: ratings (and the 1-star block), trip history, re-quote on change, zones and the
-  airport queue, document uploads, appeals.
+  airport queue.
 - **Later, with real rails**: real PSP, bank and payout adapters; statement PDFs; e-invoices and tax (payments
   slice D). PAY-1 and PAY-2 choose the providers; they no longer block design (ADR-0021).
 
@@ -257,7 +259,7 @@ account deletion (Google Play requires it, in the app and on the web), and the r
 (sign-in, nearby cars, quote, book, track, pay by card or cash, driver onboarding, online, offers, trip, earnings);
 each gap gets a backend task when an app screen needs it.
 
-The app specs add: document upload URLs and the liveness vendor (driver-supply), a push to wake a frozen driver app
+The app specs add: the liveness vendor (driver-supply; document uploads were built on 2026-12-30), a push to wake a frozen driver app
 for an offer (notification), and an OTLP endpoint for app spans (platform); each TSD's §8 lists the gaps per
 screen. Driver FSD §5 no longer asks for "always" location: a foreground service with while-in-use permission
 meets its aim (AND-0006), agreed with product on 2026-12-06.

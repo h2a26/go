@@ -1,0 +1,18 @@
+{
+  "draft": true,
+  "inShort": [
+    {"icon": "payments", "title": "Go’s share", "text": "You see what you keep before you take a job."},
+    {"icon": "shield", "title": "Safety", "text": "No driving when you are tired. Rides are recorded as a line on the map."},
+    {"icon": "person_off", "title": "Your account", "text": "If we stop it, we say why, and you can ask for a review."}
+  ],
+  "sections": [
+    {"title": "About this text", "text": "This is a draft for testing. It is not a contract. Go’s lawyers will write the real terms before anyone drives with Go."},
+    {"title": "1. You and Go", "text": "You drive for yourself. You choose when to go online and which jobs to take. Go shows you jobs and handles the payments."},
+    {"title": "2. Your papers and your car", "text": "You need a valid driving licence, a PSV licence, and for your car an e-hailing permit and insurance that covers e-hailing. When a paper runs out, you cannot drive with Go until the new one is checked."},
+    {"title": "3. Money", "text": "Go keeps a share of each fare. The job shows what you keep before you take it. Card fares are paid to your bank account. For cash fares, Go’s share is taken from your balance, and you may have to pay it if the balance is too low."},
+    {"title": "4. Safety", "text": "Do not drive when you are tired, ill, or after alcohol or drugs. Go records where your car is while you are online. Go may ask for a selfie, to be sure that it is you."},
+    {"title": "5. Your information", "text": "Riders see your short name, your car and its plate. They never see your full name, your IC number or your papers. A small team checks the photos of your papers, and every time someone opens one it is recorded."},
+    {"title": "6. When Go stops an account", "text": "Go may stop an account for safety, for cheating, or when a paper has run out. You are told why and what it was based on. You can ask for a review until the day shown, and a person who did not make the decision looks at it. What you earned stays yours."},
+    {"title": "7. Leaving", "text": "You can stop driving with Go at any time. Go pays what it still owes you."}
+  ]
+}

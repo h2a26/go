@@ -3,7 +3,10 @@
 package e2e
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -46,6 +49,8 @@ const (
 	driverBFF = "http://localhost:8200/v1"
 	devOTP    = "123456"
 	tier      = "car"
+	// appealWords must never reach a log.
+	appealWords = "the riders never came to the pickup"
 )
 
 // run is what the steps share.
@@ -196,20 +201,61 @@ func (r *run) driverSignsUp(t *testing.T) {
 	}
 	r.vehicleID = v.VehicleId
 	expires := openapi_types.Date{Time: time.Date(2027, 12, 31, 0, 0, 0, 0, time.UTC)}
-	for _, k := range []driverapi.DocumentRequestKind{driverapi.MYKAD, driverapi.LICENCE, driverapi.PSV, driverapi.VEHREG,
-		driverapi.EVP, driverapi.INSURANCE, driverapi.PHOTOVEHICLE} {
-		doc := driverapi.DocumentRequest{Kind: k}
+	for _, k := range []driverapi.DocumentRequestKind{driverapi.DocumentRequestKindMYKAD, driverapi.DocumentRequestKindLICENCE, driverapi.DocumentRequestKindPSV, driverapi.DocumentRequestKindVEHREG,
+		driverapi.DocumentRequestKindEVP, driverapi.DocumentRequestKindINSURANCE, driverapi.DocumentRequestKindPHOTOVEHICLE} {
+		doc := driverapi.DocumentRequest{Kind: k, UploadIds: r.uploads(t, k)}
 		switch k {
-		case driverapi.VEHREG, driverapi.EVP, driverapi.INSURANCE, driverapi.PHOTOVEHICLE:
+		case driverapi.DocumentRequestKindVEHREG, driverapi.DocumentRequestKindEVP, driverapi.DocumentRequestKindINSURANCE, driverapi.DocumentRequestKindPHOTOVEHICLE:
 			doc.VehicleId = &r.vehicleID
 		}
 		switch k {
-		case driverapi.LICENCE, driverapi.PSV, driverapi.EVP, driverapi.INSURANCE:
+		case driverapi.DocumentRequestKindLICENCE, driverapi.DocumentRequestKindPSV, driverapi.DocumentRequestKindEVP, driverapi.DocumentRequestKindINSURANCE:
 			doc.ExpiresOn = &expires
 		}
 		r.driver.do(t, http.MethodPost, "/documents", doc).expect(t, http.StatusCreated, nil)
 	}
 	r.driver.do(t, http.MethodPost, "/onboarding/submit", nil).expect(t, http.StatusOK, &me)
+}
+
+// uploads sends each photo of a paper straight to the store, as the app does (DRV-BR-11).
+func (r *run) uploads(t *testing.T, kind driverapi.DocumentRequestKind) []openapi_types.UUID {
+	t.Helper()
+	var kinds driverapi.DocumentKinds
+	r.driver.do(t, http.MethodGet, "/document-kinds", nil).expect(t, http.StatusOK, &kinds)
+	i := slices.IndexFunc(kinds.Kinds, func(k driverapi.DocumentKind) bool { return k.Kind == string(kind) })
+	if i < 0 {
+		t.Fatalf("no %s in %+v", kind, kinds.Kinds)
+	}
+	var ids []openapi_types.UUID
+	for _, page := range kinds.Kinds[i].Pages {
+		photo := []byte("\xff\xd8 " + string(kind) + " " + page + " " + r.driverID)
+		sum := sha256.Sum256(photo)
+		req := driverapi.UploadRequest{Kind: driverapi.UploadRequestKind(kind), Page: driverapi.UploadRequestPage(page),
+			SizeBytes: int64(len(photo)), Sha256: hex.EncodeToString(sum[:])}
+		if kinds.Kinds[i].ForVehicle {
+			v := uuid.MustParse(r.vehicleID)
+			req.VehicleId = &v
+		}
+		var u driverapi.Upload
+		r.driver.do(t, http.MethodPost, "/documents/uploads", req).expect(t, http.StatusCreated, &u)
+		put, err := http.NewRequestWithContext(context.Background(), http.MethodPut, u.Url, bytes.NewReader(photo))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, h := range u.Headers {
+			put.Header.Set(h.Name, h.Value)
+		}
+		res, err := http.DefaultClient.Do(put)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = res.Body.Close()
+		if res.StatusCode != http.StatusOK {
+			t.Fatalf("photo %s of %s: %s", page, kind, res.Status)
+		}
+		ids = append(ids, uuid.MustParse(u.UploadId))
+	}
+	return ids
 }
 
 func (r *run) opsApproves(t *testing.T) {
@@ -229,6 +275,25 @@ func (r *run) opsApproves(t *testing.T) {
 		t.Fatalf("want 7 documents for review, got %+v", d.Documents)
 	}
 	for _, doc := range *d.Documents {
+		if doc.Kind == "MYKAD" {
+			var ph opsapi.DocumentPhotos
+			rev.do(t, http.MethodGet, "/documents/"+doc.DocumentId+"/photos", nil).expect(t, http.StatusOK, &ph)
+			if len(ph.Photos) != 2 || ph.Photos[0].Page != "FRONT" {
+				t.Fatalf("photos of the MyKad: %+v", ph)
+			}
+			r.audits = append(r.audits, ph.AuditId)
+			res, err := http.Get(ph.Photos[0].Url)
+			if err != nil {
+				t.Fatal(err)
+			}
+			b, _ := io.ReadAll(res.Body)
+			_ = res.Body.Close()
+			if !strings.Contains(string(b), "MYKAD FRONT "+r.driverID) {
+				t.Fatalf("the reviewer's photo is not the driver's: %s", res.Status)
+			}
+			cs1.do(t, http.MethodGet, "/documents/"+doc.DocumentId+"/photos", nil).
+				refused(t, http.StatusForbidden, "https://errors.ops-bff.rh/ROLE_REQUIRED")
+		}
 		var out opsapi.ActionResult
 		rev.do(t, http.MethodPost, "/documents/"+doc.DocumentId+"/review",
 			opsapi.ReviewRequest{Approve: true, Note: "checked against the originals"}).expect(t, http.StatusOK, &out)
@@ -237,9 +302,19 @@ func (r *run) opsApproves(t *testing.T) {
 }
 
 func (r *run) driverGoesOnline(t *testing.T) {
-	r.driver.do(t, http.MethodPost, "/training", driverapi.TrainingRequest{QuizPassed: true}).expect(t, http.StatusOK, nil)
+	var lesson driverapi.Training
+	r.driver.do(t, http.MethodGet, "/training?lang=en", nil).expect(t, http.StatusOK, &lesson)
+	answers := driverapi.TrainingRequest{Version: lesson.Version}
+	for _, q := range lesson.Questions {
+		answers.Answers = append(answers.Answers, driverapi.QuizAnswer{QuestionId: q.Id, OptionId: q.RightOptionId})
+	}
+	wrong := driverapi.TrainingRequest{Version: lesson.Version, Answers: answers.Answers[1:]}
+	r.driver.do(t, http.MethodPost, "/training", wrong).refused(t, http.StatusConflict, "https://errors.driver-supply.rh/QUIZ_NOT_PASSED")
+	r.driver.do(t, http.MethodPost, "/training", answers).expect(t, http.StatusOK, nil)
+	var terms driverapi.Terms
+	r.driver.do(t, http.MethodGet, "/terms", nil).expect(t, http.StatusOK, &terms)
 	var me driverapi.Driver
-	r.driver.do(t, http.MethodPost, "/terms", driverapi.TermsRequest{Version: "2026-11"}).expect(t, http.StatusOK, &me)
+	r.driver.do(t, http.MethodPost, "/terms", driverapi.TermsRequest{Version: terms.Version}).expect(t, http.StatusOK, &me)
 	if me.Status != "ACTIVE" {
 		t.Fatalf("after onboarding the driver is %s, want ACTIVE", me.Status)
 	}
@@ -813,6 +888,32 @@ func (r *run) opsEnforces(t *testing.T) {
 	r.driver.do(t, http.MethodGet, "/me", nil).expect(t, http.StatusOK, &me)
 	if me.Status != "ACTIVE" {
 		t.Fatalf("after reactivation the driver is %s", me.Status)
+	}
+
+	// Stopped again, the driver asks for a review, and the safety lead agrees (DRV-BR-13).
+	enf.ReasonCode, enf.EvidenceCategory, enf.CaseId = "CANCELLATIONS", "TRIP_RECORDS", nil
+	safety.do(t, http.MethodPost, "/drivers/"+r.driverID+"/suspend", enf).expect(t, http.StatusOK, &res)
+	r.audits = append(r.audits, res.AuditId)
+	words := appealWords
+	r.driver.do(t, http.MethodPost, "/appeals", driverapi.AppealRequest{ActionId: uuid.MustParse(*res.ActionId), Text: &words}).
+		expect(t, http.StatusCreated, &me)
+	if me.OpenActions == nil || len(*me.OpenActions) != 1 || (*me.OpenActions)[0].Appeal == nil || (*me.OpenActions)[0].Appeal.State != "OPEN" ||
+		*(*me.OpenActions)[0].ReasonCode != "CANCELLATIONS" {
+		t.Fatalf("the driver does not see the reason and the appeal: %+v", me.OpenActions)
+	}
+	safety.do(t, http.MethodGet, "/appeals", nil).refused(t, http.StatusForbidden, "https://errors.ops-bff.rh/ROLE_REQUIRED")
+	lead := r.staff(t, "safetylead")
+	var queue opsapi.Appeals
+	lead.do(t, http.MethodGet, "/appeals?limit=200", nil).expect(t, http.StatusOK, &queue)
+	i := slices.IndexFunc(queue.Appeals, func(a opsapi.Appeal) bool { return a.ActionId == *res.ActionId })
+	if i < 0 || queue.Appeals[i].Text == nil || *queue.Appeals[i].Text != words {
+		t.Fatalf("the appeal is not in the queue as written: %+v", queue.Appeals)
+	}
+	lead.do(t, http.MethodPost, "/appeals/"+queue.Appeals[i].AppealId+"/decide", opsapi.AppealDecision{Uphold: true, Note: "the riders did not come"}).
+		expect(t, http.StatusOK, &res)
+	r.audits = append(r.audits, res.AuditId)
+	if res.DriverStatus == nil || *res.DriverStatus != "ACTIVE" {
+		t.Fatalf("upheld: %+v", res)
 	}
 }
 

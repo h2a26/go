@@ -34,9 +34,45 @@ func (k DocKind) ForVehicle() bool {
 	return false
 }
 
+// Photo pages of a paper (DRV-BR-11).
+const (
+	PageFront  = "FRONT"
+	PageBack   = "BACK"
+	PageLeft   = "LEFT"
+	PageRight  = "RIGHT"
+	PageInside = "INSIDE"
+)
+
+// Pages are the photos a paper needs, one each.
+func (k DocKind) Pages() []string {
+	switch k {
+	case MyKad:
+		return []string{PageFront, PageBack}
+	case PhotoVehicle:
+		return []string{PageFront, PageBack, PageLeft, PageRight, PageInside}
+	}
+	return []string{PageFront}
+}
+
+// Photo is one uploaded photo; it belongs to a document once one is submitted with it.
+type Photo struct {
+	ID, DriverID, VehicleID, DocumentID string
+	Kind                                DocKind
+	Page, ObjectKey                     string
+	Size                                int64
+	SHA256                              []byte
+	CreatedAt                           time.Time
+}
+
+// MaxPhotoBytes is the largest photo accepted; the app makes pictures smaller first.
+const MaxPhotoBytes = 4 << 20
+
+// Kinds are all document kinds, the driver's first.
+func Kinds() []DocKind { return append(append([]DocKind{}, DriverKinds...), VehicleKinds...) }
+
 // Known reports whether k is a document kind.
 func (k DocKind) Known() bool {
-	for _, v := range append(append([]DocKind{}, DriverKinds...), VehicleKinds...) {
+	for _, v := range Kinds() {
 		if v == k {
 			return true
 		}
@@ -71,15 +107,19 @@ func (d Document) ValidOn(day Date) bool {
 	return d.State == DocApproved && (!d.Kind.Tracked() || day.Before(d.ExpiresOn))
 }
 
-// Current picks, per kind, the newest document that is not superseded for the driver
-// and the given vehicle ("" ignores vehicle documents).
-func Current(docs []Document, vehicleID string) map[DocKind]Document {
+// Current picks, per kind, the paper that counts on day for the driver and the given vehicle
+// ("" ignores vehicle documents): an approved one that is still valid, else the newest that
+// is not superseded. So a renewal that waits for review, or was sent back, does not stop the
+// paper in use (DRV-BR-15).
+func Current(docs []Document, vehicleID string, day Date) map[DocKind]Document {
 	cur := map[DocKind]Document{}
 	for _, d := range docs {
 		if d.State == DocSuperseded || (d.Kind.ForVehicle() && d.VehicleID != vehicleID) {
 			continue
 		}
-		if c, ok := cur[d.Kind]; !ok || d.CreatedAt.After(c.CreatedAt) {
+		c, ok := cur[d.Kind]
+		dv, cv := d.ValidOn(day), ok && c.ValidOn(day)
+		if !ok || (dv && !cv) || (dv == cv && d.CreatedAt.After(c.CreatedAt)) {
 			cur[d.Kind] = d
 		}
 	}
@@ -103,7 +143,7 @@ type Facts struct {
 
 // DocFacts computes Facts on day.
 func DocFacts(docs []Document, vehicleID string, day Date) Facts {
-	cur := Current(docs, vehicleID)
+	cur := Current(docs, vehicleID, day)
 	f := Facts{AllApproved: vehicleID != ""}
 	for _, k := range Required(vehicleID) {
 		d, ok := cur[k]

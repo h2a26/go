@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"log/slog"
+	"slices"
 
 	supplyv1 "github.com/h2a26/go/gen/rh/driversupply/v1"
 	"github.com/h2a26/go/internal/driverstate"
@@ -104,7 +105,9 @@ type ExpiryResult struct{ Reminded, Expired, Suspended int }
 // ExpireDocuments is the daily document job (TSD §5.4, DRV-BR-02): reminders 30, 7 and 1
 // days ahead, once each; documents on or past their expiry date become EXPIRED, their
 // vehicle goes back to PENDING, and a driver whose own or active-vehicle document expired
-// is suspended (DOCUMENT_EXPIRED) and taken offline, finishing any trip. Safe to rerun.
+// is suspended (DOCUMENT_EXPIRED) and taken offline, finishing any trip. With another
+// approved car, that one becomes the active car and the driver is only taken offline
+// (DRV-BR-02). Safe to rerun.
 func (s *Service) ExpireDocuments(ctx context.Context) (ExpiryResult, error) {
 	now := s.now()
 	today := domain.Today(now)
@@ -133,11 +136,11 @@ func (s *Service) ExpireDocuments(ctx context.Context) (ExpiryResult, error) {
 	if err != nil {
 		return res, err
 	}
-	var offline []string
+	offline := map[string]bool{}
 	for _, doc := range expired {
-		suspended := false
+		suspended, switched := false, false
 		err := s.Store.Tx(ctx, func(tx Tx) error {
-			suspended = false
+			suspended, switched = false, false
 			d, err := tx.Driver(ctx, doc.DriverID, true)
 			if err != nil {
 				return err
@@ -159,6 +162,14 @@ func (s *Service) ExpireDocuments(ctx context.Context) (ExpiryResult, error) {
 				}
 				if doc.VehicleID != d.ActiveVehicleID {
 					return nil
+				}
+				vs, err := tx.Vehicles(ctx, d.ID)
+				if err != nil {
+					return err
+				}
+				if i := slices.IndexFunc(vs, func(v domain.Vehicle) bool { return v.State == domain.VehicleActive }); i >= 0 {
+					switched, d.ActiveVehicleID = true, vs[i].ID
+					return tx.UpdateDriver(ctx, d, now)
 				}
 			}
 			if !domain.CanSuspend(d.Status) {
@@ -184,11 +195,13 @@ func (s *Service) ExpireDocuments(ctx context.Context) (ExpiryResult, error) {
 		res.Expired++
 		if suspended {
 			res.Suspended++
-			offline = append(offline, doc.DriverID)
+		}
+		if suspended || switched {
+			offline[doc.DriverID] = true
 		}
 	}
-	for _, id := range offline {
-		s.forceOffline(ctx, id, domain.SuspendDocumentExpired)
+	for id := range offline {
+		s.forceOffline(ctx, id, domain.OfflineDocument)
 	}
 	if res.Reminded+res.Expired > 0 {
 		slog.InfoContext(ctx, "document expiry run", "day", today.String(), "reminded", res.Reminded, "expired", res.Expired,

@@ -11,6 +11,7 @@ import (
 
 	supplyv1 "github.com/h2a26/go/gen/rh/driversupply/v1"
 	"github.com/h2a26/go/internal/apperr"
+	"github.com/h2a26/go/services/driver-supply/content"
 	"github.com/h2a26/go/services/driver-supply/internal/domain"
 )
 
@@ -83,16 +84,19 @@ func (s *Service) advance(ctx context.Context, tx Tx, d *domain.Driver, v *Drive
 	}
 	before := d.Status
 	d.Status = domain.Advance(*d, domain.DocFacts(docs, d.ActiveVehicleID, domain.Today(now)), s.params())
-	if err := tx.UpdateDriver(ctx, *d, now); err != nil {
-		return err
-	}
 	if d.Status != before {
 		slog.InfoContext(ctx, "driver status changed", "driver_id", d.ID, "from", string(before), "to", string(d.Status))
 		if d.Status == domain.Active {
+			if d.ActivatedAt.IsZero() {
+				d.ActivatedAt = now
+			}
 			if err := tx.Publish(ctx, Event{d.ID, &supplyv1.DriverApproved{DriverId: d.ID, City: d.City, AtMs: now.UnixMilli()}}); err != nil {
 				return err
 			}
 		}
+	}
+	if err := tx.UpdateDriver(ctx, *d, now); err != nil {
+		return err
 	}
 	nv, err := view(ctx, tx, d.ID, false)
 	*v = nv
@@ -110,7 +114,9 @@ type NewVehicle struct {
 }
 
 // AddVehicle records a vehicle as PENDING; it becomes ACTIVE when its documents are
-// approved. The first vehicle becomes the driver's active vehicle.
+// approved. The first vehicle becomes the driver's active vehicle. Before approval a new car
+// replaces the one before it (DRV-BR-18), and it reopens a refusal that was about the car
+// (DRV-BR-14).
 func (s *Service) AddVehicle(ctx context.Context, n NewVehicle) (domain.Vehicle, error) {
 	plate, ok := domain.NormalizePlate(n.Plate)
 	if !ok {
@@ -139,8 +145,13 @@ func (s *Service) AddVehicle(ctx context.Context, n NewVehicle) (domain.Vehicle,
 		if err != nil {
 			return err
 		}
-		if d.Status == domain.Deactivated || d.Status == domain.Rejected {
-			return illegal("account is closed")
+		if taken, err := tx.PlateActive(ctx, plate, d.ID); err != nil {
+			return err
+		} else if taken {
+			return apperr.New(apperr.AlreadyExists, domain.ReasonPlateTaken, "this plate is active on another account")
+		}
+		if err := s.beforeCar(ctx, tx, &d, plate, now); err != nil {
+			return err
 		}
 		var model *domain.VehicleModel
 		if n.ModelID != "" {
@@ -180,6 +191,46 @@ func (s *Service) AddVehicle(ctx context.Context, n NewVehicle) (domain.Vehicle,
 	return v, err
 }
 
+// beforeCar makes room for a new car: see AddVehicle.
+func (s *Service) beforeCar(ctx context.Context, tx Tx, d *domain.Driver, plate string, now time.Time) error {
+	switch d.Status {
+	case domain.Deactivated:
+		return illegal("account is closed")
+	case domain.Rejected:
+		acts, err := tx.Actions(ctx, d.ID)
+		if err != nil {
+			return err
+		}
+		open := domain.Standing(acts)
+		if len(open) != 1 || !domain.CarReason(open[0].Reason) {
+			return illegal("account is closed")
+		}
+		if _, err := s.undo(ctx, tx, d, acts, open[0], "driver", "another car", now); err != nil {
+			return err
+		}
+	}
+	vs, err := tx.Vehicles(ctx, d.ID)
+	if err != nil {
+		return err
+	}
+	replace := d.Status == domain.SignedUp || d.Status == domain.DocumentsPending
+	for _, v := range vs {
+		switch {
+		case v.State == domain.VehicleInactive:
+		case replace:
+			if err := tx.SetVehicleState(ctx, v.ID, domain.VehicleInactive); err != nil {
+				return err
+			}
+			if d.ActiveVehicleID == v.ID {
+				d.ActiveVehicleID = ""
+			}
+		case v.Plate == plate:
+			return apperr.New(apperr.AlreadyExists, domain.ReasonPlateTaken, "this car is already on your account")
+		}
+	}
+	return nil
+}
+
 // ListVehicles lists a driver's vehicles.
 func (s *Service) ListVehicles(ctx context.Context, driverID string) ([]domain.Vehicle, error) {
 	var vs []domain.Vehicle
@@ -217,9 +268,11 @@ type NewDocument struct {
 	DriverID, VehicleID, Number string
 	Kind                        domain.DocKind
 	ExpiresOn                   string
+	UploadIDs                   []string // one photo per page, from CreateUpload
 }
 
-// SubmitDocument records an uploaded document for review.
+// SubmitDocument records a paper for review, from its uploaded photos (TSD §5.8). The paper
+// in use counts until the new one is approved (DRV-BR-15).
 func (s *Service) SubmitDocument(ctx context.Context, n NewDocument) (domain.Document, error) {
 	now := s.now()
 	if !n.Kind.Known() {
@@ -233,30 +286,32 @@ func (s *Service) SubmitDocument(ctx context.Context, n NewDocument) (domain.Doc
 		}
 		d.ExpiresOn = exp
 	}
+	if err := s.uploaded(ctx, n); err != nil {
+		return domain.Document{}, err
+	}
 	err := s.Store.Tx(ctx, func(tx Tx) error {
-		drv, err := tx.Driver(ctx, n.DriverID, true)
+		vehicleID, err := s.paperOf(ctx, tx, n.DriverID, n.VehicleID, n.Kind)
 		if err != nil {
 			return err
 		}
-		if drv.Status == domain.Deactivated || drv.Status == domain.Rejected || drv.Status == domain.SignedUp {
-			return illegal("complete the profile first")
-		}
-		if n.Kind.ForVehicle() {
-			if n.VehicleID == "" {
-				return apperr.New(apperr.Invalid, "", "vehicle_id is required for vehicle documents")
-			}
-			if _, err := vehicleOf(ctx, tx, n.DriverID, n.VehicleID); err != nil {
-				return err
-			}
-			d.VehicleID = n.VehicleID
-		}
+		d.VehicleID = vehicleID
 		var numEnc []byte
 		if n.Number != "" {
 			if numEnc, err = s.Crypto.Seal([]byte(n.Number), "doc_number/"+d.ID); err != nil {
 				return err
 			}
 		}
-		return tx.InsertDocument(ctx, d, numEnc)
+		if err := tx.SupersedeWaiting(ctx, d); err != nil {
+			return err
+		}
+		if err := tx.InsertDocument(ctx, d, numEnc); err != nil {
+			return err
+		}
+		ok, err := tx.UsePhotos(ctx, d.ID, d.DriverID, n.UploadIDs)
+		if err == nil && !ok {
+			return uploadMissing()
+		}
+		return err
 	})
 	return d, err
 }
@@ -305,14 +360,42 @@ func (s *Service) SubmitForReview(ctx context.Context, driverID string) (DriverV
 	return v, err
 }
 
-// CompleteTraining records the passed quiz (DRV-FR-03).
-func (s *Service) CompleteTraining(ctx context.Context, driverID string, passed bool) (DriverView, error) {
+// Training is the current lesson with its questions (DRV-BR-16).
+func (s *Service) Training(lang string) (content.Training, error) {
+	return content.ReadTraining(content.LatestTraining(), lang)
+}
+
+// ValidateParams checks the parameters, and that the terms they name have a text, so nobody
+// is asked to agree to an empty page.
+func ValidateParams(p domain.Params) error {
+	if err := p.Validate(); err != nil {
+		return err
+	}
+	_, err := content.ReadTerms(p.TermsVersion, content.Default)
+	return err
+}
+
+// Terms are the current terms.
+func (s *Service) Terms(lang string) (content.Terms, error) {
+	return content.ReadTerms(s.params().TermsVersion, lang)
+}
+
+// CompleteTraining marks the answers, question ID to option ID, and records the lesson when
+// all are right (DRV-FR-03, DRV-BR-16).
+func (s *Service) CompleteTraining(ctx context.Context, driverID, version string, answers map[string]string) (DriverView, error) {
+	t, err := s.Training(content.Default)
+	if err != nil {
+		return DriverView{}, err
+	}
+	if version != t.Version {
+		return DriverView{}, apperr.New(apperr.FailedPrecondition, domain.ReasonTrainingOutdated, "the lesson's version is "+t.Version)
+	}
+	if !t.Passed(answers) {
+		return DriverView{}, apperr.New(apperr.FailedPrecondition, domain.ReasonQuizNotPassed, "every question needs its right answer")
+	}
 	return s.update(ctx, driverID, func(d *domain.Driver) error {
-		if !passed {
-			return apperr.New(apperr.Invalid, "", "the quiz must be passed")
-		}
 		if d.TrainingDoneAt.IsZero() {
-			d.TrainingDoneAt = s.now()
+			d.TrainingDoneAt, d.TrainingVersion = s.now(), version
 		}
 		return nil
 	})
@@ -322,7 +405,7 @@ func (s *Service) CompleteTraining(ctx context.Context, driverID string, passed 
 func (s *Service) AcceptTerms(ctx context.Context, driverID, version string) (DriverView, error) {
 	return s.update(ctx, driverID, func(d *domain.Driver) error {
 		if version != s.params().TermsVersion {
-			return apperr.New(apperr.FailedPrecondition, "", "terms version is not current: "+s.params().TermsVersion)
+			return apperr.New(apperr.FailedPrecondition, domain.ReasonTermsOutdated, "terms version is not current: "+s.params().TermsVersion)
 		}
 		d.TermsVersion = version
 		return nil
@@ -379,8 +462,8 @@ func (s *Service) ReviewDocument(ctx context.Context, r Review) (domain.Document
 				return apperr.New(apperr.FailedPrecondition, domain.ReasonDocumentExpired, "document has expired")
 			}
 		} else {
-			if r.Reason == "" {
-				return apperr.New(apperr.Invalid, "", "reason_code is required to reject")
+			if !slices.Contains(domain.DocumentReasons, r.Reason) {
+				return apperr.New(apperr.Invalid, domain.ReasonUnknownReason, "a rejection needs a reason_code on the FSD's list")
 			}
 			doc.State, doc.RejectReason = domain.DocRejected, r.Reason
 		}
@@ -398,7 +481,7 @@ func (s *Service) ReviewDocument(ctx context.Context, r Review) (domain.Document
 		}
 		day := domain.Today(now)
 		if doc.VehicleID != "" && r.Approve {
-			if err := activateVehicle(ctx, tx, drv.ID, doc.VehicleID, docs, day); err != nil {
+			if err := activateVehicle(ctx, tx, &drv, doc.VehicleID, docs, day, now); err != nil {
 				return err
 			}
 		}
@@ -426,19 +509,26 @@ func (s *Service) ReviewDocument(ctx context.Context, r Review) (domain.Document
 }
 
 // activateVehicle moves a PENDING vehicle to ACTIVE when all its documents are approved
-// and valid.
-func activateVehicle(ctx context.Context, tx Tx, driverID, vehicleID string, docs []domain.Document, day domain.Date) error {
-	v, err := vehicleOf(ctx, tx, driverID, vehicleID)
+// and valid. It becomes the driver's active vehicle when the one they have cannot be used.
+func activateVehicle(ctx context.Context, tx Tx, d *domain.Driver, vehicleID string, docs []domain.Document, day domain.Date, now time.Time) error {
+	v, err := vehicleOf(ctx, tx, d.ID, vehicleID)
 	if err != nil || v.State != domain.VehiclePending {
 		return err
 	}
-	cur := domain.Current(docs, vehicleID)
+	cur := domain.Current(docs, vehicleID, day)
 	for _, k := range domain.VehicleKinds {
 		if d, ok := cur[k]; !ok || !d.ValidOn(day) {
 			return nil
 		}
 	}
-	return tx.SetVehicleState(ctx, vehicleID, domain.VehicleActive)
+	if err := tx.SetVehicleState(ctx, vehicleID, domain.VehicleActive); err != nil || d.ActiveVehicleID == vehicleID {
+		return err
+	}
+	if cur, err := vehicleOf(ctx, tx, d.ID, d.ActiveVehicleID); err == nil && cur.State == domain.VehicleActive {
+		return nil
+	}
+	d.ActiveVehicleID = vehicleID
+	return tx.UpdateDriver(ctx, *d, now)
 }
 
 // reactivateIfOnlyExpiry resolves DOCUMENT_EXPIRED suspensions once every document is

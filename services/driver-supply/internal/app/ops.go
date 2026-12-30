@@ -19,8 +19,8 @@ type ActionRequest struct {
 
 // Suspend adds a suspension reason and takes the driver offline; an active trip finishes.
 func (s *Service) Suspend(ctx context.Context, r ActionRequest) (domain.Action, domain.Status, error) {
-	if r.Reason == "" || r.Evidence == "" || r.Actor == "" {
-		return domain.Action{}, "", apperr.New(apperr.Invalid, "", "reason_code, evidence_category and actor are required")
+	if err := checkAction(r); err != nil {
+		return domain.Action{}, "", err
 	}
 	now := s.now()
 	var a domain.Action
@@ -91,32 +91,17 @@ func (s *Service) reactivate(ctx context.Context, tx Tx, d domain.Driver, suspen
 	if err != nil {
 		return domain.Action{}, err
 	}
-	var found *domain.Action
-	for _, o := range domain.OpenSuspensions(acts) {
-		if o.ID == suspensionID {
-			found = &o
-		}
-	}
-	if found == nil {
+	found, ok := standing(acts, suspensionID)
+	if !ok || found.Kind != domain.Suspend {
 		return domain.Action{}, apperr.New(apperr.NotFound, domain.ReasonActionNotFound, "no open suspension with that id")
 	}
-	a := domain.Action{ID: uuid.NewString(), DriverID: d.ID, Kind: domain.Reactivate, Reason: found.Reason,
-		Evidence: found.Evidence, CaseID: found.CaseID, Actor: actor, Resolves: found.ID, At: now}
-	if err := tx.InsertAction(ctx, a); err != nil {
-		return a, err
-	}
-	d.Status = domain.StatusAfterActions(append(acts, a))
-	if err := tx.UpdateDriver(ctx, d, now); err != nil {
-		return a, err
-	}
-	slog.InfoContext(ctx, "suspension resolved", "driver_id", d.ID, "action_id", found.ID, "status", string(d.Status), "actor", actor)
-	return a, tx.Publish(ctx, Event{d.ID, &supplyv1.DriverReactivated{DriverId: d.ID, ActionId: found.ID, AtMs: now.UnixMilli()}})
+	return s.undo(ctx, tx, &d, acts, found, actor, "", now)
 }
 
 // Deactivate ends the driver's account (final; appeal path recorded).
 func (s *Service) Deactivate(ctx context.Context, r ActionRequest) (domain.Action, error) {
-	if r.Reason == "" || r.Evidence == "" || r.Actor == "" {
-		return domain.Action{}, apperr.New(apperr.Invalid, "", "reason_code, evidence_category and actor are required")
+	if err := checkAction(r); err != nil {
+		return domain.Action{}, err
 	}
 	now := s.now()
 	p := s.params()
@@ -148,11 +133,9 @@ func (s *Service) Deactivate(ctx context.Context, r ActionRequest) (domain.Actio
 	return a, nil
 }
 
-// Evidence and actor of suspensions that come from trust-safety (trust-safety TSD §13.2).
-const (
-	EvidenceSafetyCase = "SAFETY_CASE"
-	ActorTrustSafety   = "trust-safety"
-)
+// ActorTrustSafety took the suspensions that come from trust-safety (trust-safety TSD §13.2);
+// their evidence is domain.EvidenceSafetyCase.
+const ActorTrustSafety = "trust-safety"
 
 // RiskFlagged applies trust-safety's flag (TSD §4, sup-safety): it is kept for the local
 // risk fallback; a driver's SUSPEND_DRIVER suspends with the case reference, and clearing
@@ -185,7 +168,7 @@ func (s *Service) RiskFlagged(ctx context.Context, f RiskFlag) error {
 		if !domain.CanSuspend(d.Status) {
 			return nil
 		}
-		a, err := s.suspend(ctx, tx, d, ActionRequest{DriverID: d.ID, Reason: f.Reason, Evidence: EvidenceSafetyCase,
+		a, err := s.suspend(ctx, tx, d, ActionRequest{DriverID: d.ID, Reason: domain.ShownReason(f.Reason), Evidence: domain.EvidenceSafetyCase,
 			CaseID: f.CaseID, Actor: ActorTrustSafety}, now)
 		if err != nil {
 			return err

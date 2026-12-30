@@ -42,7 +42,7 @@ func (r *run) ledgerOfRecord(t *testing.T) {
 	}
 
 	// An opening balance: proposed by one Finance user, approved by another.
-	opening := opsapi.AdjustmentProposal{Kind: opsapi.MANUAL, ReasonCode: opsapi.OPENINGBALANCE,
+	opening := opsapi.AdjustmentProposal{Kind: opsapi.MANUAL, ReasonCode: opsapi.AdjustmentProposalReasonCodeOPENINGBALANCE,
 		Note: "e2e: opening balance of the operating account", Lines: &[]opsapi.AdjustmentLine{
 			{AccountCode: "bank:operating", Direction: opsapi.AdjustmentLineDirectionD, AmountMinor: 100_000},
 			{AccountCode: "equity:opening", Direction: opsapi.AdjustmentLineDirectionC, AmountMinor: 100_000}}}
@@ -60,7 +60,7 @@ func (r *run) ledgerOfRecord(t *testing.T) {
 	}
 
 	// An account not in the chart is refused until Finance adds it (four-eyes; admin cannot).
-	office := opsapi.AdjustmentProposal{Kind: opsapi.MANUAL, ReasonCode: opsapi.RECLASSIFICATION,
+	office := opsapi.AdjustmentProposal{Kind: opsapi.MANUAL, ReasonCode: opsapi.AdjustmentProposalReasonCodeRECLASSIFICATION,
 		Note: "e2e: office costs paid from the operating account", Lines: &[]opsapi.AdjustmentLine{
 			{AccountCode: "expense:office", Direction: opsapi.AdjustmentLineDirectionD, AmountMinor: 2_500},
 			{AccountCode: "bank:operating", Direction: opsapi.AdjustmentLineDirectionC, AmountMinor: 2_500}}}
@@ -94,7 +94,7 @@ func (r *run) ledgerOfRecord(t *testing.T) {
 		expect(t, http.StatusOK, &spend)
 
 	// Booked by mistake: reversed once, and only once.
-	undo := opsapi.AdjustmentProposal{Kind: opsapi.REVERSAL, ReasonCode: opsapi.CORRECTION, ReversesRef: spend.ExternalRef,
+	undo := opsapi.AdjustmentProposal{Kind: opsapi.REVERSAL, ReasonCode: opsapi.AdjustmentProposalReasonCodeCORRECTION, ReversesRef: spend.ExternalRef,
 		Note: "e2e: the office costs were paid by the landlord"}
 	var rev opsapi.Adjustment
 	fin2.do(t, http.MethodPost, "/ledger/adjustments", undo).expect(t, http.StatusOK, &rev)

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/h2a26/go/internal/svctypes"
 	"math/rand/v2"
 	"sync"
 	"testing"
@@ -18,6 +17,7 @@ import (
 	"github.com/h2a26/go/internal/driverstate"
 	"github.com/h2a26/go/internal/fieldcrypt"
 	"github.com/h2a26/go/internal/pgdb/pgtest"
+	"github.com/h2a26/go/internal/svctypes"
 	"github.com/h2a26/go/internal/valkeyx/valkeytest"
 	"github.com/h2a26/go/services/driver-supply/internal/adapters/devvendor"
 	"github.com/h2a26/go/services/driver-supply/internal/adapters/postgres"
@@ -52,6 +52,7 @@ type env struct {
 	vendor   *devvendor.Liveness
 	risk     *fakeRisk
 	identity *fakeIdentity
+	photos   *fakePhotos
 }
 
 func setup(t *testing.T) env {
@@ -63,9 +64,10 @@ func setup(t *testing.T) env {
 		t.Fatal(err)
 	}
 	e := env{pool: pool, state: st, clock: clock.NewFake(time.Now()), vendor: devvendor.NewLiveness(devvendor.Pass),
-		risk: &fakeRisk{}, identity: &fakeIdentity{confirmed: map[string]string{}}}
+		risk: &fakeRisk{}, identity: &fakeIdentity{confirmed: map[string]string{}},
+		photos: &fakePhotos{objects: map[string][]byte{}}}
 	e.svc = app.New(app.Deps{Store: postgres.Store{Pool: pool}, State: st, Risk: e.risk, Vendor: e.vendor, Identity: e.identity,
-		Crypto: crypto, Clock: e.clock, Params: domain.DefaultParams(), LivenessSecret: []byte("draw")})
+		Crypto: crypto, Clock: e.clock, Params: domain.DefaultParams(), LivenessSecret: []byte("draw"), Objects: e.photos})
 	e.svc.Params.Ref = "driver-supply@/v3"
 	return e
 }
@@ -124,7 +126,7 @@ func (e env) onboardWith(t *testing.T, expires domain.Date, nv app.NewVehicle) (
 		if k.Tracked() {
 			n.ExpiresOn = expires.String()
 		}
-		docs = append(docs, must[domain.Document](t)(e.svc.SubmitDocument(ctx, n)))
+		docs = append(docs, must[domain.Document](t)(e.paper(t, n)))
 	}
 	if v := must[app.DriverView](t)(e.svc.SubmitForReview(ctx, id)); v.Driver.Status != domain.InReview {
 		t.Fatalf("after submit: %s", v.Driver.Status)
@@ -134,7 +136,7 @@ func (e env) onboardWith(t *testing.T, expires domain.Date, nv app.NewVehicle) (
 			t.Fatal(err)
 		}
 	}
-	must[app.DriverView](t)(e.svc.CompleteTraining(ctx, id, true))
+	e.lesson(t, id)
 	if v := must[app.DriverView](t)(e.svc.AcceptTerms(ctx, id, domain.DefaultParams().TermsVersion)); v.Driver.Status != domain.Active {
 		t.Fatalf("after terms: %s", v.Driver.Status)
 	}
@@ -361,7 +363,7 @@ func TestGoOnlineRacingSuspension(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			time.Sleep(time.Duration(rand.IntN(10)) * time.Millisecond) // sometimes after GoOnline's commit
-			_, _, _ = e.svc.Suspend(ctx, app.ActionRequest{DriverID: id, Reason: "FRAUD", Evidence: "CASE", Actor: "ops-1"})
+			_, _, _ = e.svc.Suspend(ctx, app.ActionRequest{DriverID: id, Reason: "SUSPECTED_FRAUD", Evidence: "PAYMENT_RECORDS", Actor: "ops-1"})
 		}()
 		wg.Wait()
 		snap := must[driverstate.Snapshot](t)(e.state.Get(ctx, id))
@@ -377,7 +379,7 @@ func TestSuspendAndReactivate(t *testing.T) {
 	ctx := context.Background()
 	id, vid := e.readyDriver(t)
 	must[app.Online](t)(e.goOnline(id, vid))
-	s1, _, err := e.svc.Suspend(ctx, app.ActionRequest{DriverID: id, Reason: "COMPLAINT", Evidence: "RIDER_REPORT", Actor: "ops-1"})
+	s1, _, err := e.svc.Suspend(ctx, app.ActionRequest{DriverID: id, Reason: "SAFETY_REPORT", Evidence: "RIDER_REPORT", Actor: "ops-1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -387,7 +389,7 @@ func TestSuspendAndReactivate(t *testing.T) {
 	if snap := must[driverstate.Snapshot](t)(e.state.Get(ctx, id)); snap.State != driverstate.Offline {
 		t.Fatalf("suspended driver state %s", snap.State)
 	}
-	s2, _, _ := e.svc.Suspend(ctx, app.ActionRequest{DriverID: id, Reason: "FRAUD", Evidence: "CASE", Actor: "ops-2"})
+	s2, _, _ := e.svc.Suspend(ctx, app.ActionRequest{DriverID: id, Reason: "SUSPECTED_FRAUD", Evidence: "PAYMENT_RECORDS", Actor: "ops-2"})
 	if _, err := e.goOnline(id, vid); reason(err) != domain.ReasonNotActive {
 		t.Fatalf("online while suspended: %v", err)
 	}
@@ -403,7 +405,7 @@ func TestSuspendAndReactivate(t *testing.T) {
 	if o, err := e.goOnline(id, vid); err != nil || o.SessionID == "" {
 		t.Fatalf("online after reactivation: %+v %v", o, err)
 	}
-	if _, err := e.svc.Deactivate(ctx, app.ActionRequest{DriverID: id, Reason: "FRAUD", Evidence: "CASE", Actor: "ops-3"}); err != nil {
+	if _, err := e.svc.Deactivate(ctx, app.ActionRequest{DriverID: id, Reason: "SUSPECTED_FRAUD", Evidence: "PAYMENT_RECORDS", Actor: "ops-3"}); err != nil {
 		t.Fatal(err)
 	}
 	if st := must[app.OnlineStatus](t)(e.svc.GetOnlineStatus(ctx, id)); st.Online {
@@ -484,7 +486,7 @@ func TestDocumentExpiry(t *testing.T) {
 		if k.ForVehicle() {
 			n.VehicleID = vid
 		}
-		d := must[domain.Document](t)(e.svc.SubmitDocument(ctx, n))
+		d := must[domain.Document](t)(e.paper(t, n))
 		if _, _, err := e.svc.ReviewDocument(ctx, app.Review{DocumentID: d.ID, Approve: true, Reviewer: "ops-1"}); err != nil {
 			t.Fatal(err)
 		}
@@ -577,7 +579,7 @@ func TestRiskFlaggedSuspends(t *testing.T) {
 	if snap := must[driverstate.Snapshot](t)(e.state.Get(ctx, id)); snap.State != driverstate.Offline {
 		t.Fatalf("suspended driver state %s", snap.State)
 	}
-	ops, _, err := e.svc.Suspend(ctx, app.ActionRequest{DriverID: id, Reason: "COMPLAINT", Evidence: "RIDER_REPORT", Actor: "ops-1"})
+	ops, _, err := e.svc.Suspend(ctx, app.ActionRequest{DriverID: id, Reason: "SAFETY_REPORT", Evidence: "RIDER_REPORT", Actor: "ops-1"})
 	if err != nil {
 		t.Fatal(err)
 	}
