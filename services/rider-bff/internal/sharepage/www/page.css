@@ -23,6 +23,35 @@ header {
   font-weight: 700;
 }
 
+#map {
+  position: relative;
+  height: min(430px, 50vh);
+  background: #f1eff7; /* the map's land, until it is drawn */
+}
+
+#canvas { height: 100%; }
+
+#credit {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: .25rem .5rem;
+  background: rgb(255 255 255 / .8);
+  color: var(--quiet);
+  font-size: .75rem;
+  font-weight: 400;
+}
+
+#car-mark { width: 24px; height: auto; }
+
+/* What MapLibre needs from its own style sheet, which is mostly buttons that this map does not have. */
+.maplibregl-map { position: relative; overflow: hidden; }
+.maplibregl-canvas { position: absolute; left: 0; top: 0; }
+.maplibregl-canvas-container.maplibregl-interactive { cursor: grab; -webkit-user-select: none; user-select: none; }
+.maplibregl-canvas-container.maplibregl-interactive,
+.maplibregl-canvas-container.maplibregl-interactive .maplibregl-canvas { touch-action: none; }
+.maplibregl-marker { position: absolute; left: 0; top: 0; will-change: transform; }
+
 main {
   max-width: 32rem;
   margin: 0 auto;

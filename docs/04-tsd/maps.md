@@ -280,7 +280,7 @@ with contracts in `rh.maps.v1` (`maps.proto`, `events.proto`):
   Protomaps build, pinned by commit, on the same extract. Output is one PMTiles file (330 MB, zoom 0 to 15) and the
   label fonts, served by nginx (`basemap`, port 8090) as a stand-in for S3 and CloudFront. Every build has its own
   file name, and `malaysia.json` (TileJSON) says which is current (ADR-0022 D2). Access logs are off, because a tile
-  request is a location.
+  request is a location. The web page behind a shared link draws the same map (trust-safety TSD §13.14).
 - **Place search** (MAP-2): `make maps-search` ([build.sh](../../deploy/local/photon/build.sh)) builds the index from
   the same extract: Nominatim works out addresses in a container that is thrown away, then Photon imports them with
   Malay, English and Chinese names. Photon serves it on port 2322 (`photon`). `Autocomplete`, `ReverseGeocode` and the

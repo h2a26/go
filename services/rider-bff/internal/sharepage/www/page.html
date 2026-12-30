@@ -6,12 +6,17 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#ffffff">
+<meta name="map" content="{{map}}">
 <title>Go: a shared trip</title>
 <link rel="stylesheet" href="/s/assets/page.css">
 <script src="/s/assets/page.js" defer></script>
 </head>
 <body>
 <header>Go: a shared trip</header>
+<section id="map" aria-label="Map with the car" hidden>
+  <div id="canvas"></div>
+  <a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>
+</section>
 <main>
   <h1 id="title" role="status">Opening the trip…</h1>
   <p id="when"></p>

@@ -658,7 +658,7 @@ tests cover them).
 
 ### 13.14 Changes for the apps' safety screens (approved 2026-12-30)
 Found while designing the M2 screens (Figma page "4 Safety"). Approved by the owner with
-SAF-BR-17 to 21, and **built on 2026-12-30, except the map on the web page**. All changes fit the contracts as
+SAF-BR-17 to 21, and **built on 2026-12-30**. All changes fit the contracts as
 additions; they will be released as `api/v1.5.0`.
 
 | # | Before | Change |
@@ -681,15 +681,21 @@ additions; they will be released as `api/v1.5.0`.
   page has no signed-in user. It keeps each answer for 30 s and waits at most 500 ms; without one the page shows no time.
   `DRIVER_ASSIGNED` gives the time at the pickup, `ON_TRIP` at the destination.
 - **Page:** `services/rider-bff/internal/sharepage` serves `/s/{token}` and `/s/assets/`. The page is the same for every
-  link; its script reads `GET /v1/s/{token}`. A strict `Content-Security-Policy` allows this server only. It pauses while
+  link; its script reads `GET /v1/s/{token}`. A strict `Content-Security-Policy` allows this server and our map server only. It pauses while
   nobody looks at it, and asks less often after failures.
 - **In production** the edge must route `/s/*` to rider-bff, and must not log these addresses: they hold the link's
-  secret.
+  secret. The map's bucket must allow reads from other origins (CORS, with `Range`), as `basemap/nginx.conf` does.
 - **Tests:** trust-safety's database tests had a build tag that `make test-integration` does not set, so that command
   skipped them. The tag is gone.
 
-**Left:** the map on the page. It needs MapLibre GL JS and the PMTiles reader (both BSD-3-Clause), kept in the
-repository and served by us, and the app's map style as a file.
+- **The page's map** comes after the words, about 0.4 MB compressed, and the page is complete without it: when the map
+  cannot load, or `RIDER_BFF_MAP_URL` is not set, there is no empty box. The car glides to each new position, fades when
+  its position is over a minute old, and stays in the middle until someone moves the map; 15 s later the map follows it
+  again. The page shows no destination and no route.
+- **Its files** are in `sharepage/www`: MapLibre GL JS 6.23.1 and the PMTiles reader 4.5.0, unchanged from npm (both
+  BSD-3-Clause, `lib/licences.txt`); `map.json`, the layers of the rider's light look exported from the Android app's
+  `MapStyle.kt`, to export again when that look changes; and the sedan seen from above in the eight colours. A new
+  version of a library gets a new file name, because browsers keep these files for a year.
 
 Still missing, and not part of this: texts to emergency contacts and the text-message fallback without data (both need
 notification), trip PIN, masked calls.

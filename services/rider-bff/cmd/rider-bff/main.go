@@ -70,6 +70,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	}
 	// The SOS fallback topic (trust-safety TSD §6) is this BFF's only Kafka output.
 	kcfg := kafkax.ConfigFromEnv(s.Env, service)
+	mapURL := s.Env.String("RIDER_BFF_MAP_URL", "") // for the page behind a shared link
 	if err := s.Env.Err(); err != nil {
 		return err
 	}
@@ -94,5 +95,9 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		Maps:     mapsv1.NewMapsServiceClient(s.Conns["MAPS"]),
 		SOS:      sos.Raiser{Safety: safety, Producer: producer, Source: "/" + service},
 	}, s.Attestor)
-	return s.Run(ctx, tel, sharepage.Handler(api.Handler(s.Kit, a)))
+	h, err := sharepage.Handler(api.Handler(s.Kit, a), mapURL)
+	if err != nil {
+		return err
+	}
+	return s.Run(ctx, tel, h)
 }

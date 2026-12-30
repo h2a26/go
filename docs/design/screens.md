@@ -35,7 +35,7 @@ Endpoints are those of `api/openapi/rider.yaml` and `driver.yaml`. "Stream" is t
 | R12 | Driver arrived | RID-FR-18 | Core | Stream, `GET /trips/{tripId}` | Part: as R11, and no arrival time for the waiting clock |
 | R13 | On the trip | RID-FR-20 | Core | Stream, `GET /trips/{tripId}` | Ready |
 | R14 | Cancel, with the fee shown first (sheet) | RID-FR-22 | | `GET /trips/{tripId}/cancel-preview`, `POST /trips/{tripId}/cancel` | Part: the free cancel when the driver asked (TRP-BR-12) is not applied |
-| R15 | Safety: SOS, share trip, trip PIN (sheet) | RID-FR-20, SAF-FR-02, SAF-FR-03, SAF-FR-04 | | `POST /trips/{tripId}/sos`, `POST /trips/{tripId}/share-link`, `DELETE /trips/{tripId}/share-link` | Part: no trip PIN or emergency contacts; the page behind a shared link has no map yet (N13) |
+| R15 | Safety: SOS, share trip, trip PIN (sheet) | RID-FR-20, SAF-FR-02, SAF-FR-03, SAF-FR-04 | | `POST /trips/{tripId}/sos`, `POST /trips/{tripId}/share-link`, `DELETE /trips/{tripId}/share-link` | Part: no trip PIN or emergency contacts |
 | R16 | Call and chat | RID-FR-19, SAF-FR-06 | | – | Gap: no masked calls or chat |
 | R17 | Change destination | RID-FR-21 | | – | Gap |
 | R18 | Trip summary and fare | RID-FR-23 | Core | `GET /trips/{tripId}/receipt`, `GET /trips/{tripId}/payment` | Ready |
@@ -56,7 +56,7 @@ Endpoints are those of `api/openapi/rider.yaml` and `driver.yaml`. "Stream" is t
 | R33 | Bank account for refunds, confirmed by a code | RID-FR-29 | | `POST /step-up`, `POST /step-up/verify`, `PUT /bank-account` | Ready |
 
 The page a shared link opens (`/s/{token}`) is a web page, not an app screen. It was drawn on 2026-12-30 with the safety
-screens, and built the same day without its map (N13).
+screens, and built the same day.
 
 ## 2. Driver (Go Driver): 35 screens
 
@@ -133,7 +133,7 @@ Two more, found on 2026-12-30 while designing the safety screens. What changed f
 
 | # | Missing | Screens | Until then |
 |---|---|---|---|
-| N13 | The map on the web page behind a shared link. The page and its arrival time are built | The page itself | The page shows the arrival time, plate, car and driver, without a map |
+| ~~N13~~ | **Done 2026-12-30.** The web page behind a shared link, with the map | The page itself | – |
 | ~~N14~~ | **Done 2026-12-30.** A safety report without words | R19, D32 | – |
 
 N6 and N7 are small and affect money, so they should come first. N8 is a rule the apps cannot follow: it needs either
