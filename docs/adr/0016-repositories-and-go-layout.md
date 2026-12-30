@@ -80,7 +80,7 @@ friction listed above. A service can still be built, tested and deployed on its 
 - **Docs live in the backend repository** because ADRs and TSDs change in the same pull request as the code they
   govern. Mobile repositories keep their own app-level docs and link to the platform ADRs and FSDs.
 - **The backend repository owns the contracts.** Mobile repositories generate their clients from it, pinned to a
-  tag: Buf can read a Git input directly (`https://github.com/h2a26/go.git#subdir=api/proto,tag=api/v1.4.0`); a Buf
+  tag: Buf can read a Git input directly (`https://github.com/h2a26/go.git#subdir=api/proto,tag=api/v1.5.0`); a Buf
   Schema Registry module can replace this later without changing the apps' code. Contract releases are tagged
   `api/vX.Y.Z`; `buf breaking` against the last tag runs on every backend pull request.
   `go-android` vendors the files of a tag into its `contracts/` folder with their checksums (its AND-0004 D1), so its

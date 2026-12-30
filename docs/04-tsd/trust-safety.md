@@ -659,7 +659,7 @@ tests cover them).
 ### 13.14 Changes for the apps' safety screens (approved 2026-12-30)
 Found while designing the M2 screens (Figma page "4 Safety"). Approved by the owner with
 SAF-BR-17 to 21, and **built on 2026-12-30**. All changes fit the contracts as
-additions; they will be released as `api/v1.5.0`.
+additions, released as `api/v1.5.0`.
 
 | # | Before | Change |
 |---|---|---|

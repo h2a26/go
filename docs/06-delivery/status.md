@@ -89,7 +89,7 @@ inert outside `ENV=local`.
 - The contract tags for `go-android`: `api/v1.0.0`, `api/v1.0.1`, on 2026-12-19 `api/v1.1.0`, and on 2026-12-21
   `api/v1.1.1`: `off` quoted in `driver.yaml`, which YAML 1.1 tools read as false (no change on the wire); on 2026-12-23
   `api/v1.2.0`: place search and riders' own places; on 2026-12-24 `api/v1.3.0`: the live route and the quote's road;
-  on 2026-12-29 `api/v1.4.0`: navigation for the driver. Next is `api/v1.5.0`: the ride-check prompt,
+  on 2026-12-29 `api/v1.4.0`: navigation for the driver; on 2026-12-30 `api/v1.5.0`: the ride-check prompt,
   reports without words, and the arrival time on a shared trip.
 - The repository on GitHub, now **public**. On 2026-12-18 the 33 local commits were pushed, with tool state
   (`.omc/`) left out and the GitHub noreply address as author.
