@@ -597,6 +597,25 @@ func (r *run) unpaidBlocks(t *testing.T) {
 	if p.Status != "SETTLED" {
 		t.Fatalf("trip payment after paying: %s", p.Status)
 	}
+	// PAY-BR-06: it is refunded like any other trip, back to what paid the balance.
+	var f riderapi.Refund
+	r.rider.do(t, http.MethodPost, "/trips/"+b.TripId+"/refund-requests", riderapi.RefundRequest{Reason: "APP_ERROR"}).
+		expect(t, http.StatusOK, &f)
+	part := int64(100)
+	r.staff(t, "cs1").do(t, http.MethodPost, "/refunds/"+f.RefundId+"/review",
+		opsapi.RefundReview{Decision: opsapi.APPROVE, AmountMinor: &part}).expect(t, http.StatusOK, nil)
+	if err := eventually(context.Background(), 20*time.Second, func() error {
+		r.rider.do(t, http.MethodGet, "/refunds/"+f.RefundId, nil).expect(t, http.StatusOK, &f)
+		if f.State != "PAID" {
+			return fmt.Errorf("refund %s", f.State)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if f.PaymentMethod == nil || *f.PaymentMethod != "DUITNOW" || f.Destination == nil || *f.Destination != "ORIGINAL_METHOD" {
+		t.Fatalf("refund of a trip paid by DuitNow: %+v", f)
+	}
 	var again riderapi.Booking
 	if err := eventually(context.Background(), 15*time.Second, func() error {
 		res := r.book(t, r.pickup, r.dropoff, r.cardID)
@@ -1360,8 +1379,12 @@ func (r *run) sosCase(t *testing.T) {
 	agent := r.staff(t, "safety")
 	var q opsapi.SafetyCaseList
 	agent.do(t, http.MethodGet, "/safety/cases", nil).expect(t, http.StatusOK, &q)
-	if len(q.Cases) == 0 || q.Cases[0].CaseId != sos.CaseId || q.Cases[0].Priority != 1 {
-		t.Fatalf("queue %+v, want case %s first", q.Cases, sos.CaseId)
+	// Only an older case of the same priority, left open on this stack, may come before it.
+	at := slices.IndexFunc(q.Cases, func(x opsapi.SafetyCase) bool { return x.CaseId == sos.CaseId })
+	if at < 0 || q.Cases[at].Priority != 1 || slices.ContainsFunc(q.Cases[:max(at, 0)], func(x opsapi.SafetyCase) bool {
+		return x.Priority != 1 || x.OpenedAtMs > q.Cases[at].OpenedAtMs
+	}) {
+		t.Fatalf("queue %+v, want case %s before anything newer or less urgent", q.Cases, sos.CaseId)
 	}
 	var c opsapi.SafetyCase
 	agent.do(t, http.MethodPost, "/safety/cases/"+sos.CaseId+"/ack", nil).expect(t, http.StatusOK, &c)

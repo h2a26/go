@@ -3438,7 +3438,7 @@ type Refund struct {
 	AmountMinor int64  `protobuf:"varint,8,opt,name=amount_minor,json=amountMinor,proto3" json:"amount_minor,omitempty"`
 	// REQUESTED, IN_REVIEW, APPROVED, PAID, REJECTED.
 	State string `protobuf:"bytes,9,opt,name=state,proto3" json:"state,omitempty"`
-	// CASH or the method id the trip was paid with.
+	// CASH, the method id the trip was paid with, or FPX or DUITNOW when it was paid later from the balance that way.
 	PaymentMethod string `protobuf:"bytes,10,opt,name=payment_method,json=paymentMethod,proto3" json:"payment_method,omitempty"`
 	// RIDER or STAFF.
 	RequestedBy   string `protobuf:"bytes,11,opt,name=requested_by,json=requestedBy,proto3" json:"requested_by,omitempty"`

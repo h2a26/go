@@ -175,6 +175,105 @@ func TestCardRefundGoesBackToTheCard(t *testing.T) {
 	}
 }
 
+// failedTrip is a completed trip whose card had no money: the rider owes it.
+func (e *env) failedTrip(t *testing.T, ts trips, rider, card string, total int64) *tripv1.Trip {
+	t.Helper()
+	ctx := context.Background()
+	tr := completed(e, rider, card, total, total/5)
+	ts[tr.TripId] = tr
+	if err := e.svc.TripRequested(ctx, tr.TripId, rider, card, total, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.Authorise(ctx, tr.TripId); err != nil {
+		t.Fatal(err)
+	}
+	e.collect(t, app.CollectInput{TripID: tr.TripId, Kind: app.CollectTrip, Amount: total, Schedule: make([]time.Duration, 1)})
+	return tr
+}
+
+// refundAll asks for everything left on a trip, has it approved and pays it.
+func (e *env) refundAll(t *testing.T, rider, trip string, want int64) *store.Refund {
+	t.Helper()
+	f, err := e.svc.RequestRefund(riderCtx(rider), &paymentsv1.RequestRefundRequest{RequestId: uuid.NewString(), TripId: trip,
+		RiderId: rider, Reason: "APP_ERROR"})
+	if err != nil || f.Amount != want {
+		t.Fatalf("request: %+v %v, want %d", f, err, want)
+	}
+	f, err = e.svc.ReviewRefund(staffCtx("agent-1", "cs_l2"), &paymentsv1.ReviewRefundRequest{RefundId: f.ID, Decision: "APPROVE"})
+	if err != nil || f.State != domain.RefundApproved || f.Destination != domain.DestOriginal {
+		t.Fatalf("approve: %+v %v", f, err)
+	}
+	if err := e.svc.PayRefund(context.Background(), f.ID); err != nil {
+		t.Fatal(err)
+	}
+	if f, err = e.svc.GetRefund(context.Background(), f.ID); err != nil || f.State != domain.RefundPaid || f.PSPRef == "" {
+		t.Fatalf("pay: %+v %v", f, err)
+	}
+	return f
+}
+
+// PAY-BR-06: trips the rider paid later from their balance are refunded to the card that
+// paid it, each at most its own part of the one settlement charge.
+func TestRefundOfTripsPaidLaterFromTheBalance(t *testing.T) {
+	e, ts, _ := refundEnv(t)
+	ctx := context.Background()
+	rider := uuid.NewString()
+	broke := e.addCard(t, rider, "4000 0000 0000 9995")
+	a, b := e.failedTrip(t, ts, rider, broke, 1860), e.failedTrip(t, ts, rider, broke, 900)
+	if _, err := e.svc.RequestRefund(riderCtx(rider), &paymentsv1.RequestRefundRequest{RequestId: "early", TripId: a.TripId,
+		RiderId: rider, Reason: "APP_ERROR"}); apperr.ReasonOf(err) != domain.ReasonRefundNotRefundable {
+		t.Fatalf("a trip nobody paid was refunded: %v", err)
+	}
+	good := e.addCard(t, rider, "5555 5555 5555 4444")
+	paid, err := e.svc.PayOutstanding(ctx, &paymentsv1.PayOutstandingRequest{RequestId: uuid.NewString(), RiderId: rider, MethodId: good})
+	if err != nil || paid.PaidMinor != 2760 {
+		t.Fatalf("pay: %v %v", paid, err)
+	}
+	// More than trip b cost is refused, although the charge took more.
+	if _, err := e.svc.RequestRefund(staffCtx("agent-2", "cs_l2"), &paymentsv1.RequestRefundRequest{RequestId: "more",
+		TripId: b.TripId, Reason: "GOODWILL", AmountMinor: 901}); apperr.ReasonOf(err) != domain.ReasonRefundTooLarge {
+		t.Fatalf("trip b took trip a's money: %v", err)
+	}
+	for _, x := range []struct {
+		trip  string
+		total int64
+	}{{a.TripId, 1860}, {b.TripId, 900}} {
+		f := e.refundAll(t, rider, x.trip, x.total)
+		if f.ChargeID != paid.ChargeId || f.PaymentMethod != good {
+			t.Fatalf("not back to the card that paid: %+v", f)
+		}
+		if _, err := e.svc.RequestRefund(riderCtx(rider), &paymentsv1.RequestRefundRequest{RequestId: uuid.NewString(), TripId: x.trip,
+			RiderId: rider, Reason: "APP_ERROR"}); apperr.ReasonOf(err) != domain.ReasonRefundNotRefundable {
+			t.Fatalf("refunded twice: %v", err)
+		}
+	}
+	if c, err := store.ChargeByID(ctx, e.pool, paid.ChargeId); err != nil || c.Refunded != c.Captured {
+		t.Fatalf("settlement charge %+v %v", c, err)
+	}
+}
+
+// The same for a balance paid on the provider's page: the refund names FPX, not the card
+// that failed. A fee of an earlier trip that this one could not collect is not part of it.
+func TestRefundOfATripPaidLaterByFPX(t *testing.T) {
+	e, ts, _ := refundEnv(t)
+	ctx := context.Background()
+	rider := uuid.NewString()
+	tr := e.failedTrip(t, ts, rider, e.addCard(t, rider, "4000 0000 0000 9995"), 1500)
+	c, err := e.svc.CreateCheckout(ctx, &paymentsv1.CreateCheckoutRequest{OwnerType: "RIDER", OwnerId: rider,
+		Method: domain.MethodFPX, RequestId: uuid.NewString()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.payOnPage(t, c, "MBB", "pay")
+	if got, err := e.svc.GetCheckout(ctx, c.ID); err != nil || got.State != domain.CheckoutPaid {
+		t.Fatalf("checkout %+v %v", got, err)
+	}
+	tr.FinalBreakdown.Rider = &pricingv1.FareLines{CarriedMinor: 500}
+	if f := e.refundAll(t, rider, tr.TripId, 1500); f.ChargeID != c.ChargeID || f.PaymentMethod != domain.MethodFPX {
+		t.Fatalf("not back to FPX: %+v", f)
+	}
+}
+
 // PAY-BR-18: a cash trip has no original method, so its refund is owed as a voucher and
 // is written at approval, with the voucher's expiry from PAY-P-13.
 func TestCashRefundIsAVoucher(t *testing.T) {

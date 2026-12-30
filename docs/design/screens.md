@@ -146,6 +146,8 @@ Two more, found on 2026-12-30 while building the driver's safety screens and des
 | N18 | Asking for a review after being stopped (`SubmitAppeal`, DRV-BR-08) | D09 | The reason and the last day, without the button. REG-06 asks for a way to appeal |
 | N19 | The lessons, the questions and the text of the terms | D08 | Short texts inside the app, replaced with an update |
 | N20 | A name for each reason a paper is refused or an account is stopped | D04, D09, D28 | Known codes in words; any other: "Our team will contact you" |
+| N21 | Which refund a voucher came from, and the day it was used (`GET /me/vouchers`) | R30, R31 | The last day on R30 only when one voucher fits by its amount; "Used" without a day |
+| ~~N22~~ | **Done 2026-12-30** ([payments TSD §5.9](../04-tsd/payments-ledger.md#59-refunds-refund-refund_id-pay-br-06-1416)). Refunds for a card ride that was paid later from the balance. They go back to what paid it | R24, R30 | – |
 
 N6 and N7 are small and affect money, so they should come first. N8 is a rule the apps cannot follow: it needs either
 the feature or a decision.

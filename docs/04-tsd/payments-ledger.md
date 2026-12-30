@@ -492,6 +492,10 @@ flowchart LR
   validator refuses an unknown liable party or fare-review input.
 - **Limits:** refund ≤ what the rider paid for the trip, minus earlier refunds; platform promo is not refunded as money;
   one open refund per trip; requests after `PAY-P-09` are rejected unless an agent overrides with a reason.
+- **A trip paid later from the balance** (its charge `SETTLED`, PAY-BR-05/32) is refunded like any other cashless trip.
+  What was paid for it is its `SETTLED` `FAILED_CHARGE` item. The original method is the `RIDER_SETTLEMENT` charge that
+  collected the item: the card, FPX or DuitNow that paid, not the card that failed. That charge may cover several
+  trips, so a refund takes at most this trip's part of it. The refund's `payment_method` names what paid.
 - **Destination** (`PAY-P-12`, PAY-BR-18): the allowed list for the trip's method kind in its city; the first entry is
   the automatic choice, an agent may pick another allowed one. `ORIGINAL_METHOD` → `PSP.Refund` on the charge's
   adapter (idempotency key `refund:{id}`); a method whose `Caps` lacks `supports_refund` falls back to the next allowed
@@ -1124,6 +1128,11 @@ Built as two services, local only (`ENV=local`), on Temporal SDK v1.51.0 (ADR-00
     trip's capture; cs1 is refused; Finance sees it with its pack (no locations), submits it (accepting after is
     refused), the scheme decides it won, and the ledger posts `cb:{id}:debit` and `:won`.
   - *Not yet:* trust-safety reading the chargeback events (`ts-pay`, slice T5b); real PSP dispute feeds (slice D).
+- **Refunds of trips paid later from the balance (2026-12-30, §5.9; PAY-BR-06):** `store.SettledLater` finds the
+  settlement charge and the trip's part of it; `paidFor` counts it, and the refund's `payment_method` names what paid.
+  No migration. *Tests:* two trips paid by one settlement card, each refunded up to its own part and not twice; one paid
+  by FPX, with an earlier trip's fee in its fare lines; an unpaid trip refused (integration). *e2e:* the trip paid by
+  DuitNow is refunded back to DuitNow.
 - **Checkout for unpaid balances and commission debt, slice E4a (2026-12-18, §5.15; PAY-FR-08, PAY-BR-32):**
   - *payments:* `psp.Checkouts` and the stand-in's hosted page `/checkout/{id}` (bank `TESTFAIL` declines,
     `action=cancel` abandons); migration 0012 (`checkouts`; instruction kind `COLLECTION`, source `CHECKOUT`);

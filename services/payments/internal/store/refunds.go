@@ -114,9 +114,9 @@ func RefundedOnTrip(ctx context.Context, q Q, tripID string) (int64, error) {
 func SaveRefund(ctx context.Context, q Q, f *Refund, now time.Time) error {
 	tag, err := q.Exec(ctx, `UPDATE refunds SET state = $3, amount_minor = $4, commission_minor = $5, liable_party = $6,
 		destination = $7, reviewer_id = $8, review_note = $9, charge_id = $10, psp = $11, psp_ref = $12, version = version + 1,
-		updated_at = $13, params_version = $14
+		updated_at = $13, params_version = $14, payment_method = $15
 		WHERE id = $1 AND version = $2`, f.ID, f.Version, f.State, f.Amount, f.Commission, f.Liable, null(f.Destination),
-		null(f.ReviewerID), null(f.ReviewNote), null(f.ChargeID), null(f.PSP), null(f.PSPRef), now, f.ParamsVersion)
+		null(f.ReviewerID), null(f.ReviewNote), null(f.ChargeID), null(f.PSP), null(f.PSPRef), now, f.ParamsVersion, f.PaymentMethod)
 	if err != nil {
 		return err
 	}
@@ -126,6 +126,38 @@ func SaveRefund(ctx context.Context, q Q, f *Refund, now time.Time) error {
 	f.Version++
 	f.UpdatedAt = now
 	return nil
+}
+
+// Settled is what a rider paid later, from their balance, for one trip.
+type Settled struct {
+	Charge *Charge // the settlement charge; it may cover other trips too
+	Amount int64   // this trip's part of it
+	Left   int64   // of that part, what is not refunded yet
+	Method string  // the card's method id, or FPX or DUITNOW
+}
+
+// SettledLater returns how a trip's failed charge was paid from the balance (PAY-BR-05,
+// PAY-BR-32), or nil when it was not.
+func SettledLater(ctx context.Context, q Q, tripID string) (*Settled, error) {
+	var s Settled
+	var charge string
+	err := q.QueryRow(ctx, `SELECT o.amount_minor, c.id::text, coalesce(c.method_id::text, k.method, ''),
+		o.amount_minor - (SELECT coalesce(sum(r.amount_minor), 0) FROM refunds r
+			WHERE r.trip_id = o.trip_id AND r.charge_id = c.id AND r.state IN ('APPROVED','PAID'))
+		FROM rider_outstanding o JOIN charges c ON c.id = o.collecting_charge_id LEFT JOIN checkouts k ON k.charge_id = c.id
+		WHERE o.trip_id = $1 AND o.kind = 'FAILED_CHARGE' AND o.state = 'SETTLED' AND c.state = 'CAPTURED'`, tripID).
+		Scan(&s.Amount, &charge, &s.Method, &s.Left)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil //nolint:nilnil // most trips are paid by their own charge
+	}
+	if err != nil {
+		return nil, err
+	}
+	if s.Charge, err = ChargeByID(ctx, q, charge); err != nil {
+		return nil, err
+	}
+	s.Left = min(s.Left, s.Charge.Captured-s.Charge.Refunded)
+	return &s, nil
 }
 
 // AddRefunded records money refunded on a charge.

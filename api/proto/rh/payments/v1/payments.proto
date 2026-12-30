@@ -494,7 +494,7 @@ message Refund {
   int64 amount_minor = 8;
   // REQUESTED, IN_REVIEW, APPROVED, PAID, REJECTED.
   string state = 9;
-  // CASH or the method id the trip was paid with.
+  // CASH, the method id the trip was paid with, or FPX or DUITNOW when it was paid later from the balance that way.
   string payment_method = 10;
   // RIDER or STAFF.
   string requested_by = 11;

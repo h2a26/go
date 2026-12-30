@@ -58,18 +58,30 @@ func (s *Service) adapter(name string) (psp.PSP, error) {
 	return nil, apperr.New(apperr.FailedPrecondition, "PSP_NOT_REGISTERED", "the charge's payment provider is not registered: "+name)
 }
 
-// paidFor is what the rider paid for a trip, and the charge a card refund goes back to
-// (the one with the most left to refund). Cash trips were paid in full to the driver.
+// payment is how a rider paid for a trip.
+type payment struct {
+	Amount int64
+	// Charge is the one a refund to the original method goes back to: the one with the most
+	// left to refund for this trip (Left). Nil for cash.
+	Charge *store.Charge
+	Left   int64
+	// Method is CASH, the card's method id, or FPX or DUITNOW for a balance paid that way.
+	Method string
+}
+
+// paidFor is what the rider paid for a trip. Cash trips were paid in full to the driver.
 // Carried fees collected with the trip belong to the earlier trips (TSD §5.4), so they
-// are never refunded as this trip's fare.
-func (s *Service) paidFor(ctx context.Context, t *tripv1.Trip) (paid int64, charge *store.Charge, err error) {
+// are never refunded as this trip's fare. A failed charge the rider paid later from their
+// balance counts too, with this trip's part of that settlement charge (TSD §5.9).
+func (s *Service) paidFor(ctx context.Context, t *tripv1.Trip) (payment, error) {
 	carried := t.GetFinalBreakdown().GetRider().GetCarriedMinor()
 	if t.GetPaymentMethod() == Cash || t.GetPaymentMethod() == "" {
-		return max(0, t.GetFinalFareSen()-carried), nil, nil
+		return payment{Amount: max(0, t.GetFinalFareSen()-carried), Method: Cash}, nil
 	}
+	out := payment{Method: t.GetPaymentMethod()}
 	cs, err := store.TripCharges(ctx, s.Store.Pool, t.GetTripId())
 	if err != nil {
-		return 0, nil, err
+		return payment{}, err
 	}
 	for _, c := range cs {
 		if c.Purpose != domain.PurposeTrip && c.Purpose != domain.PurposeTripDiff {
@@ -78,12 +90,23 @@ func (s *Service) paidFor(ctx context.Context, t *tripv1.Trip) (paid int64, char
 		if c.State != domain.Captured && c.State != domain.Settled {
 			continue
 		}
-		paid += c.Captured
-		if charge == nil || c.Captured-c.Refunded > charge.Captured-charge.Refunded {
-			charge = c
+		out.Amount += c.Captured
+		if left := c.Captured - c.Refunded; left > out.Left {
+			out.Charge, out.Left = c, left
 		}
 	}
-	return max(0, paid-carried), charge, nil
+	out.Amount = max(0, out.Amount-carried)
+	later, err := store.SettledLater(ctx, s.Store.Pool, t.GetTripId())
+	if err != nil {
+		return payment{}, err
+	}
+	if later != nil {
+		out.Amount += later.Amount // carried fees are never in it: they went back to their own items
+		if later.Left > out.Left {
+			out.Charge, out.Left, out.Method = later.Charge, later.Left, later.Method
+		}
+	}
+	return out, nil
 }
 
 // methodKind is the PAY-P-12 key of how a trip was paid.
@@ -151,7 +174,7 @@ func (s *Service) RequestRefund(ctx context.Context, r *paymentsv1.RequestRefund
 	if by == ByRider && now.Sub(done) > p.Refunds.Window {
 		return nil, apperr.New(apperr.FailedPrecondition, domain.ReasonRefundWindowClosed, "the time to ask for a refund on this trip has passed")
 	}
-	paid, _, err := s.paidFor(ctx, t)
+	paid, err := s.paidFor(ctx, t)
 	if err != nil {
 		return nil, err
 	}
@@ -159,7 +182,7 @@ func (s *Service) RequestRefund(ctx context.Context, r *paymentsv1.RequestRefund
 	if err != nil {
 		return nil, err
 	}
-	left := domain.Refundable(paid, refunded)
+	left := domain.Refundable(paid.Amount, refunded)
 	amount := r.GetAmountMinor()
 	switch {
 	case left <= 0:
@@ -191,7 +214,7 @@ func (s *Service) RequestRefund(ctx context.Context, r *paymentsv1.RequestRefund
 		return nil, err
 	}
 	f, err := store.InsertRefund(ctx, s.Store.Pool, &store.Refund{ID: id.String(), TripID: t.GetTripId(), RiderID: t.GetRiderId(),
-		DriverID: t.GetDriverId(), City: t.GetCity(), PaymentMethod: t.GetPaymentMethod(),
+		DriverID: t.GetDriverId(), City: t.GetCity(), PaymentMethod: paid.Method,
 		MethodKind: s.methodKind(ctx, t.GetPaymentMethod()), Amount: amount, Commission: commission,
 		Reason: reason.Code, Liable: reason.Liable, State: domain.RefundInReview, Review: review, RequestedBy: by,
 		RequesterID: requester, Note: r.GetNote(), RequestID: r.GetRequestId(), ParamsVersion: p.Ref}, now)
@@ -203,12 +226,11 @@ func (s *Service) RequestRefund(ctx context.Context, r *paymentsv1.RequestRefund
 	if !auto || f.State != domain.RefundInReview {
 		return f, nil // a replayed request returns the stored refund as it is
 	}
-	_, charge, err := s.paidFor(ctx, t)
-	if err != nil {
+	if paid, err = s.paidFor(ctx, t); err != nil {
 		return nil, err
 	}
 	f.ReviewerID = FareReviewer
-	approved, err := s.approve(ctx, f, charge, "", commission, p, now)
+	approved, err := s.approve(ctx, f, paid, "", commission, p, now)
 	if apperr.KindOf(err) == apperr.FailedPrecondition {
 		// No destination or charge can take it automatically: an agent decides.
 		slog.WarnContext(ctx, "fare review approval not possible; refund waits for an agent", obs.TripID(f.TripID),
@@ -257,7 +279,7 @@ func (s *Service) ReviewRefund(ctx context.Context, r *paymentsv1.ReviewRefundRe
 		return nil, err
 	}
 	p := s.params()
-	paid, charge, err := s.paidFor(ctx, t)
+	paid, err := s.paidFor(ctx, t)
 	if err != nil {
 		return nil, err
 	}
@@ -268,7 +290,7 @@ func (s *Service) ReviewRefund(ctx context.Context, r *paymentsv1.ReviewRefundRe
 	if r.GetAmountMinor() > 0 {
 		f.Amount = r.GetAmountMinor()
 	}
-	if f.Amount > domain.Refundable(paid, refunded) {
+	if f.Amount > domain.Refundable(paid.Amount, refunded) {
 		return nil, apperr.New(apperr.Invalid, domain.ReasonRefundTooLarge, "the refund is more than the rider paid")
 	}
 	if !p.Refunds.MayApprove(grpcx.StaffRoles(ctx), f.Amount) {
@@ -280,24 +302,24 @@ func (s *Service) ReviewRefund(ctx context.Context, r *paymentsv1.ReviewRefundRe
 		}
 		f.Liable = l
 	}
-	return s.approve(ctx, f, charge, r.GetDestination(), commissionOf(t, f.Amount), p, now)
+	return s.approve(ctx, f, paid, r.GetDestination(), commissionOf(t, f.Amount), p, now)
 }
 
 // approve decides the destination (PAY-P-12; want when allowed), records the approval and,
 // for a voucher, Refunded at once; a card refund is then paid by its workflow. commission
 // is the platform's share of the refund (DRIVER liable).
-func (s *Service) approve(ctx context.Context, f *store.Refund, charge *store.Charge, want string, commission int64,
+func (s *Service) approve(ctx context.Context, f *store.Refund, paid payment, want string, commission int64,
 	p domain.Params, now time.Time) (*store.Refund, error) {
 	var err error
 	if f.Destination, err = p.Refunds.Destination(f.City, f.MethodKind, want); err != nil {
 		return nil, apperr.New(apperr.FailedPrecondition, domain.ReasonRefundDestination, err.Error())
 	}
 	if f.Destination == domain.DestOriginal {
-		if charge == nil || charge.Captured-charge.Refunded < f.Amount {
+		if paid.Charge == nil || paid.Left < f.Amount {
 			return nil, apperr.New(apperr.FailedPrecondition, domain.ReasonRefundTooLarge,
 				"no single charge of this trip has that much left to refund")
 		}
-		f.ChargeID, f.PSP = charge.ID, charge.PSP
+		f.ChargeID, f.PSP, f.PaymentMethod = paid.Charge.ID, paid.Charge.PSP, paid.Method
 	}
 	if f.Destination == domain.DestBank {
 		if err := s.bankReady(ctx, f.RiderID); err != nil {

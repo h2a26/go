@@ -1253,7 +1253,7 @@ components:
         destination: { type: string, description: 'ORIGINAL_METHOD, VOUCHER or BANK_TRANSFER; empty until approved' }
         amount_minor: { type: integer, format: int64 }
         state: { type: string, description: 'REQUESTED, IN_REVIEW, APPROVED, PAID or REJECTED' }
-        payment_method: { type: string, description: CASH or the payment method id }
+        payment_method: { type: string, description: 'CASH, the id of the payment method that paid, or FPX or DUITNOW when the trip was paid later from the balance that way' }
         note: { type: string }
         rider_id: { type: string }
         driver_id: { type: string }
