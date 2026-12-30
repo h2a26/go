@@ -5,13 +5,16 @@ import (
 	"errors"
 	"fmt"
 	"math/rand/v2"
+	"slices"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"google.golang.org/protobuf/proto"
 
+	devicev1 "github.com/h2a26/go/gen/rh/device/v1"
 	"github.com/h2a26/go/internal/apperr"
 	"github.com/h2a26/go/internal/clock"
 	"github.com/h2a26/go/internal/driverstate"
@@ -252,6 +255,9 @@ func TestGoOnlineOffline(t *testing.T) {
 	if n := e.count(t, `SELECT coalesce(sum(seconds), 0) FROM online_hours_daily WHERE driver_id = $1`, id); n < 5390 || n > 5410 {
 		t.Fatalf("online seconds = %d, want 5400", n)
 	}
+	if got := e.shiftEnds(t, id); len(got) != 0 {
+		t.Fatalf("a driver who went offline was told %v", got)
+	}
 	for _, typ := range []string{"DriverWentOnline", "DriverWentOffline", "DriverAttributesChanged"} {
 		if n := e.count(t, `SELECT count(*) FROM outbox WHERE ce_type = $1`, "rh.driversupply.v1."+typ); n != 1 {
 			t.Fatalf("%s events = %d", typ, n)
@@ -389,6 +395,10 @@ func TestSuspendAndReactivate(t *testing.T) {
 	if snap := must[driverstate.Snapshot](t)(e.state.Get(ctx, id)); snap.State != driverstate.Offline {
 		t.Fatalf("suspended driver state %s", snap.State)
 	}
+	// DRV-BR-19: the phone hears that the account is stopped, not that a rider reported it.
+	if got := e.shiftEnds(t, id); !slices.Equal(got, []string{"ACCOUNT_STOPPED"}) {
+		t.Fatalf("shift ended: %v", got)
+	}
 	s2, _, _ := e.svc.Suspend(ctx, app.ActionRequest{DriverID: id, Reason: "SUSPECTED_FRAUD", Evidence: "PAYMENT_RECORDS", Actor: "ops-2"})
 	if _, err := e.goOnline(id, vid); reason(err) != domain.ReasonNotActive {
 		t.Fatalf("online while suspended: %v", err)
@@ -524,6 +534,37 @@ func TestSweeper(t *testing.T) {
 	if snap := must[driverstate.Snapshot](t)(e.state.Get(ctx, quiet)); snap.State != driverstate.Offline {
 		t.Fatalf("quiet driver %s", snap.State)
 	}
+	if a, b := e.shiftEnds(t, quiet), e.shiftEnds(t, lively); !slices.Equal(a, []string{"NO_SIGNAL"}) || len(b) != 0 {
+		t.Fatalf("shift ended: quiet %v, lively %v", a, b)
+	}
+}
+
+// shiftEnds are the reasons the driver's phone was given for a shift the server ended.
+func (e *env) shiftEnds(t *testing.T, driverID string) []string {
+	t.Helper()
+	rows, err := e.pool.Query(context.Background(),
+		`SELECT payload FROM outbox WHERE topic = $1 AND msg_key = convert_to($2, 'UTF8') ORDER BY created_at, id`, app.TopicDevice, driverID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var b []byte
+		var m devicev1.OutboundMessage
+		var p devicev1.ShiftEnded
+		if err := rows.Scan(&b); err != nil {
+			t.Fatal(err)
+		}
+		if err := errors.Join(proto.Unmarshal(b, &m), proto.Unmarshal(m.GetEnvelope().GetPayload(), &p)); err != nil {
+			t.Fatal(err)
+		}
+		if m.GetUserId() != driverID || m.GetEnvelope().GetType() != "ShiftEnded" || !m.GetMustSee() {
+			t.Fatalf("message: %v", &m)
+		}
+		out = append(out, p.GetReason())
+	}
+	return out
 }
 
 // PAY-BR-09 via payments' DriverDebtStatusChanged: cash stops at once for an online

@@ -126,6 +126,7 @@ with a `reconnect_after_ms` hint spread over 0–60 s → exit after 75 s or whe
 | `TripUpdated` | trip | Yes | per trip (latest state) | 10 min | Yes for assignment, arrival, cancellation |
 | `DriverPosition` | location | No | per trip | 10 s | No |
 | `RideCheckPrompted` | trust-safety | Yes | — | until the answer is due | Always, once push exists |
+| `ShiftEnded` | driver-supply | Yes | latest | 10 min | No: notification sends its own |
 | `Notice` | notification, payments | Yes | — | 24 h | Configurable |
 | `ChatMessage` | notification | Yes | — | 1 h | Yes |
 

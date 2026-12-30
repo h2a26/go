@@ -148,7 +148,7 @@ Two more, found on 2026-12-30 while building the driver's safety screens and des
 | ~~N20~~ | **Done 2026-12-30** ([driver FSD §3.1](../03-fsd/06-driver.md)). A name for each reason a paper is refused or an account is stopped. The app says any other as "Our team will contact you" | D04, D09, D28 | – |
 | N21 | Which refund a voucher came from, and the day it was used (`GET /me/vouchers`) | R30, R31 | The last day on R30 only when one voucher fits by its amount; "Used" without a day |
 | ~~N22~~ | **Done 2026-12-30** ([payments TSD §5.9](../04-tsd/payments-ledger.md#59-refunds-refund-refund_id-pay-br-06-1416)). Refunds for a card ride that was paid later from the balance. They go back to what paid it | R24, R30 | – |
-| N23 | A message on the device stream when the server takes a driver offline (`DriverWentOffline` has the reason) | D09, D11 | The driver app asks `Sync()` every 60 s while online, and D11 cannot say why |
+| ~~N23~~ | **Done 2026-12-30** ([driver FSD DRV-BR-19](../03-fsd/06-driver.md)). `ShiftEnded` on the device stream when the server takes a driver offline, with the reason | D09, D11 | – |
 
 N6 and N7 are small and affect money, so they should come first. N8 is a rule the apps cannot follow: it needs either
 the feature or a decision.

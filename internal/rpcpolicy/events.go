@@ -6,7 +6,7 @@ package rpcpolicy
 // broker (AWS deployment phase). Topics nobody consumes yet are absent.
 var EventProducers = map[string][]string{
 	"location.driver.ping.v1":       {DeviceGateway}, // tools/pingsend and fleetsim stand in for the gateway
-	"device.outbound.v1":            {Trip, Dispatch, Location, Payments, TrustSafety},
+	"device.outbound.v1":            {Trip, Dispatch, Location, Payments, TrustSafety, DriverSupply},
 	"device.delivery.acked.v1":      {DeviceGateway},
 	"dispatch.job.requested.v1":     {Trip, Dispatch}, // dispatch's own region mailbox
 	"dispatch.offer.lifecycle.v1":   {Dispatch},

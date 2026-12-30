@@ -8,7 +8,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"google.golang.org/protobuf/proto"
 
+	devicev1 "github.com/h2a26/go/gen/rh/device/v1"
 	supplyv1 "github.com/h2a26/go/gen/rh/driversupply/v1"
 	"github.com/h2a26/go/internal/apperr"
 	"github.com/h2a26/go/internal/driverstate"
@@ -294,14 +296,27 @@ func (s *Service) closeSession(ctx context.Context, sess Session, reason string)
 		if closed, err = tx.EndSession(ctx, sess.ID, reason, now); err != nil || !closed {
 			return err
 		}
-		return tx.Publish(ctx, Event{sess.DriverID, &supplyv1.DriverWentOffline{DriverId: sess.DriverID, SessionId: sess.ID,
-			Reason: reason, AtMs: now.UnixMilli()}})
+		events := []Event{{sess.DriverID, &supplyv1.DriverWentOffline{DriverId: sess.DriverID, SessionId: sess.ID,
+			Reason: reason, AtMs: now.UnixMilli()}}}
+		if told := domain.ShiftEndReason(reason); told != "" {
+			events = append(events, shiftEnded(ctx, sess.DriverID, told, now))
+		}
+		return tx.Publish(ctx, events...)
 	})
 	if closed {
 		slog.InfoContext(ctx, "driver offline", "driver_id", sess.DriverID, "session_id", sess.ID, "reason", reason,
 			obs.Duration("online", now.Sub(sess.StartedAt)))
 	}
 	return err
+}
+
+// shiftEnded tells the driver's app why the server took them offline (DRV-BR-19).
+func shiftEnded(ctx context.Context, driverID, reason string, now time.Time) Event {
+	payload, _ := proto.Marshal(&devicev1.ShiftEnded{Reason: reason, AtMs: now.UnixMilli()})
+	id, _ := uuid.NewV7()
+	return Event{driverID, &devicev1.OutboundMessage{UserId: driverID, MustSee: true, CollapseKey: "shift",
+		Envelope: &devicev1.DeviceEnvelope{MsgId: id.String(), Type: "ShiftEnded", ServerTimeMs: now.UnixMilli(),
+			ExpiresAtMs: now.Add(10 * time.Minute).UnixMilli(), RequiresAck: true, Payload: payload, Traceparent: obs.Traceparent(ctx)}}}
 }
 
 // forceOffline takes a driver offline after a status change; an active trip finishes

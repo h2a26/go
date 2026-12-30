@@ -14,6 +14,9 @@ import (
 // Topic is supply.driver.status.v1.
 const Topic = "supply.driver.status.v1"
 
+// TopicDevice is what push-router takes to the phones (gateway TSD §4).
+const TopicDevice = "device.outbound.v1"
+
 // Deps are the service's collaborators.
 type Deps struct {
 	Store    Store

@@ -67,6 +67,7 @@ var Policies = map[string]Policy{
 		return false
 	}},
 	"DriverPosition": {TTL: 10 * time.Second, Wake: never},
+	"ShiftEnded":     {MustSee: true, TTL: 10 * time.Minute, Collapse: func([]byte) string { return "shift" }, Wake: never},
 	"Notice":         {MustSee: true, TTL: 24 * time.Hour, Wake: always},
 	"ChatMessage":    {MustSee: true, TTL: time.Hour, Wake: always},
 }

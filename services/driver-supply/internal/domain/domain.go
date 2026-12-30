@@ -78,7 +78,27 @@ const (
 	OfflineDeactivated = "DEACTIVATED"
 	OfflineRaced       = "STATUS_CHANGED"
 	OfflineDocument    = "DOCUMENT_EXPIRED"
+	OfflineMissed      = "CONSECUTIVE_TIMEOUTS" // dispatch, DSP-BR-05
+	OfflineHours       = "HOURS_REACHED"        // DRV-BR-09
 )
+
+// ShiftEndReason is what the driver's app is told about an offline reason (DRV-BR-19): ""
+// when the driver asked for it, and never more than ACCOUNT_STOPPED for a stopped account.
+func ShiftEndReason(offline string) string {
+	switch offline {
+	case OfflineDriver, OfflinePending:
+		return ""
+	case OfflineMissed:
+		return "MISSED_OFFERS"
+	case OfflineNoSignal, OfflineHours:
+		return offline
+	case OfflineDocument:
+		return "PAPER_RAN_OUT"
+	case OfflineSuspended, OfflineDeactivated:
+		return "ACCOUNT_STOPPED"
+	}
+	return "OTHER"
+}
 
 // Params are DRV-P-* and the eligibility limits (FSD §4; internal/params later).
 type Params struct {

@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	devicev1 "github.com/h2a26/go/gen/rh/device/v1"
 	"github.com/h2a26/go/internal/apperr"
 	"github.com/h2a26/go/internal/outbox"
 	"github.com/h2a26/go/internal/pgdb"
@@ -452,6 +453,9 @@ func (x txn) Publish(ctx context.Context, events ...app.Event) error {
 	msgs := make([]outbox.Message, len(events))
 	for i, e := range events {
 		msgs[i] = outbox.Message{Topic: app.Topic, Key: e.DriverID, Payload: e.Payload}
+		if _, ok := e.Payload.(*devicev1.OutboundMessage); ok {
+			msgs[i].Topic = app.TopicDevice
+		}
 	}
 	return outbox.Write(ctx, x.tx, msgs...)
 }

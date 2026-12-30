@@ -166,6 +166,7 @@ driver-supply is the writer for `offline ↔ available` and for the attributes `
 |---|---|---|
 | `DriverApproved`, `DriverSuspended`, `DriverReactivated`, `DriverDeactivated` (reason, case) | `supply.driver.status.v1` | Status changes |
 | `DriverWentOnline` (vehicle, tier_mask, cash_ok), `DriverWentOffline` (reason) | `supply.driver.status.v1` | Session start / end |
+| `ShiftEnded` (reason; `rh.device.v1`) to the driver's phone, must-see, 10 min | `device.outbound.v1` | The server ended the session, not the driver (DRV-BR-19). Written with `DriverWentOffline`; `domain.ShiftEndReason` maps the reason and says only `ACCOUNT_STOPPED` for a suspension |
 | `DriverAttributesChanged` (tier_mask, cash_ok) | `supply.driver.status.v1` | While online (debt or preference change) |
 | `DocumentExpiring` (kind, days_left), `DocumentExpired` | `supply.driver.status.v1` | Daily expiry job |
 | `DriverQualityFlagged` (metric, level) | `supply.driver.status.v1` | Thresholds DRV-BR-06/07 crossed |

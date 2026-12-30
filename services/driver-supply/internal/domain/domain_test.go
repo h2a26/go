@@ -232,3 +232,16 @@ func TestSplitByDayMYT(t *testing.T) {
 		t.Fatalf("split: %v", got)
 	}
 }
+
+// DRV-BR-19: every reason the server can end a shift for, as the driver's app is told.
+func TestShiftEndReason(t *testing.T) {
+	for offline, want := range map[string]string{
+		OfflineDriver: "", OfflinePending: "", OfflineMissed: "MISSED_OFFERS", OfflineNoSignal: "NO_SIGNAL",
+		OfflineHours: "HOURS_REACHED", OfflineDocument: "PAPER_RAN_OUT", OfflineSuspended: "ACCOUNT_STOPPED",
+		OfflineDeactivated: "ACCOUNT_STOPPED", OfflineReconciled: "OTHER", "SOMETHING_NEW": "OTHER",
+	} {
+		if got := ShiftEndReason(offline); got != want {
+			t.Errorf("ShiftEndReason(%q) = %q, want %q", offline, got, want)
+		}
+	}
+}

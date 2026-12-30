@@ -108,7 +108,7 @@ Naming per ADR-0003: `<domain>.<entity>.<event-or-stream>.v<major>`. Payloads ar
 | Topic | Producer | Key | Main event types | Consumers |
 |---|---|---|---|---|
 | `location.driver.ping.v1` | device-gateway | `driver_id` | `LocationPing` | location (geo indexer, traces, tracking fan-out), trust-safety (spoofing), traffic-builder, lake |
-| `device.outbound.v1` | dispatch, trip, location, notification (via outbox where DB-backed) | recipient `user_id` | `OfferCreated`, `OfferWithdrawn`, `TripUpdated`, `DriverPosition`, `Notice` | push-router |
+| `device.outbound.v1` | dispatch, trip, location, driver-supply, trust-safety, notification (via outbox where DB-backed) | recipient `user_id` | `OfferCreated`, `OfferWithdrawn`, `TripUpdated`, `DriverPosition`, `RideCheckPrompted`, `ShiftEnded`, `Notice` | push-router |
 | `device.delivery.acked.v1` | device-gateway | `user_id` | `DeliveryAcked` | dispatch (offer countdown) |
 | `dispatch.decision.logged.v1` | dispatch (best effort) | `job_id` | `DecisionLogged` | lake (fairness and tuning analysis) |
 | `platform.params.activated.v1` | every service owning parameters | parameter set | `ParamsActivated` | services caching those parameters (readers of pricing's service type registry poll instead) |

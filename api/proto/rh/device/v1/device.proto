@@ -47,7 +47,8 @@ message SubscribeRequest {
 message DeviceEnvelope {
   string msg_id = 1;
   uint64 seq = 2;
-  // OfferCreated, OfferWithdrawn, TripUpdated, DriverPosition, Notice, ChatMessage, RideCheckPrompted
+  // OfferCreated, OfferWithdrawn, TripUpdated, DriverPosition, Notice, ChatMessage, RideCheckPrompted,
+  // ShiftEnded
   // (gateway TSD §4.1).
   string type = 3;
   int64 server_time_ms = 4;
@@ -132,6 +133,15 @@ message RideCheckPrompted {
 message OfferWithdrawn {
   string offer_id = 1;
   string reason = 2;
+}
+
+// Payload of a `ShiftEnded` envelope: the server took the driver offline, without the driver asking
+// (driver FSD DRV-BR-19). A trip under way still finishes, so the app asks Sync before it stops.
+message ShiftEnded {
+  // MISSED_OFFERS, NO_SIGNAL, PAPER_RAN_OUT, HOURS_REACHED, ACCOUNT_STOPPED or OTHER. Why an account
+  // is stopped is in `GET /me`; a rider's report is never named.
+  string reason = 1;
+  int64 at_ms = 2;
 }
 
 message DriverState {

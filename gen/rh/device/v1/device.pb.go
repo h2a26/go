@@ -274,7 +274,8 @@ type DeviceEnvelope struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	MsgId string                 `protobuf:"bytes,1,opt,name=msg_id,json=msgId,proto3" json:"msg_id,omitempty"`
 	Seq   uint64                 `protobuf:"varint,2,opt,name=seq,proto3" json:"seq,omitempty"`
-	// OfferCreated, OfferWithdrawn, TripUpdated, DriverPosition, Notice, ChatMessage, RideCheckPrompted
+	// OfferCreated, OfferWithdrawn, TripUpdated, DriverPosition, Notice, ChatMessage, RideCheckPrompted,
+	// ShiftEnded
 	// (gateway TSD §4.1).
 	Type         string `protobuf:"bytes,3,opt,name=type,proto3" json:"type,omitempty"`
 	ServerTimeMs int64  `protobuf:"varint,4,opt,name=server_time_ms,json=serverTimeMs,proto3" json:"server_time_ms,omitempty"`
@@ -939,6 +940,62 @@ func (x *OfferWithdrawn) GetReason() string {
 	return ""
 }
 
+// Payload of a `ShiftEnded` envelope: the server took the driver offline, without the driver asking
+// (driver FSD DRV-BR-19). A trip under way still finishes, so the app asks Sync before it stops.
+type ShiftEnded struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// MISSED_OFFERS, NO_SIGNAL, PAPER_RAN_OUT, HOURS_REACHED, ACCOUNT_STOPPED or OTHER. Why an account
+	// is stopped is in `GET /me`; a rider's report is never named.
+	Reason        string `protobuf:"bytes,1,opt,name=reason,proto3" json:"reason,omitempty"`
+	AtMs          int64  `protobuf:"varint,2,opt,name=at_ms,json=atMs,proto3" json:"at_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ShiftEnded) Reset() {
+	*x = ShiftEnded{}
+	mi := &file_rh_device_v1_device_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ShiftEnded) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ShiftEnded) ProtoMessage() {}
+
+func (x *ShiftEnded) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_device_v1_device_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ShiftEnded.ProtoReflect.Descriptor instead.
+func (*ShiftEnded) Descriptor() ([]byte, []int) {
+	return file_rh_device_v1_device_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *ShiftEnded) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *ShiftEnded) GetAtMs() int64 {
+	if x != nil {
+		return x.AtMs
+	}
+	return 0
+}
+
 type DriverState struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// OFFLINE, AVAILABLE, OFFERED, ON_TRIP.
@@ -951,7 +1008,7 @@ type DriverState struct {
 
 func (x *DriverState) Reset() {
 	*x = DriverState{}
-	mi := &file_rh_device_v1_device_proto_msgTypes[13]
+	mi := &file_rh_device_v1_device_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -963,7 +1020,7 @@ func (x *DriverState) String() string {
 func (*DriverState) ProtoMessage() {}
 
 func (x *DriverState) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_device_v1_device_proto_msgTypes[13]
+	mi := &file_rh_device_v1_device_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -976,7 +1033,7 @@ func (x *DriverState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DriverState.ProtoReflect.Descriptor instead.
 func (*DriverState) Descriptor() ([]byte, []int) {
-	return file_rh_device_v1_device_proto_rawDescGZIP(), []int{13}
+	return file_rh_device_v1_device_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *DriverState) GetState() string {
@@ -1011,7 +1068,7 @@ type ActiveOffer struct {
 
 func (x *ActiveOffer) Reset() {
 	*x = ActiveOffer{}
-	mi := &file_rh_device_v1_device_proto_msgTypes[14]
+	mi := &file_rh_device_v1_device_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1023,7 +1080,7 @@ func (x *ActiveOffer) String() string {
 func (*ActiveOffer) ProtoMessage() {}
 
 func (x *ActiveOffer) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_device_v1_device_proto_msgTypes[14]
+	mi := &file_rh_device_v1_device_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1036,7 +1093,7 @@ func (x *ActiveOffer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActiveOffer.ProtoReflect.Descriptor instead.
 func (*ActiveOffer) Descriptor() ([]byte, []int) {
-	return file_rh_device_v1_device_proto_rawDescGZIP(), []int{14}
+	return file_rh_device_v1_device_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ActiveOffer) GetOffer() *OfferCreated {
@@ -1071,7 +1128,7 @@ type TripView struct {
 
 func (x *TripView) Reset() {
 	*x = TripView{}
-	mi := &file_rh_device_v1_device_proto_msgTypes[15]
+	mi := &file_rh_device_v1_device_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1083,7 +1140,7 @@ func (x *TripView) String() string {
 func (*TripView) ProtoMessage() {}
 
 func (x *TripView) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_device_v1_device_proto_msgTypes[15]
+	mi := &file_rh_device_v1_device_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1096,7 +1153,7 @@ func (x *TripView) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TripView.ProtoReflect.Descriptor instead.
 func (*TripView) Descriptor() ([]byte, []int) {
-	return file_rh_device_v1_device_proto_rawDescGZIP(), []int{15}
+	return file_rh_device_v1_device_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *TripView) GetTripId() string {
@@ -1199,7 +1256,11 @@ const file_rh_device_v1_device_proto_rawDesc = "" +
 	"answerByMs\"C\n" +
 	"\x0eOfferWithdrawn\x12\x19\n" +
 	"\boffer_id\x18\x01 \x01(\tR\aofferId\x12\x16\n" +
-	"\x06reason\x18\x02 \x01(\tR\x06reason\"V\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\"9\n" +
+	"\n" +
+	"ShiftEnded\x12\x16\n" +
+	"\x06reason\x18\x01 \x01(\tR\x06reason\x12\x13\n" +
+	"\x05at_ms\x18\x02 \x01(\x03R\x04atMs\"V\n" +
 	"\vDriverState\x12\x14\n" +
 	"\x05state\x18\x01 \x01(\tR\x05state\x12\x1b\n" +
 	"\tstate_ver\x18\x02 \x01(\x04R\bstateVer\x12\x14\n" +
@@ -1231,7 +1292,7 @@ func file_rh_device_v1_device_proto_rawDescGZIP() []byte {
 	return file_rh_device_v1_device_proto_rawDescData
 }
 
-var file_rh_device_v1_device_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_rh_device_v1_device_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_rh_device_v1_device_proto_goTypes = []any{
 	(*LocationPoint)(nil),           // 0: rh.device.v1.LocationPoint
 	(*ReportLocationsRequest)(nil),  // 1: rh.device.v1.ReportLocationsRequest
@@ -1246,15 +1307,16 @@ var file_rh_device_v1_device_proto_goTypes = []any{
 	(*DriverPosition)(nil),          // 10: rh.device.v1.DriverPosition
 	(*RideCheckPrompted)(nil),       // 11: rh.device.v1.RideCheckPrompted
 	(*OfferWithdrawn)(nil),          // 12: rh.device.v1.OfferWithdrawn
-	(*DriverState)(nil),             // 13: rh.device.v1.DriverState
-	(*ActiveOffer)(nil),             // 14: rh.device.v1.ActiveOffer
-	(*TripView)(nil),                // 15: rh.device.v1.TripView
+	(*ShiftEnded)(nil),              // 13: rh.device.v1.ShiftEnded
+	(*DriverState)(nil),             // 14: rh.device.v1.DriverState
+	(*ActiveOffer)(nil),             // 15: rh.device.v1.ActiveOffer
+	(*TripView)(nil),                // 16: rh.device.v1.TripView
 }
 var file_rh_device_v1_device_proto_depIdxs = []int32{
 	0,  // 0: rh.device.v1.ReportLocationsRequest.points:type_name -> rh.device.v1.LocationPoint
-	13, // 1: rh.device.v1.SyncResponse.driver_state:type_name -> rh.device.v1.DriverState
-	14, // 2: rh.device.v1.SyncResponse.active_offer:type_name -> rh.device.v1.ActiveOffer
-	15, // 3: rh.device.v1.SyncResponse.active_trip:type_name -> rh.device.v1.TripView
+	14, // 1: rh.device.v1.SyncResponse.driver_state:type_name -> rh.device.v1.DriverState
+	15, // 2: rh.device.v1.SyncResponse.active_offer:type_name -> rh.device.v1.ActiveOffer
+	16, // 3: rh.device.v1.SyncResponse.active_trip:type_name -> rh.device.v1.TripView
 	9,  // 4: rh.device.v1.ActiveOffer.offer:type_name -> rh.device.v1.OfferCreated
 	1,  // 5: rh.device.v1.DeviceService.ReportLocations:input_type -> rh.device.v1.ReportLocationsRequest
 	3,  // 6: rh.device.v1.DeviceService.Subscribe:input_type -> rh.device.v1.SubscribeRequest
@@ -1282,7 +1344,7 @@ func file_rh_device_v1_device_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_rh_device_v1_device_proto_rawDesc), len(file_rh_device_v1_device_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   16,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -162,7 +162,8 @@ type AppealRow struct {
 	TextEnc []byte
 }
 
-// Event is one outbox message on supply.driver.status.v1, keyed by driver.
+// Event is one outbox message, keyed by driver: an OutboundMessage goes to the driver's phone on
+// device.outbound.v1, everything else to supply.driver.status.v1.
 type Event struct {
 	DriverID string
 	Payload  proto.Message

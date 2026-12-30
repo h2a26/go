@@ -81,6 +81,7 @@ stateDiagram-v2
 | DRV-BR-16 | **Lesson and terms** come from the backend, with a version. The backend marks the answers. When the terms change, the driver agrees again before the next time online; the lesson is not repeated. |
 | DRV-BR-17 | When more than one thing stops a driver from going online, the one that takes longest to solve is given first. |
 | DRV-BR-18 | **One car at a time while signing up.** Before approval, a car the driver adds replaces the one before it (a wrong plate is corrected this way). A plate that is in use on another account is refused at once. |
+| DRV-BR-19 | **When Go ends a shift,** the driver hears why at once: missed offers, no signal, a paper that ran out, the day's hours, or a stopped account. For a stopped account the app then shows the reason of §3.1; a rider's report is never named. |
 | DRV-BR-09 | If regulation limits daily online hours, the driver is moved offline after `DRV-P-10` (an active trip may finish). [REG-01] |
 
 ### 3.1 Reasons a driver can be given
