@@ -100,6 +100,7 @@ ADR-0020) and the location reconciler (TSD §5.5).
 | `offered → en_route_pickup` | location (consuming trip events) | `DriverAssigned` |
 | `en_route_pickup → arrived → on_trip` | location (consuming trip events) | `DriverArrived`, `TripStarted` |
 | `on_trip → available` / `→ offline` | location (consuming trip events) | `TripCompleted` / `TripCancelled`, honouring a pending *go offline* |
+| `en_route_pickup`, `arrived → available` / `→ offline` | location (consuming trip events) | `DriverUnassigned` (the driver cancelled, the trip searches again) / `TripCancelled`, honouring a pending *go offline* |
 
 ## 3. Event catalog (initial)
 
@@ -114,7 +115,7 @@ Naming per ADR-0003: `<domain>.<entity>.<event-or-stream>.v<major>`. Payloads ar
 | `platform.params.activated.v1` | every service owning parameters | parameter set | `ParamsActivated` | services caching those parameters (readers of pricing's service type registry poll instead) |
 | `dispatch.job.requested.v1` | trip | explicit partition per dispatch region | `JobRequested`, `JobCancelled` | dispatch |
 | `dispatch.offer.lifecycle.v1` | dispatch | `job_id` | `OfferSent`, `OfferAccepted`, `OfferDeclined`, `OfferExpired`, `NoDriverFound` | trip, pricing (demand), lake |
-| `trip.trip.lifecycle.v1` | trip | `trip_id` | `TripRequested`, `DriverAssigned`, `DriverArrived`, `TripStarted`, `TripCompleted` (fare pending, driver freed), `FareFinalized` (money acts on this), `TripCancelled`, `TripRated` | location, ledger and payments (`FareFinalized`, `TripCancelled`), notification, trust-safety, driver-supply (quality), pricing (demand, promos), dispatch (cancellations), trip fare finaliser, lake |
+| `trip.trip.lifecycle.v1` | trip | `trip_id` | `TripRequested`, `DriverAssigned`, `DriverArrived`, `DriverUnassigned` (driver freed, the trip goes on), `TripStarted`, `TripCompleted` (fare pending, driver freed), `FareFinalized` (money acts on this), `TripCancelled`, `TripRated` | location, ledger and payments (`FareFinalized`, `TripCancelled`), notification, trust-safety, driver-supply (quality), pricing (demand, promos), dispatch (cancellations), trip fare finaliser, lake |
 | `supply.driver.status.v1` | driver-supply | `driver_id` | `DriverApproved`, `DriverSuspended`, `DriverReactivated`, `DriverDeactivated`, `DriverWentOnline`, `DriverWentOffline`, `DriverAttributesChanged`, `DocumentExpiring`, `DocumentExpired`, `DriverQualityFlagged`, `ServiceTypesChanged` | location, dispatch, identity (deactivation), notification, trust-safety, lake |
 | `pricing.surge.updated.v1` | pricing | `city:tier` | `SurgeUpdated` | pricing quoting pods, driver-bff surge map cache, lake |
 | `pricing.promo.lifecycle.v1` | pricing | `campaign_id` | `PromoRedeemed`, `PromoReleased` | finance read models, lake |

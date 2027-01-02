@@ -177,8 +177,8 @@ driver-supply is the writer for `offline ↔ available` and for the attributes `
 | `payment.account.status.v1` `DriverDebtStatusChanged` | `sup-debt` | Update `driver_debt`; set `cash_ok`; `online_blocked` → force offline (§5.3) |
 | `safety.case.lifecycle.v1` `RiskFlagged` (DRIVER and DEVICE subjects) | `sup-safety` | Keep `risk_flags_local`; `SUSPEND_DRIVER` → suspend with the case reference (SAF-BR-01/10); a cleared flag resolves that suspension |
 | `dispatch.offer.lifecycle.v1` | `sup-quality` | `offer_outcomes` (accepted, declined, expired) → acceptance rate |
-| `trip.trip.lifecycle.v1` `TripCancelled` (by driver after accept), `TripRated` | `sup-quality` | Cancellation rate, rating average (rider-fault trips excluded) |
-| `trip.trip.lifecycle.v1` `TripCompleted`, `TripCancelled` | `sup-session` | Close a pending-offline session |
+| `trip.trip.lifecycle.v1` `DriverUnassigned` (a driver cancelled after accepting), `TripRated` | `sup-quality` | Cancellation rate, rating average (rider-fault trips excluded) |
+| `trip.trip.lifecycle.v1` `TripCompleted`, `TripCancelled`, `DriverUnassigned` | `sup-session` | Close a pending-offline session |
 
 ## 5. Key algorithms
 

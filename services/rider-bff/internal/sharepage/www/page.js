@@ -92,7 +92,7 @@ function sign() {
   c.width = 40;
   c.height = 28;
   const g = c.getContext('2d');
-  g.fillStyle = '#1b6e3c';
+  g.fillStyle = '#105f2c';
   g.beginPath();
   g.moveTo(6, 0);
   g.arcTo(40, 0, 40, 28, 6);

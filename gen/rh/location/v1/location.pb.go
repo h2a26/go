@@ -771,9 +771,9 @@ func (x *TracePoint) GetAccuracyM() uint32 {
 
 type GetTraceResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Sorted by seq, duplicates removed.
+	// Sorted by driver, in the order they had the trip, then by seq; duplicates removed.
 	Points []*TracePoint `protobuf:"bytes,1,rep,name=points,proto3" json:"points,omitempty"`
-	// The highest seq recorded.
+	// The highest seq recorded from the trip's latest driver.
 	HighSeq uint64 `protobuf:"varint,2,opt,name=high_seq,json=highSeq,proto3" json:"high_seq,omitempty"`
 	// high_seq reached until_seq; false means the wait timed out and the trace may be short.
 	Complete      bool `protobuf:"varint,3,opt,name=complete,proto3" json:"complete,omitempty"`

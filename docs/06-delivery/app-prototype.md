@@ -219,7 +219,7 @@ may still change it.
 
 | # | Question | Proposed |
 |---|---|---|
-| 1 | Brand: is there a logo or colour to keep? | Decided: ink and tangerine, from the mix (§5). No logo yet |
+| 1 | Brand: is there a logo or colour to keep? | Decided: ink and tangerine, from the mix (§5). No logo yet. **Replaced 2027-01-01** by the [radish logo](../design/logo-radish.md) and [colours](../design/colour.md) |
 | 2 | Booking for someone else at launch? (Rider FSD §6) | Leave out of the prototype |
 | 3 | Fleet operators at launch? (Driver FSD §6) | Leave out of the prototype |
 | 4 | Who are the ten testers? | Needed by stage 4 |

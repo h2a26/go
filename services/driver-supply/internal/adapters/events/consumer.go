@@ -28,11 +28,12 @@ const (
 func typeOf(m proto.Message) string { return string(m.ProtoReflect().Descriptor().FullName()) }
 
 var (
-	accountCreated = typeOf(&identityv1.AccountCreated{})
-	tripCompleted  = typeOf(&tripv1.TripCompleted{})
-	tripCancelled  = typeOf(&tripv1.TripCancelled{})
-	debtChanged    = typeOf(&paymentsv1.DriverDebtStatusChanged{})
-	riskFlagged    = typeOf(&safetyv1.RiskFlagged{})
+	accountCreated   = typeOf(&identityv1.AccountCreated{})
+	tripCompleted    = typeOf(&tripv1.TripCompleted{})
+	tripCancelled    = typeOf(&tripv1.TripCancelled{})
+	driverUnassigned = typeOf(&tripv1.DriverUnassigned{})
+	debtChanged      = typeOf(&paymentsv1.DriverDebtStatusChanged{})
+	riskFlagged      = typeOf(&safetyv1.RiskFlagged{})
 )
 
 func decode(r *kgo.Record, m proto.Message) error {
@@ -59,7 +60,8 @@ func Accounts(svc *app.Service) kafkax.Handler {
 	}
 }
 
-// Trips (group sup-session) closes a pending-offline session when the driver's trip ends.
+// Trips (group sup-session) closes a pending-offline session when the driver's trip ends,
+// or goes on without them.
 func Trips(svc *app.Service) kafkax.Handler {
 	return func(ctx context.Context, r *kgo.Record) error {
 		var driverID string
@@ -72,6 +74,12 @@ func Trips(svc *app.Service) kafkax.Handler {
 			driverID = e.GetDriverId()
 		case tripCancelled:
 			var e tripv1.TripCancelled
+			if err := decode(r, &e); err != nil {
+				return err
+			}
+			driverID = e.GetDriverId()
+		case driverUnassigned:
+			var e tripv1.DriverUnassigned
 			if err := decode(r, &e); err != nil {
 				return err
 			}

@@ -36,9 +36,10 @@ One codebase, deployed as **two deployments** so query latency is isolated from 
 |---|---|---|---|
 | `drv:{driver_id}` | Hash | indexer (position), `internal/driverstate` (state) | `lat,lng,acc,hdg,spd,ts,rts,seq,dev,cell9,suspect_until,state,state_ver,state_at,offer_until,tier_mask,cash_ok,city,pending_offline` · 60 s |
 | `c9:{cell}` | ZSet | indexer | driver_id → last-seen ms · 120 s |
-| `drvtrip:{driver_id}` | Hash | state applier | `trip_id, rider_id, phase` · until trip ends + 1 h |
-| `trace:{trip_id}` | List | trace recorder | encoded points (seq, lat, lng, ts, acc) · 24 h |
-| `trace:{trip_id}:hi` | String | trace recorder | highest recorded seq · 24 h; a new high is announced with `SPUBLISH trace-hi:{trip_id}` (sharded channel, same slot) |
+| `drvtrip:{driver_id}` | Hash | state applier | `trip_id, rider_id, phase, final_seq, round` (the assignment's `search_round`) · until trip ends + 1 h |
+| `trace:{trip_id}` | List | trace recorder | encoded points (seq, lat, lng, ts, acc, round) · 24 h |
+| `trace:{trip_id}:hi` | String | trace recorder | highest recorded seq of the newest round · 24 h; a new high is announced with `SPUBLISH trace-hi:{trip_id}` (sharded channel, same slot) |
+| `trace:{trip_id}:round` | String | trace recorder | newest `search_round` with a point; starts `:hi` again when it rises (§5.3) · 24 h |
 | `sup7:{cell7}:{minute}` | Hash | supply sampler | available drivers per tier · 30 min; `minute` is epoch minutes, a later sample in the minute replaces the earlier |
 | `vp8:{cell8}:{tier}` | String | viewport builder | protobuf snapshot · 3 s |
 | `reco:q` | Stream | indexer, applier, sampler | drivers needing state reconciliation (`driver_id`, `cause`, the caller's `traceparent`); consumer group `loc-reco`, trimmed at ~100k |
@@ -104,10 +105,17 @@ return top `limit` with each driver's `state_ver` for dispatch's CAS.
 `GetTrace` callers. While `phase ∈ {assigned, arrived, on_trip}` and the point is newest, produce `DriverPosition`
 to the rider, throttled to one per 2 s (`OutboundMessage.collapse_key = pos:<trip_id>`, expiry 10 s).
 After `TripCompleted`, `drvtrip` keeps `phase=ended` and `final_seq` for 1 h, so late points up to `final_seq` (a
-backlog sent after a signal gap) still join the trace; later ones do not. The recorder's copy of `drvtrip` is cached
-per driver for 3 s (each driver's pings arrive on one partition, so one consumer sees them all).
-`GetTrace` sorts points by seq and dedupes before returning. On `FareFinalized` or `TripCancelled` the trace is
-written to S3 (`traces/dt=YYYY-MM-DD/{trip_id}.pb.zst`) and the key expires after 24 h.
+backlog sent after a signal gap) still join the trace; later ones do not. After `DriverUnassigned` or `TripCancelled`
+`final_seq` is 0, so recording and the rider's tracking stop within 3 s: that is how long the recorder keeps its copy of
+`drvtrip` per driver (each driver's pings arrive on one partition, so one consumer sees them all).
+`GetTrace` sorts points by seq and dedupes before returning. On `FareFinalized` or `TripCancelled` the
+trace is written to S3 (`traces/dt=YYYY-MM-DD/{trip_id}.pb.zst`) and the key expires after 24 h.
+
+**More than one driver on a trip.** Each phone counts its own `seq`, so two drivers' numbers can overlap. Every point
+therefore carries the `search_round` of its driver's assignment, and sorting and deduping go by round, then seq.
+`trace:{trip}:hi` belongs to the newest round (`trace:{trip}:round`): a new round starts it again, and a late point of an
+earlier driver joins the trace without raising it. Otherwise the rider would not see the second driver's car while its
+numbers are lower, and a point of the ride could be dropped as a duplicate before the fare is worked out.
 
 ### 5.4 State applier (writer table in [context map §2](../02-hla/context-map.md))
 | Event | CAS on `drv:{id}` |
@@ -115,7 +123,7 @@ written to S3 (`traces/dt=YYYY-MM-DD/{trip_id}.pb.zst`) and the key expires afte
 | `DriverAssigned` | `offered → en_route_pickup`; set `drvtrip` |
 | `DriverArrived` | `en_route_pickup → arrived` |
 | `TripStarted` | `arrived → on_trip` |
-| `TripCompleted`, `TripCancelled` (driver had trip) | `→ offline` if `pending_offline`, else `→ available` |
+| `TripCompleted`, `TripCancelled` (driver had trip), `DriverUnassigned` | `→ offline` if `pending_offline`, else `→ available` |
 | `DriverWentOnline` / `DriverWentOffline` | written by driver-supply directly; applier only clears `drvtrip` on offline |
 
 `drvtrip` decides which events still apply. Events of one trip arrive in order, but a driver's consecutive trips sit
@@ -123,6 +131,9 @@ on different partitions (key `trip_id`), so the end of trip A can arrive after t
 a trip other than the one in `drvtrip` is stale and skipped; an assignment always wins (one active assignment per
 driver, ADR-0009). The CAS carries the `state_ver` read before `drvtrip`, so an assignment applied in between fails it
 and the event is looked at again (up to three times, then queued for the reconciler without touching `drvtrip`).
+A driver can get the same trip twice: they cancel, the next driver cancels too, and the trip is offered to them again.
+So `drvtrip` keeps the assignment's `search_round`. Of two events for one trip, an earlier round is stale, and an
+assignment in a later round applies even though the earlier one has ended.
 `DriverAssigned` also moves a driver who is `available` or `unknown`, not only `offered`: the assignment in trip's
 database is authoritative, and a driver left `available` would be offered other trips. `TripStarted` likewise accepts
 `en_route_pickup` (trip only starts after arrival, so the arrival's CAS was lost).
@@ -205,6 +216,8 @@ rider's or driver's token to it. `GetViewport` is open. Traces in S3 encrypted w
 ## 11. Testing
 - Lua scripts tested against real Valkey (testcontainers): stale seq, cell moves, missing hash.
 - Replay tests with out-of-order and duplicated pings: index never moves backwards.
+- A driver cancels and another takes the trip, with lower and with equal `seq`: the rider follows the second car, and no
+  point of the ride is lost.
 - Chaos: flush a shard mid-load → no driver dispatched in `unknown`; states restored within 30 s.
 
 ## 12. Implementation status
@@ -222,6 +235,9 @@ Built in `services/location` (`location serve`; `LOCATION_ROLES=ingest,query`, b
 
 Built on 2026-12-15 (ADR-0020 revision 2): tier bits from pricing's registry through `internal/svctypes.Reader`
 (`LOCATION_PRICING_ADDR`; read at start, polled every 30 s, launch registry as fallback), in both roles.
+
+Built on 2027-01-01: a driver who cancels after accepting is free at once (`DriverUnassigned`, §5.4) instead of at the
+next 5-min sweep, and the rider sees the next driver's car: assignments and trace points carry the search round (§5.3).
 
 Not built yet: the trace archive to S3 at trip end (§5.3; traces expire 24 h after their last point), the
 trust-safety report of suspect pings (no intake contract), gateway break-glass writes (§6, the gateway does not

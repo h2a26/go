@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| As of | 2026-12-30 |
+| As of | 2027-01-01 |
 | Sources | Each TSD's implementation-status section (the detail lives there), [ADR index](../adr/README.md), [threat model §9](../05-cross-cutting/threat-model.md) |
-| Next | Backend: the owner picks from the queue (§3.2). Apps: the [Figma prototype](app-prototype.md) stages 1 and 2, up to the core flow, were approved on 2026-12-20 (§6); and so were the six other screens of the first release. Next is their app code, which needs a plan. Local tooling to explore the stack: [local-stack.md](local-stack.md) (§7) |
+| Next | Backend: the owner picks from the queue (§3.2). Apps (§6): the Android apps have the core flows (M1, closed 2026-12-23), driver navigation, and safety, money and driver sign-up (M2, built 2026-12-30). The company is called **Radish** since 2026-12-31; its [logo](../design/logo-radish.md) and [colours](../design/colour.md) are in both apps, the names "Go" and "Go Driver" not changed yet. Local tooling to explore the stack: [local-stack.md](local-stack.md) (§7) |
 
 This page is the one place that says where the system stands. It summarises; when it disagrees with a TSD's
 implementation-status section, the TSD is right and this page is stale.
@@ -23,6 +23,9 @@ implementation-status section, the TSD is right and this page is stale.
 - **Service types:** Economy, Comfort and Plus, with the model catalog.
 - **Driver sign-up** (2026-12-30): photos of papers, the lesson and the terms from the backend, reasons from a fixed
   list, appeals and refusals (driver-supply TSD §5.8 to §5.10).
+- **A driver who gives a job back is free at once** (2027-01-01): trip says so with `DriverUnassigned`, and location and
+  driver-supply act on it (trip TSD §12).
+- **The page behind a shared trip** has the Radish colours and mark (2027-01-01, trust-safety TSD §13.14).
 - **Ops console:** reviews, suspensions, parameters with four-eyes approval, refund review, safety cases and
   Finance's books. Every write is audited first.
 

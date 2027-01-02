@@ -126,6 +126,7 @@ func TestBookingPath(t *testing.T) {
 	step(t, "driver passes liveness and goes online", r.driverGoesOnline)
 	step(t, "rider signs up and sees the car", r.riderSeesCar)
 	step(t, "rider adds a card on the provider's page", r.riderAddsCard)
+	step(t, "a driver who cancels is free at once and the trip searches again", r.driverCancels)
 	step(t, "rider books, replays and reuses the key", r.riderBooks)
 	step(t, "driver accepts the offer from the stream", r.driverAccepts)
 	step(t, "another rider cannot see the trip", r.otherRiderRefused)
@@ -436,6 +437,40 @@ func (r *run) riderBooks(t *testing.T) {
 	book.Note = &note
 	r.rider.do(t, http.MethodPost, "/trips", book, withKey(key)).
 		refused(t, http.StatusUnprocessableEntity, "https://errors.rider-bff.rh/IDEMPOTENCY_KEY_REUSED")
+}
+
+// driverCancels is TRP-BR-07 across the services: a driver cancels after accepting, the trip
+// searches again, and location hears that the driver left (trip TSD §5.2). Going offline shows
+// it: while location still has the driver on the trip it only becomes pending.
+func (r *run) driverCancels(t *testing.T) {
+	var b riderapi.Booking
+	r.book(t, r.pickup, r.dropoff, "CASH").expect(t, http.StatusCreated, &b)
+	r.acceptOffer(t, b.TripId)
+	r.driver.do(t, http.MethodPost, "/trips/"+b.TripId+"/cancel", driverapi.CancelRequest{Reason: "VEHICLE_ISSUE"},
+		withKey(uuid.NewString())).expect(t, http.StatusOK, nil)
+	var v riderapi.TripView
+	r.rider.do(t, http.MethodGet, "/trips/"+b.TripId, nil).expect(t, http.StatusOK, &v)
+	if v.State != "SEARCHING" {
+		t.Fatalf("after the driver cancelled the trip is %s", v.State)
+	}
+	if err := eventually(context.Background(), 5*time.Second, func() error {
+		var off driverapi.OnlineStatus
+		r.driver.do(t, http.MethodPost, "/offline", nil).expect(t, http.StatusOK, &off)
+		if off.Status != "OFFLINE" {
+			return fmt.Errorf("the driver who left is %s", off.Status)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	r.rider.do(t, http.MethodPost, "/trips/"+b.TripId+"/cancel", riderapi.CancelRequest{Reason: "CHANGED_MIND"},
+		withKey(uuid.NewString())).expect(t, http.StatusOK, nil)
+	var on driverapi.OnlineStatus
+	r.driver.do(t, http.MethodPost, "/online", driverapi.OnlineRequest{VehicleId: r.vehicleID}).expect(t, http.StatusOK, &on)
+	if on.Status != "ONLINE" {
+		t.Fatalf("online again: %+v", on)
+	}
+	r.driverApp.report(r.pickup[0], r.pickup[1])
 }
 
 func (r *run) driverAccepts(t *testing.T) {

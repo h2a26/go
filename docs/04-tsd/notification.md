@@ -85,7 +85,7 @@ CREATE TABLE broadcasts (id uuid PRIMARY KEY, spec jsonb NOT NULL, state text NO
 
 | Consumes | Group | Sends |
 |---|---|---|
-| `trip.trip.lifecycle.v1` `DriverAssigned`, `TripCompleted`, `TripCancelled` | `ntf-trip` | Opens chat/call session at assignment (a re-assignment swaps the driver and closes the old driver's access); closes at end + `RID-P-03`; cancellation notice |
+| `trip.trip.lifecycle.v1` `DriverAssigned`, `DriverUnassigned`, `TripCompleted`, `TripCancelled` | `ntf-trip` | Opens chat/call session at assignment; `DriverUnassigned` closes that driver's access; closes at end + `RID-P-03`; cancellation notice |
 | `trip.trip.lifecycle.v1` `FareFinalized` | `ntf-receipt` | Email receipt when the rider has an email (RID-FR-24) |
 | `payment.charge.lifecycle.v1` `ChargeFailed{stage=FINAL}`, `Refunded` | `ntf-pay` | Action required; refund confirmation to the rider (with the voucher when `destination = VOUCHER`); when `liable_party = DRIVER`, a notice to the driver with the reason, evidence link and appeal path (PAY-BR-15) |
 | `payment.payout.lifecycle.v1` `PayoutSettled`, `PayoutFailed` | `ntf-pay` | Driver payout notices |

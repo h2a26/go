@@ -692,10 +692,13 @@ additions, released as `api/v1.5.0`.
   cannot load, or `RIDER_BFF_MAP_URL` is not set, there is no empty box. The car glides to each new position, fades when
   its position is over a minute old, and stays in the middle until someone moves the map; 15 s later the map follows it
   again. The page shows no destination and no route.
+- **Its look** is the rider app's, with one small radish at the top ([colours](../design/colour.md) §3). A test compares
+  every colour of the page and its map with `design/figma/tokens.json`.
 - **Its files** are in `sharepage/www`: MapLibre GL JS 6.23.1 and the PMTiles reader 4.5.0, unchanged from npm (both
   BSD-3-Clause, `lib/licences.txt`); `map.json`, the layers of the rider's light look exported from the Android app's
-  `MapStyle.kt`, to export again when that look changes; and the sedan seen from above in the eight colours. A new
-  version of a library gets a new file name, because browsers keep these files for a year.
+  `MapStyle.kt`, to export again when that look changes (last on 2027-01-01, for the Radish colours); and the sedan
+  seen from above in the eight colours. A new version of a library gets a new file name, because browsers keep these
+  files for a year.
 
 Still missing, and not part of this: texts to emergency contacts and the text-message fallback without data (both need
 notification), trip PIN, masked calls.

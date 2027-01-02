@@ -77,7 +77,7 @@ func (s *Service) closeLogged(ctx context.Context, sess Session, reason string) 
 	}
 }
 
-// TripEnded handles TripCompleted and TripCancelled for a driver: a pending offline
+// TripEnded handles TripCompleted, TripCancelled and DriverUnassigned for a driver: a pending offline
 // whose state location already moved to offline closes now; otherwise the sweeper
 // closes it when it does.
 func (s *Service) TripEnded(ctx context.Context, driverID string) error {

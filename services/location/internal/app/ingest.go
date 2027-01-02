@@ -80,7 +80,7 @@ func (s *Service) RecordTrace(ctx context.Context, p driverstate.Ping) error {
 		at = p.Received
 	}
 	_, newest, err := s.Traces.AppendTrace(ctx, t.TripID, domain.TracePoint{Seq: p.Seq, LatE7: p.LatE7, LngE7: p.LngE7,
-		AtMs: at.UnixMilli(), AccuracyM: p.AccuracyM}, s.Params.TraceTTL)
+		AtMs: at.UnixMilli(), AccuracyM: p.AccuracyM, Round: t.Round}, s.Params.TraceTTL)
 	if err != nil {
 		return apperr.Wrap(apperr.Unavailable, "", err)
 	}

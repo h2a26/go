@@ -4,6 +4,7 @@
 package domain
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strconv"
@@ -79,6 +80,8 @@ type DriverTrip struct {
 	Phase   Phase
 	// FinalSeq is TripCompleted.final_seq: late points up to it still go to the trace.
 	FinalSeq uint64
+	// Round is the assignment's search_round: a driver can get the same trip twice.
+	Round int
 }
 
 // Records reports whether a point with seq belongs in this trip's trace.
@@ -173,18 +176,20 @@ type TracePoint struct {
 	LatE7, LngE7 int32
 	AtMs         int64
 	AccuracyM    uint32
+	// Round is the search_round of the driver's assignment: each phone counts its own Seq.
+	Round int
 }
 
-// Encode is the trace list's element format: "seq:lat:lng:at:acc".
+// Encode is the trace list's element format: "seq:lat:lng:at:acc:round".
 func (p TracePoint) Encode() string {
-	return fmt.Sprintf("%d:%d:%d:%d:%d", p.Seq, p.LatE7, p.LngE7, p.AtMs, p.AccuracyM)
+	return fmt.Sprintf("%d:%d:%d:%d:%d:%d", p.Seq, p.LatE7, p.LngE7, p.AtMs, p.AccuracyM, p.Round)
 }
 
-// DecodeTracePoint parses Encode's format.
+// DecodeTracePoint parses Encode's format, and points written before they had a round.
 func DecodeTracePoint(s string) (TracePoint, error) {
 	f := strings.Split(s, ":")
-	if len(f) != 5 {
-		return TracePoint{}, fmt.Errorf("trace point %q: want 5 fields", s)
+	if len(f) != 5 && len(f) != 6 {
+		return TracePoint{}, fmt.Errorf("trace point %q: want 6 fields", s)
 	}
 	var p TracePoint
 	var err error
@@ -200,20 +205,18 @@ func DecodeTracePoint(s string) (TracePoint, error) {
 		return TracePoint{}, fmt.Errorf("trace point %q: %w", s, e)
 	}
 	p.Seq, p.LatE7, p.LngE7, p.AtMs, p.AccuracyM = seq, int32(n(1, 32)), int32(n(2, 32)), n(3, 64), uint32(n(4, 33))
+	if len(f) == 6 {
+		p.Round = int(n(5, 32))
+	}
 	return p, err
 }
 
-// SortTrace orders points by seq and drops duplicates (redelivered pings), keeping the
-// first copy (TSD §5.3).
+// SortTrace orders points by round, then seq, and drops duplicates (redelivered pings),
+// keeping the first copy (TSD §5.3). Round first, because each driver's phone counts its
+// own seq: the same seq in two rounds is two points.
 func SortTrace(ps []TracePoint) []TracePoint {
 	slices.SortStableFunc(ps, func(a, b TracePoint) int {
-		switch {
-		case a.Seq < b.Seq:
-			return -1
-		case a.Seq > b.Seq:
-			return 1
-		}
-		return 0
+		return cmp.Or(cmp.Compare(a.Round, b.Round), cmp.Compare(a.Seq, b.Seq))
 	})
-	return slices.CompactFunc(ps, func(a, b TracePoint) bool { return a.Seq == b.Seq })
+	return slices.CompactFunc(ps, func(a, b TracePoint) bool { return a.Round == b.Round && a.Seq == b.Seq })
 }

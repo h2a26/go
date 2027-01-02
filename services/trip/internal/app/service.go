@@ -384,6 +384,9 @@ func (s *Service) CancelTrip(ctx context.Context, tripID, actor, userID, reason 
 					return false, nil, err
 				}
 				return true, []Event{
+					// The round before this one is the driver's. Not TripCancelled: the trip goes on.
+					lifecycle(t, &tripv1.DriverUnassigned{TripId: t.ID, RiderId: t.RiderID, DriverId: r.LeftDriver, Reason: reason,
+						SearchRound: int32(t.SearchRound - 1), Version: uint64(t.Version), AtMs: now.UnixMilli()}),
 					jobRequested(t, true, []string{r.LeftDriver}, now),
 					tripUpdated(ctx, t, t.RiderID, deviceState(t.State), now),
 					tripUpdated(ctx, t, r.LeftDriver, "CANCELLED", now),

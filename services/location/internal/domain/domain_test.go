@@ -87,7 +87,7 @@ func TestRecords(t *testing.T) {
 func TestTraceCodecAndSort(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		p := TracePoint{Seq: rapid.Uint64().Draw(t, "seq"), LatE7: rapid.Int32().Draw(t, "lat"), LngE7: rapid.Int32().Draw(t, "lng"),
-			AtMs: rapid.Int64().Draw(t, "at"), AccuracyM: rapid.Uint32().Draw(t, "acc")}
+			AtMs: rapid.Int64().Draw(t, "at"), AccuracyM: rapid.Uint32().Draw(t, "acc"), Round: rapid.IntRange(0, 1000).Draw(t, "round")}
 		got, err := DecodeTracePoint(p.Encode())
 		if err != nil || got != p {
 			t.Fatalf("round trip %+v → %+v, %v", p, got, err)
@@ -96,6 +96,16 @@ func TestTraceCodecAndSort(t *testing.T) {
 	ps := SortTrace([]TracePoint{{Seq: 3, AtMs: 1}, {Seq: 1}, {Seq: 3, AtMs: 2}, {Seq: 2}, {Seq: 1}})
 	if len(ps) != 3 || ps[0].Seq != 1 || ps[1].Seq != 2 || ps[2].Seq != 3 || ps[2].AtMs != 1 {
 		t.Fatalf("sorted %+v", ps)
+	}
+	// Two drivers' phones count their own seq: the first driver's points come first, and the same
+	// seq of both is two points.
+	ps = SortTrace([]TracePoint{{Seq: 1, Round: 2}, {Seq: 9, Round: 1}, {Seq: 2, Round: 2}, {Seq: 2, Round: 1}, {Seq: 2, Round: 2, AtMs: 7}})
+	if len(ps) != 4 || ps[0] != (TracePoint{Seq: 2, Round: 1}) || ps[1].Seq != 9 || ps[2].Seq != 1 || ps[3] != (TracePoint{Seq: 2, Round: 2}) {
+		t.Fatalf("two drivers sorted %+v", ps)
+	}
+	// Points recorded before rounds existed.
+	if p, err := DecodeTracePoint("1:2:3:4:5"); err != nil || p.Round != 0 || p.AccuracyM != 5 {
+		t.Fatalf("old format %+v %v", p, err)
 	}
 	if _, err := DecodeTracePoint("1:2:3"); err == nil {
 		t.Fatal("short point accepted")

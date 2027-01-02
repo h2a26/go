@@ -9,11 +9,16 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/twmb/franz-go/pkg/kgo"
+	"google.golang.org/protobuf/proto"
 
+	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
 	"github.com/h2a26/go/internal/apperr"
 	"github.com/h2a26/go/internal/clock"
 	"github.com/h2a26/go/internal/driverstate"
+	"github.com/h2a26/go/internal/kafkax"
 	"github.com/h2a26/go/internal/valkeyx/valkeytest"
+	"github.com/h2a26/go/services/location/internal/adapters/events"
 	"github.com/h2a26/go/services/location/internal/adapters/geostore"
 	"github.com/h2a26/go/services/location/internal/app"
 	"github.com/h2a26/go/services/location/internal/domain"
@@ -315,6 +320,107 @@ func TestTripLifecycle(t *testing.T) {
 	if n, _ := e.store.Client.Do(ctx, e.store.Client.B().Xlen().Key(e.store.RecoStream).Build()).AsInt64(); n < 1 {
 		t.Fatal("unknown trip not queued for reconciliation")
 	}
+}
+
+// A driver cancels after accepting: the event frees them at once and the rider stops getting
+// their position. The next driver's phone has lower seqs, and the rider still follows that car;
+// then that driver cancels too and the first one gets the same trip again (TSD §5.3, §5.4).
+func TestDriverUnassigned(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	trip, rider := uuid.NewString(), uuid.NewString()
+	d1, d2 := uuid.NewString(), uuid.NewString()
+	for _, d := range []string{d1, d2} {
+		for range map[string]int{d1: 20, d2: 1}[d] {
+			e.ping(t, d, e.at(0, 0))
+		}
+		e.online(t, d, true, "car")
+	}
+	handle := events.State(e.svc)
+	send := func(m proto.Message) {
+		t.Helper()
+		b, err := proto.Marshal(m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := handle(ctx, &kgo.Record{Value: b, Headers: []kgo.RecordHeader{
+			{Key: kafkax.HeaderType, Value: []byte(m.ProtoReflect().Descriptor().FullName())}}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	assign := func(d string, round int32) {
+		send(&tripv1.DriverAssigned{TripId: trip, RiderId: rider, DriverId: d, SearchRound: round})
+	}
+	leave := func(d string, round int32) {
+		send(&tripv1.DriverUnassigned{TripId: trip, RiderId: rider, DriverId: d, SearchRound: round})
+	}
+	want := func(d string, s driverstate.State) {
+		t.Helper()
+		if got := e.state(t, d).State; got != s {
+			t.Fatalf("state %s, want %s", got, s)
+		}
+	}
+	// drive sends n pings 3 s apart and returns how many positions the rider got of d's car.
+	drive := func(d string, n int) int {
+		t.Helper()
+		e.clk.Advance(4 * time.Second) // past the trace recorder's drvtrip cache
+		before := e.out.count()
+		for i := range n {
+			e.ping(t, d, e.at(float64(i*10), 0))
+			e.clk.Advance(3 * time.Second)
+		}
+		got := 0
+		for _, s := range e.out.sent[before:] {
+			if s.p.DriverID == d && s.trip == trip {
+				got++
+			}
+		}
+		return got
+	}
+
+	assign(d1, 1)
+	want(d1, driverstate.EnRoutePickup)
+	if n := drive(d1, 3); n != 3 {
+		t.Fatalf("rider got %d positions of the first car, want 3", n)
+	}
+	leave(d1, 1)
+	want(d1, driverstate.Available)
+	if n := drive(d1, 2); n != 0 {
+		t.Fatalf("rider still got %d positions of a driver who left", n)
+	}
+	leave(d1, 1) // redelivered
+	want(d1, driverstate.Available)
+
+	assign(d2, 2)
+	if n := drive(d2, 3); n != 3 {
+		t.Fatalf("rider got %d positions of the second car, want 3", n)
+	}
+	pts, hi, _, err := e.svc.Trace(ctx, trip, 0, 0)
+	if err != nil || len(pts) != 6 || hi != 4 || pts[0].Seq != 21 || pts[3].Seq != 2 {
+		t.Fatalf("trace hi %d, points %+v %v", hi, pts, err)
+	}
+	// Redelivered events of the first round change nothing for the second driver's trip.
+	assign(d1, 1)
+	want(d1, driverstate.Available)
+
+	// The second driver cancels too, having asked to go offline; the first gets the trip again.
+	yes := true
+	if _, err := e.store.SetAttrs(ctx, d2, driverstate.Attrs{PendingOffline: &yes}); err != nil {
+		t.Fatal(err)
+	}
+	leave(d2, 2)
+	want(d2, driverstate.Offline)
+	assign(d1, 3)
+	want(d1, driverstate.EnRoutePickup)
+	leave(d1, 1) // an old round
+	want(d1, driverstate.EnRoutePickup)
+	if n := drive(d1, 2); n != 2 {
+		t.Fatalf("rider got %d positions in the third round, want 2", n)
+	}
+	send(&tripv1.DriverArrived{TripId: trip, DriverId: d1})
+	want(d1, driverstate.Arrived)
+	leave(d1, 3) // after arriving
+	want(d1, driverstate.Available)
 }
 
 // raceIndex runs a hook before the first CAS, to interleave another writer.

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Approved by the owner on 2026-12-19 |
+| Status | Approved by the owner on 2026-12-19. **Colours renewed 2027-01-01** from the radish; why and how: [colour.md](colour.md) |
 | Date | 2026-12-19 |
 | Built from | The variables, text styles and components in the [Figma file](../06-delivery/app-prototype.md), read on 2026-12-19 |
 | Used by | Both apps on Android and iOS. How Android implements it is in go-android's `docs/04-tsd/design-system.md` |
@@ -16,37 +16,49 @@ screens.
 
 | Role | Rider (light) | Driver at work (dark) | For |
 |---|---|---|---|
-| `surface` | white `#FFFFFF` | ink `#1B1430` | Screens and sheets |
-| `surface-raised` | lilac `#F2EFFA` | ink-raised `#30264F` | Cards, fields, banners |
-| `text` | ink `#1B1430` | white `#FFFFFF` | Everything people must read |
-| `text-quiet` | `#5D5674` | `#CFC8E4` | Supporting text |
-| `action` | tangerine `#FF7A3D` | tangerine `#FF7A3D` | The one main action. On dark, also the one thing to notice |
-| `on-action` | ink `#1B1430` | ink `#1B1430` | Text and icons on tangerine |
-| `divider` | line `#DAD4EA` | ink-raised `#30264F` | Separating content only, never the edge of a control |
-| `outline` | ink-line `#8C80B3` | ink-line `#8C80B3` | Edges of unselected choices and fields; buttons on dark |
-| `outline-strong` | ink `#1B1430` | – | Edges of outline buttons, and of what is selected or focused |
-| `surge` | `#FFE9DE` with ink text | ink-raised with tangerine icon | Higher fares |
-| `danger` | `#B3261E` | `#FFB4AB` | Errors, SOS, things that cannot be undone |
-| `success` | `#1B6E3C` | `#8FE0AD` | Paid, done, online |
+| `surface` | white `#FFFFFF` | ink `#141211` | Screens and sheets |
+| `surface-raised` | `#F6F4F2` | `#292624` | Cards, fields, banners |
+| `text` | ink `#141211` | white `#FFFFFF` | Everything people must read; icons, countdown, progress |
+| `text-quiet` | `#555250` | `#BBB8B6` | Supporting text and quiet icons |
+| `action` | radish `#C8103C` | lighter radish `#DD304D` | **The one main button, and nothing else** |
+| `on-action` | white | white | Words and icons on the main button |
+| `divider` | `#E1DDDB` | `#292624` | Separating content only, never the edge of a control |
+| `outline` | `#878382` | `#7B7876` | Edges of unselected choices and fields; buttons on dark |
+| `outline-strong` | ink `#141211` | – | Edges of outline buttons, and of what is selected or focused |
+| `surge` | `#FBE8BB` with ink text | `#292624` with white icon | A banner: higher fares, or something else worth knowing first |
+| `busy` | – | `#FFC84D` | Areas on the driver's map where fares are higher |
+| `danger` | `#7F0A00` | `#FF9587` | Errors, SOS, things that cannot be undone |
+| `on-danger` | white | ink `#141211` | Words and icons on a danger surface |
+| `success` | `#105F2C` | `#87E19B` | Paid, done, online |
 | `disabled` | text-quiet on divider | text-quiet on raised | Controls that cannot be used yet |
 | `plate` | `#0B0B0D` with white text | the same | Number plates only |
-| `location` | `#2E6BE6` | `#2E6BE6` with a white ring | "You are here" only |
+| `location` | `#5629D8` | `#B4A7FF` | "You are here" only, with a white ring |
 
 **Measured contrast**
 
-| Pair | Ratio | Needs |
+| Pair, rider; driver | Ratio | Needs |
 |---|---|---|
-| Ink on tangerine | 6.8 | 4.5 |
-| Quiet text on lilac; on ink-raised | 6.1; 8.6 | 4.5 |
-| Danger on lilac; on ink-raised | 5.8; 8.2 | 4.5 |
-| Success on lilac; on ink-raised | 5.5; 8.9 | 4.5 |
-| Disabled text on its background | 4.8 | none required |
-| Outline on white; on ink-raised | 3.6; 3.9 | 3 |
+| Words on the main button | 5.8; 4.6 | 4.5 |
+| Main button against the screen | 5.8; 4.1 | 3 |
+| Words on danger | 10.8; 8.8 | 4.5 |
+| Quiet text on a raised surface | 7.1; 7.6 | 4.5 |
+| Danger on a raised surface | 9.8; 7.1 | 4.5 |
+| Success on a raised surface | 7.1; 9.5 | 4.5 |
+| Outline on the screen | 3.8; 4.3 | 3 |
 | **Divider on white** | **1.4** | 3 if it marks a control |
-| **White on tangerine; tangerine on white** | **2.6** | 4.5 for text |
 
-Two rules follow. **Never put white text on tangerine, or tangerine text on white.** And `divider` is too faint for the
-edge of a control, so controls use `outline`.
+**Rules for red**
+
+- **Red means "go on".** It is the one main button and the logo. Never text, a link, an icon, progress, a chart or
+  anything on the map.
+- **Red never warns.** `danger` is a different, darker colour (light pink on dark screens), always with an icon and
+  words, and never on a round button.
+- **Red never deletes or cancels.** Such a button is an outline button whose label says what happens.
+- **No red main button beside an emergency button.** People take red for the emergency. So "I'm OK" (R29, D32), "Close"
+  and "Back to the trip" are outline buttons.
+- On dark screens the logo is white.
+
+`divider` is too faint for the edge of a control, so controls use `outline`.
 
 Rider screens are light and driver screens are dark, whatever the phone's setting. That includes the driver screens
 used while parked (account, earnings), as approved with D27 and D31: one look, and no bright screen at night.
@@ -100,7 +112,7 @@ Folding or turning the phone never loses what was typed or which step it was.
 | People and cars | Driver card, Plate, Car, Map car | The plate is the largest item until the ride starts |
 | Trip | Trip leg, Map, Handle | Pickup is a circle, drop-off a square: shape as well as colour |
 | System | Status bar, Gesture bar | Drawn for realism; the phone supplies them |
-| Safety | Emergency button | `danger`, with an icon and words. Only for calling 999 and "I need help"; one per screen. Added 2026-12-30 |
+| Safety | Emergency button | `danger` with `on-danger` words: a card with an icon and two lines, never round like the main button. Only for calling 999 and "I need help"; one per screen. Added 2026-12-30 |
 | Android 17 | Location button | Drawn by Android with fixed wording and icon; we choose only its colours and shape |
 
 Added for the rider screens on 2026-12-20: keyboard (a stand-in for the phone's own), fare line and progress bar.
@@ -122,14 +134,14 @@ streets of KL from our own map, with real routes. The traffic in them is an exam
 
 | Part of the line | Light | Dark | When |
 |---|---|---|---|
-| Moving well, or no live traffic | `#5B3DF5` | `#A48CFF` | Always the base. Without fresh speeds the whole line stays this colour |
+| Moving well, or no live traffic | `#5629D8` | `#B4A7FF` | Always the base. Without fresh speeds the whole line stays this colour |
 | Slow | `#F59E0B` | `#FFB938` | Below about 60 % of the road's usual speed |
 | Heavy | `#E5322D` | `#FF5A52` | Below about 35 % |
 | Standing still | `#8F1023` | `#C2183A` | Below about 15 %, or closed |
-| Another road | `#A99CD0` | `#D9D0FF` | The road just left, or a quicker one on offer, with its time |
+| Another road | `#AAA6C9` | `#8581A3` | The road just left, or a quicker one on offer, with its time |
 
-- **Why violet.** Tangerine is our main action and looks like "slow" on a road; ink looks like a border. Violet comes
-  from our ink and is no traffic colour. On light maps each stretch has a darker edge, so amber can be read.
+- **Why violet.** Red, amber and green already mean traffic, water is blue, and ink looks like a border. On light maps
+  each stretch has a darker edge, so amber can be read. The pickup has the same violet: it is where your way begins.
 - **Colour never stands alone.** A bubble ("+6 min") or a line in the sheet says the same in words.
 - **Journey strip:** the whole trip as one bar in the same colours, with the car on it. It is on R13 and D21.
 - **The fare.** When traffic or another road changes the arrival time, R13 says that the fare stays the same.
@@ -161,11 +173,11 @@ only to confirm it. **One look answers one question: what do I do next, and how 
 | Bottom panel | Arrival time, minutes and distance, the journey strip; Safety and Close | Time 40 sp; buttons 76 dp high |
 | Near the end | "I've arrived" or "End trip" takes the place of the times | Driver button, 88 dp high |
 
-- **"Near" starts with the first sentence**, about 35 s before the turn. Violet then means "this is next". Tangerine
+- **"Near" starts with the first sentence**, about 35 s before the turn. Violet then means "this is next". Red
   stays for the one main action, so on D36 it appears only on "I've arrived" and "End trip".
 - **Colour never stands alone:** a lane to use is white and also bigger, and has a line under it.
-- **The arrow on the road only repeats the card.** White on the violet route has a contrast of 2.7:1, too little to
-  stand alone. The dark edge around the route separates it from the roads. Check both in daylight on the test drives
+- **The arrow on the road only repeats the card.** White on the driver's violet has a contrast of 2.1:1, too little
+  to stand alone, so the arrow has a dark edge of its own. Check both in daylight on the test drives
   (S-05).
 - **Nothing pops up over the turn card.** News ("New road", "No GPS") is one line under it, and goes by itself.
 - **No typing, lists or swipes** while driving. Every action is one tap.

@@ -1,9 +1,8 @@
 /* Colours and sizes from docs/design/design-system.md (Rider, light). */
 :root {
   color-scheme: light;
-  --ink: #1b1430;
-  --quiet: #5d5674;
-  --lilac: #f2effa;
+  --ink: #141211;
+  --quiet: #555250;
   --plate: #0b0b0d;
 }
 
@@ -17,16 +16,22 @@ body {
 }
 
 header {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
   max-width: 32rem;
   margin: 0 auto;
-  padding: 1rem 1.25rem;
+  padding: .875rem 1.25rem;
   font-weight: 700;
 }
+
+/* The radish, drawn for small sizes (docs/design/logo-radish-mark-small.svg). */
+header svg { height: 2rem; width: auto; }
 
 #map {
   position: relative;
   height: min(430px, 50vh);
-  background: #f1eff7; /* the map's land, until it is drawn */
+  background: #f4f2f0; /* the map's land, until it is drawn */
 }
 
 #canvas { height: 100%; }

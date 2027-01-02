@@ -103,8 +103,8 @@ func (s *Service) reconcileOnce(ctx context.Context, driverID string) (string, e
 		if err != nil {
 			return "", err
 		}
-		if cur.TripID != trip.TripID || cur.Phase != facts.Phase {
-			if err := s.Trips.SetDriverTrip(ctx, driverID, domain.DriverTrip{TripID: trip.TripID, RiderID: trip.RiderID, Phase: facts.Phase},
+		if cur.TripID != trip.TripID || cur.Phase != facts.Phase || cur.Round != trip.Round {
+			if err := s.Trips.SetDriverTrip(ctx, driverID, domain.DriverTrip{TripID: trip.TripID, RiderID: trip.RiderID, Phase: facts.Phase, Round: trip.Round},
 				s.Params.TripActiveTTL); err != nil {
 				return "", err
 			}

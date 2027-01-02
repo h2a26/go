@@ -119,6 +119,7 @@ repeating a transition that already happened returns success without a change.
 | `JobRequested` (explicit partition = region) | `dispatch.job.requested.v1` | CreateTrip, re-dispatch (with `priority`, `excluded_driver_ids`) |
 | `JobCancelled` | `dispatch.job.requested.v1` | Rider/ops cancel while searching or assigned |
 | `DriverAssigned`, `DriverArrived`, `TripStarted` | `trip.trip.lifecycle.v1` | Transitions |
+| `DriverUnassigned` (`driver_id` who left, `search_round` they had, reason) | `trip.trip.lifecycle.v1` | A driver cancels after accepting and the trip searches again (§5.2). Not `TripCancelled`: the trip goes on, and payments, ledger and pricing would close it |
 | `TripCompleted` | `trip.trip.lifecycle.v1` | CompleteTrip → `COMPLETED_PENDING_FARE` (driver freed) |
 | `FareFinalized` | `trip.trip.lifecycle.v1` | Fare final → `COMPLETED` (ledger and payments act on this) |
 | `TripRated` (rater role, stars, tags, rider-fault flag) | `trip.trip.lifecycle.v1` | RateTrip; driver-supply (quality) and trust-safety (1-star mutual block) consume it |
@@ -151,7 +152,12 @@ COMMIT;
 
 ### 5.2 Driver cancels after accepting (TRP-BR-07)
 One transaction: `state='SEARCHING'`, `search_round=search_round+1`, `driver_id=NULL`, delete the
-`driver_active_assignment` row, outbox `JobRequested{priority:true, excluded:[driver]}` + `TripUpdated`.
+`driver_active_assignment` row, outbox `DriverUnassigned{driver, old round}` + `JobRequested{priority:true,
+excluded:[driver]}` + `TripUpdated`.
+
+`DriverUnassigned` was added on 2027-01-01. Before, no event said that the driver was free: location kept them
+`en_route_pickup` until its 5-minute sweep, so they got no jobs and the rider still received their position.
+`DriverUnassigned` and the next `DriverAssigned` have the same key (`trip_id`), so they arrive in that order.
 
 ### 5.3 Completion and fare finalisation (TRP-BR-09/10)
 1. `CompleteTrip` transaction: `ON_TRIP → COMPLETED_PENDING_FARE`, store `final_seq`, **delete the assignment row**
@@ -308,6 +314,7 @@ upfront fare plus waiting, flagged `FARE_FALLBACK`. A snapshot pricing refuses (
 once; one that cannot be priced at all (only a corrupt row: the quote is verified at booking) is flagged
 `FARE_UNPRICED` for ops and left out of the sweep. The `trip-payment-blocks` group keeps `rider_payment_blocks` from
 `RiderOutstandingChanged`, and `CreateTrip` refuses a blocked rider with `UNPAID_BALANCE` (PAY-BR-05).
+A driver's cancel after accepting writes `DriverUnassigned` before the new `JobRequested` (§5.2, 2027-01-01).
 `GetLiveRoute` (§5.6) is `internal/app/liveroute.go`, over `adapters/locationclient` and `adapters/mapsclient`
 (`TRIP_MAPS_ADDR`; empty: never a route).
 Not built yet: TRP-BR-04 (it needs

@@ -53,6 +53,9 @@ func (s Store) stream() string {
 func tripKey(driverID string) string { return "drvtrip:{" + driverID + "}" }
 func traceKey(tripID string) string  { return "trace:{" + tripID + "}" }
 func traceHi(tripID string) string   { return "trace:{" + tripID + "}:hi" }
+func traceRound(tripID string) string {
+	return "trace:{" + tripID + "}:round"
+}
 func traceChan(tripID string) string { return "trace-hi:{" + tripID + "}" }
 func vpKey(cell8, tier string) string {
 	return "vp8:{" + cell8 + "}:" + tier
@@ -155,7 +158,8 @@ func (s Store) DriverTrip(ctx context.Context, driverID string) (domain.DriverTr
 		return domain.DriverTrip{}, fmt.Errorf("geostore: drvtrip: %w", err)
 	}
 	fs, _ := strconv.ParseUint(m["final_seq"], 10, 64)
-	return domain.DriverTrip{TripID: m["trip_id"], RiderID: m["rider_id"], Phase: domain.Phase(m["phase"]), FinalSeq: fs}, nil
+	round, _ := strconv.Atoi(m["round"])
+	return domain.DriverTrip{TripID: m["trip_id"], RiderID: m["rider_id"], Phase: domain.Phase(m["phase"]), FinalSeq: fs, Round: round}, nil
 }
 
 // SetDriverTrip implements app.Trips.
@@ -164,7 +168,8 @@ func (s Store) SetDriverTrip(ctx context.Context, driverID string, t domain.Driv
 	b := s.Client.B()
 	for _, r := range s.Client.DoMulti(ctx,
 		b.Hset().Key(k).FieldValue().FieldValue("trip_id", t.TripID).FieldValue("rider_id", t.RiderID).
-			FieldValue("phase", string(t.Phase)).FieldValue("final_seq", strconv.FormatUint(t.FinalSeq, 10)).Build(),
+			FieldValue("phase", string(t.Phase)).FieldValue("final_seq", strconv.FormatUint(t.FinalSeq, 10)).
+			FieldValue("round", strconv.Itoa(t.Round)).Build(),
 		b.Pexpire().Key(k).Milliseconds(ttl.Milliseconds()).Build()) {
 		if err := r.Error(); err != nil {
 			return fmt.Errorf("geostore: set drvtrip: %w", err)
@@ -214,8 +219,8 @@ func (s Store) DriversOnTrips(ctx context.Context) ([]string, error) {
 // AppendTrace implements app.Traces. A new high seq is announced on the trip's sharded
 // channel for WaitTraceHigh.
 func (s Store) AppendTrace(ctx context.Context, tripID string, p domain.TracePoint, ttl time.Duration) (uint64, bool, error) {
-	vals, err := traceAppend.Exec(ctx, s.Client, []string{traceKey(tripID), traceHi(tripID)},
-		[]string{p.Encode(), strconv.FormatUint(p.Seq, 10), strconv.FormatInt(ttl.Milliseconds(), 10)}).ToArray()
+	vals, err := traceAppend.Exec(ctx, s.Client, []string{traceKey(tripID), traceHi(tripID), traceRound(tripID)},
+		[]string{p.Encode(), strconv.FormatUint(p.Seq, 10), strconv.FormatInt(ttl.Milliseconds(), 10), strconv.Itoa(p.Round)}).ToArray()
 	if err != nil {
 		return 0, false, fmt.Errorf("geostore: trace append: %w", err)
 	}
@@ -301,7 +306,8 @@ func (s Store) WaitTraceHigh(ctx context.Context, tripID string, until uint64) (
 func (s Store) ExpireTrace(ctx context.Context, tripID string, ttl time.Duration) error {
 	b := s.Client.B()
 	for _, r := range s.Client.DoMulti(ctx, b.Pexpire().Key(traceKey(tripID)).Milliseconds(ttl.Milliseconds()).Build(),
-		b.Pexpire().Key(traceHi(tripID)).Milliseconds(ttl.Milliseconds()).Build()) {
+		b.Pexpire().Key(traceHi(tripID)).Milliseconds(ttl.Milliseconds()).Build(),
+		b.Pexpire().Key(traceRound(tripID)).Milliseconds(ttl.Milliseconds()).Build()) {
 		if err := r.Error(); err != nil {
 			return err
 		}

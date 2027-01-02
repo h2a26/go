@@ -12,17 +12,21 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/twmb/franz-go/pkg/kgo"
 	"google.golang.org/protobuf/proto"
 
 	devicev1 "github.com/h2a26/go/gen/rh/device/v1"
+	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
 	"github.com/h2a26/go/internal/apperr"
 	"github.com/h2a26/go/internal/clock"
 	"github.com/h2a26/go/internal/driverstate"
 	"github.com/h2a26/go/internal/fieldcrypt"
+	"github.com/h2a26/go/internal/kafkax"
 	"github.com/h2a26/go/internal/pgdb/pgtest"
 	"github.com/h2a26/go/internal/svctypes"
 	"github.com/h2a26/go/internal/valkeyx/valkeytest"
 	"github.com/h2a26/go/services/driver-supply/internal/adapters/devvendor"
+	"github.com/h2a26/go/services/driver-supply/internal/adapters/events"
 	"github.com/h2a26/go/services/driver-supply/internal/adapters/postgres"
 	"github.com/h2a26/go/services/driver-supply/internal/app"
 	"github.com/h2a26/go/services/driver-supply/internal/domain"
@@ -331,12 +335,14 @@ func TestPendingOfflineDuringTrip(t *testing.T) {
 	if st := must[app.OnlineStatus](t)(e.svc.GetOnlineStatus(ctx, id)); !st.Online || !st.Session.PendingOffline {
 		t.Fatalf("status while pending: %+v", st)
 	}
-	step(driverstate.EnRoutePickup, driverstate.Available, true) // location on TripCompleted
-	if err := e.svc.TripEnded(ctx, id); err != nil {
+	step(driverstate.EnRoutePickup, driverstate.Available, true) // location on DriverUnassigned
+	b, _ := proto.Marshal(&tripv1.DriverUnassigned{TripId: uuid.NewString(), DriverId: id, SearchRound: 1})
+	if err := events.Trips(e.svc)(ctx, &kgo.Record{Value: b, Headers: []kgo.RecordHeader{
+		{Key: kafkax.HeaderType, Value: []byte("rh.trip.v1.DriverUnassigned")}}}); err != nil {
 		t.Fatal(err)
 	}
 	if st := must[app.OnlineStatus](t)(e.svc.GetOnlineStatus(ctx, id)); st.Online {
-		t.Fatal("session still open after the trip")
+		t.Fatal("session still open after the driver left the trip")
 	}
 	if n := e.count(t, `SELECT count(*) FROM online_sessions WHERE driver_id = $1 AND end_reason = 'PENDING_OFFLINE'`, id); n != 1 {
 		t.Fatal("session not closed as PENDING_OFFLINE")

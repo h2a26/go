@@ -44,6 +44,21 @@ message DriverArrived {
   int64 at_ms = 5;
 }
 
+// A driver cancelled after accepting: they are free, and the trip searches again in the next
+// round (TRP-BR-07). The trip goes on, so this is not TripCancelled.
+message DriverUnassigned {
+  string trip_id = 1;
+  string rider_id = 2;
+  // The driver who left.
+  string driver_id = 3;
+  // The driver's own words or reason code.
+  string reason = 4;
+  // The round the driver was assigned in (DriverAssigned.search_round).
+  int32 search_round = 5;
+  uint64 version = 6;
+  int64 at_ms = 7;
+}
+
 message TripStarted {
   string trip_id = 1;
   string driver_id = 2;

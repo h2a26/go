@@ -33,7 +33,8 @@ func (c Trip) ActiveTrip(ctx context.Context, driverID string) (app.ActiveTrip, 
 	if err != nil {
 		return app.ActiveTrip{}, grpcx.FromStatus(err)
 	}
-	return app.ActiveTrip{TripID: a.GetTripId(), RiderID: t.GetTrip().GetRiderId(), State: t.GetTrip().GetState()}, nil
+	return app.ActiveTrip{TripID: a.GetTripId(), RiderID: t.GetTrip().GetRiderId(), State: t.GetTrip().GetState(),
+		Round: int(t.GetTrip().GetSearchRound())}, nil
 }
 
 // Supply is app.SupplyService over gRPC.

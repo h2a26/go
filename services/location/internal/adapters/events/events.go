@@ -41,6 +41,7 @@ var (
 	tripStarted       = typeOf(&tripv1.TripStarted{})
 	tripCompleted     = typeOf(&tripv1.TripCompleted{})
 	tripCancelled     = typeOf(&tripv1.TripCancelled{})
+	driverUnassigned  = typeOf(&tripv1.DriverUnassigned{})
 	driverWentOffline = typeOf(&supplyv1.DriverWentOffline{})
 	outboundType      = typeOf(&devicev1.OutboundMessage{})
 )
@@ -108,7 +109,8 @@ func State(svc *app.Service) kafkax.Handler {
 			if err := decode(r, &m); err != nil {
 				return err
 			}
-			e = app.TripEvent{Phase: domain.PhaseAssigned, TripID: m.GetTripId(), DriverID: m.GetDriverId(), RiderID: m.GetRiderId()}
+			e = app.TripEvent{Phase: domain.PhaseAssigned, TripID: m.GetTripId(), DriverID: m.GetDriverId(), RiderID: m.GetRiderId(),
+				Round: int(m.GetSearchRound())}
 		case driverArrived:
 			var m tripv1.DriverArrived
 			if err := decode(r, &m); err != nil {
@@ -133,6 +135,12 @@ func State(svc *app.Service) kafkax.Handler {
 				return err
 			}
 			e = app.TripEvent{Phase: domain.PhaseEnded, TripID: m.GetTripId(), DriverID: m.GetDriverId()}
+		case driverUnassigned: // the driver cancelled; the trip searches again without them
+			var m tripv1.DriverUnassigned
+			if err := decode(r, &m); err != nil {
+				return err
+			}
+			e = app.TripEvent{Phase: domain.PhaseEnded, TripID: m.GetTripId(), DriverID: m.GetDriverId(), Round: int(m.GetSearchRound())}
 		case driverWentOffline:
 			var m supplyv1.DriverWentOffline
 			if err := decode(r, &m); err != nil {

@@ -12,6 +12,7 @@ import (
 	devicev1 "github.com/h2a26/go/gen/rh/device/v1"
 	dispatchv1 "github.com/h2a26/go/gen/rh/dispatch/v1"
 	pricingv1 "github.com/h2a26/go/gen/rh/pricing/v1"
+	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
 	"github.com/h2a26/go/internal/apperr"
 	"github.com/h2a26/go/internal/clock"
 	"github.com/h2a26/go/services/trip/internal/domain"
@@ -231,9 +232,17 @@ func TestDriverCancelRedispatchesWithPriority(t *testing.T) {
 	if err != nil || got.State != domain.Searching || got.SearchRound != 2 {
 		t.Fatalf("%v %+v", err, got)
 	}
-	job, ok := st.st.events[n].Payload.(*dispatchv1.JobRequested)
+	left, ok := st.st.events[n].Payload.(*tripv1.DriverUnassigned)
+	if !ok || left.DriverId != "d1" || left.TripId != tr.ID || left.RiderId != "r1" || left.SearchRound != 1 || left.Reason != "flat tyre" ||
+		left.Version != uint64(got.Version) || left.AtMs != clk.Now().UnixMilli() {
+		t.Fatalf("first event %v, want DriverUnassigned for d1 in round 1", st.st.events[n].Payload)
+	}
+	if ev := st.st.events[n]; ev.Topic != TopicLifecycle || ev.Key != tr.ID {
+		t.Fatalf("DriverUnassigned on %s with key %s", ev.Topic, ev.Key)
+	}
+	job, ok := st.st.events[n+1].Payload.(*dispatchv1.JobRequested)
 	if !ok || !job.Priority || job.SearchRound != 2 || len(job.ExcludedDriverIds) != 1 || job.ExcludedDriverIds[0] != "d1" {
-		t.Fatalf("re-dispatch %v", st.st.events[n].Payload)
+		t.Fatalf("re-dispatch %v", st.st.events[n+1].Payload)
 	}
 	if a, _ := s.GetActiveAssignment(ctx, "d1"); a != "" {
 		t.Fatal("driver still held after cancelling")

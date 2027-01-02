@@ -34,10 +34,10 @@ type Trips interface {
 	DriversOnTrips(ctx context.Context) ([]string, error)
 }
 
-// Traces are trace:{trip} and trace:{trip}:hi.
+// Traces are trace:{trip}, trace:{trip}:hi and trace:{trip}:round.
 type Traces interface {
-	// AppendTrace adds a point and raises the high seq; newest reports that the point
-	// is above the previous high, so it is the rider's latest position.
+	// AppendTrace adds a point and raises the high seq of the newest round; newest reports
+	// that the point is above the previous high, so it is the rider's latest position.
 	AppendTrace(ctx context.Context, tripID string, p domain.TracePoint, ttl time.Duration) (hi uint64, newest bool, err error)
 	Trace(ctx context.Context, tripID string) ([]domain.TracePoint, uint64, error)
 	// WaitTraceHigh returns once the high seq reaches until or ctx ends, whichever is
@@ -69,6 +69,7 @@ type ActiveTrip struct {
 	TripID  string // "" when none
 	RiderID string
 	State   string // trip state, e.g. ON_TRIP
+	Round   int    // the trip's search_round, the one this driver was assigned in
 }
 
 // TripService is the trip service (GetActiveAssignment, GetTrip).

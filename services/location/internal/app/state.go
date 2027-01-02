@@ -17,6 +17,9 @@ type TripEvent struct {
 	DriverID string
 	RiderID  string // DriverAssigned only
 	FinalSeq uint64 // TripCompleted only
+	// Round is the assignment's search_round (DriverAssigned, DriverUnassigned); 0 when the
+	// event does not say.
+	Round int
 }
 
 // ApplyTripEvent moves the driver's state for a trip event (state applier, TSD §5.4) and
@@ -28,6 +31,10 @@ type TripEvent struct {
 // an assignment, which always wins (a driver has one active assignment, ADR-0009). The
 // CAS carries the state_ver read before drvtrip, so an assignment applied in between
 // fails it and the event is looked at again.
+//
+// A driver can also get the same trip twice, when the driver after them cancels too. Round
+// tells the two assignments apart: an event of an earlier round is stale, and an assignment
+// in a later round applies although the earlier one has ended.
 func (s *Service) ApplyTripEvent(ctx context.Context, e TripEvent) error {
 	if e.DriverID == "" || e.TripID == "" {
 		return nil // cancelled before a driver was assigned
@@ -46,8 +53,14 @@ func (s *Service) ApplyTripEvent(ctx context.Context, e TripEvent) error {
 		if err != nil {
 			return err
 		}
-		if cur.TripID == e.TripID && cur.Phase.Rank() >= e.Phase.Rank() {
-			return nil // applied already (redelivery)
+		if cur.TripID == e.TripID {
+			if e.Round > 0 && e.Round < cur.Round {
+				return nil // the driver has the trip again since
+			}
+			again := e.Phase == domain.PhaseAssigned && cur.Round > 0 && e.Round > cur.Round
+			if !again && cur.Phase.Rank() >= e.Phase.Rank() {
+				return nil // applied already (redelivery)
+			}
 		}
 		if e.Phase != domain.PhaseAssigned && cur.TripID != e.TripID {
 			if cur.TripID == "" {
@@ -81,9 +94,9 @@ func (s *Service) ApplyTripEvent(ctx context.Context, e TripEvent) error {
 		}
 		// Trip is the truth for drvtrip even when the state CAS missed: traces and rider
 		// tracking follow the trip, and the reconciler repairs the state.
-		next := domain.DriverTrip{TripID: e.TripID, RiderID: cur.RiderID, Phase: e.Phase}
+		next := domain.DriverTrip{TripID: e.TripID, RiderID: cur.RiderID, Phase: e.Phase, Round: cur.Round}
 		if e.Phase == domain.PhaseAssigned || cur.TripID != e.TripID {
-			next.RiderID = e.RiderID
+			next.RiderID, next.Round = e.RiderID, e.Round
 		}
 		ttl := s.Params.TripActiveTTL
 		if e.Phase == domain.PhaseEnded {

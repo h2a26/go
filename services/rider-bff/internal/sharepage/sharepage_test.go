@@ -2,9 +2,11 @@ package sharepage_test
 
 import (
 	"compress/gzip"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -96,6 +98,35 @@ func TestMapFiles(t *testing.T) {
 	}
 	if res := get(t, "/s/assets/lib/licences.txt"); !strings.Contains(res.body, "MapLibre contributors") {
 		t.Error("the libraries' licences are not served")
+	}
+}
+
+// The page's colours are the design's (design/figma/tokens.json), the map's included.
+func TestColoursAreTheDesigns(t *testing.T) {
+	b, err := os.ReadFile("../../../../design/figma/tokens.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tokens struct {
+		Colour map[string]string `json:"colour"`
+	}
+	if err := json.Unmarshal(b, &tokens); err != nil {
+		t.Fatal(err)
+	}
+	ours := map[string]bool{"#fff": true}
+	for _, c := range tokens.Colour {
+		ours[c] = true
+	}
+	for _, f := range []string{"/s/AAAAAAAAAAAAAAAAAAAAAA", "/s/assets/page.css", "/s/assets/page.js", "/s/assets/map.json"} {
+		found := regexp.MustCompile(`#[0-9a-fA-F]{3,8}\b`).FindAllString(get(t, f).body, -1)
+		if len(found) == 0 {
+			t.Errorf("no colours in %s", f)
+		}
+		for _, c := range found {
+			if !ours[c] {
+				t.Errorf("%s: %s is not in the design's colours", f, c)
+			}
+		}
 	}
 }
 

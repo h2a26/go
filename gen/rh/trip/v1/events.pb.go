@@ -337,6 +337,103 @@ func (x *DriverArrived) GetAtMs() int64 {
 	return 0
 }
 
+// A driver cancelled after accepting: they are free, and the trip searches again in the next
+// round (TRP-BR-07). The trip goes on, so this is not TripCancelled.
+type DriverUnassigned struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	TripId  string                 `protobuf:"bytes,1,opt,name=trip_id,json=tripId,proto3" json:"trip_id,omitempty"`
+	RiderId string                 `protobuf:"bytes,2,opt,name=rider_id,json=riderId,proto3" json:"rider_id,omitempty"`
+	// The driver who left.
+	DriverId string `protobuf:"bytes,3,opt,name=driver_id,json=driverId,proto3" json:"driver_id,omitempty"`
+	// The driver's own words or reason code.
+	Reason string `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
+	// The round the driver was assigned in (DriverAssigned.search_round).
+	SearchRound   int32  `protobuf:"varint,5,opt,name=search_round,json=searchRound,proto3" json:"search_round,omitempty"`
+	Version       uint64 `protobuf:"varint,6,opt,name=version,proto3" json:"version,omitempty"`
+	AtMs          int64  `protobuf:"varint,7,opt,name=at_ms,json=atMs,proto3" json:"at_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DriverUnassigned) Reset() {
+	*x = DriverUnassigned{}
+	mi := &file_rh_trip_v1_events_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DriverUnassigned) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DriverUnassigned) ProtoMessage() {}
+
+func (x *DriverUnassigned) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_trip_v1_events_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DriverUnassigned.ProtoReflect.Descriptor instead.
+func (*DriverUnassigned) Descriptor() ([]byte, []int) {
+	return file_rh_trip_v1_events_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *DriverUnassigned) GetTripId() string {
+	if x != nil {
+		return x.TripId
+	}
+	return ""
+}
+
+func (x *DriverUnassigned) GetRiderId() string {
+	if x != nil {
+		return x.RiderId
+	}
+	return ""
+}
+
+func (x *DriverUnassigned) GetDriverId() string {
+	if x != nil {
+		return x.DriverId
+	}
+	return ""
+}
+
+func (x *DriverUnassigned) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *DriverUnassigned) GetSearchRound() int32 {
+	if x != nil {
+		return x.SearchRound
+	}
+	return 0
+}
+
+func (x *DriverUnassigned) GetVersion() uint64 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+func (x *DriverUnassigned) GetAtMs() int64 {
+	if x != nil {
+		return x.AtMs
+	}
+	return 0
+}
+
 type TripStarted struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	TripId        string                 `protobuf:"bytes,1,opt,name=trip_id,json=tripId,proto3" json:"trip_id,omitempty"`
@@ -349,7 +446,7 @@ type TripStarted struct {
 
 func (x *TripStarted) Reset() {
 	*x = TripStarted{}
-	mi := &file_rh_trip_v1_events_proto_msgTypes[3]
+	mi := &file_rh_trip_v1_events_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -361,7 +458,7 @@ func (x *TripStarted) String() string {
 func (*TripStarted) ProtoMessage() {}
 
 func (x *TripStarted) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_trip_v1_events_proto_msgTypes[3]
+	mi := &file_rh_trip_v1_events_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -374,7 +471,7 @@ func (x *TripStarted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TripStarted.ProtoReflect.Descriptor instead.
 func (*TripStarted) Descriptor() ([]byte, []int) {
-	return file_rh_trip_v1_events_proto_rawDescGZIP(), []int{3}
+	return file_rh_trip_v1_events_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *TripStarted) GetTripId() string {
@@ -421,7 +518,7 @@ type TripCompleted struct {
 
 func (x *TripCompleted) Reset() {
 	*x = TripCompleted{}
-	mi := &file_rh_trip_v1_events_proto_msgTypes[4]
+	mi := &file_rh_trip_v1_events_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -433,7 +530,7 @@ func (x *TripCompleted) String() string {
 func (*TripCompleted) ProtoMessage() {}
 
 func (x *TripCompleted) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_trip_v1_events_proto_msgTypes[4]
+	mi := &file_rh_trip_v1_events_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -446,7 +543,7 @@ func (x *TripCompleted) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TripCompleted.ProtoReflect.Descriptor instead.
 func (*TripCompleted) Descriptor() ([]byte, []int) {
-	return file_rh_trip_v1_events_proto_rawDescGZIP(), []int{4}
+	return file_rh_trip_v1_events_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *TripCompleted) GetTripId() string {
@@ -525,7 +622,7 @@ type TripCancelled struct {
 
 func (x *TripCancelled) Reset() {
 	*x = TripCancelled{}
-	mi := &file_rh_trip_v1_events_proto_msgTypes[5]
+	mi := &file_rh_trip_v1_events_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -537,7 +634,7 @@ func (x *TripCancelled) String() string {
 func (*TripCancelled) ProtoMessage() {}
 
 func (x *TripCancelled) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_trip_v1_events_proto_msgTypes[5]
+	mi := &file_rh_trip_v1_events_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -550,7 +647,7 @@ func (x *TripCancelled) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TripCancelled.ProtoReflect.Descriptor instead.
 func (*TripCancelled) Descriptor() ([]byte, []int) {
-	return file_rh_trip_v1_events_proto_rawDescGZIP(), []int{5}
+	return file_rh_trip_v1_events_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *TripCancelled) GetTripId() string {
@@ -679,7 +776,7 @@ type FareFinalized struct {
 
 func (x *FareFinalized) Reset() {
 	*x = FareFinalized{}
-	mi := &file_rh_trip_v1_events_proto_msgTypes[6]
+	mi := &file_rh_trip_v1_events_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -691,7 +788,7 @@ func (x *FareFinalized) String() string {
 func (*FareFinalized) ProtoMessage() {}
 
 func (x *FareFinalized) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_trip_v1_events_proto_msgTypes[6]
+	mi := &file_rh_trip_v1_events_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -704,7 +801,7 @@ func (x *FareFinalized) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FareFinalized.ProtoReflect.Descriptor instead.
 func (*FareFinalized) Descriptor() ([]byte, []int) {
-	return file_rh_trip_v1_events_proto_rawDescGZIP(), []int{6}
+	return file_rh_trip_v1_events_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *FareFinalized) GetTripId() string {
@@ -847,7 +944,15 @@ const file_rh_trip_v1_events_proto_rawDesc = "" +
 	"\tdriver_id\x18\x02 \x01(\tR\bdriverId\x12-\n" +
 	"\x12arrival_unverified\x18\x03 \x01(\bR\x11arrivalUnverified\x12\x18\n" +
 	"\aversion\x18\x04 \x01(\x04R\aversion\x12\x13\n" +
-	"\x05at_ms\x18\x05 \x01(\x03R\x04atMs\"r\n" +
+	"\x05at_ms\x18\x05 \x01(\x03R\x04atMs\"\xcd\x01\n" +
+	"\x10DriverUnassigned\x12\x17\n" +
+	"\atrip_id\x18\x01 \x01(\tR\x06tripId\x12\x19\n" +
+	"\brider_id\x18\x02 \x01(\tR\ariderId\x12\x1b\n" +
+	"\tdriver_id\x18\x03 \x01(\tR\bdriverId\x12\x16\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\x12!\n" +
+	"\fsearch_round\x18\x05 \x01(\x05R\vsearchRound\x12\x18\n" +
+	"\aversion\x18\x06 \x01(\x04R\aversion\x12\x13\n" +
+	"\x05at_ms\x18\a \x01(\x03R\x04atMs\"r\n" +
 	"\vTripStarted\x12\x17\n" +
 	"\atrip_id\x18\x01 \x01(\tR\x06tripId\x12\x1b\n" +
 	"\tdriver_id\x18\x02 \x01(\tR\bdriverId\x12\x18\n" +
@@ -912,30 +1017,31 @@ func file_rh_trip_v1_events_proto_rawDescGZIP() []byte {
 	return file_rh_trip_v1_events_proto_rawDescData
 }
 
-var file_rh_trip_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_rh_trip_v1_events_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_rh_trip_v1_events_proto_goTypes = []any{
 	(*TripRequested)(nil),     // 0: rh.trip.v1.TripRequested
 	(*DriverAssigned)(nil),    // 1: rh.trip.v1.DriverAssigned
 	(*DriverArrived)(nil),     // 2: rh.trip.v1.DriverArrived
-	(*TripStarted)(nil),       // 3: rh.trip.v1.TripStarted
-	(*TripCompleted)(nil),     // 4: rh.trip.v1.TripCompleted
-	(*TripCancelled)(nil),     // 5: rh.trip.v1.TripCancelled
-	(*FareFinalized)(nil),     // 6: rh.trip.v1.FareFinalized
-	(*v1.LatLng)(nil),         // 7: rh.common.v1.LatLng
-	(*v11.CarriedItem)(nil),   // 8: rh.pricing.v1.CarriedItem
-	(*v11.FareBreakdown)(nil), // 9: rh.pricing.v1.FareBreakdown
+	(*DriverUnassigned)(nil),  // 3: rh.trip.v1.DriverUnassigned
+	(*TripStarted)(nil),       // 4: rh.trip.v1.TripStarted
+	(*TripCompleted)(nil),     // 5: rh.trip.v1.TripCompleted
+	(*TripCancelled)(nil),     // 6: rh.trip.v1.TripCancelled
+	(*FareFinalized)(nil),     // 7: rh.trip.v1.FareFinalized
+	(*v1.LatLng)(nil),         // 8: rh.common.v1.LatLng
+	(*v11.CarriedItem)(nil),   // 9: rh.pricing.v1.CarriedItem
+	(*v11.FareBreakdown)(nil), // 10: rh.pricing.v1.FareBreakdown
 }
 var file_rh_trip_v1_events_proto_depIdxs = []int32{
-	7, // 0: rh.trip.v1.TripRequested.pickup:type_name -> rh.common.v1.LatLng
-	7, // 1: rh.trip.v1.TripRequested.dropoff:type_name -> rh.common.v1.LatLng
-	8, // 2: rh.trip.v1.TripRequested.carried:type_name -> rh.pricing.v1.CarriedItem
-	7, // 3: rh.trip.v1.TripCompleted.final_point:type_name -> rh.common.v1.LatLng
-	9, // 4: rh.trip.v1.FareFinalized.breakdown:type_name -> rh.pricing.v1.FareBreakdown
-	5, // [5:5] is the sub-list for method output_type
-	5, // [5:5] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	8,  // 0: rh.trip.v1.TripRequested.pickup:type_name -> rh.common.v1.LatLng
+	8,  // 1: rh.trip.v1.TripRequested.dropoff:type_name -> rh.common.v1.LatLng
+	9,  // 2: rh.trip.v1.TripRequested.carried:type_name -> rh.pricing.v1.CarriedItem
+	8,  // 3: rh.trip.v1.TripCompleted.final_point:type_name -> rh.common.v1.LatLng
+	10, // 4: rh.trip.v1.FareFinalized.breakdown:type_name -> rh.pricing.v1.FareBreakdown
+	5,  // [5:5] is the sub-list for method output_type
+	5,  // [5:5] is the sub-list for method input_type
+	5,  // [5:5] is the sub-list for extension type_name
+	5,  // [5:5] is the sub-list for extension extendee
+	0,  // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_rh_trip_v1_events_proto_init() }
@@ -949,7 +1055,7 @@ func file_rh_trip_v1_events_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_rh_trip_v1_events_proto_rawDesc), len(file_rh_trip_v1_events_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   7,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

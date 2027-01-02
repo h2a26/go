@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 390" width="1440" height="780" font-family="Roboto, Helvetica, Arial, sans-serif"><title>The circles behind the hornbill mark</title><rect width="720" height="390" fill="#FFFFFF"/>
+<clipPath id="q"><rect x="10" y="10" width="470" height="370"/></clipPath><g clip-path="url(#q)"><g transform="translate(120 215) scale(2.2)"><path fill="#15141D" d="M4.732 -33.669A144 144 0 0 1 107.046 33A89 89 0 0 0 16.311 29.832A34 34 0 1 1 4.732 -33.669Z"/><path fill="#FF7A3D" d="M-36.006 -38.626A21 21 0 0 1 -7.095 -54.397A55 55 0 0 0 56.79 -69.947A34 34 0 0 1 60.148 -27.708A8 8 0 0 1 50.008 -24.991A149 149 0 0 0 -36.006 -38.626Z"/><circle cx="3" cy="-7" r="5" fill="#FFFFFF"/>
+<circle cx="0" cy="0" r="34" fill="none" stroke="#5629D8" stroke-width=".45"/>
+<circle cx="-15.309" cy="108.929" r="144" fill="none" stroke="#5629D8" stroke-width=".45"/>
+<circle cx="59.007" cy="107.922" r="89" fill="none" stroke="#5629D8" stroke-width=".45"/>
+<circle cx="-15.309" cy="-35.071" r="21" fill="none" stroke="#5629D8" stroke-width=".45"/>
+<circle cx="14.419" cy="-105.015" r="55" fill="none" stroke="#5629D8" stroke-width=".45"/>
+<circle cx="31.96" cy="-46.72" r="34" fill="none" stroke="#5629D8" stroke-width=".45"/>
+<circle cx="53.515" cy="-32.181" r="8" fill="none" stroke="#5629D8" stroke-width=".45"/>
+</g></g>
+<text x="510" y="40" font-size="14" fill="#15141D" text-anchor="start" font-weight="500">Circles used, by radius</text>
+<text x="510" y="68" font-size="13" fill="#52525A" text-anchor="start" font-weight="400">Head</text>
+<text x="690" y="68" font-size="13" fill="#15141D" text-anchor="end" font-weight="500">34</text>
+<text x="510" y="92" font-size="13" fill="#52525A" text-anchor="start" font-weight="400">Top of the bill</text>
+<text x="690" y="92" font-size="13" fill="#15141D" text-anchor="end" font-weight="500">144</text>
+<text x="510" y="116" font-size="13" fill="#52525A" text-anchor="start" font-weight="400">Under the bill</text>
+<text x="690" y="116" font-size="13" fill="#15141D" text-anchor="end" font-weight="500">89</text>
+<text x="510" y="140" font-size="13" fill="#52525A" text-anchor="start" font-weight="400">Casque: brow</text>
+<text x="690" y="140" font-size="13" fill="#15141D" text-anchor="end" font-weight="500">21</text>
+<text x="510" y="164" font-size="13" fill="#52525A" text-anchor="start" font-weight="400">Casque: dip</text>
+<text x="690" y="164" font-size="13" fill="#15141D" text-anchor="end" font-weight="500">55</text>
+<text x="510" y="188" font-size="13" fill="#52525A" text-anchor="start" font-weight="400">Casque: front</text>
+<text x="690" y="188" font-size="13" fill="#15141D" text-anchor="end" font-weight="500">34</text>
+<text x="510" y="212" font-size="13" fill="#52525A" text-anchor="start" font-weight="400">Casque: corner</text>
+<text x="690" y="212" font-size="13" fill="#15141D" text-anchor="end" font-weight="500">8</text>
+<text x="510" y="236" font-size="13" fill="#52525A" text-anchor="start" font-weight="400">Eye; gap</text>
+<text x="690" y="236" font-size="13" fill="#15141D" text-anchor="end" font-weight="500">5</text>
+<text x="510" y="284" font-size="13" fill="#15141D" text-anchor="start" font-weight="500">5, 8, 13, 21, 34, 55, 89, 144</text>
+<text x="510" y="303" font-size="12" fill="#52525A" text-anchor="start" font-weight="400">In this row, each number is about</text>
+<text x="510" y="320" font-size="12" fill="#52525A" text-anchor="start" font-weight="400">1.618 times the one before. Where</text>
+<text x="510" y="337" font-size="12" fill="#52525A" text-anchor="start" font-weight="400">circles meet, the edge has no kink.</text>
+</svg>
