@@ -49,6 +49,15 @@ type fakeTrip struct {
 	route    *tripv1.LiveRoute
 }
 
+func (f *fakeTrip) ListRiderTrips(_ context.Context, r *tripv1.ListRiderTripsRequest, _ ...grpc.CallOption) (*tripv1.ListRiderTripsResponse, error) {
+	if r.GetBeforeTripId() != "" {
+		return &tripv1.ListRiderTripsResponse{}, nil
+	}
+	return &tripv1.ListRiderTripsResponse{NextBefore: "0b6f3c1e-2a4d-4f8e-9c7a-5d1e2f3a4b5c", Trips: []*tripv1.PastTrip{
+		{TripId: r.GetRiderId() + "-1", State: "COMPLETED", FinalFareSen: 1260, DropoffPlace: &tripv1.Place{Name: "The Sphere", DistanceM: 80}},
+		{TripId: r.GetRiderId() + "-2", State: "NO_SHOW", CancelFeeSen: 500}}}, nil
+}
+
 func (f *fakeTrip) GetLiveRoute(_ context.Context, r *tripv1.GetLiveRouteRequest, _ ...grpc.CallOption) (*tripv1.GetLiveRouteResponse, error) {
 	f.asked = r
 	return &tripv1.GetLiveRouteResponse{Route: f.route}, nil

@@ -143,6 +143,7 @@ func TestBookingPath(t *testing.T) {
 	step(t, "a parameter change needs a second admin", r.paramsFourEyes)
 	step(t, "a refund as a voucher comes off the next quote", r.voucherRefund)
 	step(t, "the receipt adds up and shows the refunds", r.receipt)
+	step(t, "the rider finds the ride in the list", r.rides)
 	step(t, "Finance adjusts the books four-eyes and the statements balance", r.ledgerOfRecord)
 	step(t, "the card payment settles three ways and Finance clears unexplained money", r.reconciled)
 	step(t, "a disputed card payment is contested with its evidence and won", r.chargeback)
@@ -1219,6 +1220,21 @@ func (r *run) voucherRefund(t *testing.T) {
 
 // receipt is PAY-FR-09: rider-bff composes the completed trip's receipt from trip and
 // payments; its lines add up to what the rider paid and it lists the refunds paid so far.
+// rides: the first trip is in the list with its price (RID-BR-06).
+func (r *run) rides(t *testing.T) {
+	var ps riderapi.PastTrips
+	r.rider.do(t, http.MethodGet, "/trips", nil).expect(t, http.StatusOK, &ps)
+	for _, p := range ps.Trips {
+		if p.TripId == r.tripID {
+			if p.State != "COMPLETED" || p.FinalFareMinor == nil || p.EndedAtMs < p.CreatedAtMs {
+				t.Fatalf("ride: %+v", p)
+			}
+			return
+		}
+	}
+	t.Fatalf("the ride is not among %d", len(ps.Trips))
+}
+
 func (r *run) receipt(t *testing.T) {
 	var rc riderapi.Receipt
 	r.rider.do(t, http.MethodGet, "/trips/"+r.tripID+"/receipt", nil).expect(t, http.StatusOK, &rc)

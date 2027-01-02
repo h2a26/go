@@ -81,6 +81,7 @@ var tables = map[string]grpcx.Policy{
 		tripv1.TripService_CancelPreview_FullMethodName:       callers(RiderBFF),
 		tripv1.TripService_GetTrip_FullMethodName:             {Callers: []string{RiderBFF, DriverBFF, DeviceGateway, Dispatch, Location, Payments, TrustSafety}, Staff: tripReaders},
 		tripv1.TripService_GetActiveTrip_FullMethodName:       callers(RiderBFF, DriverBFF, DeviceGateway),
+		tripv1.TripService_ListRiderTrips_FullMethodName:      callers(RiderBFF),
 		tripv1.TripService_GetLiveRoute_FullMethodName:        callers(RiderBFF, DriverBFF, TrustSafety), // trust-safety: the arrival time on a shared trip
 		tripv1.TripService_GetNavigation_FullMethodName:       callers(DriverBFF),
 		tripv1.TripService_GetFareInputs_FullMethodName:       callers(Payments, TrustSafety), // trust-safety: the planned route for ride check
@@ -336,16 +337,17 @@ func driver(field, notFound string) authn.Subject {
 // current driver; GetTripPayment: the charge's rider).
 var subjects = map[string]authn.Subjects{
 	Trip: {
-		tripv1.TripService_CreateTrip_FullMethodName:    rider("rider_id", "TRIP_NOT_FOUND"),
-		tripv1.TripService_CancelPreview_FullMethodName: rider("rider_id", "TRIP_NOT_FOUND"),
-		tripv1.TripService_CancelTrip_FullMethodName:    {Field: "user_id", NotFound: "TRIP_NOT_FOUND"},
-		tripv1.TripService_GetActiveTrip_FullMethodName: {Field: "user_id", NotFound: "TRIP_NOT_FOUND"},
-		tripv1.TripService_GetLiveRoute_FullMethodName:  {Field: "user_id", NotFound: "TRIP_NOT_FOUND"},
-		tripv1.TripService_GetNavigation_FullMethodName: driver("driver_id", "TRIP_NOT_FOUND"),
-		tripv1.TripService_GetTrip_FullMethodName:       {NotFound: "TRIP_NOT_FOUND"},
-		tripv1.TripService_MarkArrived_FullMethodName:   driver("driver_id", "TRIP_NOT_FOUND"),
-		tripv1.TripService_StartTrip_FullMethodName:     driver("driver_id", "TRIP_NOT_FOUND"),
-		tripv1.TripService_CompleteTrip_FullMethodName:  driver("driver_id", "TRIP_NOT_FOUND"),
+		tripv1.TripService_CreateTrip_FullMethodName:     rider("rider_id", "TRIP_NOT_FOUND"),
+		tripv1.TripService_CancelPreview_FullMethodName:  rider("rider_id", "TRIP_NOT_FOUND"),
+		tripv1.TripService_CancelTrip_FullMethodName:     {Field: "user_id", NotFound: "TRIP_NOT_FOUND"},
+		tripv1.TripService_GetActiveTrip_FullMethodName:  {Field: "user_id", NotFound: "TRIP_NOT_FOUND"},
+		tripv1.TripService_ListRiderTrips_FullMethodName: rider("rider_id", "TRIP_NOT_FOUND"),
+		tripv1.TripService_GetLiveRoute_FullMethodName:   {Field: "user_id", NotFound: "TRIP_NOT_FOUND"},
+		tripv1.TripService_GetNavigation_FullMethodName:  driver("driver_id", "TRIP_NOT_FOUND"),
+		tripv1.TripService_GetTrip_FullMethodName:        {NotFound: "TRIP_NOT_FOUND"},
+		tripv1.TripService_MarkArrived_FullMethodName:    driver("driver_id", "TRIP_NOT_FOUND"),
+		tripv1.TripService_StartTrip_FullMethodName:      driver("driver_id", "TRIP_NOT_FOUND"),
+		tripv1.TripService_CompleteTrip_FullMethodName:   driver("driver_id", "TRIP_NOT_FOUND"),
 	},
 	DriverSupply: {
 		supplyv1.DriverSupplyService_UpsertProfile_FullMethodName:     driver("driver_id", "DRIVER_NOT_FOUND"),

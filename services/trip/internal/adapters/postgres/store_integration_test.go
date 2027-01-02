@@ -2,6 +2,7 @@ package postgres_test
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -283,6 +284,71 @@ func TestCancelRulesReadTheStore(t *testing.T) {
 	}
 	if n := count(t, pool, "SELECT count(*) FROM trips WHERE id = $1 AND pickup_eta_s IS NULL", tr.ID); n != 1 {
 		t.Fatal("the next driver starts with the old promise")
+	}
+}
+
+// RID-BR-06: the list has the rides that took place or ended after a driver took them, newest first, page by page.
+func TestTheRidersRides(t *testing.T) {
+	svc, pool := setup(t)
+	ctx := context.Background()
+	home := domain.Place{Name: "The Sphere", Area: "Bangsar South", DistanceM: 80}
+	svc.Places = places{home}
+	rider, driver := uuid.NewString(), uuid.NewString()
+	ride := func(rider, state string, taken bool) string {
+		t.Helper()
+		tr, err := svc.CreateTrip(ctx, app.CreateTrip{RequestID: uuid.NewString(), RiderID: rider, QuoteID: uuid.NewString(), PaymentMethod: "CASH"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		// The states are set by hand: what is tested is which of them the list shows.
+		if _, err := pool.Exec(ctx, `UPDATE trips SET state = $2::trip_state, driver_id = CASE WHEN $3 THEN $4::uuid END,
+			final_fare_minor = CASE WHEN $2::trip_state = 'COMPLETED' THEN 1260 END, completed_at = CASE WHEN $2::trip_state = 'COMPLETED' THEN now() END
+			WHERE id = $1`, tr.ID, state, taken, driver); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := pool.Exec(ctx, "DELETE FROM rider_active_trip WHERE rider_id = $1", rider); err != nil {
+			t.Fatal(err)
+		}
+		return tr.ID
+	}
+	var want []string
+	for _, r := range []struct {
+		state         string
+		taken, listed bool
+	}{
+		{"COMPLETED", true, true}, {"NO_DRIVER_FOUND", false, false}, {"CANCELLED_BY_RIDER", false, false}, {"CANCELLED_BY_RIDER", true, true},
+		{"NO_SHOW", true, true}, {"CANCELLED_BY_OPS", true, true}, {"CANCELLED_BY_OPS", false, false}, {"COMPLETED_PENDING_FARE", true, true},
+		{"ON_TRIP", true, false}, {"SEARCHING", false, false},
+	} {
+		if id := ride(rider, r.state, r.taken); r.listed {
+			want = append([]string{id}, want...)
+		}
+	}
+	ride(uuid.NewString(), "COMPLETED", true) // another rider's
+
+	var got []string
+	before, pages := "", 0
+	for {
+		ts, next, err := svc.ListRiderTrips(ctx, rider, before, 2)
+		if err != nil || len(ts) > 2 {
+			t.Fatalf("%d rides, %v", len(ts), err)
+		}
+		pages++
+		for _, r := range ts {
+			got = append(got, r.ID)
+			if r.DropoffPlace != home || r.EndedAt.IsZero() || (r.State == domain.Completed) != (r.FinalFareSen == 1260) {
+				t.Fatalf("%+v", r)
+			}
+		}
+		if before = next; next == "" {
+			break
+		}
+	}
+	if !slices.Equal(got, want) || pages != 3 {
+		t.Fatalf("%d pages, rides %v, want %v", pages, got, want)
+	}
+	if ts, next, err := svc.ListRiderTrips(ctx, uuid.NewString(), "", 0); err != nil || len(ts) != 0 || next != "" {
+		t.Fatalf("a new rider: %v %q %v", ts, next, err)
 	}
 }
 

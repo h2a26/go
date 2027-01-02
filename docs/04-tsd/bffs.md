@@ -31,7 +31,8 @@ generated from the same files (ADR-0006). All paths under `/v1`.
 | `GET /service-types?city=` or `?lat=&lng=`, `&lang=` | pricing `GetCatalog` | Public (no personal data); edge-cached per city and catalog version; names in `lang` (en, ms, zh), picture keys and each type's `family` from the registry (ADR-0020 r2). Apps skip a type whose family or picture they cannot draw (SVC-BR-09). The trip's driver card also carries `colour_code` and `picture_key` |
 | `POST /quotes` | pricing `CreateQuotes` | Deadline 280 ms (NFR quote p99 300 ms). `route_polyline` once for all offers, which share one route; absent when the route is `degraded`. Contracts `api/v1.3.0` |
 | `POST /trips` | trip `CreateTrip(request_id = Idempotency-Key)` | §5.2 |
-| `GET /trips/active`, `/trips/{id}`, `/trips?cursor=` | trip, driver-supply `GetDriverCard`, payments `GetTripPayment` | Composite view §5.3 |
+| `GET /trips/active`, `/trips/{id}` | trip, driver-supply `GetDriverCard`, payments `GetTripPayment` | Composite view §5.3 |
+| `GET /trips?before=` | trip `ListRiderTrips` | The rider's rides, 20 at a time (trip TSD §5.11) |
 | `GET /trips/{id}/route` | trip `GetLiveRoute` | The line and arrival time from the driver to the pickup or destination (trip TSD §5.6); `{}` when there is none. Marked `TripInProgress`. |
 | `POST /trips/{id}/cancel`, `/destination-change`, `/destination-change/confirm`, `/payment-method`, `/rating` | trip | Fee shown before cancel (`GET /trips/{id}/cancel-preview`), and sent back with it (`shown_fee_minor`): a higher one answers `CANCEL_FEE_CHANGED` (trip TSD §5.4) |
 | `GET /refund-reasons?lang=` | payments `ListRefundReasons(audience=rider)` | The active catalog `PAY-P-14`, names in `lang`; edge-cached per catalog version |

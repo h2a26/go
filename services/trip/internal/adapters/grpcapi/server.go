@@ -157,6 +157,29 @@ func (s *Server) GetActiveTrip(ctx context.Context, r *tripv1.GetActiveTripReque
 	return &tripv1.GetActiveTripResponse{Trip: v}, nil
 }
 
+// ListRiderTrips implements tripv1.TripServiceServer.
+func (s *Server) ListRiderTrips(ctx context.Context, r *tripv1.ListRiderTripsRequest) (*tripv1.ListRiderTripsResponse, error) {
+	if err := ids("rider_id", r.GetRiderId()); err != nil {
+		return nil, err
+	}
+	if b := r.GetBeforeTripId(); b != "" {
+		if err := ids("before_trip_id", b); err != nil {
+			return nil, err
+		}
+	}
+	ts, next, err := s.App.ListRiderTrips(ctx, r.GetRiderId(), r.GetBeforeTripId(), int(r.GetPageSize()))
+	if err != nil {
+		return nil, err
+	}
+	out := &tripv1.ListRiderTripsResponse{NextBefore: next}
+	for _, t := range ts {
+		out.Trips = append(out.Trips, &tripv1.PastTrip{TripId: t.ID, State: string(t.State), PickupPlace: place(t.PickupPlace),
+			DropoffPlace: place(t.DropoffPlace), FinalFareSen: t.FinalFareSen, CancelFeeSen: t.CancelFeeSen,
+			CreatedAtMs: t.CreatedAt.UnixMilli(), EndedAtMs: t.EndedAt.UnixMilli()})
+	}
+	return out, nil
+}
+
 func (s *Server) GetLiveRoute(ctx context.Context, r *tripv1.GetLiveRouteRequest) (*tripv1.GetLiveRouteResponse, error) {
 	if err := ids("trip_id", r.GetTripId(), "user_id", r.GetUserId()); err != nil {
 		return nil, err

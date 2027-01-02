@@ -10,6 +10,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/h2a26/go/gen/openapi/riderapi"
 	commonv1 "github.com/h2a26/go/gen/rh/common/v1"
 	supplyv1 "github.com/h2a26/go/gen/rh/driversupply/v1"
@@ -250,6 +252,34 @@ func (a *API) GetActiveTrip(ctx context.Context, _ riderapi.GetActiveTripRequest
 	if t := res.GetTrip(); t != nil && t.GetRiderId() == who(ctx).UserID {
 		v := a.view(ctx, t)
 		out.Trip = &v
+	}
+	return out, nil
+}
+
+// ListTrips is the rider's list of rides (trip TSD §5.11).
+func (a *API) ListTrips(ctx context.Context, r riderapi.ListTripsRequestObject) (riderapi.ListTripsResponseObject, error) {
+	req := &tripv1.ListRiderTripsRequest{RiderId: who(ctx).UserID}
+	if r.Params.Before != nil {
+		req.BeforeTripId = r.Params.Before.String()
+	}
+	res, err := a.Trip.ListRiderTrips(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	out := riderapi.ListTrips200JSONResponse{Trips: make([]riderapi.PastTrip, 0, len(res.GetTrips()))}
+	if next, err := uuid.Parse(res.GetNextBefore()); err == nil {
+		out.NextBefore = &next
+	}
+	some := func(sen int64) *int64 {
+		if sen <= 0 {
+			return nil
+		}
+		return &sen
+	}
+	for _, t := range res.GetTrips() {
+		out.Trips = append(out.Trips, riderapi.PastTrip{TripId: t.GetTripId(), State: t.GetState(), PickupPlace: tripPlace(t.GetPickupPlace()),
+			DropoffPlace: tripPlace(t.GetDropoffPlace()), FinalFareMinor: some(t.GetFinalFareSen()),
+			CancelFeeMinor: some(t.GetCancelFeeSen()), CreatedAtMs: t.GetCreatedAtMs(), EndedAtMs: t.GetEndedAtMs()})
 	}
 	return out, nil
 }

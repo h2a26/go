@@ -888,6 +888,7 @@ spec:
               - "/rh.trip.v1.TripService/GetActiveTrip"
               - "/rh.trip.v1.TripService/GetLiveRoute"
               - "/rh.trip.v1.TripService/GetTrip"
+              - "/rh.trip.v1.TripService/ListRiderTrips"
     - from:
         - source:
             principals: ["cluster.local/ns/rh/sa/trust-safety"]

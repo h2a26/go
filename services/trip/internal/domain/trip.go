@@ -50,6 +50,16 @@ func (s State) HoldsRider() bool {
 // Terminal reports whether no transition leaves s.
 func (s State) Terminal() bool { return !s.Active() }
 
+// PastTrip is a ride in the rider's list (RID-BR-06).
+type PastTrip struct {
+	ID                        string
+	State                     State
+	PickupPlace, DropoffPlace Place
+	FinalFareSen              int64
+	CancelFeeSen              int64
+	CreatedAt, EndedAt        time.Time
+}
+
 // Actors of a cancellation.
 const (
 	ActorRider  = "RIDER"

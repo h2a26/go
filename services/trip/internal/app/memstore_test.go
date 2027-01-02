@@ -3,6 +3,8 @@ package app
 import (
 	"context"
 	"maps"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -72,6 +74,19 @@ func (m *memStore) ActiveRiderTrip(_ context.Context, riderID string) (string, e
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.st.riders[riderID], nil
+}
+
+func (m *memStore) RiderTrips(_ context.Context, riderID, before string, limit int) ([]domain.PastTrip, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []domain.PastTrip
+	for _, t := range m.st.trips {
+		if t.RiderID == riderID && t.State.Terminal() && (before == "" || t.ID < before) {
+			out = append(out, domain.PastTrip{ID: t.ID, State: t.State, FinalFareSen: t.FinalFareSen})
+		}
+	}
+	slices.SortFunc(out, func(a, b domain.PastTrip) int { return strings.Compare(b.ID, a.ID) })
+	return out[:min(limit, len(out))], nil
 }
 
 func (m *memStore) Response(_ context.Context, scope, key string, _ []byte) ([]byte, bool, error) {

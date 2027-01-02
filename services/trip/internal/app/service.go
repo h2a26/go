@@ -492,6 +492,26 @@ func (s *Service) GetActiveAssignment(ctx context.Context, driverID string) (str
 	return s.Store.ActiveAssignment(ctx, driverID)
 }
 
+// Pages of ListRiderTrips.
+const (
+	defaultPage = 20
+	maxPage     = 50
+)
+
+// ListRiderTrips returns a page of the rider's rides, and where the next one starts ("" when there is none; trip TSD §5.11).
+func (s *Service) ListRiderTrips(ctx context.Context, riderID, before string, size int) ([]domain.PastTrip, string, error) {
+	if size <= 0 {
+		size = defaultPage
+	}
+	size = min(size, maxPage)
+	ts, err := s.Store.RiderTrips(ctx, riderID, before, size+1)
+	if err != nil || len(ts) <= size {
+		return ts, "", err
+	}
+	ts = ts[:size]
+	return ts, ts[size-1].ID, nil
+}
+
 // GetActiveTrip returns the user's active trip as rider or driver, or nil.
 func (s *Service) GetActiveTrip(ctx context.Context, userID string) (*domain.Trip, error) {
 	id, err := s.Store.ActiveRiderTrip(ctx, userID)

@@ -31,6 +31,7 @@ func Routes() bffkit.Routes {
 		// the answer is no use, so it sits above it rather than failing the slowest 1%.
 		"POST /v1/quotes":                       {Mutating: true, Class: "quotes", Deadline: 800 * time.Millisecond},
 		"POST /v1/trips":                        {Mutating: true, Class: "book", Deadline: 3 * time.Second},
+		"GET /v1/trips":                         {},
 		"GET /v1/trips/active":                  {TripInProgress: true},
 		"GET /v1/trips/{tripId}":                {TripInProgress: true},
 		"GET /v1/trips/{tripId}/route":          {TripInProgress: true},

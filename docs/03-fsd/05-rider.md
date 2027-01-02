@@ -81,6 +81,7 @@ flowchart LR
 | RID-BR-03 | Driver phone number is never shown; contact only through masked call/chat. |
 | RID-BR-04 | Promo and fare shown at booking are exactly what is charged unless the rider changes the trip (PRC-BR-01/02). |
 | RID-BR-05 | Riders under 18 may not hold accounts (terms); enforcement approach to be decided with Legal. |
+| RID-BR-06 | **The list of rides** (RID-FR-25) has the rides that were completed, and those that ended after a driver had taken them. A search that found nobody, or was cancelled before a driver took it, was no ride. Newest first. |
 
 ## 4. Parameters
 

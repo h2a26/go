@@ -25,6 +25,9 @@ type Store interface {
 	ActiveAssignment(ctx context.Context, driverID string) (string, error)
 	// ActiveRiderTrip returns the rider's active trip, or "".
 	ActiveRiderTrip(ctx context.Context, riderID string) (string, error)
+	// RiderTrips lists up to limit of the rider's rides booked before the trip `before` ("" for the newest), newest first:
+	// those that took place, and those that ended after a driver had taken them (RID-BR-06).
+	RiderTrips(ctx context.Context, riderID, before string, limit int) ([]domain.PastTrip, error)
 	// Response returns the response of a request already finished under (scope, key) with
 	// the same hash; Tx.Request still decides every other case.
 	Response(ctx context.Context, scope, key string, hash []byte) ([]byte, bool, error)

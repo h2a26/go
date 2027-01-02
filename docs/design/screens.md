@@ -43,7 +43,7 @@ Endpoints are those of `api/openapi/rider.yaml` and `driver.yaml`. "Stream" is t
 | R20 | Account menu | RID-FR-25 | | `GET /outstanding`, `POST /auth/logout` | Ready: with the name (`GET /me`); the phone number is not shown (N11) |
 | R21 | Payment methods, add a card | RID-FR-15 | | `POST /payment-methods/setup`, `POST /payment-methods/confirm`, `DELETE /payment-methods/{methodId}`, `PUT /payment-methods/{methodId}/default`, `GET /payment-methods` | Ready |
 | R22 | Outstanding balance | RID-FR-27 | | `GET /outstanding`, `POST /outstanding/pay` | Ready |
-| R23 | Trip history and receipt | RID-FR-24, RID-FR-25 | | `GET /trips/{tripId}/receipt` | Part: no trip list, email receipt or e-invoice |
+| R23 | Trip history and receipt | RID-FR-24, RID-FR-25 | | `GET /trips`, `GET /trips/{tripId}/receipt` | Part: no email receipt or e-invoice |
 | R24 | Trip help: refund, lost item | RID-FR-26, RID-FR-29, SAF-FR-09 | | `GET /refund-reasons`, `POST /trips/{tripId}/refund-requests`, `POST /trips/{tripId}/lost-item` | Part: no masked call to the driver |
 | R25 | Saved places | RID-FR-08 | | `GET`/`POST /me/places`, `DELETE /me/places/{id}` | Ready |
 | R26 | Settings: profile, language, delete account | RID-FR-02, RID-FR-04, RID-FR-05 | | – | Gap, except language, which is on the phone |

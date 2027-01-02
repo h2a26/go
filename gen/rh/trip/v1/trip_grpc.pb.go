@@ -33,6 +33,7 @@ const (
 	TripService_AssignDriver_FullMethodName        = "/rh.trip.v1.TripService/AssignDriver"
 	TripService_GetActiveAssignment_FullMethodName = "/rh.trip.v1.TripService/GetActiveAssignment"
 	TripService_GetActiveTrip_FullMethodName       = "/rh.trip.v1.TripService/GetActiveTrip"
+	TripService_ListRiderTrips_FullMethodName      = "/rh.trip.v1.TripService/ListRiderTrips"
 	TripService_GetLiveRoute_FullMethodName        = "/rh.trip.v1.TripService/GetLiveRoute"
 	TripService_GetNavigation_FullMethodName       = "/rh.trip.v1.TripService/GetNavigation"
 )
@@ -61,6 +62,8 @@ type TripServiceClient interface {
 	GetActiveAssignment(ctx context.Context, in *GetActiveAssignmentRequest, opts ...grpc.CallOption) (*GetActiveAssignmentResponse, error)
 	// The user's current trip, as rider or as driver: the device gateway's Sync() (gateway TSD §3.6).
 	GetActiveTrip(ctx context.Context, in *GetActiveTripRequest, opts ...grpc.CallOption) (*GetActiveTripResponse, error)
+	// The rider's rides, newest first (RID-BR-06, trip TSD §5.11).
+	ListRiderTrips(ctx context.Context, in *ListRiderTripsRequest, opts ...grpc.CallOption) (*ListRiderTripsResponse, error)
 	// The road from the driver to where they go now, with its arrival time (trip TSD §5.6). Only
 	// for the trip's rider and driver.
 	GetLiveRoute(ctx context.Context, in *GetLiveRouteRequest, opts ...grpc.CallOption) (*GetLiveRouteResponse, error)
@@ -187,6 +190,16 @@ func (c *tripServiceClient) GetActiveTrip(ctx context.Context, in *GetActiveTrip
 	return out, nil
 }
 
+func (c *tripServiceClient) ListRiderTrips(ctx context.Context, in *ListRiderTripsRequest, opts ...grpc.CallOption) (*ListRiderTripsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListRiderTripsResponse)
+	err := c.cc.Invoke(ctx, TripService_ListRiderTrips_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *tripServiceClient) GetLiveRoute(ctx context.Context, in *GetLiveRouteRequest, opts ...grpc.CallOption) (*GetLiveRouteResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetLiveRouteResponse)
@@ -231,6 +244,8 @@ type TripServiceServer interface {
 	GetActiveAssignment(context.Context, *GetActiveAssignmentRequest) (*GetActiveAssignmentResponse, error)
 	// The user's current trip, as rider or as driver: the device gateway's Sync() (gateway TSD §3.6).
 	GetActiveTrip(context.Context, *GetActiveTripRequest) (*GetActiveTripResponse, error)
+	// The rider's rides, newest first (RID-BR-06, trip TSD §5.11).
+	ListRiderTrips(context.Context, *ListRiderTripsRequest) (*ListRiderTripsResponse, error)
 	// The road from the driver to where they go now, with its arrival time (trip TSD §5.6). Only
 	// for the trip's rider and driver.
 	GetLiveRoute(context.Context, *GetLiveRouteRequest) (*GetLiveRouteResponse, error)
@@ -279,6 +294,9 @@ func (UnimplementedTripServiceServer) GetActiveAssignment(context.Context, *GetA
 }
 func (UnimplementedTripServiceServer) GetActiveTrip(context.Context, *GetActiveTripRequest) (*GetActiveTripResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetActiveTrip not implemented")
+}
+func (UnimplementedTripServiceServer) ListRiderTrips(context.Context, *ListRiderTripsRequest) (*ListRiderTripsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListRiderTrips not implemented")
 }
 func (UnimplementedTripServiceServer) GetLiveRoute(context.Context, *GetLiveRouteRequest) (*GetLiveRouteResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetLiveRoute not implemented")
@@ -505,6 +523,24 @@ func _TripService_GetActiveTrip_Handler(srv interface{}, ctx context.Context, de
 	return interceptor(ctx, in, info, handler)
 }
 
+func _TripService_ListRiderTrips_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListRiderTripsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TripServiceServer).ListRiderTrips(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TripService_ListRiderTrips_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TripServiceServer).ListRiderTrips(ctx, req.(*ListRiderTripsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _TripService_GetLiveRoute_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetLiveRouteRequest)
 	if err := dec(in); err != nil {
@@ -591,6 +627,10 @@ var TripService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetActiveTrip",
 			Handler:    _TripService_GetActiveTrip_Handler,
+		},
+		{
+			MethodName: "ListRiderTrips",
+			Handler:    _TripService_ListRiderTrips_Handler,
 		},
 		{
 			MethodName: "GetLiveRoute",

@@ -28,6 +28,8 @@ service TripService {
   rpc GetActiveAssignment(GetActiveAssignmentRequest) returns (GetActiveAssignmentResponse);
   // The user's current trip, as rider or as driver: the device gateway's Sync() (gateway TSD §3.6).
   rpc GetActiveTrip(GetActiveTripRequest) returns (GetActiveTripResponse);
+  // The rider's rides, newest first (RID-BR-06, trip TSD §5.11).
+  rpc ListRiderTrips(ListRiderTripsRequest) returns (ListRiderTripsResponse);
   // The road from the driver to where they go now, with its arrival time (trip TSD §5.6). Only
   // for the trip's rider and driver.
   rpc GetLiveRoute(GetLiveRouteRequest) returns (GetLiveRouteResponse);
@@ -316,6 +318,34 @@ message GetActiveTripRequest {
 message GetActiveTripResponse {
   // Unset when the user has no active trip.
   Trip trip = 1;
+}
+
+message ListRiderTripsRequest {
+  string rider_id = 1;
+  // Trips booked before this one; empty for the newest.
+  string before_trip_id = 2;
+  // At most 50; 0 means 20.
+  int32 page_size = 3;
+}
+
+message ListRiderTripsResponse {
+  repeated PastTrip trips = 1;
+  // The before_trip_id of the next page; empty when there is none.
+  string next_before = 2;
+}
+
+// A ride in a list.
+message PastTrip {
+  string trip_id = 1;
+  // COMPLETED, COMPLETED_PENDING_FARE, CANCELLED_BY_RIDER, CANCELLED_BY_OPS or NO_SHOW.
+  string state = 2;
+  Place pickup_place = 3;
+  Place dropoff_place = 4;
+  // 0 until the fare is final, and when the trip was not completed.
+  int64 final_fare_sen = 5;
+  int64 cancel_fee_sen = 6;
+  int64 created_at_ms = 7;
+  int64 ended_at_ms = 8;
 }
 
 message GetActiveAssignmentResponse {

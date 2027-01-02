@@ -226,6 +226,21 @@ paths:
               schema: { $ref: '#/components/schemas/Quotes' }
         default: { $ref: '#/components/responses/Problem' }
   /trips:
+    get:
+      operationId: listTrips
+      summary: The rider's rides, newest first
+      description: |
+        Rides that were completed, or ended after a driver had taken them. 20 at a time: send next_before as before for the
+        older ones, until there is none.
+      parameters:
+        - { name: before, in: query, schema: { type: string, format: uuid }, description: 'next_before of the page before' }
+      responses:
+        '200':
+          description: The rides
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PastTrips' }
+        default: { $ref: '#/components/responses/Problem' }
     post:
       operationId: bookTrip
       summary: Book a ride from a quote
@@ -976,6 +991,26 @@ components:
         street: { type: string }
         area: { type: string, description: 'The nearest suburb, or the town where there is none' }
         distance_m: { type: integer, description: 'From the point to the place, in a straight line. Above 50, say "near"' }
+    PastTrips:
+      type: object
+      required: [trips]
+      properties:
+        trips:
+          type: array
+          items: { $ref: '#/components/schemas/PastTrip' }
+        next_before: { type: string, format: uuid, description: Absent when there are no older rides }
+    PastTrip:
+      type: object
+      required: [trip_id, state, created_at_ms, ended_at_ms]
+      properties:
+        trip_id: { type: string }
+        state: { type: string, description: 'COMPLETED, COMPLETED_PENDING_FARE, CANCELLED_BY_RIDER, CANCELLED_BY_OPS or NO_SHOW' }
+        pickup_place: { $ref: '#/components/schemas/TripPlace' }
+        dropoff_place: { $ref: '#/components/schemas/TripPlace' }
+        final_fare_minor: { type: integer, format: int64, description: Absent until the fare is final. Refunds are on the receipt }
+        cancel_fee_minor: { type: integer, format: int64, description: Absent when the rider owes nothing for a ride that did not take place }
+        created_at_ms: { type: integer, format: int64 }
+        ended_at_ms: { type: integer, format: int64 }
     Waiting:
       type: object
       description: The waiting clock at the pickup, only in DRIVER_ARRIVED. Count on the server's clock (the Date header)

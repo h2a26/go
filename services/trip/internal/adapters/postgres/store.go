@@ -69,6 +69,33 @@ func (s Store) PendingFares(ctx context.Context, before time.Time, limit int) ([
 	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
 
+// RiderTrips implements app.Store.
+func (s Store) RiderTrips(ctx context.Context, riderID, before string, limit int) ([]domain.PastTrip, error) {
+	rows, err := s.Pool.Query(ctx, `SELECT id::text, state, pickup_place, dropoff_place, coalesce(final_fare_minor, 0),
+		coalesce(cancel_fee_minor, 0), created_at, coalesce(completed_at, updated_at)
+		FROM trips WHERE rider_id = $1 AND ($2 = '' OR id < nullif($2, '')::uuid)
+		AND (state IN ('COMPLETED', 'COMPLETED_PENDING_FARE')
+		  OR (driver_id IS NOT NULL AND state IN ('CANCELLED_BY_RIDER', 'CANCELLED_BY_OPS', 'NO_SHOW')))
+		ORDER BY id DESC LIMIT $3`, riderID, before, limit)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (domain.PastTrip, error) {
+		var t domain.PastTrip
+		var state string
+		var from, to *domain.Place
+		err := row.Scan(&t.ID, &state, &from, &to, &t.FinalFareSen, &t.CancelFeeSen, &t.CreatedAt, &t.EndedAt)
+		t.State = domain.State(state)
+		if from != nil {
+			t.PickupPlace = *from
+		}
+		if to != nil {
+			t.DropoffPlace = *to
+		}
+		return t, err
+	})
+}
+
 // EnsurePartitions creates the trips partitions for this month and the next three.
 func (s Store) EnsurePartitions(ctx context.Context) error {
 	_, err := s.Pool.Exec(ctx, "SELECT trip_ensure_partitions(3)")

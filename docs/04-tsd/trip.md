@@ -29,7 +29,7 @@ cancellation and fee decisions; fare finalisation orchestration; ratings.
 | `RateTrip(trip_id, rater, stars, tags, comment)` | BFFs | Within TRP-P-07 |
 | `ChangePaymentMethod(trip_id, rider_id, method)` | rider-bff | After a failed pre-auth (PAY-BR-02); emits `PaymentMethodChanged` |
 | `GetLiveRoute(trip_id, user_id)` | rider-bff, driver-bff, trust-safety (the arrival time on a shared trip) | The road from the driver to where they go now, with distance and arrival time (§5.6). |
-| `ListTrips(user_id, page)` | BFFs, ops-bff | History |
+| `ListRiderTrips(rider_id, before_trip_id, page_size)` | rider-bff | The rider's rides (RID-BR-06), newest first (§5.11) |
 | `GetActiveAssignment(driver_id)` | location reconciler | For state recovery (location TSD §5.5) |
 
 `ErrorInfo.reason` values: `QUOTE_EXPIRED`, `QUOTE_INVALID`, `QUOTE_ALREADY_CLAIMED`, `PROMO_NO_LONGER_VALID`, `ACTIVE_TRIP_EXISTS`, `UNPAID_BALANCE`,
@@ -349,6 +349,17 @@ runs of spaces made one space, control characters dropped. A longer one is `INVA
 finding each other, so only the trip's driver gets it: `GetActiveTrip` has it until the trip starts, and `GetTrip`, which
 many services call, never does. An offer does not say that there is one.
 
+### 5.11 The rider's rides (RID-FR-25)
+
+`ListRiderTrips` reads at most 50 rows (20 when `page_size` is 0) from `trips_rider_recent (rider_id, id DESC)`. Trip IDs are
+UUIDv7, so their order is the order of booking, and the last ID of a page is the place to go on from: `id < before_trip_id`.
+One row more than the page is read to know whether there is a next page; `next_before` is empty when there is none.
+
+Which trips (RID-BR-06): `COMPLETED` and `COMPLETED_PENDING_FARE`, and `CANCELLED_BY_RIDER`, `CANCELLED_BY_OPS` and `NO_SHOW` with a
+driver. A row carries what a list shows: the names of the two points, when it was booked and ended, the final fare and the
+cancellation fee. It has no coordinates, no driver and no quote. What the rider paid in the end, refunds and the driver are on
+the receipt.
+
 ## 6. Failure modes
 
 | Failure | Behaviour |
@@ -414,7 +425,8 @@ A driver's cancel after accepting writes `DriverUnassigned` before the new `JobR
 (`TRIP_MAPS_ADDR`; empty: never a route).
 Built on 2027-01-01: TRP-BR-04, TRP-BR-12 and the shown fee (§5.4, migration `0006_pickup_eta.sql`), and the waiting clock
 (§5.8).
-Not built yet: the PIN check, `PaymentMethodChanged` after a failed authorisation, ratings, destination change and ListTrips.
+Not built yet: the PIN check, `PaymentMethodChanged` after a failed authorisation, ratings, destination change and a list of trips for
+the driver (it needs the earnings of each trip, from ledger).
 
 Built in hardening round 1 (`docs/06-delivery/hardening.md`): caller allowlists by SPIFFE ID; object-level authorisation in trip
 itself (conventions §5.1: `GetTrip` answers `TRIP_NOT_FOUND` unless the token's subject is the trip's rider or
