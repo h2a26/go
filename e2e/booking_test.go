@@ -138,6 +138,7 @@ func TestBookingPath(t *testing.T) {
 	step(t, "the card is charged and the driver earns", r.paidAndEarned)
 	step(t, "a refund goes back to the card and the driver bears it", r.refunded)
 	step(t, "a failed capture blocks the rider until paid by DuitNow", r.unpaidBlocks)
+	step(t, "another card becomes the default, and the first again when it goes", r.theDefaultCard)
 	step(t, "ops suspends and reactivates the driver", r.opsEnforces)
 	step(t, "a parameter change needs a second admin", r.paramsFourEyes)
 	step(t, "a refund as a voucher comes off the next quote", r.voucherRefund)
@@ -858,6 +859,29 @@ func (r *run) riderAddsCard(t *testing.T) {
 	r.rider.do(t, http.MethodGet, "/payment-methods", nil).expect(t, http.StatusOK, &ms)
 	if len(ms.Methods) != 1 || ms.Methods[0].MethodId != r.cardID || ms.Methods[0].Last4 != "1111" || !ms.Methods[0].IsDefault {
 		t.Fatalf("methods: %+v", ms.Methods)
+	}
+}
+
+// theDefaultCard (PAY-BR-35): the rider's second card becomes the default, and the first is it again when the second goes.
+// It adds no card: a third one would ask for 3-D Secure (SAF-BR-06).
+func (r *run) theDefaultCard(t *testing.T) {
+	var ms riderapi.PaymentMethods
+	list := func(want int) []riderapi.PaymentMethod {
+		t.Helper()
+		r.rider.do(t, http.MethodGet, "/payment-methods", nil).expect(t, http.StatusOK, &ms)
+		if len(ms.Methods) != want || !ms.Methods[0].IsDefault || want == 2 && ms.Methods[1].IsDefault {
+			t.Fatalf("want %d cards, the first the default: %+v", want, ms.Methods)
+		}
+		return ms.Methods
+	}
+	second := list(2)[1].MethodId
+	r.rider.do(t, http.MethodPut, "/payment-methods/"+second+"/default", nil).expect(t, http.StatusNoContent, nil)
+	if got := list(2)[0].MethodId; got != second {
+		t.Fatalf("the default is %s, want %s", got, second)
+	}
+	r.rider.do(t, http.MethodDelete, "/payment-methods/"+second, nil).expect(t, http.StatusNoContent, nil)
+	if got := list(1)[0].MethodId; got != r.cardID {
+		t.Fatalf("after the default went it is %s, want %s", got, r.cardID)
 	}
 }
 

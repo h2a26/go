@@ -271,8 +271,11 @@ func (s *Service) applyDispute(ctx context.Context, rail string, e psp.DisputeEv
 			}
 			// PAY-BR-33: the disputed card goes; the rider adds another.
 			if c.MethodID != "" {
-				if _, err := tx.Exec(ctx, `UPDATE payment_methods SET state = 'REMOVED', is_default = false, removed_reason = $2
-					WHERE id = $1 AND state = 'ACTIVE'`, c.MethodID, domain.RemovedChargeback); err != nil {
+				m, err := store.GetMethod(ctx, tx, c.MethodID)
+				if err != nil {
+					return err
+				}
+				if _, err := store.RemoveMethod(ctx, tx, m.OwnerID, m.ID, domain.RemovedChargeback); err != nil {
 					return err
 				}
 			}

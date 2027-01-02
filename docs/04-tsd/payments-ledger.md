@@ -24,7 +24,7 @@ money, never a trip.
 | RPC | Caller | Notes |
 |---|---|---|
 | `CreateSetupSession(owner, kind)` / `ConfirmMethod(session_id)` | rider-bff | PSP-hosted card entry with 3-D Secure; we receive a token only (PAY-FR-01). Calls `trust-safety.CheckRisk(ADD_CARD)` first: `STEP_UP` forces a 3-D Secure challenge, `DENY` refuses (SAF-BR-06) |
-| `ListMethods` / `RemoveMethod` / `SetDefault` | rider-bff | |
+| `ListMethods` / `RemoveMethod` / `SetDefault` | rider-bff | One default per owner (PAY-BR-35), held by the index `one_default_method`. `SetDefault` and `RemoveMethod` lock the owner's active cards first, so two at once cannot leave two or none |
 | `GetTripPayment(trip_id)` | BFFs, ops-bff | Charge state, amounts, attempts, refunds; with trip's fare lines it is the in-app receipt (PAY-FR-09) |
 | `CreateSettlementCheckout(owner, purpose)` | rider-bff, driver-bff | FPX / DuitNow QR to settle a rider unpaid balance or driver commission debt (PAY-FR-08) |
 | `RequestRefund(trip_id, reason, amount?, note, request_id)` | rider-bff, ops-bff | Rider request within `PAY-P-09`, or agent-initiated; `reason` must be in the catalog `PAY-P-14`; idempotent by `request_id`; starts the refund workflow (§5.9) |
@@ -1009,7 +1009,7 @@ Built as two services, local only (`ENV=local`), on Temporal SDK v1.51.0 (ADR-00
   `GetEarnings` (at most 93 days; `CASH_COLLECTED` is shown but not in the net) and `GetJournal`. The trial balance is
   a gauge, `rh_ledger_trial_balance_minor`, read every minute; posting lag is `rh_ledger_posting_lag_seconds`.
 - **`services/payments`** (gRPC `:9910`, admin `:9911`; `make run-payments`): hosted card setup
-  (`CreateSetupSession`, `ConfirmMethod`, `ListMethods`, `RemoveMethod`; the first card is the default), the §5.1
+  (`CreateSetupSession`, `ConfirmMethod`, `ListMethods`, `RemoveMethod`, `SetDefault`; the first card is the default), the §5.1
   charge machine with every change a conditional update on `(id, version)`, and two workflows:
   `AuthoriseTrip` (`auth-{trip}`) holds 1.2 × the upfront fare; `CollectTrip` (`capture-{trip}` / `cancel-{trip}`)
   captures the final fare from the hold (a fare above the hold is a `TRIP_DIFF` merchant-initiated charge), or

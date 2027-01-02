@@ -119,6 +119,11 @@ func (f *fakePayments) ListMethods(_ context.Context, r *paymentsv1.ListMethodsR
 		Kind: "CARD", Brand: "visa", Last4: "1111", IsDefault: true}}}, nil
 }
 
+func (f *fakePayments) SetDefault(_ context.Context, r *paymentsv1.SetDefaultRequest, _ ...grpc.CallOption) (*paymentsv1.SetDefaultResponse, error) {
+	f.asked = r.GetOwnerId() + " " + r.GetMethodId()
+	return &paymentsv1.SetDefaultResponse{}, nil
+}
+
 func (f *fakePayments) GetTripPayment(_ context.Context, r *paymentsv1.GetTripPaymentRequest, _ ...grpc.CallOption) (*paymentsv1.GetTripPaymentResponse, error) {
 	return &paymentsv1.GetTripPaymentResponse{TripId: r.GetTripId(), Status: "PAID",
 		Charges: []*paymentsv1.Charge{{ChargeId: "c1", Purpose: "TRIP", State: "CAPTURED", CapturedMinor: 1860}}}, nil

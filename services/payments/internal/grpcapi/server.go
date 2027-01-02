@@ -57,6 +57,10 @@ func (s *Server) RemoveMethod(ctx context.Context, r *paymentsv1.RemoveMethodReq
 	return &paymentsv1.RemoveMethodResponse{}, s.App.RemoveMethod(ctx, r.GetOwnerId(), r.GetMethodId())
 }
 
+func (s *Server) SetDefault(ctx context.Context, r *paymentsv1.SetDefaultRequest) (*paymentsv1.SetDefaultResponse, error) {
+	return &paymentsv1.SetDefaultResponse{}, s.App.SetDefault(ctx, r.GetOwnerId(), r.GetMethodId())
+}
+
 func (s *Server) GetTripPayment(ctx context.Context, r *paymentsv1.GetTripPaymentRequest) (*paymentsv1.GetTripPaymentResponse, error) {
 	status, cs, err := s.App.TripPayment(ctx, r.GetTripId())
 	if err != nil {

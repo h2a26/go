@@ -24,7 +24,7 @@ rules below check flags, not method names.
 
 | ID | Requirement | Priority |
 |---|---|---|
-| PAY-FR-01 | Add, list, remove payment methods; card data never touches our servers (PSP tokens only) | MVP |
+| PAY-FR-01 | Add, list, remove payment methods, choose the default card; card data never touches our servers (PSP tokens only) | MVP |
 | PAY-FR-02 | Pre-authorise cashless trips at booking for `PAY-P-01` × upfront total, in parallel with dispatch | MVP |
 | PAY-FR-03 | Capture the final amount after `FareFinalized`; if final > authorised, capture the authorised amount and charge the difference | MVP |
 | PAY-FR-04 | Retry failed captures on schedule `PAY-P-02`; then create an unpaid balance | MVP |
@@ -75,6 +75,7 @@ rules below check flags, not method names.
 | PAY-BR-32 | **Paying what is owed by FPX or DuitNow** (PAY-FR-08, E4). A rider with a blocking outstanding balance (PAY-BR-05), or a driver with commission debt (PAY-BR-09), pays through the provider's hosted FPX or DuitNow page. A rider pays the whole blocking balance. A driver pays any amount of at least `PAY-P-22` (or the whole debt, if smaller) up to the whole debt; the default is the whole debt. A checkout is valid for `PAY-P-23`; one not paid by then lapses and nothing is owed for it. Once the provider confirms the payment, a rider can book again at once, and a driver's cash trips and going online come back as soon as the debt is at or under `PAY-P-05`. A payment confirmed twice is applied once. |
 | PAY-BR-33 | **Chargebacks** (PAY-FR-11, E4). When a cardholder disputes a card payment, the provider takes the amount and its dispute fee from the platform at once. A chargeback the platform loses (or accepts) is a platform expense, as is the fee; the driver keeps their earnings for the trip. The disputed card is then removed from the rider's account and trust-safety is told, as a risk signal; the rider owes nothing more because of it. A chargeback the platform wins gives the amount back (the fee stays an expense). |
 | PAY-BR-34 | **Answering a chargeback** (PAY-FR-11, E4). The system builds an evidence pack for each dispute: the trip's timeline (requested, accepted, arrived, started, completed), distance and duration, the receipt, any refunds already paid and whether the card was authenticated with 3-D Secure. It never contains raw locations. Unless a Finance user accepts the chargeback first, the pack is submitted `PAY-P-24` before the provider's deadline. A Finance user may also submit it at once. A trip already refunded is contested with the refund as evidence. |
+| PAY-BR-35 | **The default card.** A rider with saved cards always has one default. The first card is it; the rider can choose another. When the default goes, by the rider or after a lost chargeback (PAY-BR-33), the card added last takes its place. The default decides only where a booking starts: the rider picks the method for each trip (RID-FR-15). |
 | PAY-BR-26 | **A month closes only when its reconciliation is clean:** no open break dated in or before the month above `PAY-P-19` in total, and reconciliation has run since the month ended. |
 | PAY-BR-12 | E-invoices: riders can request an individual e-invoice (with tax ID) within `PAY-P-07`; other rider receipts are handled per REG-08 (e.g. consolidated). Driver payout documents per REG-08. |
 

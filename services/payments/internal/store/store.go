@@ -230,11 +230,46 @@ func InsertMethod(ctx context.Context, q Q, m *Method, now time.Time) error {
 		m.ExpMonth, m.ExpYear, caps, now).Scan(&m.Default)
 }
 
-// RemoveMethod marks the owner's method REMOVED; false when it is not theirs or not active.
-func RemoveMethod(ctx context.Context, q Q, ownerID, id string) (bool, error) {
-	tag, err := q.Exec(ctx, `UPDATE payment_methods SET state = 'REMOVED', is_default = false
-		WHERE id = $1 AND owner_id = $2 AND state = 'ACTIVE'`, id, ownerID)
-	return tag.RowsAffected() == 1, err
+// RemoveMethod marks the owner's method REMOVED; false when it is not theirs or not active. reason is empty when the
+// owner removed it. The method added last follows a removed default (PAY-BR-35).
+func RemoveMethod(ctx context.Context, tx pgx.Tx, ownerID, id, reason string) (bool, error) {
+	if err := lockMethods(ctx, tx, ownerID); err != nil {
+		return false, err
+	}
+	tag, err := tx.Exec(ctx, `UPDATE payment_methods SET state = 'REMOVED', is_default = false, removed_reason = $3
+		WHERE id = $1 AND owner_id = $2 AND state = 'ACTIVE'`, id, ownerID, null(reason))
+	if err != nil || tag.RowsAffected() == 0 {
+		return false, err
+	}
+	_, err = tx.Exec(ctx, `UPDATE payment_methods SET is_default = true
+		WHERE id = (SELECT id FROM payment_methods WHERE owner_id = $1 AND state = 'ACTIVE' ORDER BY created_at DESC, id DESC LIMIT 1)
+		  AND NOT EXISTS (SELECT 1 FROM payment_methods WHERE owner_id = $1 AND state = 'ACTIVE' AND is_default)`, ownerID)
+	return true, err
+}
+
+// SetDefault makes the owner's method the default (PAY-BR-35); false when it is not theirs or not active.
+func SetDefault(ctx context.Context, tx pgx.Tx, ownerID, id string) (bool, error) {
+	if err := lockMethods(ctx, tx, ownerID); err != nil {
+		return false, err
+	}
+	var ok bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM payment_methods WHERE id = $1 AND owner_id = $2 AND state = 'ACTIVE')`,
+		id, ownerID).Scan(&ok); err != nil || !ok {
+		return false, err
+	}
+	// Two statements: one_default_method is checked row by row, so the old default goes first.
+	if _, err := tx.Exec(ctx, `UPDATE payment_methods SET is_default = false
+		WHERE owner_id = $1 AND state = 'ACTIVE' AND is_default AND id <> $2`, ownerID, id); err != nil {
+		return false, err
+	}
+	_, err := tx.Exec(ctx, `UPDATE payment_methods SET is_default = true WHERE id = $1`, id)
+	return err == nil, err
+}
+
+// lockMethods lets one change to an owner's methods through at a time.
+func lockMethods(ctx context.Context, tx pgx.Tx, ownerID string) error {
+	_, err := tx.Exec(ctx, `SELECT 1 FROM payment_methods WHERE owner_id = $1 AND state = 'ACTIVE' ORDER BY id FOR UPDATE`, ownerID)
+	return err
 }
 
 // Session is a card setup session.

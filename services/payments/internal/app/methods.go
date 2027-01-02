@@ -109,7 +109,24 @@ func (s *Service) RemoveMethod(ctx context.Context, ownerID, methodID string) er
 	if _, err := uuid.Parse(methodID); err != nil {
 		return apperr.New(apperr.NotFound, domain.ReasonMethodNotFound, "payment method not found")
 	}
-	ok, err := store.RemoveMethod(ctx, s.Store.Pool, ownerID, methodID)
+	return s.Store.InTx(ctx, func(tx pgx.Tx) error {
+		ok, err := store.RemoveMethod(ctx, tx, ownerID, methodID, "")
+		return found(ok, err)
+	})
+}
+
+// SetDefault makes one of the owner's methods the default (PAY-BR-35).
+func (s *Service) SetDefault(ctx context.Context, ownerID, methodID string) error {
+	if _, err := uuid.Parse(methodID); err != nil {
+		return apperr.New(apperr.NotFound, domain.ReasonMethodNotFound, "payment method not found")
+	}
+	return s.Store.InTx(ctx, func(tx pgx.Tx) error {
+		ok, err := store.SetDefault(ctx, tx, ownerID, methodID)
+		return found(ok, err)
+	})
+}
+
+func found(ok bool, err error) error {
 	if err == nil && !ok {
 		err = apperr.New(apperr.NotFound, domain.ReasonMethodNotFound, "payment method not found")
 	}

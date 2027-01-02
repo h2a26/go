@@ -673,6 +673,7 @@ spec:
               - "/rh.payments.v1.PaymentsService/RemoveMethod"
               - "/rh.payments.v1.PaymentsService/RequestRefund"
               - "/rh.payments.v1.PaymentsService/SetBankAccount"
+              - "/rh.payments.v1.PaymentsService/SetDefault"
 ---
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy

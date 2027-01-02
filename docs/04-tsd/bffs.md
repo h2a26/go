@@ -40,7 +40,7 @@ generated from the same files (ADR-0006). All paths under `/v1`.
 | `GET /me/vouchers` | pricing `ListVouchers` | Refund vouchers with amount left and expiry (PAY-BR-18); the quote already applies the right one |
 | `GET /trips/{id}/receipt` | trip `GetTrip`, payments `GetTripPayment` | In-app receipt (PAY-FR-09): fare lines, promo, voucher, carried fees, payment state, refunds; composed by the BFF |
 | `POST /trips/{id}/einvoice` | payments | Slice D (REG-08) |
-| `POST /payment-methods/setup`, `GET/DELETE /payment-methods`, `GET /me/outstanding`, `POST /me/outstanding/checkout` | payments | PSP-hosted card entry |
+| `POST /payment-methods/setup`, `GET/DELETE /payment-methods`, `PUT /payment-methods/{id}/default`, `GET /me/outstanding`, `POST /me/outstanding/checkout` | payments | PSP-hosted card entry |
 | `POST /trips/{id}/sos`, `/share-links`, `/safety-reports`, `/ride-check-response`, `POST /drivers/{id}/block`, `/lost-items` | trust-safety | SOS bypasses rate limits |
 | `POST /trips/{id}/chat`, `GET /trips/{id}/chat`, `POST /trips/{id}/call` | notification | Masked contact (RID-FR-19) |
 | `POST /devices/push-token` | notification | |

@@ -41,7 +41,7 @@ Endpoints are those of `api/openapi/rider.yaml` and `driver.yaml`. "Stream" is t
 | R18 | Trip summary and fare | RID-FR-23 | Core | `GET /trips/{tripId}/receipt`, `GET /trips/{tripId}/payment` | Ready |
 | R19 | Rate, report and block | RID-FR-23, SAF-FR-07, SAF-FR-08 | | `POST /trips/{tripId}/safety-report`, `POST /trips/{tripId}/block-driver` | Part: no ratings |
 | R20 | Account menu | RID-FR-25 | | `GET /outstanding`, `POST /auth/logout` | Ready: with the name (`GET /me`); the phone number is not shown (N11) |
-| R21 | Payment methods, add a card | RID-FR-15 | | `POST /payment-methods/setup`, `POST /payment-methods/confirm`, `DELETE /payment-methods/{methodId}`, `GET /payment-methods` | Ready; the default card cannot be changed (N12) |
+| R21 | Payment methods, add a card | RID-FR-15 | | `POST /payment-methods/setup`, `POST /payment-methods/confirm`, `DELETE /payment-methods/{methodId}`, `PUT /payment-methods/{methodId}/default`, `GET /payment-methods` | Ready |
 | R22 | Outstanding balance | RID-FR-27 | | `GET /outstanding`, `POST /outstanding/pay` | Ready |
 | R23 | Trip history and receipt | RID-FR-24, RID-FR-25 | | `GET /trips/{tripId}/receipt` | Part: no trip list, email receipt or e-invoice |
 | R24 | Trip help: refund, lost item | RID-FR-26, RID-FR-29, SAF-FR-09 | | `GET /refund-reasons`, `POST /trips/{tripId}/refund-requests`, `POST /trips/{tripId}/lost-item` | Part: no masked call to the driver |
@@ -126,7 +126,7 @@ Two more gaps, outside the core flow, found on 2026-12-20 while planning the men
 | # | Missing | Screens | Until then |
 |---|---|---|---|
 | N11 | The rider's name and phone number (RID-FR-02) | R20 | The name is built ([identity TSD](../04-tsd/identity.md) §5.9). The phone number is not kept on the phone, and the API does not give it |
-| N12 | Choosing the default card. Removing the default leaves none | R08, R21 | The app remembers the last method used on this phone (RID-FR-15) |
+| N12 | ~~Choosing the default card. Removing the default leaves none~~ | R08, R21 | Built: `PUT /payment-methods/{methodId}/default`; the card added last follows a removed default (PAY-BR-35) |
 
 Two more, found on 2026-12-30 while designing the safety screens. What changed for them, and for N10, is in
 [trust-safety TSD §13.14](../04-tsd/trust-safety.md#1314-changes-for-the-apps-safety-screens-approved-2026-12-30):

@@ -27,6 +27,7 @@ const (
 	PaymentsService_ConfirmMethod_FullMethodName         = "/rh.payments.v1.PaymentsService/ConfirmMethod"
 	PaymentsService_ListMethods_FullMethodName           = "/rh.payments.v1.PaymentsService/ListMethods"
 	PaymentsService_RemoveMethod_FullMethodName          = "/rh.payments.v1.PaymentsService/RemoveMethod"
+	PaymentsService_SetDefault_FullMethodName            = "/rh.payments.v1.PaymentsService/SetDefault"
 	PaymentsService_GetTripPayment_FullMethodName        = "/rh.payments.v1.PaymentsService/GetTripPayment"
 	PaymentsService_GetOutstanding_FullMethodName        = "/rh.payments.v1.PaymentsService/GetOutstanding"
 	PaymentsService_PayOutstanding_FullMethodName        = "/rh.payments.v1.PaymentsService/PayOutstanding"
@@ -66,7 +67,10 @@ type PaymentsServiceClient interface {
 	// Saves the method once the PSP has finished the session.
 	ConfirmMethod(ctx context.Context, in *ConfirmMethodRequest, opts ...grpc.CallOption) (*ConfirmMethodResponse, error)
 	ListMethods(ctx context.Context, in *ListMethodsRequest, opts ...grpc.CallOption) (*ListMethodsResponse, error)
+	// When the default goes, the method added last is the default (PAY-BR-35).
 	RemoveMethod(ctx context.Context, in *RemoveMethodRequest, opts ...grpc.CallOption) (*RemoveMethodResponse, error)
+	// Makes one of the owner's active methods the default (PAY-BR-35).
+	SetDefault(ctx context.Context, in *SetDefaultRequest, opts ...grpc.CallOption) (*SetDefaultResponse, error)
 	// The charges of a trip and its payment status (PAY-BR-01).
 	GetTripPayment(ctx context.Context, in *GetTripPaymentRequest, opts ...grpc.CallOption) (*GetTripPaymentResponse, error)
 	// What a rider owes and whether it blocks booking (PAY-BR-05, RID-FR-27).
@@ -168,6 +172,16 @@ func (c *paymentsServiceClient) RemoveMethod(ctx context.Context, in *RemoveMeth
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(RemoveMethodResponse)
 	err := c.cc.Invoke(ctx, PaymentsService_RemoveMethod_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *paymentsServiceClient) SetDefault(ctx context.Context, in *SetDefaultRequest, opts ...grpc.CallOption) (*SetDefaultResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SetDefaultResponse)
+	err := c.cc.Invoke(ctx, PaymentsService_SetDefault_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -454,7 +468,10 @@ type PaymentsServiceServer interface {
 	// Saves the method once the PSP has finished the session.
 	ConfirmMethod(context.Context, *ConfirmMethodRequest) (*ConfirmMethodResponse, error)
 	ListMethods(context.Context, *ListMethodsRequest) (*ListMethodsResponse, error)
+	// When the default goes, the method added last is the default (PAY-BR-35).
 	RemoveMethod(context.Context, *RemoveMethodRequest) (*RemoveMethodResponse, error)
+	// Makes one of the owner's active methods the default (PAY-BR-35).
+	SetDefault(context.Context, *SetDefaultRequest) (*SetDefaultResponse, error)
 	// The charges of a trip and its payment status (PAY-BR-01).
 	GetTripPayment(context.Context, *GetTripPaymentRequest) (*GetTripPaymentResponse, error)
 	// What a rider owes and whether it blocks booking (PAY-BR-05, RID-FR-27).
@@ -533,6 +550,9 @@ func (UnimplementedPaymentsServiceServer) ListMethods(context.Context, *ListMeth
 }
 func (UnimplementedPaymentsServiceServer) RemoveMethod(context.Context, *RemoveMethodRequest) (*RemoveMethodResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RemoveMethod not implemented")
+}
+func (UnimplementedPaymentsServiceServer) SetDefault(context.Context, *SetDefaultRequest) (*SetDefaultResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetDefault not implemented")
 }
 func (UnimplementedPaymentsServiceServer) GetTripPayment(context.Context, *GetTripPaymentRequest) (*GetTripPaymentResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetTripPayment not implemented")
@@ -704,6 +724,24 @@ func _PaymentsService_RemoveMethod_Handler(srv interface{}, ctx context.Context,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(PaymentsServiceServer).RemoveMethod(ctx, req.(*RemoveMethodRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _PaymentsService_SetDefault_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetDefaultRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(PaymentsServiceServer).SetDefault(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: PaymentsService_SetDefault_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(PaymentsServiceServer).SetDefault(ctx, req.(*SetDefaultRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1216,6 +1254,10 @@ var PaymentsService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RemoveMethod",
 			Handler:    _PaymentsService_RemoveMethod_Handler,
+		},
+		{
+			MethodName: "SetDefault",
+			Handler:    _PaymentsService_SetDefault_Handler,
 		},
 		{
 			MethodName: "GetTripPayment",

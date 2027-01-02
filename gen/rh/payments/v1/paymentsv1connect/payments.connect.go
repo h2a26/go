@@ -49,6 +49,9 @@ const (
 	// PaymentsServiceRemoveMethodProcedure is the fully-qualified name of the PaymentsService's
 	// RemoveMethod RPC.
 	PaymentsServiceRemoveMethodProcedure = "/rh.payments.v1.PaymentsService/RemoveMethod"
+	// PaymentsServiceSetDefaultProcedure is the fully-qualified name of the PaymentsService's
+	// SetDefault RPC.
+	PaymentsServiceSetDefaultProcedure = "/rh.payments.v1.PaymentsService/SetDefault"
 	// PaymentsServiceGetTripPaymentProcedure is the fully-qualified name of the PaymentsService's
 	// GetTripPayment RPC.
 	PaymentsServiceGetTripPaymentProcedure = "/rh.payments.v1.PaymentsService/GetTripPayment"
@@ -140,7 +143,10 @@ type PaymentsServiceClient interface {
 	// Saves the method once the PSP has finished the session.
 	ConfirmMethod(context.Context, *connect.Request[v1.ConfirmMethodRequest]) (*connect.Response[v1.ConfirmMethodResponse], error)
 	ListMethods(context.Context, *connect.Request[v1.ListMethodsRequest]) (*connect.Response[v1.ListMethodsResponse], error)
+	// When the default goes, the method added last is the default (PAY-BR-35).
 	RemoveMethod(context.Context, *connect.Request[v1.RemoveMethodRequest]) (*connect.Response[v1.RemoveMethodResponse], error)
+	// Makes one of the owner's active methods the default (PAY-BR-35).
+	SetDefault(context.Context, *connect.Request[v1.SetDefaultRequest]) (*connect.Response[v1.SetDefaultResponse], error)
 	// The charges of a trip and its payment status (PAY-BR-01).
 	GetTripPayment(context.Context, *connect.Request[v1.GetTripPaymentRequest]) (*connect.Response[v1.GetTripPaymentResponse], error)
 	// What a rider owes and whether it blocks booking (PAY-BR-05, RID-FR-27).
@@ -233,6 +239,12 @@ func NewPaymentsServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			httpClient,
 			baseURL+PaymentsServiceRemoveMethodProcedure,
 			connect.WithSchema(paymentsServiceMethods.ByName("RemoveMethod")),
+			connect.WithClientOptions(opts...),
+		),
+		setDefault: connect.NewClient[v1.SetDefaultRequest, v1.SetDefaultResponse](
+			httpClient,
+			baseURL+PaymentsServiceSetDefaultProcedure,
+			connect.WithSchema(paymentsServiceMethods.ByName("SetDefault")),
 			connect.WithClientOptions(opts...),
 		),
 		getTripPayment: connect.NewClient[v1.GetTripPaymentRequest, v1.GetTripPaymentResponse](
@@ -406,6 +418,7 @@ type paymentsServiceClient struct {
 	confirmMethod         *connect.Client[v1.ConfirmMethodRequest, v1.ConfirmMethodResponse]
 	listMethods           *connect.Client[v1.ListMethodsRequest, v1.ListMethodsResponse]
 	removeMethod          *connect.Client[v1.RemoveMethodRequest, v1.RemoveMethodResponse]
+	setDefault            *connect.Client[v1.SetDefaultRequest, v1.SetDefaultResponse]
 	getTripPayment        *connect.Client[v1.GetTripPaymentRequest, v1.GetTripPaymentResponse]
 	getOutstanding        *connect.Client[v1.GetOutstandingRequest, v1.GetOutstandingResponse]
 	payOutstanding        *connect.Client[v1.PayOutstandingRequest, v1.PayOutstandingResponse]
@@ -453,6 +466,11 @@ func (c *paymentsServiceClient) ListMethods(ctx context.Context, req *connect.Re
 // RemoveMethod calls rh.payments.v1.PaymentsService.RemoveMethod.
 func (c *paymentsServiceClient) RemoveMethod(ctx context.Context, req *connect.Request[v1.RemoveMethodRequest]) (*connect.Response[v1.RemoveMethodResponse], error) {
 	return c.removeMethod.CallUnary(ctx, req)
+}
+
+// SetDefault calls rh.payments.v1.PaymentsService.SetDefault.
+func (c *paymentsServiceClient) SetDefault(ctx context.Context, req *connect.Request[v1.SetDefaultRequest]) (*connect.Response[v1.SetDefaultResponse], error) {
+	return c.setDefault.CallUnary(ctx, req)
 }
 
 // GetTripPayment calls rh.payments.v1.PaymentsService.GetTripPayment.
@@ -598,7 +616,10 @@ type PaymentsServiceHandler interface {
 	// Saves the method once the PSP has finished the session.
 	ConfirmMethod(context.Context, *connect.Request[v1.ConfirmMethodRequest]) (*connect.Response[v1.ConfirmMethodResponse], error)
 	ListMethods(context.Context, *connect.Request[v1.ListMethodsRequest]) (*connect.Response[v1.ListMethodsResponse], error)
+	// When the default goes, the method added last is the default (PAY-BR-35).
 	RemoveMethod(context.Context, *connect.Request[v1.RemoveMethodRequest]) (*connect.Response[v1.RemoveMethodResponse], error)
+	// Makes one of the owner's active methods the default (PAY-BR-35).
+	SetDefault(context.Context, *connect.Request[v1.SetDefaultRequest]) (*connect.Response[v1.SetDefaultResponse], error)
 	// The charges of a trip and its payment status (PAY-BR-01).
 	GetTripPayment(context.Context, *connect.Request[v1.GetTripPaymentRequest]) (*connect.Response[v1.GetTripPaymentResponse], error)
 	// What a rider owes and whether it blocks booking (PAY-BR-05, RID-FR-27).
@@ -687,6 +708,12 @@ func NewPaymentsServiceHandler(svc PaymentsServiceHandler, opts ...connect.Handl
 		PaymentsServiceRemoveMethodProcedure,
 		svc.RemoveMethod,
 		connect.WithSchema(paymentsServiceMethods.ByName("RemoveMethod")),
+		connect.WithHandlerOptions(opts...),
+	)
+	paymentsServiceSetDefaultHandler := connect.NewUnaryHandler(
+		PaymentsServiceSetDefaultProcedure,
+		svc.SetDefault,
+		connect.WithSchema(paymentsServiceMethods.ByName("SetDefault")),
 		connect.WithHandlerOptions(opts...),
 	)
 	paymentsServiceGetTripPaymentHandler := connect.NewUnaryHandler(
@@ -861,6 +888,8 @@ func NewPaymentsServiceHandler(svc PaymentsServiceHandler, opts ...connect.Handl
 			paymentsServiceListMethodsHandler.ServeHTTP(w, r)
 		case PaymentsServiceRemoveMethodProcedure:
 			paymentsServiceRemoveMethodHandler.ServeHTTP(w, r)
+		case PaymentsServiceSetDefaultProcedure:
+			paymentsServiceSetDefaultHandler.ServeHTTP(w, r)
 		case PaymentsServiceGetTripPaymentProcedure:
 			paymentsServiceGetTripPaymentHandler.ServeHTTP(w, r)
 		case PaymentsServiceGetOutstandingProcedure:
@@ -938,6 +967,10 @@ func (UnimplementedPaymentsServiceHandler) ListMethods(context.Context, *connect
 
 func (UnimplementedPaymentsServiceHandler) RemoveMethod(context.Context, *connect.Request[v1.RemoveMethodRequest]) (*connect.Response[v1.RemoveMethodResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.payments.v1.PaymentsService.RemoveMethod is not implemented"))
+}
+
+func (UnimplementedPaymentsServiceHandler) SetDefault(context.Context, *connect.Request[v1.SetDefaultRequest]) (*connect.Response[v1.SetDefaultResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.payments.v1.PaymentsService.SetDefault is not implemented"))
 }
 
 func (UnimplementedPaymentsServiceHandler) GetTripPayment(context.Context, *connect.Request[v1.GetTripPaymentRequest]) (*connect.Response[v1.GetTripPaymentResponse], error) {

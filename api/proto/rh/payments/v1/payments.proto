@@ -12,7 +12,10 @@ service PaymentsService {
   // Saves the method once the PSP has finished the session.
   rpc ConfirmMethod(ConfirmMethodRequest) returns (ConfirmMethodResponse);
   rpc ListMethods(ListMethodsRequest) returns (ListMethodsResponse);
+  // When the default goes, the method added last is the default (PAY-BR-35).
   rpc RemoveMethod(RemoveMethodRequest) returns (RemoveMethodResponse);
+  // Makes one of the owner's active methods the default (PAY-BR-35).
+  rpc SetDefault(SetDefaultRequest) returns (SetDefaultResponse);
   // The charges of a trip and its payment status (PAY-BR-01).
   rpc GetTripPayment(GetTripPaymentRequest) returns (GetTripPaymentResponse);
   // What a rider owes and whether it blocks booking (PAY-BR-05, RID-FR-27).
@@ -585,6 +588,13 @@ message RemoveMethodRequest {
 }
 
 message RemoveMethodResponse {}
+
+message SetDefaultRequest {
+  string owner_id = 1;
+  string method_id = 2;
+}
+
+message SetDefaultResponse {}
 
 message GetTripPaymentRequest {
   string trip_id = 1;

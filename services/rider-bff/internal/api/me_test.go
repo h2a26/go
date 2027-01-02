@@ -42,3 +42,14 @@ func TestMe(t *testing.T) {
 		}
 	}
 }
+
+func TestDefaultCardIsSetForTheCaller(t *testing.T) {
+	e := newEnv(t)
+	const card = "0b6f3c1e-2a4d-4f8e-9c7a-5d1e2f3a4b5c"
+	if res, _ := e.do(t, "PUT", "/v1/payment-methods/"+card+"/default", "r1", ""); res.Code != 204 {
+		t.Fatalf("status %d", res.Code)
+	}
+	if want := "r1 " + card; e.payments.asked != want {
+		t.Fatalf("asked %q, want %q", e.payments.asked, want)
+	}
+}

@@ -78,6 +78,13 @@ func (a *API) RemovePaymentMethod(ctx context.Context, r riderapi.RemovePaymentM
 	return riderapi.RemovePaymentMethod204Response{}, nil
 }
 
+func (a *API) SetDefaultPaymentMethod(ctx context.Context, r riderapi.SetDefaultPaymentMethodRequestObject) (riderapi.SetDefaultPaymentMethodResponseObject, error) {
+	if _, err := a.Payments.SetDefault(ctx, &paymentsv1.SetDefaultRequest{OwnerId: who(ctx).UserID, MethodId: r.MethodId.String()}); err != nil {
+		return nil, err
+	}
+	return riderapi.SetDefaultPaymentMethod204Response{}, nil
+}
+
 func (a *API) GetTripPayment(ctx context.Context, r riderapi.GetTripPaymentRequestObject) (riderapi.GetTripPaymentResponseObject, error) {
 	if _, err := a.ownTrip(ctx, r.TripId.String()); err != nil {
 		return nil, err

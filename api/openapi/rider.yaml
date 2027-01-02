@@ -492,6 +492,17 @@ paths:
       responses:
         '204': { description: Removed }
         default: { $ref: '#/components/responses/Problem' }
+  /payment-methods/{methodId}/default:
+    put:
+      operationId: setDefaultPaymentMethod
+      summary: Make a saved card the default
+      description: A rider with saved cards always has one default. When it is removed, the card added last takes its place.
+      parameters:
+        - { name: methodId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      responses:
+        '204': { description: This card is the default now }
+        default: { $ref: '#/components/responses/Problem' }
   /outstanding:
     get:
       operationId: getOutstanding
