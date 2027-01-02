@@ -166,6 +166,22 @@ paths:
       responses:
         '200': { description: The nearest known place, content: { application/json: { schema: { $ref: '#/components/schemas/PlaceAt' } } } }
         default: { $ref: '#/components/responses/Problem' }
+  /me:
+    get:
+      operationId: getMe
+      summary: The rider's own name (RID-FR-02)
+      responses:
+        '200': { description: The rider, content: { application/json: { schema: { $ref: '#/components/schemas/Me' } } } }
+        default: { $ref: '#/components/responses/Problem' }
+    put:
+      operationId: updateMe
+      summary: Say what the driver should call you
+      description: 1 to 40 letters, spaces and ' - . @ /, without digits (NAME_INVALID). The driver of a ride sees it.
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/UpdateMeRequest' } } } }
+      responses:
+        '200': { description: As kept, content: { application/json: { schema: { $ref: '#/components/schemas/Me' } } } }
+        default: { $ref: '#/components/responses/Problem' }
   /me/places:
     get:
       operationId: listMyPlaces
@@ -888,6 +904,16 @@ components:
         no_supply: { type: boolean }
         expires_at_ms: { type: integer, format: int64 }
         signed_quote: { type: string, format: byte, description: Send back unchanged when booking }
+    Me:
+      type: object
+      properties:
+        name: { type: string, description: Absent until the rider gives one }
+    UpdateMeRequest:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: { type: string, maxLength: 200 }
     BookRequest:
       type: object
       additionalProperties: false
@@ -896,7 +922,7 @@ components:
         quote_id: { type: string }
         signed_quote: { type: string, format: byte }
         payment_method_id: { type: string, description: CASH or a saved card's id }
-        note: { type: string, maxLength: 200 }
+        note: { type: string, maxLength: 100, description: One line for the driver (RID-FR-11) }
     Booking:
       type: object
       required: [trip_id, state, code]

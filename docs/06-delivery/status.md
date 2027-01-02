@@ -29,6 +29,8 @@ implementation-status section, the TSD is right and this page is stale.
   the driver asked for it or is very late (trip TSD §5.4 and §5.8).
 - **Names instead of points** (2027-01-01): a trip keeps what its pickup and drop-off are called, an offer names the
   two parts of town, and the driver's API names the street for a call to 999 (trip TSD §5.9).
+- **Who the driver meets** (2027-01-01): riders say what they want to be called (identity TSD §5.9) and can leave a note
+  for the driver of one ride (trip TSD §5.10). Only the driver of the trip gets them, and never in an offer.
 - **The page behind a shared trip** has the Radish colours and mark (2027-01-01, trust-safety TSD §13.14).
 - **Ops console:** reviews, suspensions, parameters with four-eyes approval, refund review, safety cases and
   Finance's books. Every write is audited first.

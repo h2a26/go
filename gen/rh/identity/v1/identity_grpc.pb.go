@@ -30,6 +30,9 @@ const (
 	IdentityService_RevokeSessions_FullMethodName = "/rh.identity.v1.IdentityService/RevokeSessions"
 	IdentityService_StartStepUp_FullMethodName    = "/rh.identity.v1.IdentityService/StartStepUp"
 	IdentityService_CompleteStepUp_FullMethodName = "/rh.identity.v1.IdentityService/CompleteStepUp"
+	IdentityService_GetProfile_FullMethodName     = "/rh.identity.v1.IdentityService/GetProfile"
+	IdentityService_UpdateProfile_FullMethodName  = "/rh.identity.v1.IdentityService/UpdateProfile"
+	IdentityService_GetRiderName_FullMethodName   = "/rh.identity.v1.IdentityService/GetRiderName"
 )
 
 // IdentityServiceClient is the client API for IdentityService service.
@@ -53,6 +56,11 @@ type IdentityServiceClient interface {
 	// forwarded user token. The answer is a short-lived token with acr=step_up and the purpose.
 	StartStepUp(ctx context.Context, in *StartStepUpRequest, opts ...grpc.CallOption) (*StartStepUpResponse, error)
 	CompleteStepUp(ctx context.Context, in *CompleteStepUpRequest, opts ...grpc.CallOption) (*CompleteStepUpResponse, error)
+	// The caller's own name (§5.9); the caller is the forwarded user token.
+	GetProfile(ctx context.Context, in *GetProfileRequest, opts ...grpc.CallOption) (*GetProfileResponse, error)
+	UpdateProfile(ctx context.Context, in *UpdateProfileRequest, opts ...grpc.CallOption) (*UpdateProfileResponse, error)
+	// What a driver calls the rider of their trip (§5.9): driver-bff only.
+	GetRiderName(ctx context.Context, in *GetRiderNameRequest, opts ...grpc.CallOption) (*GetRiderNameResponse, error)
 }
 
 type identityServiceClient struct {
@@ -143,6 +151,36 @@ func (c *identityServiceClient) CompleteStepUp(ctx context.Context, in *Complete
 	return out, nil
 }
 
+func (c *identityServiceClient) GetProfile(ctx context.Context, in *GetProfileRequest, opts ...grpc.CallOption) (*GetProfileResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetProfileResponse)
+	err := c.cc.Invoke(ctx, IdentityService_GetProfile_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) UpdateProfile(ctx context.Context, in *UpdateProfileRequest, opts ...grpc.CallOption) (*UpdateProfileResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateProfileResponse)
+	err := c.cc.Invoke(ctx, IdentityService_UpdateProfile_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) GetRiderName(ctx context.Context, in *GetRiderNameRequest, opts ...grpc.CallOption) (*GetRiderNameResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetRiderNameResponse)
+	err := c.cc.Invoke(ctx, IdentityService_GetRiderName_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // IdentityServiceServer is the server API for IdentityService service.
 // All implementations must embed UnimplementedIdentityServiceServer
 // for forward compatibility.
@@ -164,6 +202,11 @@ type IdentityServiceServer interface {
 	// forwarded user token. The answer is a short-lived token with acr=step_up and the purpose.
 	StartStepUp(context.Context, *StartStepUpRequest) (*StartStepUpResponse, error)
 	CompleteStepUp(context.Context, *CompleteStepUpRequest) (*CompleteStepUpResponse, error)
+	// The caller's own name (§5.9); the caller is the forwarded user token.
+	GetProfile(context.Context, *GetProfileRequest) (*GetProfileResponse, error)
+	UpdateProfile(context.Context, *UpdateProfileRequest) (*UpdateProfileResponse, error)
+	// What a driver calls the rider of their trip (§5.9): driver-bff only.
+	GetRiderName(context.Context, *GetRiderNameRequest) (*GetRiderNameResponse, error)
 	mustEmbedUnimplementedIdentityServiceServer()
 }
 
@@ -197,6 +240,15 @@ func (UnimplementedIdentityServiceServer) StartStepUp(context.Context, *StartSte
 }
 func (UnimplementedIdentityServiceServer) CompleteStepUp(context.Context, *CompleteStepUpRequest) (*CompleteStepUpResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CompleteStepUp not implemented")
+}
+func (UnimplementedIdentityServiceServer) GetProfile(context.Context, *GetProfileRequest) (*GetProfileResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetProfile not implemented")
+}
+func (UnimplementedIdentityServiceServer) UpdateProfile(context.Context, *UpdateProfileRequest) (*UpdateProfileResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UpdateProfile not implemented")
+}
+func (UnimplementedIdentityServiceServer) GetRiderName(context.Context, *GetRiderNameRequest) (*GetRiderNameResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method GetRiderName not implemented")
 }
 func (UnimplementedIdentityServiceServer) mustEmbedUnimplementedIdentityServiceServer() {}
 func (UnimplementedIdentityServiceServer) testEmbeddedByValue()                         {}
@@ -363,6 +415,60 @@ func _IdentityService_CompleteStepUp_Handler(srv interface{}, ctx context.Contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _IdentityService_GetProfile_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetProfileRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).GetProfile(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_GetProfile_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).GetProfile(ctx, req.(*GetProfileRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_UpdateProfile_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateProfileRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).UpdateProfile(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_UpdateProfile_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).UpdateProfile(ctx, req.(*UpdateProfileRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_GetRiderName_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetRiderNameRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).GetRiderName(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_GetRiderName_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).GetRiderName(ctx, req.(*GetRiderNameRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // IdentityService_ServiceDesc is the grpc.ServiceDesc for IdentityService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -401,6 +507,18 @@ var IdentityService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "CompleteStepUp",
 			Handler:    _IdentityService_CompleteStepUp_Handler,
+		},
+		{
+			MethodName: "GetProfile",
+			Handler:    _IdentityService_GetProfile_Handler,
+		},
+		{
+			MethodName: "UpdateProfile",
+			Handler:    _IdentityService_UpdateProfile_Handler,
+		},
+		{
+			MethodName: "GetRiderName",
+			Handler:    _IdentityService_GetRiderName_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

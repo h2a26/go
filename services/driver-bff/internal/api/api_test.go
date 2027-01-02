@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -90,6 +91,17 @@ type fakeIdentity struct {
 	identityv1.IdentityServiceClient
 	start   *identityv1.StartOtpRequest
 	refresh *identityv1.RefreshRequest
+	asked   string // the rider whose name was asked for
+	name    string
+	err     error
+}
+
+func (f *fakeIdentity) GetRiderName(_ context.Context, r *identityv1.GetRiderNameRequest, _ ...grpc.CallOption) (*identityv1.GetRiderNameResponse, error) {
+	f.asked = r.GetRiderId()
+	if f.err != nil {
+		return nil, f.err
+	}
+	return &identityv1.GetRiderNameResponse{Name: f.name}, nil
 }
 
 func (f *fakeIdentity) StartOtp(_ context.Context, r *identityv1.StartOtpRequest, _ ...grpc.CallOption) (*identityv1.StartOtpResponse, error) {
@@ -246,6 +258,29 @@ func TestWaitingClock(t *testing.T) {
 	w, _ := trip["waiting"].(map[string]any)
 	if res.Code != 200 || w["started_at_ms"] != 1000.0 || w["paid_from_ms"] != 181000.0 || w["no_show_from_ms"] != 301000.0 || w["per_minute_minor"] != 30.0 {
 		t.Fatalf("%d %v", res.Code, m)
+	}
+}
+
+// Who the driver meets, and the rider's note (identity TSD §5.9, trip TSD §5.10): only on the driver's own
+// trip, and the trip goes out also when identity does not answer.
+func TestRiderNameAndNote(t *testing.T) {
+	e := newEnv(t)
+	e.identity.name = "Mei Ling"
+	e.trip.trip = &tripv1.Trip{TripId: "11111111-1111-1111-1111-111111111111", RiderId: "r9", DriverId: "someone-else", Note: "blue shirt"}
+	if _, m := e.do(t, "GET", "/v1/trips/active", "d1", ""); m["trip"] != nil || e.identity.asked != "" {
+		t.Fatalf("another driver's trip: %v, asked for %q", m, e.identity.asked)
+	}
+	e.trip.trip.DriverId = "d1"
+	_, m := e.do(t, "GET", "/v1/trips/active", "d1", "")
+	trip, _ := m["trip"].(map[string]any)
+	if trip["rider_name"] != "Mei Ling" || trip["note"] != "blue shirt" || e.identity.asked != "r9" {
+		t.Fatalf("%v, asked for %q", trip, e.identity.asked)
+	}
+	e.identity.err, e.trip.trip.Note = errors.New("identity is down"), ""
+	res, m := e.do(t, "GET", "/v1/trips/active", "d1", "")
+	trip, _ = m["trip"].(map[string]any)
+	if _, has := trip["rider_name"]; res.Code != 200 || trip["trip_id"] == nil || has || trip["note"] != nil {
+		t.Fatalf("without identity: %d %v", res.Code, m)
 	}
 }
 

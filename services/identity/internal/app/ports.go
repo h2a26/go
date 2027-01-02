@@ -41,6 +41,9 @@ type Tx interface {
 	// CreateUser inserts u, or returns the user a concurrent sign-in created (created false).
 	CreateUser(ctx context.Context, u User, phoneEnc, bidx []byte, now time.Time) (_ User, created bool, _ error)
 	LockUser(ctx context.Context, id string) error
+	// Name is the user's sealed name; nil when they have not given one.
+	Name(ctx context.Context, userID string) ([]byte, error)
+	SetName(ctx context.Context, userID string, enc []byte, now time.Time) error
 
 	Device(ctx context.Context, userID, deviceID string) (Device, bool, error)
 	UpsertDevice(ctx context.Context, d Device, now time.Time) error

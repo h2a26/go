@@ -274,6 +274,7 @@ spec:
         - operation:
             paths:
               - "/rh.identity.v1.IdentityService/CompleteStepUp"
+              - "/rh.identity.v1.IdentityService/GetRiderName"
               - "/rh.identity.v1.IdentityService/Logout"
               - "/rh.identity.v1.IdentityService/Refresh"
               - "/rh.identity.v1.IdentityService/StartOtp"
@@ -304,10 +305,12 @@ spec:
         - operation:
             paths:
               - "/rh.identity.v1.IdentityService/CompleteStepUp"
+              - "/rh.identity.v1.IdentityService/GetProfile"
               - "/rh.identity.v1.IdentityService/Logout"
               - "/rh.identity.v1.IdentityService/Refresh"
               - "/rh.identity.v1.IdentityService/StartOtp"
               - "/rh.identity.v1.IdentityService/StartStepUp"
+              - "/rh.identity.v1.IdentityService/UpdateProfile"
               - "/rh.identity.v1.IdentityService/VerifyOtp"
 ---
 apiVersion: security.istio.io/v1

@@ -140,7 +140,8 @@ type Trip struct {
 	SearchRound         int
 	Quote               Quote
 	PaymentMethod       string
-	PickupPlace         Place // personal data, like the points
+	Note                string // the rider's, for the driver; personal data
+	PickupPlace         Place  // personal data, like the points
 	DropoffPlace        Place
 	ReviewFlags         []string
 	AssignedAt          time.Time // while the trip holds a driver

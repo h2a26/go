@@ -165,3 +165,30 @@ func (s *Server) CompleteStepUp(ctx context.Context, r *identityv1.CompleteStepU
 	}
 	return &identityv1.CompleteStepUpResponse{AccessToken: t.Access, ExpiresAtMs: t.ExpiresAt.UnixMilli(), Purpose: t.Purpose}, nil
 }
+
+func (s *Server) GetProfile(ctx context.Context, _ *identityv1.GetProfileRequest) (*identityv1.GetProfileResponse, error) {
+	name, err := s.App.Name(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &identityv1.GetProfileResponse{Name: name}, nil
+}
+
+func (s *Server) UpdateProfile(ctx context.Context, r *identityv1.UpdateProfileRequest) (*identityv1.UpdateProfileResponse, error) {
+	name, err := s.App.SetName(ctx, r.GetName())
+	if err != nil {
+		return nil, err
+	}
+	return &identityv1.UpdateProfileResponse{Name: name}, nil
+}
+
+func (s *Server) GetRiderName(ctx context.Context, r *identityv1.GetRiderNameRequest) (*identityv1.GetRiderNameResponse, error) {
+	if err := isUUID("rider_id", r.GetRiderId()); err != nil {
+		return nil, err
+	}
+	name, err := s.App.RiderName(ctx, r.GetRiderId())
+	if err != nil {
+		return nil, err
+	}
+	return &identityv1.GetRiderNameResponse{Name: name}, nil
+}

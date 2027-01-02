@@ -143,7 +143,7 @@ func newEnv(t *testing.T) *env {
 	e := &env{trip: &fakeTrip{}, supply: &fakeSupply{}, pricing: &fakePricing{}, location: &fakeLocation{}, payments: &fakePayments{}, maps: &fakeMaps{}}
 	kit := bffkit.New(bffkit.Config{Name: "rider-bff", Spec: spec, Routes: Routes(), Auth: headerAuth{}})
 	e.h = Handler(kit, New(Clients{Trip: e.trip, Supply: e.supply, Pricing: e.pricing, Location: e.location,
-		Payments: e.payments, Maps: e.maps}, bffkit.DevAttestor{}))
+		Payments: e.payments, Maps: e.maps, Identity: &fakeIdentity{}}, bffkit.DevAttestor{}))
 	return e
 }
 

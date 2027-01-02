@@ -2,6 +2,7 @@ package postgres_test
 
 import (
 	"context"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -209,12 +210,29 @@ func TestBookingPath(t *testing.T) {
 	}
 }
 
-// What the cancellation rules read survives the store: the promised pickup time, and how often
-// a rider said the driver asked them (TRP-BR-04, TRP-P-09).
 // places names every point; the zero value knows nothing.
 type places struct{ p domain.Place }
 
 func (f places) PlaceAt(context.Context, domain.LatLng) (domain.Place, error) { return f.p, nil }
+
+// The note survives the store as one line, and a retry of the same booking is the same request (trip TSD §5.10).
+func TestNoteIsStored(t *testing.T) {
+	svc, _ := setup(t)
+	ctx := context.Background()
+	c := app.CreateTrip{RequestID: uuid.NewString(), RiderID: uuid.NewString(), QuoteID: uuid.NewString(), PaymentMethod: "CASH", Note: " By the guardhouse,\n blue shirt"}
+	tr, err := svc.CreateTrip(ctx, c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := svc.CreateTrip(ctx, c)
+	if err != nil || again.ID != tr.ID || again.Note != "By the guardhouse, blue shirt" {
+		t.Fatalf("%+v %v", again, err)
+	}
+	c.RequestID, c.RiderID, c.Note = uuid.NewString(), uuid.NewString(), strings.Repeat("a", domain.MaxNote+1)
+	if _, err := svc.CreateTrip(ctx, c); apperr.KindOf(err) != apperr.Invalid {
+		t.Fatalf("a long note: %v", err)
+	}
+}
 
 // The names survive the store, and a later update of the trip keeps them (trip TSD §5.9).
 func TestPlaceNamesAreStored(t *testing.T) {
@@ -235,6 +253,8 @@ func TestPlaceNamesAreStored(t *testing.T) {
 	}
 }
 
+// What the cancellation rules read survives the store: the promised pickup time, and how often
+// a rider said the driver asked them (TRP-BR-04, TRP-P-09).
 func TestCancelRulesReadTheStore(t *testing.T) {
 	svc, pool := setup(t)
 	ctx := context.Background()

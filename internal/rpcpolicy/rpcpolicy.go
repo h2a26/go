@@ -99,6 +99,10 @@ var tables = map[string]grpcx.Policy{
 		identityv1.IdentityService_ConfirmDevice_FullMethodName:  callers(DriverSupply),
 		identityv1.IdentityService_StartStepUp_FullMethodName:    callers(RiderBFF, DriverBFF),
 		identityv1.IdentityService_CompleteStepUp_FullMethodName: callers(RiderBFF, DriverBFF),
+		identityv1.IdentityService_GetProfile_FullMethodName:     callers(RiderBFF),
+		identityv1.IdentityService_UpdateProfile_FullMethodName:  callers(RiderBFF),
+		// The name of the rider on the driver's own trip, which only that BFF knows (identity TSD §5.9).
+		identityv1.IdentityService_GetRiderName_FullMethodName: callers(DriverBFF),
 	},
 	DriverSupply: {
 		supplyv1.DriverSupplyService_UpsertProfile_FullMethodName:       callers(DriverBFF),

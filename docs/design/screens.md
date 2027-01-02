@@ -23,10 +23,10 @@ Endpoints are those of `api/openapi/rider.yaml` and `driver.yaml`. "Stream" is t
 |---|---|---|---|---|---|
 | R01 | Phone number | RID-FR-01 | Core | `POST /auth/otp` | Ready |
 | R02 | Code | RID-FR-01 | Core | `POST /auth/verify` | Ready |
-| R03 | Name and consents | RID-FR-02, RID-FR-03 | | – | Gap: no profile or consent endpoints |
+| R03 | Name and consents | RID-FR-02, RID-FR-03 | | `GET /me`, `PUT /me` | Part: no consent endpoints |
 | R04 | Home map with nearby cars | RID-FR-07 | Core | `GET /nearby-vehicles`, `GET /trips/active` | Ready |
 | R05 | Where to? | RID-FR-08 | Core | `POST /places/search`, `/places/at`, `GET`/`POST /me/places` | Ready; pickup points and aliases later (MAP-5) |
-| R06 | Confirm pickup, note to driver | RID-FR-09, RID-FR-10, RID-FR-11, RID-FR-12 | Core | `POST /trips` (`note`) | Part: no pickup points or restricted zones; the note is stored but the driver does not receive it |
+| R06 | Confirm pickup, note to driver | RID-FR-09, RID-FR-10, RID-FR-11, RID-FR-12 | Core | `POST /trips` (`note`) | Part: no pickup points or restricted zones |
 | R07 | Choose a ride | RID-FR-13, RID-FR-14, RID-FR-16, SVC-FR-02 | Core | `GET /service-types`, `POST /quotes`, `POST /trips` | Ready |
 | R08 | Payment method (sheet) | RID-FR-15 | Core | `GET /payment-methods` | Ready |
 | R09 | Searching for a driver | RID-FR-17 | Core | Stream, `GET /trips/{tripId}` | Ready |
@@ -40,7 +40,7 @@ Endpoints are those of `api/openapi/rider.yaml` and `driver.yaml`. "Stream" is t
 | R17 | Change destination | RID-FR-21 | | – | Gap |
 | R18 | Trip summary and fare | RID-FR-23 | Core | `GET /trips/{tripId}/receipt`, `GET /trips/{tripId}/payment` | Ready |
 | R19 | Rate, report and block | RID-FR-23, SAF-FR-07, SAF-FR-08 | | `POST /trips/{tripId}/safety-report`, `POST /trips/{tripId}/block-driver` | Part: no ratings |
-| R20 | Account menu | RID-FR-25 | | `GET /outstanding`, `POST /auth/logout` | Part: no name or phone number (N11) |
+| R20 | Account menu | RID-FR-25 | | `GET /outstanding`, `POST /auth/logout` | Ready: with the name (`GET /me`); the phone number is not shown (N11) |
 | R21 | Payment methods, add a card | RID-FR-15 | | `POST /payment-methods/setup`, `POST /payment-methods/confirm`, `DELETE /payment-methods/{methodId}`, `GET /payment-methods` | Ready; the default card cannot be changed (N12) |
 | R22 | Outstanding balance | RID-FR-27 | | `GET /outstanding`, `POST /outstanding/pay` | Ready |
 | R23 | Trip history and receipt | RID-FR-24, RID-FR-25 | | `GET /trips/{tripId}/receipt` | Part: no trip list, email receipt or e-invoice |
@@ -114,7 +114,7 @@ app uses the fallback.
 | N2 | Pickup points with instructions, sent to both people | R06, R11, D18 | A pin, and the rider's own note |
 | N3 | Live arrival time to the pickup and the destination | R11, R13, D18, D21 | Built 2026-12-24 as MAP-3a ([trip TSD §5.6](../04-tsd/trip.md), [look](design-system.md#51-the-route)): the API and both apps |
 | N4 | Driver photo and rating on the trip | R11, R12 | Name, plate, model, colour and car picture |
-| N5 | The rider's first name and note on the driver's trip | D18, D19 | The trip code both people can read out |
+| ~~N5~~ | **Done 2027-01-01:** the name the rider gives ([identity TSD §5.9](../04-tsd/identity.md)) and the note ([trip TSD §5.10](../04-tsd/trip.md)) on the driver's trip | R03, R06, D18, D19 | Without a name, the trip code both people can read out |
 | ~~N6~~ | **Done 2027-01-01:** `waiting` on the trip has the arrival, the start of paid waiting, and for the driver the no-show time ([trip TSD §5.8](../04-tsd/trip.md)) | R12, D19, D22 | – |
 | ~~N7~~ | **Done 2027-01-01:** cancelling is free when the driver asked (TRP-BR-12) or is very late (TRP-BR-04); the cancel preview names the free reasons ([trip TSD §5.4](../04-tsd/trip.md)) | R14 | – |
 | N8 | Masked call or chat | R11, D19 | None. TRP-BR-06 asks the driver to call or message before a no-show, which they cannot yet do |
@@ -125,7 +125,7 @@ Two more gaps, outside the core flow, found on 2026-12-20 while planning the men
 
 | # | Missing | Screens | Until then |
 |---|---|---|---|
-| N11 | The rider's name and phone number (RID-FR-02) | R20 | The menu has no name. The phone number is not kept on the phone |
+| N11 | The rider's name and phone number (RID-FR-02) | R20 | The name is built ([identity TSD](../04-tsd/identity.md) §5.9). The phone number is not kept on the phone, and the API does not give it |
 | N12 | Choosing the default card. Removing the default leaves none | R08, R21 | The app remembers the last method used on this phone (RID-FR-15) |
 
 Two more, found on 2026-12-30 while designing the safety screens. What changed for them, and for N10, is in

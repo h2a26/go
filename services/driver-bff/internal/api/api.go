@@ -4,6 +4,7 @@ package api
 
 import (
 	"context"
+	"log/slog"
 	"math"
 	"net/http"
 	"strings"
@@ -24,6 +25,7 @@ import (
 	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
 	"github.com/h2a26/go/internal/bffkit"
 	"github.com/h2a26/go/internal/bffkit/sos"
+	"github.com/h2a26/go/internal/obs"
 )
 
 // Domain is driver-bff's error domain.
@@ -329,9 +331,22 @@ func (a *API) GetActiveTrip(ctx context.Context, _ driverapi.GetActiveTripReques
 			}
 		}
 		v.PickupPlace, v.DropoffPlace = tripPlace(t.GetPickupPlace()), tripPlace(t.GetDropoffPlace())
+		v.RiderName, v.Note = opt(a.riderName(ctx, t)), opt(t.GetNote())
 		out.Trip = &v
 	}
 	return out, nil
+}
+
+// riderName is what to call the rider of the caller's own trip (identity TSD §5.9). Without an answer the
+// trip goes out without it: the app then shows the trip's code.
+func (a *API) riderName(ctx context.Context, t *tripv1.Trip) string {
+	ctx, cancel := context.WithTimeout(ctx, 300*time.Millisecond)
+	defer cancel()
+	res, err := a.Identity.GetRiderName(ctx, &identityv1.GetRiderNameRequest{RiderId: t.GetRiderId()})
+	if err != nil {
+		slog.WarnContext(ctx, "rider name left out of the trip", "trip_id", t.GetTripId(), obs.Err(err))
+	}
+	return res.GetName()
 }
 
 // tripPlace is nil when the point has no name.

@@ -22,6 +22,36 @@ service IdentityService {
   // forwarded user token. The answer is a short-lived token with acr=step_up and the purpose.
   rpc StartStepUp(StartStepUpRequest) returns (StartStepUpResponse);
   rpc CompleteStepUp(CompleteStepUpRequest) returns (CompleteStepUpResponse);
+  // The caller's own name (§5.9); the caller is the forwarded user token.
+  rpc GetProfile(GetProfileRequest) returns (GetProfileResponse);
+  rpc UpdateProfile(UpdateProfileRequest) returns (UpdateProfileResponse);
+  // What a driver calls the rider of their trip (§5.9): driver-bff only.
+  rpc GetRiderName(GetRiderNameRequest) returns (GetRiderNameResponse);
+}
+
+message GetProfileRequest {}
+
+message GetProfileResponse {
+  // Empty until the user gives one.
+  string name = 1;
+}
+
+message UpdateProfileRequest {
+  string name = 1;
+}
+
+message UpdateProfileResponse {
+  // As kept: trimmed, with single spaces.
+  string name = 1;
+}
+
+message GetRiderNameRequest {
+  string rider_id = 1;
+}
+
+message GetRiderNameResponse {
+  // Empty when the rider has not given one.
+  string name = 1;
 }
 
 message StartOtpRequest {

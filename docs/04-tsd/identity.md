@@ -31,7 +31,8 @@ locally with `internal/authn`.
 | `RevokeSessions(user_id, reason, lock?)` | ops-bff, trust-safety | Revokes all families, adds `sub` to deny-list; `lock=true` sets `LOCKED` (no new sign-in) and emits `AccountLocked` |
 | `RecordConsent(user_id, doc, version)` / `ListConsents` | BFFs | RID-FR-03 |
 | `RequestDeletion(user_id)` / `CancelDeletion` | rider-bff, driver-bff | RID-FR-05 (§5.7) |
-| `GetProfile` / `UpdateProfile` | BFFs | Name, email, language, emergency contacts (RID-FR-02) |
+| `GetProfile` / `UpdateProfile(name)` | rider-bff | The caller's own name (§5.9). Email, language and emergency contacts (RID-FR-02) come later |
+| `GetRiderName(rider_id)` | driver-bff | The name of the rider on the driver's trip (§5.9) |
 | `GetContactPoints(user_id, purpose)` | notification | Decrypted phone (and email) for one send; emergency contacts only for `purpose=SOS`; every call logged with purpose |
 
 HTTP: `GET /.well-known/jwks.json` — served from an S3 object behind CloudFront that identity rewrites on key
@@ -67,7 +68,7 @@ CREATE TABLE users (
 );
 CREATE UNIQUE INDEX users_phone_role ON users (phone_bidx, role) WHERE status <> 'DELETED';
 
-CREATE TABLE profiles (user_id uuid PRIMARY KEY REFERENCES users, name text, email_enc bytea,
+CREATE TABLE profiles (user_id uuid PRIMARY KEY REFERENCES users, name_enc bytea, email_enc bytea,  -- P1
   emergency_contacts_enc bytea, updated_at timestamptz NOT NULL);
 
 CREATE TABLE devices (
@@ -222,6 +223,24 @@ Rules for incident grace:
 
 This keeps NFR §6 ("short-lived JWTs ≤ 15 min") as the normal rule; grace is a declared-incident exception.
 
+### 5.9 The name a driver calls (RID-FR-02)
+A driver calls out a name at the kerb, so the app asks for exactly that: **"What should your driver call you?"** It is
+one field, and the driver sees what the rider typed. It is not a legal name, and we do not work out a first name from a
+full one: "Tan Mei Ling" and "Muhammad Hafiz bin Osman" do not start with the name that people use.
+
+- **Rules:** 1 to 40 characters after trimming, with runs of spaces made one. Letters and marks of any script, spaces and
+  `' ’ - . @ /` ("Aisyah @ Ecah", "Kumar a/l Raju"), and at least one letter. No digits, so it can hold no phone number.
+  Otherwise `NAME_INVALID`.
+- **Kept** in `profiles.name_enc` (P1, field encryption with the user's ID in the AAD). Never in a log, a trace, an event
+  or a token. Account deletion removes it (§5.7).
+- **Own name:** `GetProfile` and `UpdateProfile` take the user from the access token and refuse a closed session, as
+  `StartStepUp` does.
+- **The driver's side:** `GetRiderName` is for driver-bff only, which asks with the `rider_id` of the trip that the trip
+  service says is this driver's active one. So a driver gets the name after accepting and loses it when the trip ends; an
+  offer never has it. The name is in one database only, and a correction shows at once.
+- **Without an answer** in 300 ms, or without a name, the trip goes to the driver without it, and the app shows the
+  trip's code as before.
+
 ## 6. Failure modes
 
 | Failure | Behaviour |
@@ -305,7 +324,7 @@ version for the whole step.
 `AccountCreated` carries `device_id` and `phone_range` (`NumberPrefix`, kept on the challenge) for trust-safety's
 sign-up counts (SAF-BR-05, trust-safety TSD §13.12).
 
-Not built yet: `ResendOtp`, risk scoring, the OTP spend alarm, step-up for purposes other than `BANK_ACCOUNT` (built with payments E3a, §5.5), consents, profiles, deletion, `GetContactPoints`, the `DriverSuspended` consumer, key
+Not built yet: `ResendOtp`, risk scoring, the OTP spend alarm, step-up for purposes other than `BANK_ACCOUNT` (built with payments E3a, §5.5), consents, the rest of the profile (email, language, emergency contacts), deletion, `GetContactPoints`, the `DriverSuspended` consumer, key
 rotation and the S3/CloudFront JWKS publisher, incident grace switching (§5.8), the §9 metrics other than
 `rh_authn_*`, pruning of used refresh tokens, and the split into `identity-session` and `identity-signin` deployments.
 

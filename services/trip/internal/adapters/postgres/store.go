@@ -82,7 +82,7 @@ const selectTrip = `SELECT t.id::text, t.code, t.rider_id::text, coalesce(t.driv
 	a.assigned_at, t.waiting_started_at, t.started_at, t.completed_at, coalesce(t.final_seq, 0), coalesce(t.final_fare_minor, 0), t.final_fare,
 	coalesce(t.cancel_actor, ''), coalesce(t.cancel_reason, ''), coalesce(t.cancel_fee_minor, 0), t.created_at, t.updated_at,
 	t.est_driver_net_minor, t.route_distance_m, t.route_duration_s, t.surge_x10, coalesce(t.params_version, ''),
-	t.fare_actuals, coalesce(t.fare_waiting_s, 0), coalesce(t.fare_source, ''), coalesce(t.pickup_eta_s, 0), t.pickup_place, t.dropoff_place
+	t.fare_actuals, coalesce(t.fare_waiting_s, 0), coalesce(t.fare_source, ''), coalesce(t.pickup_eta_s, 0), t.pickup_place, t.dropoff_place, coalesce(t.note, '')
 	FROM trips t
 	LEFT JOIN trip_quotes q ON q.trip_id = t.id
 	LEFT JOIN driver_active_assignment a ON a.trip_id = t.id`
@@ -99,7 +99,7 @@ func scanTrip(row pgx.Row) (*domain.Trip, error) {
 		&assigned, &waiting, &started, &completed, &t.FinalSeq, &t.FinalFareSen, &t.FinalFare,
 		&t.CancelActor, &t.CancelReason, &t.CancelFeeSen, &t.CreatedAt, &t.UpdatedAt,
 		&t.Quote.EstDriverNetSen, &t.Quote.DistanceM, &t.Quote.DurationS, &t.Quote.SurgeX10, &t.ParamsVersion,
-		&t.FareActuals, &t.FareWaitingS, &t.FareSource, &t.PickupETAS, &from, &to)
+		&t.FareActuals, &t.FareWaitingS, &t.FareSource, &t.PickupETAS, &from, &to, &t.Note)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, apperr.New(apperr.NotFound, domain.ReasonTripNotFound, "trip not found")
 	}
@@ -160,12 +160,12 @@ func (x txn) InsertTrip(ctx context.Context, t *domain.Trip) error {
 	_, err := x.tx.Exec(ctx, `INSERT INTO trips (id, code, rider_id, state, version, search_round, city, tier, region_id,
 		pickup_lat_e7, pickup_lng_e7, pickup_point_id, dropoff_lat_e7, dropoff_lng_e7, quote_snapshot, upfront_fare_minor,
 		payment_method, created_at, updated_at, est_driver_net_minor, route_distance_m, route_duration_s, surge_x10,
-		pickup_place, dropoff_place)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)`,
+		pickup_place, dropoff_place, note)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26)`,
 		t.ID, t.Code, t.RiderID, string(t.State), t.Version, t.SearchRound, q.City, q.Tier, q.RegionID,
 		q.Pickup.LatE7, q.Pickup.LngE7, null(q.PickupPointID), q.Dropoff.LatE7, q.Dropoff.LngE7, q.Snapshot, q.FareSen,
 		t.PaymentMethod, t.CreatedAt, t.UpdatedAt, q.EstDriverNetSen, q.DistanceM, q.DurationS, max(q.SurgeX10, 10),
-		null(t.PickupPlace), null(t.DropoffPlace))
+		null(t.PickupPlace), null(t.DropoffPlace), null(t.Note))
 	return err
 }
 

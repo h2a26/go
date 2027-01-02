@@ -482,8 +482,16 @@ func (r *run) placeNames(t *testing.T) {
 	at := driverapi.PlaceAtRequest{Point: driverapi.LatLng{Lat: r.pickup[0], Lng: r.pickup[1]}}
 	var near driverapi.PlaceAt
 	r.driver.do(t, http.MethodPost, "/places/at", at).expect(t, http.StatusOK, &near)
+	// Who the driver meets (identity TSD §5.9), and the rider's note (trip TSD §5.10).
+	const name, note = "Kumari Nachiyar", "By the guardhouse, blue umbrella"
+	var me riderapi.Me
+	r.rider.do(t, http.MethodPut, "/me", riderapi.UpdateMeRequest{Name: " Kumari  Nachiyar "}, withKey(uuid.NewString())).expect(t, http.StatusOK, &me)
+	if me.Name == nil || *me.Name != name {
+		t.Fatalf("the name was kept as %v", me.Name)
+	}
+	r.names = append(r.names, name, note)
 	var b riderapi.Booking
-	r.book(t, r.pickup, r.dropoff, "CASH").expect(t, http.StatusCreated, &b)
+	r.book(t, r.pickup, r.dropoff, "CASH", note).expect(t, http.StatusCreated, &b)
 	e := r.driverApp.await(t, "OfferCreated", func(e *devicev1.DeviceEnvelope) bool {
 		var o devicev1.OfferCreated
 		return proto.Unmarshal(e.GetPayload(), &o) == nil && o.GetTripId() == b.TripId
@@ -499,6 +507,9 @@ func (r *run) placeNames(t *testing.T) {
 	r.driver.do(t, http.MethodGet, "/trips/active", nil).expect(t, http.StatusOK, &active)
 	if active.Trip == nil {
 		t.Fatal("the driver has no trip")
+	}
+	if active.Trip.RiderName == nil || *active.Trip.RiderName != name || active.Trip.Note == nil || *active.Trip.Note != note {
+		t.Errorf("the driver meets %v with the note %v", active.Trip.RiderName, active.Trip.Note)
 	}
 	if near.Place == nil || v.PickupPlace == nil || active.Trip.PickupPlace == nil {
 		// Possible only where OpenStreetMap knows nothing within 200 m.
@@ -708,7 +719,7 @@ func (r *run) drive(t *testing.T, tripID string, to [2]float64, onRoad bool, sta
 }
 
 // book quotes from -> to and books it with the payment method, returning the answer.
-func (r *run) book(t *testing.T, from, to [2]float64, method string) result {
+func (r *run) book(t *testing.T, from, to [2]float64, method string, note ...string) result {
 	t.Helper()
 	tiers := []riderapi.Tier{tier}
 	var q riderapi.Quotes
@@ -718,8 +729,11 @@ func (r *run) book(t *testing.T, from, to [2]float64, method string) result {
 	if len(q.Offers) == 0 {
 		t.Fatalf("no quote: %+v", q)
 	}
-	return r.rider.do(t, http.MethodPost, "/trips", riderapi.BookRequest{QuoteId: q.Offers[0].QuoteId,
-		SignedQuote: q.Offers[0].SignedQuote, PaymentMethodId: method}, withKey(uuid.NewString()))
+	b := riderapi.BookRequest{QuoteId: q.Offers[0].QuoteId, SignedQuote: q.Offers[0].SignedQuote, PaymentMethodId: method}
+	if len(note) > 0 {
+		b.Note = &note[0]
+	}
+	return r.rider.do(t, http.MethodPost, "/trips", b, withKey(uuid.NewString()))
 }
 
 // unpaidBlocks is PAY-FR-04 and PAY-BR-05 across the services: a second ride on a card that

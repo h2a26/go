@@ -50,6 +50,23 @@ func (x txn) User(ctx context.Context, id string) (app.User, error) {
 	return u, err
 }
 
+// Name implements app.Tx.
+func (x txn) Name(ctx context.Context, userID string) ([]byte, error) {
+	var enc []byte
+	err := x.tx.QueryRow(ctx, `SELECT name_enc FROM profiles WHERE user_id = $1`, userID).Scan(&enc)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	return enc, err
+}
+
+// SetName implements app.Tx.
+func (x txn) SetName(ctx context.Context, userID string, enc []byte, now time.Time) error {
+	_, err := x.tx.Exec(ctx, `INSERT INTO profiles (user_id, name_enc, updated_at) VALUES ($1, $2, $3)
+		ON CONFLICT (user_id) DO UPDATE SET name_enc = excluded.name_enc, updated_at = excluded.updated_at`, userID, enc, now)
+	return err
+}
+
 // UserPhone implements app.Tx.
 func (x txn) UserPhone(ctx context.Context, id string) ([]byte, []byte, error) {
 	var enc, bidx []byte

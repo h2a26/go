@@ -1633,8 +1633,10 @@ type Trip struct {
 	// Only in DRIVER_ARRIVED.
 	Waiting *Waiting `protobuf:"bytes,25,opt,name=waiting,proto3" json:"waiting,omitempty"`
 	// What the two points are called (trip TSD §5.9); not set when that was not known at booking.
-	PickupPlace   *Place `protobuf:"bytes,26,opt,name=pickup_place,json=pickupPlace,proto3" json:"pickup_place,omitempty"`
-	DropoffPlace  *Place `protobuf:"bytes,27,opt,name=dropoff_place,json=dropoffPlace,proto3" json:"dropoff_place,omitempty"`
+	PickupPlace  *Place `protobuf:"bytes,26,opt,name=pickup_place,json=pickupPlace,proto3" json:"pickup_place,omitempty"`
+	DropoffPlace *Place `protobuf:"bytes,27,opt,name=dropoff_place,json=dropoffPlace,proto3" json:"dropoff_place,omitempty"`
+	// The rider's note for the driver (trip TSD §5.10); only from GetActiveTrip, until the trip starts.
+	Note          string `protobuf:"bytes,28,opt,name=note,proto3" json:"note,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1856,6 +1858,13 @@ func (x *Trip) GetDropoffPlace() *Place {
 		return x.DropoffPlace
 	}
 	return nil
+}
+
+func (x *Trip) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
 }
 
 // What a point is called, for people.
@@ -2430,7 +2439,7 @@ const file_rh_trip_v1_trip_proto_rawDesc = "" +
 	"\x0eparams_version\x18\x04 \x01(\tR\rparamsVersion\x12\x16\n" +
 	"\x06source\x18\x05 \x01(\tR\x06source\x12$\n" +
 	"\x0efinal_fare_sen\x18\x06 \x01(\x03R\ffinalFareSen\x12)\n" +
-	"\x10arrival_verified\x18\a \x01(\bR\x0farrivalVerified\"\xea\a\n" +
+	"\x10arrival_verified\x18\a \x01(\bR\x0farrivalVerified\"\xfe\a\n" +
 	"\x04Trip\x12\x17\n" +
 	"\atrip_id\x18\x01 \x01(\tR\x06tripId\x12\x12\n" +
 	"\x04code\x18\x02 \x01(\tR\x04code\x12\x19\n" +
@@ -2460,7 +2469,8 @@ const file_rh_trip_v1_trip_proto_rawDesc = "" +
 	"\x10planned_polyline\x18\x18 \x01(\tR\x0fplannedPolyline\x12-\n" +
 	"\awaiting\x18\x19 \x01(\v2\x13.rh.trip.v1.WaitingR\awaiting\x124\n" +
 	"\fpickup_place\x18\x1a \x01(\v2\x11.rh.trip.v1.PlaceR\vpickupPlace\x126\n" +
-	"\rdropoff_place\x18\x1b \x01(\v2\x11.rh.trip.v1.PlaceR\fdropoffPlace\"f\n" +
+	"\rdropoff_place\x18\x1b \x01(\v2\x11.rh.trip.v1.PlaceR\fdropoffPlace\x12\x12\n" +
+	"\x04note\x18\x1c \x01(\tR\x04note\"f\n" +
 	"\x05Place\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
 	"\x06street\x18\x02 \x01(\tR\x06street\x12\x12\n" +

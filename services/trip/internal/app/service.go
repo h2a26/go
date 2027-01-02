@@ -74,6 +74,10 @@ func (s *Service) CreateTrip(ctx context.Context, c CreateTrip) (*domain.Trip, e
 	if c.RiderID == "" || c.QuoteID == "" || c.RequestID == "" {
 		return nil, apperr.New(apperr.Invalid, "", "request_id, rider_id and quote_id are required")
 	}
+	note, err := domain.Note(c.Note)
+	if err != nil {
+		return nil, err
+	}
 	h := sha256.Sum256(fmt.Appendf(nil, "%s|%s|%s|%s", c.RiderID, c.QuoteID, c.PaymentMethod, c.Note))
 	scope, key := "CreateTrip", c.RiderID+":"+c.RequestID
 	// A retry of a booking that went through returns its trip without claiming the quote
@@ -120,7 +124,7 @@ func (s *Service) CreateTrip(ctx context.Context, c CreateTrip) (*domain.Trip, e
 		if err != nil {
 			return err
 		}
-		t.PickupPlace, t.DropoffPlace = from, to
+		t.PickupPlace, t.DropoffPlace, t.Note = from, to, note
 		if err := tx.ClaimQuote(ctx, q.ID, t.ID); err != nil {
 			return err
 		}

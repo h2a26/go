@@ -443,3 +443,54 @@ func TestStepUp(t *testing.T) {
 		t.Fatalf("an ended session stepped up: %v", err)
 	}
 }
+
+// The name a driver calls (identity TSD §5.9): the rider's own to read and write, sealed in the
+// database, and for the driver's side by the rider's ID.
+func TestName(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	s := e.signIn(t, phone(), domain.Rider, uuid.NewString())
+	claims, err := e.verifier.Verify(ctx, s.Access, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	as := authn.WithClaims(ctx, claims)
+
+	if n, err := e.svc.Name(as); err != nil || n != "" {
+		t.Fatalf("before one is given: %q %v", n, err)
+	}
+	if n, err := e.svc.RiderName(ctx, s.UserID); err != nil || n != "" {
+		t.Fatalf("the driver's side before one is given: %q %v", n, err)
+	}
+	for _, typed := range []string{"  Mei  Ling ", "Mei Ling Tan"} { // the second corrects the first
+		want, _ := domain.Name(typed)
+		if n, err := e.svc.SetName(as, typed); err != nil || n != want {
+			t.Fatalf("%q kept as %q, %v", typed, n, err)
+		}
+		if n, err := e.svc.Name(as); err != nil || n != want {
+			t.Fatalf("own name %q, %v", n, err)
+		}
+		if n, err := e.svc.RiderName(ctx, s.UserID); err != nil || n != want {
+			t.Fatalf("the driver's side %q, %v", n, err)
+		}
+	}
+	if n := e.count(t, `SELECT count(*) FROM profiles WHERE user_id = $1 AND position('Mei'::bytea IN name_enc) = 0`, s.UserID); n != 1 {
+		t.Fatal("the name is not sealed")
+	}
+	if _, err := e.svc.SetName(as, "0123456789"); reason(err) != domain.ReasonNameInvalid {
+		t.Fatalf("a phone number as a name: %v", err)
+	}
+	if _, err := e.svc.Name(ctx); apperr.KindOf(err) != apperr.Unauthenticated {
+		t.Fatalf("no user token: %v", err)
+	}
+	d := e.signIn(t, phone(), domain.Driver, uuid.NewString())
+	if _, err := e.svc.RiderName(ctx, d.UserID); apperr.KindOf(err) != apperr.NotFound {
+		t.Fatalf("a driver's ID: %v", err)
+	}
+	if err := e.svc.Logout(as, claims.SID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.svc.SetName(as, "Mei"); reason(err) != domain.ReasonSessionRevoked {
+		t.Fatalf("after signing out: %v", err)
+	}
+}

@@ -189,7 +189,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		Sender: devotp.Sender{}, Codes: devotp.Codes{Fixed: s.devOTP}, Clock: clock.System{}, ParamSet: paramSet,
 		Issuer: s.issuer})
 
-	// Identity verifies its own token on Logout, which may end only the caller's session.
+	// Identity verifies its own token where the caller acts for themselves: signing out, step-up, their name.
 	// Other methods ignore the header: a refresh arrives with an expired access token.
 	// The current JWKS is the fallback, so start-up does not depend on the HTTP endpoint.
 	doc, err := keys.JWKS(ctx)
@@ -203,7 +203,8 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	srv := grpcx.NewServer(grpcx.ServerOptions{Service: "identity.rh", Policy: rpcpolicy.For(service), Reflection: s.env == "local",
 		Interceptors: []grpc.UnaryServerInterceptor{claimsFor(authn.UnaryServerInterceptor(verifier, nil),
 			identityv1.IdentityService_Logout_FullMethodName, identityv1.IdentityService_StartStepUp_FullMethodName,
-			identityv1.IdentityService_CompleteStepUp_FullMethodName)}})
+			identityv1.IdentityService_CompleteStepUp_FullMethodName, identityv1.IdentityService_GetProfile_FullMethodName,
+			identityv1.IdentityService_UpdateProfile_FullMethodName)}})
 	identityv1.RegisterIdentityServiceServer(srv.Server, &grpcapi.Server{App: svc})
 	paramsv1.RegisterParamsServiceServer(srv.Server, &params.Server{Store: paramStore})
 	srv.Health.SetServingStatus(identityv1.IdentityService_ServiceDesc.ServiceName, healthpb.HealthCheckResponse_SERVING)

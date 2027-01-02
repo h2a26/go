@@ -22,6 +22,8 @@ func Routes() bffkit.Routes {
 		// for replay.
 		"POST /v1/places/search":         {Class: "places", Deadline: 700 * time.Millisecond},
 		"POST /v1/places/at":             {Class: "places", Deadline: 700 * time.Millisecond},
+		"GET /v1/me":                     {},
+		"PUT /v1/me":                     {Mutating: true},
 		"GET /v1/me/places":              {},
 		"POST /v1/me/places":             {Mutating: true},
 		"DELETE /v1/me/places/{placeId}": {Mutating: true},

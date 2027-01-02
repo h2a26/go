@@ -1069,6 +1069,8 @@ components:
         waiting: { $ref: '#/components/schemas/Waiting' }
         pickup_place: { $ref: '#/components/schemas/TripPlace' }
         dropoff_place: { $ref: '#/components/schemas/TripPlace' }
+        rider_name: { type: string, description: What to call the rider; absent when not known }
+        note: { type: string, description: 'The rider''s note, until the trip starts' }
     PlaceAtRequest:
       type: object
       required: [point]

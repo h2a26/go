@@ -58,6 +58,15 @@ const (
 	// IdentityServiceCompleteStepUpProcedure is the fully-qualified name of the IdentityService's
 	// CompleteStepUp RPC.
 	IdentityServiceCompleteStepUpProcedure = "/rh.identity.v1.IdentityService/CompleteStepUp"
+	// IdentityServiceGetProfileProcedure is the fully-qualified name of the IdentityService's
+	// GetProfile RPC.
+	IdentityServiceGetProfileProcedure = "/rh.identity.v1.IdentityService/GetProfile"
+	// IdentityServiceUpdateProfileProcedure is the fully-qualified name of the IdentityService's
+	// UpdateProfile RPC.
+	IdentityServiceUpdateProfileProcedure = "/rh.identity.v1.IdentityService/UpdateProfile"
+	// IdentityServiceGetRiderNameProcedure is the fully-qualified name of the IdentityService's
+	// GetRiderName RPC.
+	IdentityServiceGetRiderNameProcedure = "/rh.identity.v1.IdentityService/GetRiderName"
 )
 
 // IdentityServiceClient is a client for the rh.identity.v1.IdentityService service.
@@ -79,6 +88,11 @@ type IdentityServiceClient interface {
 	// forwarded user token. The answer is a short-lived token with acr=step_up and the purpose.
 	StartStepUp(context.Context, *connect.Request[v1.StartStepUpRequest]) (*connect.Response[v1.StartStepUpResponse], error)
 	CompleteStepUp(context.Context, *connect.Request[v1.CompleteStepUpRequest]) (*connect.Response[v1.CompleteStepUpResponse], error)
+	// The caller's own name (§5.9); the caller is the forwarded user token.
+	GetProfile(context.Context, *connect.Request[v1.GetProfileRequest]) (*connect.Response[v1.GetProfileResponse], error)
+	UpdateProfile(context.Context, *connect.Request[v1.UpdateProfileRequest]) (*connect.Response[v1.UpdateProfileResponse], error)
+	// What a driver calls the rider of their trip (§5.9): driver-bff only.
+	GetRiderName(context.Context, *connect.Request[v1.GetRiderNameRequest]) (*connect.Response[v1.GetRiderNameResponse], error)
 }
 
 // NewIdentityServiceClient constructs a client for the rh.identity.v1.IdentityService service. By
@@ -140,6 +154,24 @@ func NewIdentityServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(identityServiceMethods.ByName("CompleteStepUp")),
 			connect.WithClientOptions(opts...),
 		),
+		getProfile: connect.NewClient[v1.GetProfileRequest, v1.GetProfileResponse](
+			httpClient,
+			baseURL+IdentityServiceGetProfileProcedure,
+			connect.WithSchema(identityServiceMethods.ByName("GetProfile")),
+			connect.WithClientOptions(opts...),
+		),
+		updateProfile: connect.NewClient[v1.UpdateProfileRequest, v1.UpdateProfileResponse](
+			httpClient,
+			baseURL+IdentityServiceUpdateProfileProcedure,
+			connect.WithSchema(identityServiceMethods.ByName("UpdateProfile")),
+			connect.WithClientOptions(opts...),
+		),
+		getRiderName: connect.NewClient[v1.GetRiderNameRequest, v1.GetRiderNameResponse](
+			httpClient,
+			baseURL+IdentityServiceGetRiderNameProcedure,
+			connect.WithSchema(identityServiceMethods.ByName("GetRiderName")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -153,6 +185,9 @@ type identityServiceClient struct {
 	revokeSessions *connect.Client[v1.RevokeSessionsRequest, v1.RevokeSessionsResponse]
 	startStepUp    *connect.Client[v1.StartStepUpRequest, v1.StartStepUpResponse]
 	completeStepUp *connect.Client[v1.CompleteStepUpRequest, v1.CompleteStepUpResponse]
+	getProfile     *connect.Client[v1.GetProfileRequest, v1.GetProfileResponse]
+	updateProfile  *connect.Client[v1.UpdateProfileRequest, v1.UpdateProfileResponse]
+	getRiderName   *connect.Client[v1.GetRiderNameRequest, v1.GetRiderNameResponse]
 }
 
 // StartOtp calls rh.identity.v1.IdentityService.StartOtp.
@@ -195,6 +230,21 @@ func (c *identityServiceClient) CompleteStepUp(ctx context.Context, req *connect
 	return c.completeStepUp.CallUnary(ctx, req)
 }
 
+// GetProfile calls rh.identity.v1.IdentityService.GetProfile.
+func (c *identityServiceClient) GetProfile(ctx context.Context, req *connect.Request[v1.GetProfileRequest]) (*connect.Response[v1.GetProfileResponse], error) {
+	return c.getProfile.CallUnary(ctx, req)
+}
+
+// UpdateProfile calls rh.identity.v1.IdentityService.UpdateProfile.
+func (c *identityServiceClient) UpdateProfile(ctx context.Context, req *connect.Request[v1.UpdateProfileRequest]) (*connect.Response[v1.UpdateProfileResponse], error) {
+	return c.updateProfile.CallUnary(ctx, req)
+}
+
+// GetRiderName calls rh.identity.v1.IdentityService.GetRiderName.
+func (c *identityServiceClient) GetRiderName(ctx context.Context, req *connect.Request[v1.GetRiderNameRequest]) (*connect.Response[v1.GetRiderNameResponse], error) {
+	return c.getRiderName.CallUnary(ctx, req)
+}
+
 // IdentityServiceHandler is an implementation of the rh.identity.v1.IdentityService service.
 type IdentityServiceHandler interface {
 	// Risk and rate checks, then an OTP to the phone (identity TSD §5.1).
@@ -214,6 +264,11 @@ type IdentityServiceHandler interface {
 	// forwarded user token. The answer is a short-lived token with acr=step_up and the purpose.
 	StartStepUp(context.Context, *connect.Request[v1.StartStepUpRequest]) (*connect.Response[v1.StartStepUpResponse], error)
 	CompleteStepUp(context.Context, *connect.Request[v1.CompleteStepUpRequest]) (*connect.Response[v1.CompleteStepUpResponse], error)
+	// The caller's own name (§5.9); the caller is the forwarded user token.
+	GetProfile(context.Context, *connect.Request[v1.GetProfileRequest]) (*connect.Response[v1.GetProfileResponse], error)
+	UpdateProfile(context.Context, *connect.Request[v1.UpdateProfileRequest]) (*connect.Response[v1.UpdateProfileResponse], error)
+	// What a driver calls the rider of their trip (§5.9): driver-bff only.
+	GetRiderName(context.Context, *connect.Request[v1.GetRiderNameRequest]) (*connect.Response[v1.GetRiderNameResponse], error)
 }
 
 // NewIdentityServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -271,6 +326,24 @@ func NewIdentityServiceHandler(svc IdentityServiceHandler, opts ...connect.Handl
 		connect.WithSchema(identityServiceMethods.ByName("CompleteStepUp")),
 		connect.WithHandlerOptions(opts...),
 	)
+	identityServiceGetProfileHandler := connect.NewUnaryHandler(
+		IdentityServiceGetProfileProcedure,
+		svc.GetProfile,
+		connect.WithSchema(identityServiceMethods.ByName("GetProfile")),
+		connect.WithHandlerOptions(opts...),
+	)
+	identityServiceUpdateProfileHandler := connect.NewUnaryHandler(
+		IdentityServiceUpdateProfileProcedure,
+		svc.UpdateProfile,
+		connect.WithSchema(identityServiceMethods.ByName("UpdateProfile")),
+		connect.WithHandlerOptions(opts...),
+	)
+	identityServiceGetRiderNameHandler := connect.NewUnaryHandler(
+		IdentityServiceGetRiderNameProcedure,
+		svc.GetRiderName,
+		connect.WithSchema(identityServiceMethods.ByName("GetRiderName")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/rh.identity.v1.IdentityService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case IdentityServiceStartOtpProcedure:
@@ -289,6 +362,12 @@ func NewIdentityServiceHandler(svc IdentityServiceHandler, opts ...connect.Handl
 			identityServiceStartStepUpHandler.ServeHTTP(w, r)
 		case IdentityServiceCompleteStepUpProcedure:
 			identityServiceCompleteStepUpHandler.ServeHTTP(w, r)
+		case IdentityServiceGetProfileProcedure:
+			identityServiceGetProfileHandler.ServeHTTP(w, r)
+		case IdentityServiceUpdateProfileProcedure:
+			identityServiceUpdateProfileHandler.ServeHTTP(w, r)
+		case IdentityServiceGetRiderNameProcedure:
+			identityServiceGetRiderNameHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -328,4 +407,16 @@ func (UnimplementedIdentityServiceHandler) StartStepUp(context.Context, *connect
 
 func (UnimplementedIdentityServiceHandler) CompleteStepUp(context.Context, *connect.Request[v1.CompleteStepUpRequest]) (*connect.Response[v1.CompleteStepUpResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.identity.v1.IdentityService.CompleteStepUp is not implemented"))
+}
+
+func (UnimplementedIdentityServiceHandler) GetProfile(context.Context, *connect.Request[v1.GetProfileRequest]) (*connect.Response[v1.GetProfileResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.identity.v1.IdentityService.GetProfile is not implemented"))
+}
+
+func (UnimplementedIdentityServiceHandler) UpdateProfile(context.Context, *connect.Request[v1.UpdateProfileRequest]) (*connect.Response[v1.UpdateProfileResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.identity.v1.IdentityService.UpdateProfile is not implemented"))
+}
+
+func (UnimplementedIdentityServiceHandler) GetRiderName(context.Context, *connect.Request[v1.GetRiderNameRequest]) (*connect.Response[v1.GetRiderNameResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("rh.identity.v1.IdentityService.GetRiderName is not implemented"))
 }

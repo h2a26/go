@@ -341,6 +341,14 @@ shared trip does not get the drop-off's name, as it does not get the point (trus
 **Where the driver's car is (N16).** For the call to 999, driver-bff names a point with the same `maps.ReverseGeocode`:
 `POST /places/at`, with the same name, address, category and distance as the rider's API gives.
 
+### 5.10 The note for the driver (RID-FR-11)
+"I'm by the guardhouse, blue shirt." `CreateTrip.note` is one line of at most 100 characters: trimmed, line breaks and
+runs of spaces made one space, control characters dropped. A longer one is `INVALID_ARGUMENT`.
+
+`trips.note` keeps it as long as the points. It is personal data like them: never in a log or in an event. It is for
+finding each other, so only the trip's driver gets it: `GetActiveTrip` has it until the trip starts, and `GetTrip`, which
+many services call, never does. An offer does not say that there is one.
+
 ## 6. Failure modes
 
 | Failure | Behaviour |

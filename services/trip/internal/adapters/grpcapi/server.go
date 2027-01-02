@@ -152,7 +152,9 @@ func (s *Server) GetActiveTrip(ctx context.Context, r *tripv1.GetActiveTripReque
 	if err != nil || t == nil {
 		return &tripv1.GetActiveTripResponse{}, err
 	}
-	return &tripv1.GetActiveTripResponse{Trip: s.view(ctx, t)}, nil
+	v := s.view(ctx, t)
+	v.Note = t.NoteNow()
+	return &tripv1.GetActiveTripResponse{Trip: v}, nil
 }
 
 func (s *Server) GetLiveRoute(ctx context.Context, r *tripv1.GetLiveRouteRequest) (*tripv1.GetLiveRouteResponse, error) {

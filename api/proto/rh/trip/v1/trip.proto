@@ -264,6 +264,8 @@ message Trip {
   // What the two points are called (trip TSD §5.9); not set when that was not known at booking.
   Place pickup_place = 26;
   Place dropoff_place = 27;
+  // The rider's note for the driver (trip TSD §5.10); only from GetActiveTrip, until the trip starts.
+  string note = 28;
 }
 
 // What a point is called, for people.
