@@ -3,6 +3,8 @@ package payouts
 import (
 	"context"
 	"log/slog"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -38,6 +40,9 @@ const (
 	SkipNoAccount    = "NO_ACCOUNT"
 	SkipCoolOff      = "COOL_OFF"
 	SkipHold         = "HOLD"
+	// SkipLedgerPending: the ledger has not posted this driver's last payout yet, so its
+	// balance still shows money that is on its way out (§5.14).
+	SkipLedgerPending = "LEDGER_PENDING"
 )
 
 // FromAccount is the platform bank account payouts leave from (ledger bank:operating).
@@ -53,9 +58,12 @@ type Payable struct {
 	CurrentPayable, CurrentReceivable int64
 }
 
-// Ledger is the ledger's GetPayables, one page after a driver ID; next is "" on the last.
+// Ledger is what the batch asks the ledger.
 type Ledger interface {
+	// Payables is GetPayables, one page after a driver ID; next is "" on the last.
 	Payables(ctx context.Context, day, after string) (ps []Payable, next string, err error)
+	// Posted returns which of the journals refs the ledger has posted.
+	Posted(ctx context.Context, refs []string) (map[string]bool, error)
 }
 
 var (
@@ -115,6 +123,10 @@ func (s *Service) Batch(ctx context.Context) (string, error) {
 	if day == "" {
 		return "", nil
 	}
+	pending, err := s.pendingReserves(ctx)
+	if err != nil {
+		return "", err
+	}
 	after := ""
 	for {
 		ps, next, err := s.Ledger.Payables(ctx, day, after)
@@ -125,7 +137,7 @@ func (s *Service) Batch(ctx context.Context) (string, error) {
 			return "", err
 		}
 		for _, p := range ps {
-			if err := s.payOne(ctx, day, p, now); err != nil {
+			if err := s.payOne(ctx, day, p, pending[p.DriverID], now); err != nil {
 				return "", err
 			}
 		}
@@ -134,7 +146,7 @@ func (s *Service) Batch(ctx context.Context) (string, error) {
 		}
 		after = next
 	}
-	err := pgdb.InTx(ctx, s.Pool, func(tx pgx.Tx) error {
+	err = pgdb.InTx(ctx, s.Pool, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `INSERT INTO payout_batches (day, drivers, created, skipped, amount_minor, netting_minor, created_at)
 			SELECT $1::date, count(*), count(*) FILTER (WHERE state NOT IN ('SKIPPED','NETTED')), count(*) FILTER (WHERE state = 'SKIPPED'),
 			  coalesce(sum(amount_minor), 0), coalesce(sum(netting_minor), 0), $2
@@ -147,12 +159,53 @@ func (s *Service) Batch(ctx context.Context) (string, error) {
 	return day, err
 }
 
+// pendingReserves are the drivers with an earlier payout the ledger has not posted: its
+// consumer is behind, or the journal went to the dead-letter topic. Their balance still
+// holds that payout, so paying it again would pay the driver twice.
+func (s *Service) pendingReserves(ctx context.Context) (map[string]bool, error) {
+	rows, err := s.Pool.Query(ctx, `SELECT external_ref, account FROM ledger_expectations
+		WHERE confirmed_at IS NULL AND external_ref LIKE 'payout:%:reserve' ORDER BY created_at`)
+	if err != nil {
+		return nil, err
+	}
+	var refs []string
+	driver := map[string]string{}
+	var ref, account string
+	if _, err := pgx.ForEachRow(rows, []any{&ref, &account}, func() error {
+		refs = append(refs, ref)
+		driver[ref] = strings.TrimPrefix(account, "driver_payable:")
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	pending := map[string]bool{}
+	for chunk := range slices.Chunk(refs, 500) {
+		posted, err := s.Ledger.Posted(ctx, chunk)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range chunk {
+			if !posted[r] {
+				pending[driver[r]] = true
+			}
+		}
+	}
+	if len(pending) > 0 {
+		slog.WarnContext(ctx, "payouts wait for the ledger to post earlier ones", "drivers", len(pending))
+	}
+	return pending, nil
+}
+
 // payOne records one driver's payout of day: skipped with its reason, netted, or created
-// with its instruction. A driver already done that day is left as it is.
-func (s *Service) payOne(ctx context.Context, day string, p Payable, now time.Time) error {
+// with its instruction. A driver already done that day is left as it is. pending is a
+// driver whose last payout the ledger has not posted: nothing moves until it has.
+func (s *Service) payOne(ctx context.Context, day string, p Payable, pending bool, now time.Time) error {
 	available, netting, amount := Split(p)
 	if available <= 0 {
 		return nil
+	}
+	if pending {
+		netting = 0
 	}
 	pr := s.params()
 	return pgdb.InTx(ctx, s.Pool, func(tx pgx.Tx) error {
@@ -172,6 +225,8 @@ func (s *Service) payOne(ctx context.Context, day string, p Payable, now time.Ti
 			return err
 		}
 		switch {
+		case pending:
+			skip = SkipLedgerPending
 		case held:
 			skip = SkipHold
 		case !ok || acct.State != AccountActive:

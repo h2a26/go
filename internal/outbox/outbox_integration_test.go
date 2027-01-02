@@ -69,7 +69,7 @@ func TestOutboxToKafkaKeepsOrderAndTrace(t *testing.T) {
 		}
 	}
 	msgs = append(msgs,
-		outbox.Message{Topic: topic, Key: "pinned", Partition: outbox.Partition(2), Payload: &tripv1.TripUpdated{TripId: "pinned"}},
+		outbox.Message{Topic: topic, Key: "pinned", Partition: new(int32(2)), Payload: &tripv1.TripUpdated{TripId: "pinned"}},
 		outbox.Message{Topic: topic, Key: "poison", Payload: &tripv1.TripUpdated{TripId: "poison"}})
 	if err := pgdb.InTx(reqCtx, pool, func(tx pgx.Tx) error { return outbox.Write(reqCtx, tx, msgs...) }); err != nil {
 		t.Fatal(err)
@@ -158,4 +158,36 @@ func TestOutboxToKafkaKeepsOrderAndTrace(t *testing.T) {
 		t.Fatalf("%d rows unpublished", unpublished)
 	}
 	t.Logf("%d records, all in trace %s", len(seen), want)
+}
+
+// The leader deletes what is only kept against repeats, in the tables a service has.
+func TestOldRowsAreDeleted(t *testing.T) {
+	pool := pgtest.Pool(t, fstest.MapFS{"0001.sql": {Data: []byte(schema + `
+		CREATE TABLE processed_events (consumer text, event_id int, processed_at timestamptz NOT NULL);
+		INSERT INTO processed_events SELECT 'c', g, now() - interval '31 days' FROM generate_series(1, 12000) g;
+		INSERT INTO processed_events VALUES ('c', 0, now() - interval '29 days');
+		INSERT INTO outbox (id, topic, msg_key, ce_type, payload, published_at) VALUES
+			(gen_random_uuid(), 't', '', 'x', '', now() - interval '4 days'),
+			(gen_random_uuid(), 't', '', 'x', '', now() - interval '2 days');`)}})
+	producer, err := kgo.NewClient(kgo.SeedBrokers(kafkatest.Config(t).Brokers...))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer producer.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	relay := &outbox.Relay{Pool: pool, Producer: producer, Source: "it"}
+	go func() { _ = relay.Run(ctx) }()
+	left := func(table string) (n int) {
+		if err := pool.QueryRow(ctx, "SELECT count(*) FROM "+table).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	for left("processed_events") != 1 || left("outbox") != 1 {
+		if ctx.Err() != nil {
+			t.Fatalf("%d marks and %d events left", left("processed_events"), left("outbox"))
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
 }

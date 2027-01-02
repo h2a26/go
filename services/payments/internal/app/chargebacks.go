@@ -174,7 +174,7 @@ func (s *Service) SubmitDueEvidence(ctx context.Context) (int, error) {
 		switch {
 		case apperr.ReasonOf(err) == domain.ReasonChargebackNotOpen: // Finance got there first
 		case err != nil:
-			return n, err
+			slog.ErrorContext(ctx, "dispute evidence not sent; tried again next time", "chargeback_id", id, "error", err)
 		default:
 			n++
 		}

@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"github.com/h2a26/go/internal/params"
 	"log/slog"
-	"math"
 	"slices"
 	"time"
 
@@ -20,6 +19,7 @@ import (
 	"github.com/h2a26/go/internal/apperr"
 	"github.com/h2a26/go/internal/authn"
 	"github.com/h2a26/go/internal/clock"
+	"github.com/h2a26/go/internal/geo"
 	"github.com/h2a26/go/internal/obs"
 	"github.com/h2a26/go/services/trip/internal/domain"
 )
@@ -244,11 +244,13 @@ const positionFresh = 15 * time.Second
 // location cannot answer, arrival is allowed and flagged ARRIVAL_UNVERIFIED.
 func (s *Service) MarkArrived(ctx context.Context, tripID, driverID string) (*domain.Trip, error) {
 	unverified := true
-	if s.Positions != nil {
-		cur, err := s.Store.Trip(ctx, tripID)
-		if err != nil {
-			return nil, err
-		}
+	cur, err := s.Store.Trip(ctx, tripID)
+	if err != nil {
+		return nil, err
+	}
+	// The place matters once, for the trip's own driver: a retry after the arrival was
+	// recorded, and anyone else, get the domain's answer whatever their position.
+	if s.Positions != nil && cur.DriverID == driverID && cur.State == domain.DriverAssigned {
 		car, at, err := s.Positions.Position(ctx, driverID)
 		if err == nil && s.Clock.Now().Sub(at) <= positionFresh {
 			if d := distanceM(car.At, cur.Quote.Pickup); d > s.params().ArrivalRadiusM {
@@ -457,12 +459,47 @@ func (s *Service) NoDriverFound(ctx context.Context, tripID string, round int) e
 		if !t.SearchExpired(round, now) {
 			return false, nil, nil
 		}
-		if err := tx.ReleaseRider(ctx, t.RiderID, t.ID); err != nil {
-			return false, nil, err
-		}
-		return true, updates(ctx, t, "", now), nil
+		return s.searchEnded(ctx, tx, t, now)
 	})
 	return err
+}
+
+// searchEnded frees the rider and tells the others that no ride comes: payments gives the
+// card hold and a carried fee back, pricing the promo or voucher.
+func (s *Service) searchEnded(ctx context.Context, tx Tx, t *domain.Trip, now time.Time) (bool, []Event, error) {
+	if err := tx.ReleaseRider(ctx, t.RiderID, t.ID); err != nil {
+		return false, nil, err
+	}
+	ev := lifecycle(t, &tripv1.TripCancelled{TripId: t.ID, RiderId: t.RiderID, Actor: domain.ActorSystem,
+		Reason: domain.ReasonNoDriverFound, FinalState: string(t.State), FeePayer: "RIDER", Version: uint64(t.Version),
+		AtMs: now.UnixMilli(), PaymentMethod: t.PaymentMethod, City: t.Quote.City, Tier: t.Quote.Tier})
+	return true, append([]Event{ev}, updates(ctx, t, "", now)...), nil
+}
+
+// SweepLostSearches ends searches dispatch never answered: still SEARCHING after twice
+// TRP-P-06, which is dispatch's own limit. A lost job would otherwise keep the rider from
+// booking again. Dispatch is told too, in case it still has the job.
+func (s *Service) SweepLostSearches(ctx context.Context) (int, error) {
+	before := s.Clock.Now().Add(-2 * s.params().SearchLimit)
+	ids, err := s.Store.LostSearches(ctx, before, 100)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, id := range ids {
+		_, err := s.change(ctx, id, "NoDriverFound", domain.ActorSystem, func(tx Tx, t *domain.Trip, now time.Time) (bool, []Event, error) {
+			if !t.UpdatedAt.Before(before) || !t.SearchExpired(t.SearchRound, now) {
+				return false, nil, nil // it moved on meanwhile
+			}
+			n++
+			changed, ev, err := s.searchEnded(ctx, tx, t, now)
+			return changed, append(ev, jobCancelled(t, "SEARCH_LOST")), err
+		})
+		if err != nil {
+			return n, err
+		}
+	}
+	return n, nil
 }
 
 // GetTrip reads a trip.
@@ -524,14 +561,8 @@ func (s *Service) GetActiveTrip(ctx context.Context, userID string) (*domain.Tri
 	return s.Store.Trip(ctx, id)
 }
 
-// distanceM is the haversine distance in metres.
-func distanceM(a, b domain.LatLng) float64 {
-	const r = 6371000.0
-	rad := func(e7 int32) float64 { return float64(e7) / 1e7 * math.Pi / 180 }
-	dLat, dLng := rad(b.LatE7)-rad(a.LatE7), rad(b.LngE7)-rad(a.LngE7)
-	h := math.Sin(dLat/2)*math.Sin(dLat/2) + math.Cos(rad(a.LatE7))*math.Cos(rad(b.LatE7))*math.Sin(dLng/2)*math.Sin(dLng/2)
-	return 2 * r * math.Asin(math.Sqrt(h))
-}
+// distanceM is the great-circle distance in metres.
+func distanceM(a, b domain.LatLng) float64 { return geo.DistanceM(geo.Wire(a), geo.Wire(b)) }
 
 // params is the active parameter set: the store's when there is one, else Params. Read
 // it once per decision so the decision and the version it records agree.

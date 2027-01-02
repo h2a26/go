@@ -34,6 +34,8 @@ type Store interface {
 	// PendingFares lists up to limit trips completed before `before` whose fare is still
 	// pending (the sweeper, trip TSD §5.3 step 4).
 	PendingFares(ctx context.Context, before time.Time, limit int) ([]string, error)
+	// LostSearches lists up to limit trips SEARCHING unchanged since `before`.
+	LostSearches(ctx context.Context, before time.Time, limit int) ([]string, error)
 }
 
 // Tx is the work one use case does atomically.

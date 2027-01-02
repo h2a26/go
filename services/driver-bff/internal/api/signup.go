@@ -6,6 +6,7 @@ import (
 
 	driverapi "github.com/h2a26/go/gen/openapi/driverapi"
 	supplyv1 "github.com/h2a26/go/gen/rh/driversupply/v1"
+	"github.com/h2a26/go/internal/bffkit"
 )
 
 // Sign-up's papers, lesson and terms, and appeals (driver FSD DRV-BR-11 to 16).
@@ -56,7 +57,7 @@ func (a *API) GetTraining(ctx context.Context, r driverapi.GetTrainingRequestObj
 	out := driverapi.GetTraining200JSONResponse{Version: res.GetVersion(), Lang: res.GetLang(),
 		Lessons: make([]driverapi.Lesson, 0, len(res.GetLessons())), Questions: make([]driverapi.QuizQuestion, 0, len(res.GetQuestions()))}
 	for _, l := range res.GetLessons() {
-		out.Lessons = append(out.Lessons, driverapi.Lesson{Id: l.GetId(), Title: l.GetTitle(), Text: l.GetText(), Icon: opt(l.GetIcon())})
+		out.Lessons = append(out.Lessons, driverapi.Lesson{Id: l.GetId(), Title: l.GetTitle(), Text: l.GetText(), Icon: bffkit.Opt(l.GetIcon())})
 	}
 	for _, q := range res.GetQuestions() {
 		x := driverapi.QuizQuestion{Id: q.GetId(), Text: q.GetText(), RightOptionId: q.GetRightOptionId(), Why: q.GetWhy()}
@@ -92,7 +93,7 @@ func (a *API) GetTerms(ctx context.Context, r driverapi.GetTermsRequestObject) (
 	out := driverapi.GetTerms200JSONResponse{Version: res.GetVersion(), Lang: res.GetLang(), Draft: res.GetDraft(),
 		InShort: make([]driverapi.TermsPoint, 0, len(res.GetInShort())), Sections: make([]driverapi.TermsSection, 0, len(res.GetSections()))}
 	for _, p := range res.GetInShort() {
-		out.InShort = append(out.InShort, driverapi.TermsPoint{Title: p.GetTitle(), Text: p.GetText(), Icon: opt(p.GetIcon())})
+		out.InShort = append(out.InShort, driverapi.TermsPoint{Title: p.GetTitle(), Text: p.GetText(), Icon: bffkit.Opt(p.GetIcon())})
 	}
 	for _, x := range res.GetSections() {
 		out.Sections = append(out.Sections, driverapi.TermsSection{Title: x.GetTitle(), Text: x.GetText()})
@@ -101,7 +102,7 @@ func (a *API) GetTerms(ctx context.Context, r driverapi.GetTermsRequestObject) (
 }
 
 func (a *API) SubmitAppeal(ctx context.Context, r driverapi.SubmitAppealRequestObject) (driverapi.SubmitAppealResponseObject, error) {
-	res, err := a.Supply.SubmitAppeal(ctx, &supplyv1.SubmitAppealRequest{DriverId: me(ctx).UserID, ActionId: id(r.Body.ActionId), Text: str(r.Body.Text)})
+	res, err := a.Supply.SubmitAppeal(ctx, &supplyv1.SubmitAppealRequest{DriverId: me(ctx).UserID, ActionId: id(r.Body.ActionId), Text: bffkit.Val(r.Body.Text)})
 	if err != nil {
 		return nil, err
 	}
@@ -109,18 +110,10 @@ func (a *API) SubmitAppeal(ctx context.Context, r driverapi.SubmitAppealRequestO
 }
 
 func openAction(x *supplyv1.DriverAction) driverapi.OpenAction {
-	out := driverapi.OpenAction{ActionId: x.GetActionId(), Action: x.GetAction(), ReasonCode: opt(x.GetReasonCode()),
-		EvidenceCategory: opt(x.GetEvidenceCategory()), AtMs: optMs(x.GetAtMs()), AppealUntilMs: optMs(x.GetAppealUntilMs())}
+	out := driverapi.OpenAction{ActionId: x.GetActionId(), Action: x.GetAction(), ReasonCode: bffkit.Opt(x.GetReasonCode()),
+		EvidenceCategory: bffkit.Opt(x.GetEvidenceCategory()), AtMs: bffkit.Opt(x.GetAtMs()), AppealUntilMs: bffkit.Opt(x.GetAppealUntilMs())}
 	if p := x.GetAppeal(); p != nil {
-		out.Appeal = &driverapi.AppealStatus{State: p.GetState(), CreatedAtMs: p.GetCreatedAtMs(), DecidedAtMs: optMs(p.GetDecidedAtMs())}
+		out.Appeal = &driverapi.AppealStatus{State: p.GetState(), CreatedAtMs: p.GetCreatedAtMs(), DecidedAtMs: bffkit.Opt(p.GetDecidedAtMs())}
 	}
 	return out
-}
-
-// optMs leaves out a time that is not set.
-func optMs(v int64) *int64 {
-	if v <= 0 {
-		return nil
-	}
-	return &v
 }

@@ -39,8 +39,8 @@ type Clients struct {
 	Pricing  pricingv1.PricingServiceClient
 	Payments paymentsv1.PaymentsServiceClient
 	Safety   safetyv1.SafetyServiceClient
+	Ledger   ledgerv1.LedgerServiceClient
 	// Params are the parameter stores, by owning service (ADR-0018).
-	Ledger ledgerv1.LedgerServiceClient
 	Params map[string]paramsv1.ParamsServiceClient
 }
 
@@ -144,7 +144,7 @@ func (a *API) GetMe(ctx context.Context, _ opsapi.GetMeRequestObject) (opsapi.Ge
 	if err != nil || sess == nil {
 		return nil, problem(http.StatusUnauthorized, "SESSION_EXPIRED", "sign in again")
 	}
-	return opsapi.GetMe200JSONResponse{StaffId: sess.StaffID, Name: opt(sess.Name), Email: opt(sess.Email), Roles: sess.Roles,
+	return opsapi.GetMe200JSONResponse{StaffId: sess.StaffID, Name: bffkit.Opt(sess.Name), Email: bffkit.Opt(sess.Email), Roles: sess.Roles,
 		CsrfToken: sess.CSRF, ExpiresAtMs: sess.ExpiresAt().UnixMilli()}, nil
 }
 
@@ -208,7 +208,7 @@ func (a *API) SuspendDriver(ctx context.Context, r opsapi.SuspendDriverRequestOb
 		if err != nil {
 			return nil, err
 		}
-		out.ActionId, out.DriverStatus = opt(res.GetAction().GetActionId()), opt(res.GetDriverStatus())
+		out.ActionId, out.DriverStatus = bffkit.Opt(res.GetAction().GetActionId()), bffkit.Opt(res.GetDriverStatus())
 		return map[string]string{"status": res.GetDriverStatus(), "action_id": res.GetAction().GetActionId()}, nil
 	})
 	if err != nil {
@@ -228,7 +228,7 @@ func (a *API) DeactivateDriver(ctx context.Context, r opsapi.DeactivateDriverReq
 		if err != nil {
 			return nil, err
 		}
-		out.ActionId, out.DriverStatus = opt(res.GetAction().GetActionId()), opt(res.GetDriverStatus())
+		out.ActionId, out.DriverStatus = bffkit.Opt(res.GetAction().GetActionId()), bffkit.Opt(res.GetDriverStatus())
 		return map[string]string{"status": res.GetDriverStatus(), "action_id": res.GetAction().GetActionId()}, nil
 	})
 	if err != nil {
@@ -247,7 +247,7 @@ func (a *API) ReactivateDriver(ctx context.Context, r opsapi.ReactivateDriverReq
 		if err != nil {
 			return nil, err
 		}
-		out.ActionId, out.DriverStatus = opt(res.GetAction().GetActionId()), opt(res.GetDriverStatus())
+		out.ActionId, out.DriverStatus = bffkit.Opt(res.GetAction().GetActionId()), bffkit.Opt(res.GetDriverStatus())
 		return map[string]string{"status": res.GetDriverStatus()}, nil
 	})
 	if err != nil {
@@ -278,7 +278,7 @@ func (a *API) ReviewDocument(ctx context.Context, r opsapi.ReviewDocumentRequest
 			if err != nil {
 				return nil, err
 			}
-			out.DocumentState, out.DriverStatus = opt(res.GetDocument().GetState()), opt(res.GetDriverStatus())
+			out.DocumentState, out.DriverStatus = bffkit.Opt(res.GetDocument().GetState()), bffkit.Opt(res.GetDriverStatus())
 			return map[string]string{"state": res.GetDocument().GetState(), "driver_id": res.GetDocument().GetDriverId(),
 				"driver_status": res.GetDriverStatus()}, nil
 		})
@@ -305,7 +305,7 @@ func (a *API) CancelTrip(ctx context.Context, r opsapi.CancelTripRequestObject) 
 		if err != nil {
 			return nil, nil //nolint:nilerr // the cancel succeeded; only the follow-up read failed
 		}
-		out.TripState = opt(t.GetTrip().GetState())
+		out.TripState = bffkit.Opt(t.GetTrip().GetState())
 		return map[string]string{"state": t.GetTrip().GetState()}, nil
 	})
 	if err != nil {
@@ -329,8 +329,8 @@ func (a *API) GetTrip(ctx context.Context, r opsapi.GetTripRequestObject) (opsap
 	v := &out.Trip
 	v.TripId, v.Code, v.RiderId, v.State, v.Tier = t.GetTripId(), t.GetCode(), t.GetRiderId(), t.GetState(), t.GetTier()
 	v.UpfrontFareMinor, v.CreatedAtMs = t.GetUpfrontFareSen(), t.GetCreatedAtMs()
-	v.DriverId, v.VehicleId, v.City, v.PaymentMethod = opt(t.GetDriverId()), opt(t.GetVehicleId()), opt(t.GetCity()), opt(t.GetPaymentMethod())
-	v.CancelActor, v.CancelReason = opt(t.GetCancelActor()), opt(t.GetCancelReason())
+	v.DriverId, v.VehicleId, v.City, v.PaymentMethod = bffkit.Opt(t.GetDriverId()), bffkit.Opt(t.GetVehicleId()), bffkit.Opt(t.GetCity()), bffkit.Opt(t.GetPaymentMethod())
+	v.CancelActor, v.CancelReason = bffkit.Opt(t.GetCancelActor()), bffkit.Opt(t.GetCancelReason())
 	round, ver, upd := int(t.GetSearchRound()), int64(t.GetVersion()), t.GetUpdatedAtMs()
 	v.SearchRound, v.Version, v.UpdatedAtMs = &round, &ver, &upd
 	if f := t.GetFinalFareSen(); f > 0 {
@@ -352,7 +352,7 @@ func (a *API) GetTrip(ctx context.Context, r opsapi.GetTripRequestObject) (opsap
 			out.Driver = &struct {
 				DisplayName *string `json:"display_name,omitempty"`
 				Plate       *string `json:"plate,omitempty"`
-			}{opt(card.GetDisplayName()), opt(card.GetPlate())}
+			}{bffkit.Opt(card.GetDisplayName()), bffkit.Opt(card.GetPlate())}
 		}
 	}
 	cctx, cancel := context.WithTimeout(ctx, 500*time.Millisecond)
@@ -398,15 +398,15 @@ func dispatchView(ex *dispatchv1.ExplainJobResponse) *struct {
 	for _, o := range ex.GetOffers() {
 		score, round := o.GetScore(), int(o.GetSearchRound())
 		offers = append(offers, offer{OfferId: o.GetOfferId(), DriverId: o.GetDriverId(), State: o.GetState(),
-			Reason: opt(o.GetReason()), Score: &score, SearchRound: &round, PickupEtaS: optInt(int(o.GetPickupEtaS())),
-			CreatedAtMs: optMs(o.GetCreatedAtMs()), DeliveredAtMs: optMs(o.GetDeliveredAtMs()), ClosedAtMs: optMs(o.GetClosedAtMs())})
+			Reason: bffkit.Opt(o.GetReason()), Score: &score, SearchRound: &round, PickupEtaS: bffkit.Opt(int(o.GetPickupEtaS())),
+			CreatedAtMs: bffkit.Opt(o.GetCreatedAtMs()), DeliveredAtMs: bffkit.Opt(o.GetDeliveredAtMs()), ClosedAtMs: bffkit.Opt(o.GetClosedAtMs())})
 	}
 	round := int(ex.GetJob().GetSearchRound())
 	v := &struct {
 		JobState    *string  `json:"job_state,omitempty"`
 		Offers      *[]offer `json:"offers,omitempty"`
 		SearchRound *int     `json:"search_round,omitempty"`
-	}{JobState: opt(ex.GetJob().GetState()), Offers: &offers, SearchRound: &round}
+	}{JobState: bffkit.Opt(ex.GetJob().GetState()), Offers: &offers, SearchRound: &round}
 	return v
 }
 
@@ -416,8 +416,8 @@ func (a *API) GetDriver(ctx context.Context, r opsapi.GetDriverRequestObject) (o
 		return nil, err
 	}
 	d := res.GetDriver()
-	out := opsapi.GetDriver200JSONResponse{DriverId: d.GetDriverId(), Status: d.GetStatus(), City: opt(d.GetCity()),
-		DisplayName: opt(d.GetDisplayName()), ActiveVehicleId: opt(d.GetActiveVehicleId()), TermsVersion: opt(d.GetTermsVersion())}
+	out := opsapi.GetDriver200JSONResponse{DriverId: d.GetDriverId(), Status: d.GetStatus(), City: bffkit.Opt(d.GetCity()),
+		DisplayName: bffkit.Opt(d.GetDisplayName()), ActiveVehicleId: bffkit.Opt(d.GetActiveVehicleId()), TermsVersion: bffkit.Opt(d.GetTermsVersion())}
 	cash, trained := d.GetAcceptCash(), d.GetTrainingDone()
 	out.AcceptCash, out.TrainingDone = &cash, &trained
 	docs := make([]opsapi.Document, 0, len(d.GetDocuments()))
@@ -435,8 +435,8 @@ func (a *API) GetDriver(ctx context.Context, r opsapi.GetDriverRequestObject) (o
 	}
 	acts := make([]act, 0, len(d.GetOpenActions()))
 	for _, x := range d.GetOpenActions() {
-		acts = append(acts, act{Action: x.GetAction(), ActionId: x.GetActionId(), AtMs: optMs(x.GetAtMs()), CaseId: optUUID(x.GetCaseId()),
-			EvidenceCategory: opt(x.GetEvidenceCategory()), ReasonCode: opt(x.GetReasonCode())})
+		acts = append(acts, act{Action: x.GetAction(), ActionId: x.GetActionId(), AtMs: bffkit.Opt(x.GetAtMs()), CaseId: optUUID(x.GetCaseId()),
+			EvidenceCategory: bffkit.Opt(x.GetEvidenceCategory()), ReasonCode: bffkit.Opt(x.GetReasonCode())})
 	}
 	out.Actions = &acts
 	return out, nil
@@ -479,28 +479,7 @@ func (a *API) GetOpsMap(ctx context.Context, r opsapi.GetOpsMapRequestObject) (o
 
 func document(d *supplyv1.Document, driverID string) opsapi.Document {
 	return opsapi.Document{DocumentId: d.GetDocumentId(), DriverId: driverID, Kind: d.GetKind(), State: d.GetState(),
-		VehicleId: opt(d.GetVehicleId()), ExpiresOn: opt(d.GetExpiresOn()), RejectReasonCode: opt(d.GetRejectReasonCode())}
-}
-
-func opt(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
-}
-
-func optInt(n int) *int {
-	if n == 0 {
-		return nil
-	}
-	return &n
-}
-
-func optMs(ms int64) *int64 {
-	if ms == 0 {
-		return nil
-	}
-	return &ms
+		VehicleId: bffkit.Opt(d.GetVehicleId()), ExpiresOn: bffkit.Opt(d.GetExpiresOn()), RejectReasonCode: bffkit.Opt(d.GetRejectReasonCode())}
 }
 
 func caseID(p *uuid.UUID) string {

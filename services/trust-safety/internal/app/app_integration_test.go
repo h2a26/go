@@ -205,6 +205,33 @@ func TestSosWithoutDriverFlag(t *testing.T) {
 	}
 }
 
+// SAF-BR-10: the rider's SOS suspends the driver also when the driver asked for help
+// first, once; tapping again after an agent cleared it does not suspend them again.
+func TestRiderSosAfterTheDrivers(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	trip, rider, driver := e.trip("IN_PROGRESS")
+	c, _, err := e.svc.RaiseSos(ctx, trip, driver, "DRIVER", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if again, _, err := e.svc.RaiseSos(ctx, trip, rider, "RIDER", nil); err != nil || again.ID != c.ID {
+			t.Fatalf("%+v %v", again, err)
+		}
+	}
+	flags := func() int { return count(t, e.pool, "rh.safety.v1.RiskFlagged") }
+	if n := flags(); n != 1 {
+		t.Fatalf("%d flags on the driver, want 1", n)
+	}
+	if _, err := e.pool.Exec(ctx, `UPDATE risk_flags SET cleared_by = 'agent-1', cleared_at = now()`); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := e.svc.RaiseSos(ctx, trip, rider, "RIDER", nil); err != nil || flags() != 1 {
+		t.Fatalf("suspended again after an agent cleared it: %v", err)
+	}
+}
+
 // SAF-FR-04: a link for a running trip only, revocable, expiring SAF-P-02 after the end.
 func TestShareLinks(t *testing.T) {
 	e := setup(t)

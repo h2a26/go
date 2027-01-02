@@ -32,13 +32,6 @@ func NewReader(fetch func(context.Context) (Registry, error)) *Reader {
 	return r
 }
 
-// Static is a Reader that always returns reg (tests, and services that own the set).
-func Static(reg Registry) *Reader {
-	r := &Reader{}
-	r.cur.Store(&reg)
-	return r
-}
-
 // Get returns the current registry.
 func (r *Reader) Get() Registry {
 	if r == nil {

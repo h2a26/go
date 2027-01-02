@@ -1,7 +1,8 @@
 // Package app holds the payments use cases: what the trip events start, what the Temporal
-// activities do, and the RPCs. A PSP call never runs inside a database transaction: the
-// charge is read, the PSP is called with an idempotency key, and the outcome is written by
-// a conditional update, so a retry after a crash repeats the call harmlessly.
+// activities do, and the RPCs. A PSP call that moves money never runs inside a database
+// transaction: the charge is read, the PSP is called with an idempotency key, and the
+// outcome is written by a conditional update, so a retry after a crash repeats the call
+// harmlessly. (Opening a hosted checkout page moves none: see CreateCheckout.)
 package app
 
 import (
@@ -266,6 +267,10 @@ func (s *Service) Authorise(ctx context.Context, tripID string) error {
 	default:
 		p := s.params()
 		hold := p.Hold(c.Requested)
+		if hold <= 0 {
+			res = psp.Result{OK: true} // a promo or voucher covers the whole fare: nothing to hold
+			break
+		}
 		if res, err = s.PSP.Authorise(ctx, m.Token, hold, c.Key); err != nil {
 			return err
 		}
@@ -371,6 +376,10 @@ func (s *Service) call(ctx context.Context, in store.Instruction, fn func() (psp
 
 func (s *Service) collectTrip(ctx context.Context, in CollectInput, trip *store.Charge, attempt int) (CollectResult, error) {
 	now := s.now()
+	if in.Amount <= 0 {
+		// A promo or voucher covered the whole fare: no money moves, the hold goes back.
+		return s.releaseTrip(ctx, trip, now)
+	}
 	if !trip.State.Final() {
 		trip.Final = in.Amount
 		amount := in.Amount
@@ -489,18 +498,25 @@ func (s *Service) release(ctx context.Context, trip *store.Charge, released int6
 	}
 }
 
+// releaseTrip ends a collection that takes no money: the trip's hold is voided and its
+// charge closed.
+func (s *Service) releaseTrip(ctx context.Context, trip *store.Charge, now time.Time) (CollectResult, error) {
+	released := int64(0)
+	if holdUsable(trip, now) {
+		if err := s.PSP.Void(ctx, trip.PSPRef, "trip:"+trip.TripID+":void"); err != nil {
+			return CollectResult{}, err
+		}
+		released = trip.Authorised
+	}
+	return CollectResult{Done: true}, s.Store.InTx(ctx, s.release(ctx, trip, released, now))
+}
+
 func (s *Service) collectCancel(ctx context.Context, in CollectInput, trip *store.Charge, attempt int) (CollectResult, error) {
 	now := s.now()
-	hadHold := holdUsable(trip, now)
 	if in.Amount <= 0 || in.FeePayer == "PLATFORM" {
-		if hadHold {
-			if err := s.PSP.Void(ctx, trip.PSPRef, "trip:"+trip.TripID+":void"); err != nil {
-				return CollectResult{}, err
-			}
-		}
-		released := map[bool]int64{true: trip.Authorised}[hadHold]
-		return CollectResult{Done: true}, s.Store.InTx(ctx, s.release(ctx, trip, released, now))
+		return s.releaseTrip(ctx, trip, now)
 	}
+	hadHold := holdUsable(trip, now)
 	fee, err := store.Ensure(ctx, s.Store.Pool, store.Charge{TripID: trip.TripID, RiderID: trip.RiderID, MethodID: trip.MethodID,
 		Purpose: domain.PurposeCancelFee, State: domain.Capturing, Final: in.Amount, Key: "trip:" + trip.TripID + ":cancel-fee",
 		PSP: s.PSP.Name(), ParamsVersion: in.ParamsVersion}, now)
@@ -644,23 +660,17 @@ func (s *Service) PayOutstanding(ctx context.Context, r *paymentsv1.PayOutstandi
 	}
 	now := s.now()
 	var c *store.Charge
-	var items []domain.Item
 	err = s.Store.InTx(ctx, func(tx pgx.Tx) error {
 		var err error
 		c, err = store.Ensure(ctx, tx, store.Charge{RiderID: r.GetRiderId(), MethodID: m.ID, Purpose: domain.PurposeSettlement,
 			State: domain.Capturing, Key: "settle:" + r.GetRiderId() + ":" + r.GetRequestId(), PSP: s.PSP.Name()}, now)
-		if err != nil {
-			return err
+		if err != nil || c.State != domain.Capturing {
+			return err // the sweep finished an earlier try: answer from the charge
 		}
 		if _, err := store.ClaimItems(ctx, tx, r.GetRiderId(), c.ID); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT trip_id::text, kind, amount_minor, state, opened_at, written_off_at IS NOT NULL
-			FROM rider_outstanding WHERE collecting_charge_id = $1 ORDER BY opened_at, trip_id`, c.ID)
-		if err != nil {
-			return err
-		}
-		items, err = pgx.CollectRows(rows, pgx.RowToStructByPos[domain.Item])
+		items, err := store.ClaimedItems(ctx, tx, c.ID)
 		if err != nil {
 			return err
 		}
@@ -676,60 +686,125 @@ func (s *Service) PayOutstanding(ctx context.Context, r *paymentsv1.PayOutstandi
 	if err != nil {
 		return nil, err
 	}
+	if c.MethodID != m.ID {
+		return nil, apperr.New(apperr.Invalid, "IDEMPOTENCY_KEY_REUSED", "request_id was used for a different request")
+	}
+	if c.State != domain.Capturing {
+		return payAnswer(c), nil
+	}
+	return s.chargeSettlement(ctx, c, m, func(tx pgx.Tx) ([]byte, bool, error) {
+		return idem.Begin(ctx, tx, scope, r.GetRequestId(), hash)
+	}, func(tx pgx.Tx, out []byte) error {
+		return idem.Finish(ctx, tx, scope, r.GetRequestId(), out)
+	})
+}
+
+// payAnswer is PayOutstanding's answer for a settlement charge that is finished.
+func payAnswer(c *store.Charge) *paymentsv1.PayOutstandingResponse {
+	if c.State == domain.Captured {
+		return &paymentsv1.PayOutstandingResponse{ChargeId: c.ID, State: string(domain.Captured), PaidMinor: c.Captured}
+	}
+	return &paymentsv1.PayOutstandingResponse{ChargeId: c.ID, State: "DECLINED", FailureCode: c.FailureCode}
+}
+
+// chargeSettlement takes a claimed balance from the rider's card and finishes its items.
+// The PSP key is the charge's, so calling it again after a crash takes the money once.
+// begin and finish, when set, tie the answer to the caller's request_id.
+func (s *Service) chargeSettlement(ctx context.Context, c *store.Charge, m *store.Method, begin func(pgx.Tx) ([]byte, bool, error),
+	finish func(pgx.Tx, []byte) error) (*paymentsv1.PayOutstandingResponse, error) {
 	res, err := s.call(ctx, store.Instruction{Kind: store.InsMIT, Direction: store.DirIn, Rail: s.PSP.Name(), PartyType: "RIDER",
 		PartyID: c.RiderID, Amount: c.Final, Key: c.Key, SourceType: "CHARGE", SourceID: c.ID, LedgerRef: "charge:" + c.ID + ":capture"},
 		func() (psp.Result, error) { return s.PSP.ChargeMIT(ctx, m.Token, c.Final, c.Key) })
 	if err != nil {
 		return nil, err
 	}
-	out := &paymentsv1.PayOutstandingResponse{ChargeId: c.ID, State: string(domain.Captured), PaidMinor: c.Final}
-	if !res.OK {
-		out = &paymentsv1.PayOutstandingResponse{ChargeId: c.ID, State: "DECLINED", FailureCode: res.Code}
-	}
-	resp, _ := proto.Marshal(out)
+	var out *paymentsv1.PayOutstandingResponse
 	err = s.Store.InTx(ctx, func(tx pgx.Tx) error {
-		prior, done, err := idem.Begin(ctx, tx, scope, r.GetRequestId(), hash)
-		if err != nil || done {
-			out, err = decodePay(prior, err)
-			return err
-		}
-		if res.OK {
-			c.State, c.Captured, c.PSPRef = domain.Captured, c.Final, res.Ref
-		} else {
-			c.State, c.FailureCode = domain.Retrying, res.Code
-		}
-		if err := store.Save(ctx, tx, c, now, &store.Attempt{Op: "CHARGE_MIT", Result: string(c.State), Code: res.Code}); err != nil {
-			return err
-		}
-		if err := store.FinishItems(ctx, tx, c.ID, res.OK, now); err != nil {
-			return err
-		}
-		if res.OK {
-			trips := make([]string, 0, len(items))
-			e := &paymentsv1.ChargeCaptured{ChargeId: c.ID, RiderId: c.RiderID, Purpose: c.Purpose, AmountMinor: c.Final,
-				Psp: c.PSP, AtMs: now.UnixMilli()}
-			for _, it := range items {
-				trips = append(trips, it.TripID)
-				e.Allocations = append(e.Allocations, &paymentsv1.Allocation{TripId: it.TripID, AmountMinor: it.Amount,
-					Recovery: it.WrittenOff})
-			}
-			if err := store.SettleUnpaid(ctx, tx, trips, now); err != nil {
-				return err
-			}
-			if err := outbox.Write(ctx, tx, chargeEvent(c.RiderID, e)); err != nil {
-				return err
-			}
-			if err := s.outstandingChanged(ctx, tx, c.RiderID, now); err != nil {
+		if begin != nil {
+			if prior, done, err := begin(tx); err != nil || done {
+				out, err = decodePay(prior, err)
 				return err
 			}
 		}
-		return idem.Finish(ctx, tx, scope, r.GetRequestId(), resp)
+		if err := s.finishSettlement(ctx, tx, c, res, "CHARGE_MIT", s.now()); err != nil {
+			return err
+		}
+		out = payAnswer(c)
+		if finish == nil {
+			return nil
+		}
+		b, err := proto.Marshal(out)
+		if err != nil {
+			return err
+		}
+		return finish(tx, b)
 	})
-	if err == nil {
-		slog.InfoContext(ctx, "outstanding balance payment", obs.RiderID(r.GetRiderId()), obs.PaymentID(c.ID),
-			"state", out.GetState(), "amount_minor", c.Final, "code", res.Code)
+	if err != nil {
+		return nil, err
 	}
-	return out, err
+	slog.InfoContext(ctx, "outstanding balance payment", obs.RiderID(c.RiderID), obs.PaymentID(c.ID), "state", out.GetState(),
+		"amount_minor", c.Final, "code", res.Code)
+	return out, nil
+}
+
+// finishSettlement records the outcome of a balance payment, by card or hosted checkout:
+// the charge, its items settled or open again, and ChargeCaptured with its allocations.
+func (s *Service) finishSettlement(ctx context.Context, tx pgx.Tx, c *store.Charge, res psp.Result, op string, now time.Time) error {
+	if res.OK {
+		c.State, c.Captured, c.PSPRef, c.FailureCode = domain.Captured, c.Final, res.Ref, ""
+	} else {
+		c.State, c.FailureCode = domain.Retrying, res.Code
+	}
+	if err := store.Save(ctx, tx, c, now, &store.Attempt{Op: op, Result: string(c.State), Code: res.Code}); err != nil {
+		return err
+	}
+	items, err := store.ClaimedItems(ctx, tx, c.ID)
+	if err != nil {
+		return err
+	}
+	if err := store.FinishItems(ctx, tx, c.ID, res.OK, now); err != nil || !res.OK {
+		return err
+	}
+	trips := make([]string, 0, len(items))
+	e := &paymentsv1.ChargeCaptured{ChargeId: c.ID, RiderId: c.RiderID, Purpose: c.Purpose, AmountMinor: c.Final, Psp: c.PSP,
+		AtMs: now.UnixMilli()}
+	for _, it := range items {
+		trips = append(trips, it.TripID)
+		e.Allocations = append(e.Allocations, &paymentsv1.Allocation{TripId: it.TripID, AmountMinor: it.Amount, Recovery: it.WrittenOff})
+	}
+	if err := store.SettleUnpaid(ctx, tx, trips, now); err != nil {
+		return err
+	}
+	if err := outbox.Write(ctx, tx, chargeEvent(c.RiderID, e)); err != nil {
+		return err
+	}
+	return s.outstandingChanged(ctx, tx, c.RiderID, now)
+}
+
+// stuckAfter is how long a payment step may stay unfinished before a sweep takes it up.
+const stuckAfter = 5 * time.Minute
+
+// SweepSettlements finishes balance payments whose PSP answer never arrived or was never
+// recorded (job payments:settlement-sweep). Until then the rider's items stay COLLECTING:
+// they are blocked and cannot pay another way.
+func (s *Service) SweepSettlements(ctx context.Context) (int, error) {
+	stuck, err := store.StuckSettlements(ctx, s.Store.Pool, s.now().Add(-stuckAfter), 100)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, c := range stuck {
+		m, err := store.GetMethod(ctx, s.Store.Pool, c.MethodID)
+		if err == nil {
+			_, err = s.chargeSettlement(ctx, c, m, nil, nil)
+		}
+		if err != nil {
+			slog.ErrorContext(ctx, "balance payment still unfinished", obs.PaymentID(c.ID), obs.Err(err))
+			continue
+		}
+		n++
+	}
+	return n, nil
 }
 
 func decodePay(b []byte, err error) (*paymentsv1.PayOutstandingResponse, error) {

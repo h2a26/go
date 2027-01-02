@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net/http"
 	"time"
 
 	"connectrpc.com/connect"
@@ -75,20 +76,13 @@ type Observability struct{}
 
 var _ connect.Interceptor = Observability{}
 
-func start(ctx context.Context, procedure string, h interface{ Get(string) string }, peer string) (context.Context, trace.Span) {
-	ctx = otel.GetTextMapPropagator().Extract(ctx, propagation.HeaderCarrier(headerOf(h)))
+// traceResponse is the header that lets an app quote the trace of its call (ADR-0014 D2).
+const traceResponse = "Traceresponse"
+
+func start(ctx context.Context, procedure string, h http.Header) (context.Context, trace.Span) {
+	ctx = otel.GetTextMapPropagator().Extract(ctx, propagation.HeaderCarrier(h))
 	return tracer.Start(ctx, procedure, trace.WithSpanKind(trace.SpanKindServer),
 		trace.WithAttributes(attribute.String("rpc.system", "connect"), attribute.String("rpc.method", procedure)))
-}
-
-func headerOf(h interface{ Get(string) string }) map[string][]string {
-	out := map[string][]string{}
-	for _, k := range []string{"traceparent", "tracestate", "baggage"} {
-		if v := h.Get(k); v != "" {
-			out[k] = []string{v}
-		}
-	}
-	return out
 }
 
 func finish(ctx context.Context, span trace.Span, procedure, peer string, t0 time.Time, err error) error {
@@ -129,9 +123,17 @@ func finish(ctx context.Context, span trace.Span, procedure, peer string, t0 tim
 func (Observability) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
 	return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
 		t0 := time.Now()
-		ctx, span := start(ctx, req.Spec().Procedure, req.Header(), req.Peer().Addr)
+		ctx, span := start(ctx, req.Spec().Procedure, req.Header())
+		id := obs.TraceResponse(ctx) // finish ends the span
 		res, err := next(ctx, req)
-		return res, finish(ctx, span, req.Spec().Procedure, req.Peer().Addr, t0, err)
+		if err = finish(ctx, span, req.Spec().Procedure, req.Peer().Addr, t0, err); err != nil {
+			if ce, ok := errors.AsType[*connect.Error](err); ok {
+				ce.Meta().Set(traceResponse, id)
+			}
+			return res, err
+		}
+		res.Header().Set(traceResponse, id)
+		return res, nil
 	}
 }
 
@@ -142,7 +144,8 @@ func (Observability) WrapStreamingClient(next connect.StreamingClientFunc) conne
 func (Observability) WrapStreamingHandler(next connect.StreamingHandlerFunc) connect.StreamingHandlerFunc {
 	return func(ctx context.Context, conn connect.StreamingHandlerConn) error {
 		t0 := time.Now()
-		ctx, span := start(ctx, conn.Spec().Procedure, conn.RequestHeader(), conn.Peer().Addr)
+		ctx, span := start(ctx, conn.Spec().Procedure, conn.RequestHeader())
+		conn.ResponseHeader().Set(traceResponse, obs.TraceResponse(ctx))
 		return finish(ctx, span, conn.Spec().Procedure, conn.Peer().Addr, t0, next(ctx, conn))
 	}
 }

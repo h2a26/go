@@ -204,6 +204,37 @@ func TestWrongCodesLockThePhone(t *testing.T) {
 	}
 }
 
+// Guesses sent at the same moment share the five tries (IDN-P-02): none gets a try of its
+// own, so the right code among them is not found by sending many at once.
+func TestGuessesAtOnceShareTheTries(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	dev := uuid.NewString()
+	c, err := e.svc.StartOtp(ctx, app.StartOtp{Phone: phone(), Role: domain.Rider, DeviceID: dev})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrong := 0
+	for _, err := range parallel(40, func(int) error {
+		_, err := e.svc.VerifyOtp(ctx, app.VerifyOtp{ChallengeID: c.ID, Code: "000000", DeviceID: dev, Device: app.Device{Platform: "IOS"}})
+		return err
+	}) {
+		switch reason(err) {
+		case domain.ReasonOTPInvalid:
+			wrong++
+		case domain.ReasonOTPLocked, domain.ReasonOTPExpired:
+		default:
+			t.Errorf("guess: %v", err)
+		}
+	}
+	if wrong > 4 {
+		t.Fatalf("%d guesses were judged; the fifth locks the phone", wrong+1)
+	}
+	if _, err := e.svc.VerifyOtp(ctx, app.VerifyOtp{ChallengeID: c.ID, Code: code, DeviceID: dev, Device: app.Device{Platform: "IOS"}}); err == nil {
+		t.Fatal("the right code after the limit signed in")
+	}
+}
+
 func TestOtpRateLimitPerPhone(t *testing.T) {
 	e := setup(t)
 	ph := phone()
@@ -317,6 +348,38 @@ func TestRevokeSessionsAndLock(t *testing.T) {
 	}
 	if n := e.count(t, `SELECT count(*) FROM outbox WHERE ce_type = 'rh.identity.v1.AccountLocked'`); n != 1 {
 		t.Fatalf("AccountLocked events = %d", n)
+	}
+}
+
+// A refresh and the end of every session at the same moment: whichever comes first, no
+// token works afterwards.
+func TestRefreshWhileSessionsEnd(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	for range 10 {
+		dev := uuid.NewString()
+		s := e.signIn(t, phone(), domain.Rider, dev)
+		var next app.Session
+		parallel(2, func(i int) error {
+			if i == 0 {
+				_, err := e.svc.RevokeSessions(ctx, s.UserID, "TEST", true)
+				return err
+			}
+			var err error
+			next, err = e.svc.Refresh(ctx, app.Refresh{Token: s.Refresh, DeviceID: dev})
+			return err
+		})
+		for _, x := range []app.Session{s, next} {
+			if x.Access == "" {
+				continue
+			}
+			if _, err := e.verifier.Verify(ctx, x.Access, false); reason(err) != authn.ReasonSessionRevoked {
+				t.Fatalf("an access token works after every session ended: %v", err)
+			}
+			if _, err := e.svc.Refresh(ctx, app.Refresh{Token: x.Refresh, DeviceID: dev}); err == nil {
+				t.Fatal("a refresh token works after every session ended")
+			}
+		}
 	}
 }
 

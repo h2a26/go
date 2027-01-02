@@ -1,7 +1,6 @@
 package bffkit
 
 import (
-	"encoding/json"
 	"log/slog"
 	"math"
 	"net/http"
@@ -27,18 +26,6 @@ func (k *Kit) ResponseErrorHandler(w http.ResponseWriter, r *http.Request, err e
 		slog.WarnContext(r.Context(), "dependency unavailable", obs.Err(err))
 	}
 	WriteProblem(w, r, p)
-}
-
-// Fail is a handler error that becomes a problem in the BFF's own domain.
-func (k *Kit) Fail(status int, reason, detail string) error {
-	return NewProblem(k.cfg.Domain, status, reason, detail)
-}
-
-// JSON writes v with status.
-func JSON(w http.ResponseWriter, status int, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(v)
 }
 
 // E7 converts degrees to the domain's 1e-7 degree integers.

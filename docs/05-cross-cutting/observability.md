@@ -9,6 +9,24 @@
 Each TSD lists its own metrics and alerts. This document sets what is shared: the pipeline, the SLO catalogue
 derived from the NFRs, alerting rules, invariant monitors, logging and PII rules, and how on-call works.
 
+## 0. What can be seen today
+
+Everything from §1 on describes production on AWS and is **not built**. On the local stack, which is all there is:
+
+| Question | Where |
+|---|---|
+| Which service calls which, and who reads which event? | [System map](../02-hla/system-map.md), [flows](../02-hla/flows.md), [endpoints](../02-hla/endpoints.md): made from the code, checked in `make ci` |
+| Is it really so, now? | Grafana, **System overview**: the service graph is drawn from live traces |
+| How is one flow doing, e.g. "complete, pay, earn"? | Grafana, **Flow by flow** |
+| What happened to one request? | Its trace ID, from the `traceresponse` header, in Tempo; one booking is one trace, over Kafka and Temporal |
+| Why did it fail? | The log line links to the trace; `PUT /loglevel` turns on debug for a while (ADR-0014 D5) |
+| Business, money and safety numbers; databases, Kafka, Valkey | Grafana, the other three dashboards |
+| What is in an event? | `make kafka-tail`, positions hidden |
+
+How to use each: [local stack §6](../06-delivery/local-stack.md#6-grafana-how-the-system-is-working). **No alert is set
+up**, no SLO is measured, and identity and driver-supply have only the metrics every service gets (calls, database,
+runtime).
+
 ## 1. Pipeline
 
 ```mermaid
@@ -102,12 +120,16 @@ Correctness is watched in production, not only tested.
 - **Per service:** RED per RPC and consumer, saturation, deploy markers.
 - **Safety:** open cases by priority, SLA breaches, SOS acknowledgement time.
 
+This is the target for the cloud. Five dashboards exist on the [local stack](../06-delivery/local-stack.md#6-grafana-how-the-system-is-working).
+An update of the OpenTelemetry library can rename a label, and a panel then stays empty as if nothing had failed: a unit test in
+`internal/grpcx` compares the names the dashboards use with those a call really sends.
+
 ## 6. Logs and PII
 - JSON, one line per event, fields: `ts`, `level`, `service`, `version`, `trace_id`, `span_id`, `msg`, plus domain
   IDs (`trip_id`, `driver_id`, `rider_id` are allowed, being opaque UUIDs).
 - Never logged: phone numbers, names, emails, IC numbers, tokens, OTPs, card data, chat text, exact coordinates.
   Coordinates appear only rounded to 3 decimals (~100 m) in debug logs.
-- **Two layers of protection:** `internal/obs` refuses known PII field names at compile time (typed log attributes), and
+- **Two layers of protection:** `internal/obs` removes the value of known PII field names when the line is written (built), and
   the collector gateway runs a redaction processor for Malaysian phone formats (`+60…`, `01x-…`), IC numbers
   (`YYMMDD-PB-####`), emails and long digit runs.
 - A daily job scans a sample of yesterday's logs for those patterns; a hit opens a Security ticket (TM-24).

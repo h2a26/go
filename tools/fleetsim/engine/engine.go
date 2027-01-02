@@ -169,12 +169,6 @@ func New(g *roadgraph.Graph, sc *Scenario, p Params, dm *demand.Model, startDay 
 	return e, nil
 }
 
-// Now is the simulated time.
-func (e *Engine) Now() time.Time { return e.now }
-
-// Drivers exposes drivers (read-only use).
-func (e *Engine) Drivers() []*Driver { return e.drivers }
-
 func (e *Engine) minute() float64 { return e.now.Sub(e.start).Minutes() }
 
 // randomPoint returns a pickup-weighted point for this hour (also where drivers log on).

@@ -56,10 +56,6 @@ func TestLayersFollowTheirCurves(t *testing.T) {
 	if s := count(18, false, office); s < 0.6 {
 		t.Fatalf("18:00 office origins %.2f", s)
 	}
-	sh := m.Shares(8)
-	if math.Abs(sh["homes"]+sh["offices"]+sh["background"]-1) > 1e-9 {
-		t.Fatal(sh)
-	}
 }
 
 func TestBadConfig(t *testing.T) {

@@ -1,5 +1,6 @@
-// Package geo has the small amount of spherical geometry the spike tools need:
-// distances, bearings, offsets, point-to-path distance and Valhalla polyline6 decoding.
+// Package geo is the platform's spherical geometry: distances, bearings, offsets,
+// point-to-path distance, Valhalla polyline6 decoding, and points in the wire format with
+// their H3 cells. A service's own geo package adds only what it alone needs.
 package geo
 
 import (

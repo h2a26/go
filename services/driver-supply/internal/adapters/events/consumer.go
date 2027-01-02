@@ -43,7 +43,7 @@ func decode(r *kgo.Record, m proto.Message) error {
 	return nil
 }
 
-// Accounts (group sup-identity) creates a SIGNED_UP profile for each new driver account.
+// Accounts (group driver-supply-identity) creates a SIGNED_UP profile for each new driver account.
 func Accounts(svc *app.Service) kafkax.Handler {
 	return func(ctx context.Context, r *kgo.Record) error {
 		if kafkax.Header(r, kafkax.HeaderType) != accountCreated {
@@ -60,7 +60,7 @@ func Accounts(svc *app.Service) kafkax.Handler {
 	}
 }
 
-// Trips (group sup-session) closes a pending-offline session when the driver's trip ends,
+// Trips (group driver-supply-session) closes a pending-offline session when the driver's trip ends,
 // or goes on without them.
 func Trips(svc *app.Service) kafkax.Handler {
 	return func(ctx context.Context, r *kgo.Record) error {

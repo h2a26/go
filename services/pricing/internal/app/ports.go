@@ -99,7 +99,6 @@ type Reservation struct {
 	At                         time.Time
 }
 
-// Promos is the promo budget in Postgres: money, so never in a cache.
 // PromoBlocks keeps trust-safety's BLOCK_PROMO flags on riders (SAF-BR-05, trust-safety TSD
 // §13.12): a blocked rider's promo codes do not apply until every flag is cleared.
 type PromoBlocks interface {
@@ -108,6 +107,7 @@ type PromoBlocks interface {
 	SetPromoBlock(ctx context.Context, flagID, riderID string, cleared bool) error
 }
 
+// Promos is the promo budget in Postgres: money, so never in a cache.
 type Promos interface {
 	Campaigns(ctx context.Context) ([]domain.Campaign, error)
 	Uses(ctx context.Context, campaignID, riderID string) (int, error)

@@ -228,7 +228,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		return err
 	}
 	// Parameter sets (ADR-0018): seeded from the code defaults, then changed only through
-	// ops-bff with four-eyes approval.
+	// ops-bff. They tune times and routes, not money, so one person may change them.
 	paramStore := &params.Store{Pool: st.Pool, Service: service, Clock: clock.System{}, Emit: nil}
 	paramSet := params.Register(paramStore, params.Def[app.Params]{Name: service, FourEyes: false,
 		Default: app.DefaultParams, Validate: params.Validator(app.Params.Validate),

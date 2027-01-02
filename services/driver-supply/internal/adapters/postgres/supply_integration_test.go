@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/twmb/franz-go/pkg/kgo"
@@ -18,6 +19,7 @@ import (
 	devicev1 "github.com/h2a26/go/gen/rh/device/v1"
 	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
 	"github.com/h2a26/go/internal/apperr"
+	"github.com/h2a26/go/internal/authn"
 	"github.com/h2a26/go/internal/clock"
 	"github.com/h2a26/go/internal/driverstate"
 	"github.com/h2a26/go/internal/fieldcrypt"
@@ -248,6 +250,11 @@ func TestGoOnlineOffline(t *testing.T) {
 	if snap := must[driverstate.Snapshot](t)(e.state.Get(ctx, id)); snap.CashOK {
 		t.Fatal("cash_ok still set")
 	}
+	// Asking to go online again keeps what holds now, not what held when the session started.
+	must[app.Online](t)(e.goOnline(id, vid))
+	if snap := must[driverstate.Snapshot](t)(e.state.Get(ctx, id)); snap.CashOK {
+		t.Fatal("going online again brought cash jobs back")
+	}
 
 	e.clock.Advance(90 * time.Minute)
 	if st := must[string](t)(e.svc.GoOffline(ctx, id, domain.OfflineDriver)); st != app.StatusOffline {
@@ -439,6 +446,10 @@ func TestSelfieMismatchSuspends(t *testing.T) {
 		s, _, err := e.svc.StartLiveness(ctx, id, domain.LivenessRandom, "")
 		return s, err
 	}())
+	other := authn.WithClaims(ctx, &authn.Claims{RegisteredClaims: jwt.RegisteredClaims{Subject: uuid.NewString()}, Role: "driver"})
+	if _, err := e.svc.CompleteLiveness(other, sid); apperr.KindOf(err) != apperr.NotFound {
+		t.Fatalf("another driver completed the check: %v", err)
+	}
 	if r := must[string](t)(e.svc.CompleteLiveness(ctx, sid)); r != app.LivenessFailed {
 		t.Fatalf("result %s", r)
 	}
@@ -512,6 +523,21 @@ func TestDocumentExpiry(t *testing.T) {
 	}
 	if o, err := e.goOnline(id, vid); err != nil || o.SessionID == "" {
 		t.Fatalf("online after renewal: %+v %v", o, err)
+	}
+}
+
+// The papers of a car taken out of use run out too; that does not bring the car back.
+func TestExpiryLeavesAnInactiveCarAlone(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	_, vid := e.onboard(t, domain.Today(e.clock.Now()).AddDays(31))
+	if _, err := e.pool.Exec(ctx, `UPDATE vehicles SET state = 'INACTIVE' WHERE id = $1`, vid); err != nil {
+		t.Fatal(err)
+	}
+	e.clock.Advance(32 * 24 * time.Hour)
+	must[app.ExpiryResult](t)(e.svc.ExpireDocuments(ctx))
+	if n := e.count(t, `SELECT count(*) FROM vehicles WHERE id = $1 AND state = 'INACTIVE'`, vid); n != 1 {
+		t.Fatal("an expired paper brought a car back from out of use")
 	}
 }
 

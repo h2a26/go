@@ -1,6 +1,5 @@
 // Package grpcapi serves rh.dispatch.v1.DispatchService (dispatch TSD §3). Which service
-// may call which RPC (driver-bff: AcceptOffer, DeclineOffer, GetActiveOffer; ops-bff:
-// ExplainJob) is the mesh's authorization policy (ADR-0005), not built locally.
+// may call which RPC is in internal/rpcpolicy, which the server enforces (ADR-0017).
 package grpcapi
 
 import (

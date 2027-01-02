@@ -6,6 +6,7 @@ import (
 	riderapi "github.com/h2a26/go/gen/openapi/riderapi"
 	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
 	"github.com/h2a26/go/internal/apperr"
+	"github.com/h2a26/go/internal/bffkit"
 )
 
 // ReasonReceiptNotReady: the trip has no final fare yet.
@@ -58,7 +59,7 @@ func (a *API) GetTripReceipt(ctx context.Context, r riderapi.GetTripReceiptReque
 	}
 	for _, f := range refunds.GetRefunds() {
 		out.Refunds = append(out.Refunds, riderapi.ReceiptRefund{RefundId: f.GetRefundId(), State: f.GetState(),
-			AmountMinor: f.GetAmountMinor(), Destination: opt(f.GetDestination())})
+			AmountMinor: f.GetAmountMinor(), Destination: bffkit.Opt(f.GetDestination())})
 		if f.GetState() == "PAID" {
 			out.RefundedMinor += f.GetAmountMinor()
 		}

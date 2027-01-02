@@ -14,9 +14,7 @@ func TripID(id string) slog.Attr    { return slog.String("trip_id", id) }
 func RiderID(id string) slog.Attr   { return slog.String("rider_id", id) }
 func DriverID(id string) slog.Attr  { return slog.String("driver_id", id) }
 func OfferID(id string) slog.Attr   { return slog.String("offer_id", id) }
-func RequestID(id string) slog.Attr { return slog.String("request_id", id) }
 func PaymentID(id string) slog.Attr { return slog.String("payment_id", id) }
-func CaseID(id string) slog.Attr    { return slog.String("case_id", id) }
 func City(code string) slog.Attr    { return slog.String("city", code) }
 func Tier(t string) slog.Attr       { return slog.String("tier", t) }
 

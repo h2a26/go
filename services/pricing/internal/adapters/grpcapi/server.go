@@ -1,7 +1,5 @@
 // Package grpcapi serves rh.pricing.v1.PricingService (pricing TSD §2). Which service
-// may call which RPC (rider-bff: CreateQuotes, CheckPromo; trip: ClaimQuote,
-// FinalizeFare, GetFeeSchedule) is the mesh's authorization policy (ADR-0005), not built
-// locally.
+// may call which RPC is in internal/rpcpolicy, which the server enforces (ADR-0017).
 package grpcapi
 
 import (

@@ -603,7 +603,8 @@ type TripCancelled struct {
 	// RIDER, DRIVER, OPS or SYSTEM.
 	Actor  string `protobuf:"bytes,4,opt,name=actor,proto3" json:"actor,omitempty"`
 	Reason string `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
-	// CANCELLED_BY_RIDER, CANCELLED_BY_OPS or NO_SHOW.
+	// CANCELLED_BY_RIDER, CANCELLED_BY_OPS, NO_SHOW, or NO_DRIVER_FOUND when the search ended
+	// without a driver: no fee, and whatever was held for the trip is given back.
 	FinalState string `protobuf:"bytes,6,opt,name=final_state,json=finalState,proto3" json:"final_state,omitempty"`
 	FeeSen     int64  `protobuf:"varint,7,opt,name=fee_sen,json=feeSen,proto3" json:"fee_sen,omitempty"`
 	// RIDER, or PLATFORM for payment-failure cancellations (PAY-BR-02).

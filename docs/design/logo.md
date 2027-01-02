@@ -141,8 +141,8 @@ themes and screens stay without XML.
 7. Friedenberg, [Aesthetic judgment of triangular shape](https://pmc.ncbi.nlm.nih.gov/articles/PMC3485848), 2012. It
    lists earlier studies for and against the ratio.
 8. Van der Lans and others, [Cross-National Logo Evaluation Analysis](https://repub.eur.nl/pub/13181), 2009.
-9. Luffarelli and others,
-   [Let the Logo Do the Talking](https://westminsterresearch.westminster.ac.uk/item/qqv8q/let-the-logo-do-the-talking-the-influence-of-logo-descriptiveness-on-brand-equity),
+9. Luffarelli and others, [Let the Logo Do the
+   Talking](https://westminsterresearch.westminster.ac.uk/item/qqv8q/let-the-logo-do-the-talking-the-influence-of-logo-descriptiveness-on-brand-equity),
    2019. Summary only.
 10. Android: [adaptive icons](https://developer.android.com/develop/ui/compose/system/icon_design_adaptive),
     [Play icon](https://developer.android.com/distribute/google-play/resources/icon-design-specifications).

@@ -7,6 +7,7 @@ import (
 
 	"github.com/h2a26/go/gen/openapi/opsapi"
 	safetyv1 "github.com/h2a26/go/gen/rh/safety/v1"
+	"github.com/h2a26/go/internal/bffkit"
 )
 
 // Evidence and legal holds (FSD Safety SAF-BR-13, trust-safety TSD §13.4): evidence reads
@@ -43,8 +44,8 @@ func (a *API) GetSafetyEvidence(ctx context.Context, r opsapi.GetSafetyEvidenceR
 }
 
 func holdView(h *safetyv1.LegalHold) opsapi.LegalHold {
-	v := opsapi.LegalHold{HoldId: h.GetHoldId(), CaseId: h.GetCaseId(), Reason: h.GetReason(), AuthorityRef: opt(h.GetAuthorityRef()),
-		PlacedBy: h.GetPlacedBy(), PlacedAtMs: h.GetPlacedAtMs(), ReviewByMs: h.GetReviewByMs(), LiftedBy: opt(h.GetLiftedBy())}
+	v := opsapi.LegalHold{HoldId: h.GetHoldId(), CaseId: h.GetCaseId(), Reason: h.GetReason(), AuthorityRef: bffkit.Opt(h.GetAuthorityRef()),
+		PlacedBy: h.GetPlacedBy(), PlacedAtMs: h.GetPlacedAtMs(), ReviewByMs: h.GetReviewByMs(), LiftedBy: bffkit.Opt(h.GetLiftedBy())}
 	if l := h.GetLiftedAtMs(); l > 0 {
 		v.LiftedAtMs = &l
 	}
@@ -73,7 +74,7 @@ func (a *API) PlaceLegalHold(ctx context.Context, r opsapi.PlaceLegalHoldRequest
 	id, b := r.CaseId.String(), r.Body
 	v, err := a.holdAct(ctx, "safety.hold.place", id, b.Reason, func(ctx context.Context) (*safetyv1.LegalHold, error) {
 		res, err := a.Safety.PlaceLegalHold(ctx, &safetyv1.PlaceLegalHoldRequest{CaseId: id, Reason: b.Reason,
-			AuthorityRef: deref(b.AuthorityRef)})
+			AuthorityRef: bffkit.Val(b.AuthorityRef)})
 		return res.GetHold(), err
 	})
 	if err != nil {
@@ -107,7 +108,7 @@ func (a *API) LiftLegalHold(ctx context.Context, r opsapi.LiftLegalHoldRequestOb
 }
 
 func (a *API) ListLegalHolds(ctx context.Context, r opsapi.ListLegalHoldsRequestObject) (opsapi.ListLegalHoldsResponseObject, error) {
-	req := &safetyv1.ListLegalHoldsRequest{ReviewDue: deref(r.Params.ReviewDue)}
+	req := &safetyv1.ListLegalHoldsRequest{ReviewDue: bffkit.Val(r.Params.ReviewDue)}
 	if c := r.Params.CaseId; c != nil {
 		req.CaseId = c.String()
 	}

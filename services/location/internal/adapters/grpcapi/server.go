@@ -1,10 +1,10 @@
 // Package grpcapi serves rh.location.v1.LocationService (location TSD §2).
 //
-// Positions are P1 personal data (TSD §10): only dispatch, pricing, trip and ops-bff may
-// read them. Which service is calling is the mesh's to establish (ADR-0005 authorization
-// policy, not built locally); what this server enforces is that no end-user token
-// reaches the position RPCs, since no rider or driver may query them, even through a BFF
-// that forwards its caller's token. GetViewport is anonymous and jittered, so open.
+// Positions are P1 personal data (TSD §10). Which service may read them is in
+// internal/rpcpolicy, which every server enforces (ADR-0017); what this one adds is that
+// no end-user token reaches the position RPCs, since no rider or driver may query them,
+// even through a BFF that forwards its caller's token. GetViewport is anonymous and
+// jittered, so open.
 package grpcapi
 
 import (

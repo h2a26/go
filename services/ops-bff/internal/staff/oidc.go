@@ -49,7 +49,6 @@ type IDClaims struct {
 	Name  string   `json:"name"`
 	Roles []string `json:"roles"`
 	Nonce string   `json:"nonce"`
-	ACR   string   `json:"acr"`
 }
 
 func (p *IdP) client() *http.Client {

@@ -30,6 +30,12 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool, fsys fs.FS, dir string) er
 		return err
 	}
 	defer conn.Release()
+	// The pool's statement timeout is for requests: a migration, or the wait for the pod
+	// that runs it, may take longer.
+	if _, err := conn.Exec(ctx, "SET statement_timeout = 0"); err != nil {
+		return fmt.Errorf("migrate: %w", err)
+	}
+	defer func() { _, _ = conn.Exec(context.WithoutCancel(ctx), "RESET statement_timeout") }()
 	const lock = "SELECT pg_advisory_lock(hashtext(current_schema() || ':schema_migrations'))"
 	if _, err := conn.Exec(ctx, lock); err != nil {
 		return fmt.Errorf("migrate: lock: %w", err)

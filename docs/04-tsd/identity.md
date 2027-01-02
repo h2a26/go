@@ -2,17 +2,17 @@
 
 | | |
 |---|---|
-| Status | Draft — needs security review and pen test before launch (ADR-0013) |
+| Status | Built, runs locally; what is missing is in §12. Needs a security review and a pen test before launch (ADR-0013) |
 | FSD | [Rider](../03-fsd/05-rider.md) (sign-in, consent, deletion), [Driver](../03-fsd/06-driver.md) (device rules, step-up), [Ops console](../03-fsd/08-ops-console.md) (staff access) |
 | ADRs | 0001, 0006, 0013 |
-| Stores | Aurora `accounts`, schema `identity`; `valkey-edge` (OTP, rate limits, deny-list); S3 + CloudFront (JWKS mirror) |
+| Stores | Aurora `accounts`, schema `identity`; `valkey-edge` (OTP, rate limits, deny-list) |
 
 ## 1. Responsibilities
 **Does:** phone OTP sign-in for riders and drivers (WhatsApp and SMS), access and refresh tokens, device binding and
-one-active-device rules, step-up, signing keys and JWKS, consents, rider profile basics, account deletion, session
-revocation, OTP abuse controls.
-**Does not:** staff sign-in (ops-bff is an OIDC client of the company IdP, ADR-0013), driver eligibility and liveness
-checks (driver-supply), authorisation decisions inside services (claims + Istio policies).
+one-active-device rules, step-up, signing keys and JWKS, the rider's name, session revocation, OTP abuse controls. Consents
+and account deletion will be here too (not built). **Does not:** staff sign-in (ops-bff is an OIDC client of the company
+IdP, ADR-0013), driver eligibility and liveness checks (driver-supply), authorisation decisions inside services (token
+claims and `internal/rpcpolicy`).
 
 Identity is called **only** at sign-in, refresh and step-up (context map rule 3). Every other service verifies tokens
 locally with `internal/authn`.
@@ -21,22 +21,18 @@ locally with `internal/authn`.
 
 | RPC | Caller | Notes |
 |---|---|---|
-| `StartOtp(phone, role, device_id, attestation, channel_pref, lang)` | BFFs | Risk check → challenge; WhatsApp first, SMS fallback (§5.1) |
-| `ResendOtp(challenge_id, channel)` | BFFs | After 30 s; switches channel |
+| `StartOtp(phone, role, device_id, attestation, channel_pref, lang)` | BFFs | Limits → challenge (§5.1). Asking again is the same call, after 30 s |
 | `VerifyOtp(challenge_id, code, device_id, device_info)` | BFFs | Creates user on first sign-in; returns tokens (§5.2). `device_id` must match the one `StartOtp` was called with |
 | `Refresh(refresh_token, device_id, request_id, attestation?)` | BFFs | Rotation with reuse detection (§5.3); a fresh attestation updates `devices.attested_at` and the `att_at` claim (driver apps send one at least every 20 h) |
 | `Logout(session_id)` | BFFs | Revokes the token family; with the user's access token forwarded, only that token's own `sid` |
 | `StartStepUp(user_id, purpose)` / `CompleteStepUp(challenge_id, code)` | BFFs | OTP to the account's phone; short-lived token with `acr=step_up` (§5.5) |
 | `ConfirmDevice(driver_id, device_id)` | driver-supply | After liveness passes on a new driver device (§5.4) |
-| `RevokeSessions(user_id, reason, lock?)` | ops-bff, trust-safety | Revokes all families, adds `sub` to deny-list; `lock=true` sets `LOCKED` (no new sign-in) and emits `AccountLocked` |
-| `RecordConsent(user_id, doc, version)` / `ListConsents` | BFFs | RID-FR-03 |
-| `RequestDeletion(user_id)` / `CancelDeletion` | rider-bff, driver-bff | RID-FR-05 (§5.7) |
+| `RevokeSessions(user_id, reason, lock?)` | nobody yet; ops-bff when its screen exists | Revokes all families, adds `sub` to deny-list; `lock=true` sets `LOCKED` (no new sign-in) and emits `AccountLocked` |
 | `GetProfile` / `UpdateProfile(name)` | rider-bff | The caller's own name (§5.9). Email, language and emergency contacts (RID-FR-02) come later |
 | `GetRiderName(rider_id)` | driver-bff | The name of the rider on the driver's trip (§5.9) |
-| `GetContactPoints(user_id, purpose)` | notification | Decrypted phone (and email) for one send; emergency contacts only for `purpose=SOS`; every call logged with purpose |
 
-HTTP: `GET /.well-known/jwks.json` — served from an S3 object behind CloudFront that identity rewrites on key
-rotation, so verification never depends on identity being up (§5.6).
+HTTP: `GET /.well-known/jwks.json`, served by identity itself (port 9202 locally). In AWS: an S3 object behind CloudFront,
+so that verification never depends on identity being up (§5.6).
 
 `ErrorInfo.reason`: `OTP_RATE_LIMITED`, `OTP_INVALID`, `OTP_EXPIRED`, `OTP_LOCKED`, `PHONE_NOT_ALLOWED`,
 `ATTESTATION_FAILED`, `REFRESH_REUSED`, `REFRESH_EXPIRED`, `SESSION_REVOKED`, `DEVICE_NOT_CONFIRMED`, `STEP_UP_REQUIRED`,
@@ -55,51 +51,22 @@ or `DEADLINE_EXCEEDED` keeps the current session and retries with backoff (§5.8
 ```
 `att` and `att_at` copy the device's latest attestation verdict and time, so driver-supply can check attestation
 freshness at go-online without calling identity.
-`dev_ok=false` marks a driver on an unconfirmed device: driver-bff allows only the liveness and profile endpoints.
+`dev_ok=false` marks a driver on an unconfirmed device: going online answers `LIVENESS_REQUIRED` until the selfie check passes
+(§5.4).
 
 ## 3. Data model
 
-```sql
-CREATE TABLE users (
-  id uuid PRIMARY KEY, role text NOT NULL,                     -- RIDER | DRIVER (one phone may hold one of each)
-  phone_enc bytea NOT NULL, phone_bidx bytea NOT NULL,         -- P1: KMS field encryption + HMAC blind index
-  status text NOT NULL,                                        -- ACTIVE | LOCKED | PENDING_DELETION | DELETED
-  lang text NOT NULL DEFAULT 'ms', created_at timestamptz NOT NULL, deleted_at timestamptz
-);
-CREATE UNIQUE INDEX users_phone_role ON users (phone_bidx, role) WHERE status <> 'DELETED';
+The tables are in `services/identity/migrations`.
 
-CREATE TABLE profiles (user_id uuid PRIMARY KEY REFERENCES users, name_enc bytea, email_enc bytea,  -- P1
-  emergency_contacts_enc bytea, updated_at timestamptz NOT NULL);
-
-CREATE TABLE devices (
-  id text NOT NULL, user_id uuid NOT NULL REFERENCES users, platform text NOT NULL, model text,
-  app_version text, attestation text NOT NULL,                 -- PASSED | FAILED | UNKNOWN
-  attested_at timestamptz, confirmed boolean NOT NULL,         -- drivers: liveness confirmed (§5.4)
-  first_seen timestamptz NOT NULL, last_seen timestamptz NOT NULL, PRIMARY KEY (user_id, id)
-);
-
-CREATE TABLE token_families (                                  -- one per signed-in device session
-  id uuid PRIMARY KEY, user_id uuid NOT NULL, device_id text NOT NULL,
-  created_at timestamptz NOT NULL, expires_at timestamptz NOT NULL,
-  revoked_at timestamptz, revoke_reason text
-);
-CREATE INDEX token_families_user ON token_families (user_id) WHERE revoked_at IS NULL;
-
-CREATE TABLE refresh_tokens (
-  hash bytea PRIMARY KEY,                                      -- SHA-256 of the opaque 256-bit token
-  family_id uuid NOT NULL REFERENCES token_families, parent_hash bytea,
-  issued_at timestamptz NOT NULL, used_at timestamptz, expires_at timestamptz NOT NULL
-);
-CREATE INDEX refresh_tokens_family ON refresh_tokens (family_id);
-
-CREATE TABLE signing_keys (kid text PRIMARY KEY, alg text NOT NULL, public_jwk jsonb NOT NULL,
-  private_enc bytea NOT NULL, state text NOT NULL,             -- PUBLISHED | ACTIVE | RETIRING | RETIRED
-  publish_at timestamptz NOT NULL, activate_at timestamptz NOT NULL, retire_at timestamptz);
-
-CREATE TABLE consents (user_id uuid NOT NULL, doc text NOT NULL, version text NOT NULL,
-  accepted_at timestamptz NOT NULL, withdrawn_at timestamptz, PRIMARY KEY (user_id, doc, version));
--- plus outbox (conventions §4). Used refresh tokens are pruned 7 days after family expiry.
-```
+| Table | Holds | Rules |
+|---|---|---|
+| `users` | Role, status, language, sealed phone number | The number is sealed (P1) and found by a blind index; one account per number **and role** |
+| `profiles` | The rider's name, sealed | Columns for email exist, unused |
+| `devices` | Platform, model, app version, last attestation and its time, confirmed or not | Per user and device |
+| `token_families` | One signed-in device session: end, revoked when and why | – |
+| `refresh_tokens` | Hash of each token, its family and parent, used when | Never the token itself |
+| `signing_keys` | ES256 keys, the private part sealed, and their state | – |
+| `consents` | Document, version, time | Empty: not built |
 
 ### Valkey keys (`valkey-edge`)
 
@@ -108,21 +75,14 @@ CREATE TABLE consents (user_id uuid NOT NULL, doc text NOT NULL, version text NO
 | `otp:{challenge_id}` | `code_hmac, phone_bidx, role, device_id, attempts, channel, sent_at` · `IDN-P-01` |
 | `otpl:{phone_bidx}` | lock after `IDN-P-02` failed attempts · 15 min |
 | `rl:otp:{dim}:{value}` | sliding-window counters for phone, device, IP /24, number prefix (`IDN-P-03`) |
-| `otpspend:{hour}` | estimated OTP spend (alarm source) · 48 h |
 | `rfr:{family_id}:{request_id}` | encrypted response of a successful refresh, for client retries from the same device · 30 s |
 | `deny:sub:{user_id}` / `deny:sid:{family_id}` | revocation time; verifiers reject tokens with `iat` ≤ it, so a later sign-in still works · 15 min + `IDN-P-05` + 5 min (outlives tokens accepted under incident grace) |
 
 ## 4. Events
 
-| Produces | Topic | Consumers |
-|---|---|---|
-| `AccountCreated`, `AccountDeletionRequested`, `AccountDeleted`, `AccountLocked` | `identity.account.lifecycle.v1` | driver-supply, trip, payments, maps, notification, trust-safety, lake (deletion fan-out) |
-| `SessionRevoked{user_id, sid?, reason}` | `identity.session.revoked.v1` | device-gateway (close live streams), push-router (drop inbox) |
-| `ConsentChanged` | `identity.account.lifecycle.v1` | notification (marketing opt-in) |
-
-| Consumes | Effect |
-|---|---|
-| `supply.driver.status.v1` `DriverSuspended` (deactivation) | Revoke driver sessions when ops deactivates (not for document expiry) |
+`AccountCreated` (with device and number range, for trust-safety's count of sign-ups, SAF-BR-05) and `AccountLocked` in
+`identity.account.lifecycle.v1`, `SessionRevoked` in `identity.session.revoked.v1`, on which the gateway closes the live
+stream. All through the outbox. Identity reads no events. Readers: [system map](../02-hla/system-map.md#2-events).
 
 ## 5. Key algorithms
 
@@ -130,37 +90,32 @@ CREATE TABLE consents (user_id uuid NOT NULL, doc text NOT NULL, version text NO
 1. Normalise to E.164; launch allowlist `+60` mobile ranges only; block premium and non-mobile ranges → `PHONE_NOT_ALLOWED`.
 2. Rate limits (`IDN-P-03`): per phone, device, IP /24 and 4-digit number prefix; prefix velocity catches SMS pumping
    on number blocks.
-3. Risk score from attestation verdict (Play Integrity / App Attest), device age, IP reputation, recent failures.
-   High risk → WhatsApp only (pumping attacks target SMS) or reject; no CAPTCHA (ADR-0013).
-4. Code: 6 digits from `crypto/rand`; store `HMAC-SHA256(pepper, challenge_id ‖ code)`; the pepper is in
-   Secrets Manager.
-5. Send via notification's OTP lane (dedicated high-priority queue): WhatsApp auth template first when preferred,
-   SMS provider A, failover to provider B on error or 10 s without a delivery receipt.
-6. Spend alarm: if `otpspend` for the hour exceeds `IDN-P-08`, new SMS sends are restricted to WhatsApp and
-   known devices until on-call acknowledges.
+3. Code: 6 digits from `crypto/rand`; stored as `HMAC-SHA256(pepper, challenge_id ‖ code)`. No CAPTCHA (ADR-0013).
+4. Sending is a stand-in (`adapters/devotp`): nothing is sent, and `IDENTITY_DEV_OTP` can fix the code.
 
-- **Probe numbers** (production synthetic monitoring, [observability](../05-cross-cutting/observability.md) §8): a
-  short configured list of numbers that send no OTP and accept a fixed code from Secrets Manager; they sign in only to
-  accounts flagged as probes, and each use is logged.
+Limits: 5 an hour per phone, 10 per device, 30 per address range (IPv4 /24, IPv6 /48, from the `x-client-ip` that only the
+BFFs may set). A count per number range (100 an hour) only raises an alarm: one busy range must not lock out a whole
+operator.
+
+With real messages (not built): WhatsApp first and SMS by a second provider after 10 s without a receipt; a risk score that
+sends high risk to WhatsApp only; an alarm on the money spent per hour (`IDN-P-08`); a few **probe numbers** for production
+checks that get no message and accept a fixed code ([observability](../05-cross-cutting/observability.md) §8).
 
 ### 5.2 Verify and sign-in
-Constant-time compare; `attempts+1`; on `IDN-P-02` failures lock the phone. On success, in one transaction:
-create the user (first sign-in) → upsert the device → new `token_families` row → first refresh token → outbox
-`AccountCreated` if new. Then sign the access token.
+The try is **counted first, in one step in Valkey, and compared after** (constant time), so guesses sent at the same moment
+cannot pass the limit together. `IDN-P-02` failures lock the phone for 15 min. Step-up codes go the same way. On success, in
+one transaction: create the user (first sign-in) → upsert the device → new `token_families` row → first refresh token →
+outbox `AccountCreated` if new. Then sign the access token.
 - Rider: at most `IDN-P-06` active families; the oldest is revoked when exceeded.
 - Driver on a **known, confirmed** device: full token. On a **new** device: token with `dev_ok=false` (§5.4).
 
 ### 5.3 Refresh rotation with reuse detection
-```sql
-BEGIN;
-SELECT t.*, f.revoked_at, f.device_id FROM refresh_tokens t JOIN token_families f ON f.id = t.family_id
- WHERE t.hash = $hash FOR UPDATE OF t;
--- missing or expired → REFRESH_EXPIRED; family revoked → SESSION_REVOKED; device_id mismatch → treat as reuse
--- used_at IS NOT NULL → REUSE: revoke family, deny:sid, outbox SessionRevoked → REFRESH_REUSED
-UPDATE refresh_tokens SET used_at = now() WHERE hash = $hash;
-INSERT INTO refresh_tokens (hash, family_id, parent_hash, issued_at, expires_at) VALUES ($new, ...);
-COMMIT;
-```
+One transaction locks the token **and its family**, so a refresh and a revocation cannot cross:
+- missing or expired → `REFRESH_EXPIRED`; family revoked → `SESSION_REVOKED`; a `LOCKED` user is refused;
+- used before, or another device → **reuse**: the family is revoked, its access tokens go on the deny-list, `REFRESH_REUSED`;
+- else the token is marked used and a new one is written.
+
+The deny-list entry carries the time **after** the commit, so it also covers a token handed out a moment earlier.
 - **Client retry is not reuse:** the client sends a `request_id` with each refresh. A repeat within 30 s with the
   same `request_id` and device returns the cached response from `rfr:{family_id}:{request_id}` instead of tripping reuse
   detection (lost responses on mobile networks are common).
@@ -171,29 +126,26 @@ New-device sign-in → `dev_ok=false` token → driver-bff only allows the liven
 selfie liveness and face match → `identity.ConfirmDevice(driver, device)` → in one transaction mark the device
 confirmed and **revoke every other driver family** (one active device), outbox `SessionRevoked` for the old device
 (the gateway drops its stream) → next refresh returns `dev_ok=true`.
-- Any new-device sign-in (rider or driver) sends a notice by push to the previous device and by SMS to the account
-  phone: device model, time and a "Not you?" link that locks the account through support (threat model TM-01).
+- Not built (needs notification): a notice of a new-device sign-in to the previous device and the account's phone, with a
+  way to lock the account (threat model TM-01).
 
 ### 5.5 Step-up
-`StartStepUp(purpose)` sends an OTP to the account phone (not one supplied by the client). Success issues a 10-min
-access token (`IDN-P-07`) with `acr=step_up` and `purpose`. Built with payments slice E3a for the purpose
-`BANK_ACCOUNT` (payments TSD §5.14): the BFFs call it with the user's token forwarded, the session must still be
-open, and a step-up challenge cannot sign in (nor a sign-in challenge step up). Required for: bank account change (PAY-BR-08), phone
-number change, account deletion, adding a payment method after a recent new-device sign-in.
+`StartStepUp(purpose)` sends an OTP to the account phone (not one supplied by the client). Success issues a 10-min access
+token (`IDN-P-07`) with `acr=step_up` and `purpose`. Built with payments slice E3a for the purpose `BANK_ACCOUNT` (payments
+TSD §5.14): the BFFs call it with the user's token forwarded, the session must still be open, and a step-up challenge cannot
+sign in (nor a sign-in challenge step up). Later also for a new phone number, account deletion, and adding a card soon after
+a sign-in on a new device.
 
 ### 5.6 Signing keys and JWKS
-- ES256 keys generated in the service, private key encrypted with KMS, monthly rotation:
-  `PUBLISHED` (in JWKS ≥ 24 h before use) → `ACTIVE` → `RETIRING` (kept in JWKS for 24 h) → `RETIRED`.
-- On every state change identity writes `jwks.json` to S3 (versioned bucket); CloudFront serves it.
-- `internal/authn` caches the JWKS in memory, refreshes every 10 min, and on an unknown `kid` (at most once per minute).
-  The last good JWKS is also baked into each service's config at deploy, so a cold start during an identity and S3
-  outage still verifies tokens.
+- ES256 keys made in the service, the private part sealed. `internal/authn` keeps the key set in memory and renews it in the
+  background every 10 min, so no request waits for it; an unknown `kid` asks at once, at most once a minute.
+- **Rotation is not built**: the first key stays active. The design: `PUBLISHED` (24 h in the key set before use) → `ACTIVE`
+  → `RETIRING` (24 h) → `RETIRED`, monthly, with the set written to S3 and a copy in each service's configuration.
 
-### 5.7 Account deletion (RID-FR-05, REG-03)
-`RequestDeletion` (step-up) → `PENDING_DELETION`, sessions revoked, `AccountDeletionRequested` → after `RID-P-01`
-without cancellation → `AccountDeleted`. Each owner service deletes or anonymises its own data and keeps what law
-requires (trips and ledger under retention, pseudonymised). Identity drops phone ciphertext and blind index, keeps
-a tombstone row for audit.
+### 5.7 Account deletion (RID-FR-05, REG-03): not built
+Waits for Legal (what must be kept, and how long). The design: step-up → `PENDING_DELETION`, sessions revoked → after
+`RID-P-01` without a change of mind, `AccountDeleted`, and each owner deletes or anonymises its own data. Identity drops the
+number and keeps a tombstone.
 
 ### 5.8 Identity outage policy (resolves HLA gap F14)
 
@@ -208,11 +160,12 @@ within 15 min — including drivers in the middle of trips.
 | 2. Clients ride out short failures | On `UNAVAILABLE` the app keeps its session and retries refresh with backoff (§2). Verifiers already accept tokens up to 60 s past `exp` (clock skew). |
 | 3. Incident grace at verifiers | When the **`authn.expiry_grace`** flag is on, `internal/authn` accepts tokens expired by up to `IDN-P-05` (default 2 h, max 6 h) for **non-sensitive** operations. |
 
+**Layer 3 cannot be switched on today.** `internal/authn` can accept grace, but no service sets it. The switch comes with AWS.
+
 Rules for incident grace:
-- **Flag source is independent of identity:** AWS AppConfig feature flag, polled by `internal/authn` every 30 s. Turned on
-  automatically by a CloudWatch alarm on the **BFFs' client-side** refresh error rate (> 20% for 2 min — identity's own
-  metrics vanish when it is down) through an AppConfig deployment, and
-  manually by on-call; turned off manually after recovery. Every change is audited and pages Security.
+- **The switch must not depend on identity:** an AWS AppConfig flag, read every 30 s. On by an alarm on the BFFs' refresh
+  errors (> 20 % for 2 min; identity's own metrics vanish when it is down) or by on-call; off by hand. Every change is
+  audited and pages Security.
 - **Covered:** trip actions, offers, location, device connection (`Sync()`, reconnect), quotes and booking, trip
   history. **Never covered (fresh token required):** adding payment methods, bank or payout changes, phone change,
   account deletion, anything needing `acr=step_up`, and all ops-bff calls (staff use the IdP, not identity).
@@ -245,20 +198,18 @@ full one: "Tan Mei Ling" and "Muhammad Hafiz bin Osman" do not start with the na
 
 | Failure | Behaviour |
 |---|---|
-| Identity pods down | §5.8: clients keep sessions, alarm enables grace within ~3 min; booking and trips continue |
+| Identity down | §5.8: apps keep their sessions and retry. **Without the grace switch, everyone is signed out of the services after about 15 min** |
 | Aurora `accounts` writer failover | Refresh `UNAVAILABLE` < 60 s; clients retry; no sign-outs |
 | `valkey-edge` down | OTP start/verify fail (OTP state is there); refresh works without retry cache; deny-list not checkable → revocations rely on 15-min expiry (logged) |
-| SMS provider A down | Failover to B; WhatsApp unaffected |
-| WhatsApp and both SMS providers down | New sign-ins fail; existing sessions unaffected |
-| SMS pumping attack | Prefix velocity limits + spend alarm (§5.1); WhatsApp-only mode |
-| Key compromise | Emergency rotation: publish new key, mark old `RETIRED` immediately, revoke all families signed in the exposure window; all users re-sign in |
+| No message can be sent | New sign-ins fail; existing sessions unaffected |
+| A signing key is stolen | New key, old one `RETIRED` at once, all sessions of that time revoked (by hand until rotation is built) |
 
 ## 7. SLOs, capacity and scaling
 - `Refresh` p99 < 50 ms; `VerifyOtp` p99 < 100 ms; OTP delivered p99 < 3 s (ADR-0013 validation).
 - Load: ~200k concurrently active users refresh every ~13 min → ~250 refresh/s; 2× with app-update or commute
   bursts → plan 1k/s. OTP starts: ~20/s normal, 200/s on app-update day.
-- Deployments: `identity-session` (refresh, logout, revoke, JWKS publisher) 3 pods min; `identity-signin` (OTP,
-  step-up) 3 pods min, separate HPA.
+- In AWS two deployments, so that a storm of sign-ins cannot starve refresh: session (refresh, logout, revoke) and sign-in
+  (OTP, step-up), 3 pods each at least. Today one program.
 
 ## 8. Configuration (parameters owned)
 
@@ -273,60 +224,37 @@ full one: "Tan Mei Ling" and "Muhammad Hafiz bin Osman" do not start with the na
 | IDN-P-07 | Step-up token lifetime | 5 min (ADR-0021 D8, 2026-12-17) | global |
 | IDN-P-08 | OTP spend alarm per hour | to set with Finance | global |
 
-These are `internal/params` sets (conventions §7) with four-eyes for IDN-P-05 and IDN-P-03.
+IDN-P-01 to 06, the life of an access token and the wait before a new code are the set `identity` in `internal/params`,
+changed by two people. Checks keep revocation sound: an access token lives at most 1 h and the grace is at least 1 h, so a
+deny entry outlives every token it must stop.
 
 ## 9. Observability
-`rh_identity_otp_sent_total{channel,provider,result}`, `rh_identity_otp_conversion_ratio`, `rh_identity_otp_spend_minor`,
-`rh_identity_refresh_total{result}`, `rh_identity_reuse_detected_total`, `rh_identity_active_families`,
-`rh_authn_verify_total{result}` (in `internal/authn`, every service), `rh_authn_grace_accepted_total`.
-Alerts: refresh error rate > 5% for 2 min (page); reuse detections spike; OTP conversion < 60% for 15 min (delivery
-problem or attack); spend alarm.
+`rh_authn_verify_total{result}` and `rh_authn_grace_accepted_total`, in every service. Identity has no metrics of its own
+yet beyond the kit's; worth adding first: codes sent and turned into sign-ins, refreshes by result, reuse found.
 
 ## 10. Security and privacy
-- Phone numbers and emails field-encrypted with KMS; lookups via HMAC blind index (pepper in Secrets Manager).
+- Phone numbers and names are sealed (`internal/fieldcrypt`); numbers are found by a blind index. Locally every key comes
+  from one secret (`IDENTITY_LOCAL_SECRET`); in AWS from KMS and Secrets Manager.
 - Logs never contain phones, OTPs or tokens; `sub` and `sid` only.
-- Only BFFs, driver-supply (`ConfirmDevice`), ops-bff, trust-safety (`RevokeSessions`) and notification
-  (`GetContactPoints`) may call identity (Istio authorization by SPIFFE ID).
+- Only the BFFs and driver-supply (`ConfirmDevice`) may call identity (SPIFFE ID, `internal/rpcpolicy`).
 - Threat model, ASVS L2 review and external pen test before launch (Phase 5).
 
 ## 11. Testing
-- Refresh reuse: replaying a used token revokes the family in the same request (ADR-0013 validation); concurrent
-  refresh with the same `request_id` returns one rotation.
-- Property test on the token family state machine (issue, rotate, reuse, revoke, expire).
-- OTP pumping simulation against staging limits; spend alarm fires within one hour bucket.
-- Game day: stop identity for 45 min at peak in staging; verify grace turns on automatically, no driver is signed out
-  mid-trip, and sensitive endpoints reject expired tokens.
+Built: reuse revokes the family in the same request; the same `request_id` twice gives one rotation; many guesses at once
+stay within the limit; a refresh racing a revocation; the family state machine as a property test. To do: a pumping
+simulation, and a game day with identity stopped for 45 min.
 
-## 12. Implementation status
-Built in `services/identity` (local only, `ENV=local`): `StartOtp`, `VerifyOtp`, `Refresh` (reuse detection and the
-30 s retry cache), `Logout`, `ConfirmDevice`, `RevokeSessions`, the ES256 signing key and `GET /.well-known/jwks.json`
-(served by identity itself, port 9202 locally), the deny-list, `AccountCreated` / `AccountLocked` / `SessionRevoked`
-through the outbox, and `internal/authn` for every service. The tests of §11 run against PostgreSQL and Valkey
-(`make test-integration`), except the pumping simulation and the game day.
+## 12. Built and not built
+Built: everything above that is not marked. `identity serve | migrate`, `make run-identity`.
 
-Local stand-ins: `adapters/localcrypto` (on `internal/fieldcrypt`) derives the phone encryption key, the blind-index and OTP peppers and the
-signing-key wrap from one local secret (`IDENTITY_LOCAL_SECRET`) where production uses KMS and Secrets Manager;
-`adapters/devotp` sends nothing and can use a fixed code (`IDENTITY_DEV_OTP`). Rate limits are per phone and per device
-only, approximating the sliding window from two fixed windows.
-
-Built in hardening round 1 (`docs/06-delivery/hardening.md`): the BFFs forward the client IP as `x-client-ip` (trusted only from
-rider-bff and driver-bff), and `StartOtp` limits it per IPv4 /24 or IPv6 /48 (30 an hour); the number-prefix count
-(first 6 E.164 digits, 100 an hour) is an alarm only (`OTP prefix velocity exceeded`), since one busy range must not
-lock out a whole operator (IDN-P-03).
-
-The IDN-P values in use (01–06, plus the access-token lifetime and resend delay) are the `identity` set in
-`internal/params`, four-eyes for the whole set (stricter than §8, which asks it for IDN-P-03 and 05 only), changed
-through ops-bff. Validation keeps revocation sound across changes: the access-token lifetime is at most 1 h and the
-incident grace at least 1 h, so a deny entry written after the lifetime is shortened still outlives every token
-issued under the longer one; a resend must come before the code expires. Each `StartOtp` and `VerifyOtp` reads one
-version for the whole step.
-
-`AccountCreated` carries `device_id` and `phone_range` (`NumberPrefix`, kept on the challenge) for trust-safety's
-sign-up counts (SAF-BR-05, trust-safety TSD §13.12).
-
-Not built yet: `ResendOtp`, risk scoring, the OTP spend alarm, step-up for purposes other than `BANK_ACCOUNT` (built with payments E3a, §5.5), consents, the rest of the profile (email, language, emergency contacts), deletion, `GetContactPoints`, the `DriverSuspended` consumer, key
-rotation and the S3/CloudFront JWKS publisher, incident grace switching (§5.8), the §9 metrics other than
-`rh_authn_*`, pruning of used refresh tokens, and the split into `identity-session` and `identity-signin` deployments.
+| Not built | Needs |
+|---|---|
+| Sending codes (WhatsApp, SMS), risk score, spend alarm, notice of a new device, probe numbers | notification and its providers |
+| Consents (RID-FR-03), account deletion (RID-FR-05) | The legal texts and periods |
+| Email, language, emergency contacts (RID-FR-02) | Receipts by email; who is told at an SOS |
+| Key rotation, the public copy of the key set, the grace switch (§5.8) | AWS phase |
+| Ending the sessions of a deactivated driver; a staff screen for `RevokeSessions` | Ops web app. A deactivated driver cannot go online meanwhile |
+| Deleting used refresh tokens and ended families | A retention period [REG-03] |
 
 ## 13. Open questions
 1. WhatsApp vs SMS as default channel — cost and delivery rates per provider in Malaysia.

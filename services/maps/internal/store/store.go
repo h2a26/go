@@ -41,7 +41,7 @@ func (s Store) Load(ctx context.Context) (zones.Data, error) {
 			rows.Close()
 			return d, fmt.Errorf("city %s: %w", c.Code, err)
 		}
-		fmt.Fprintf(h, "c%s%d;", c.Code, len(gj))
+		fmt.Fprintf(h, "c%s%g%s;", c.Code, c.SpeedKmh, gj)
 		d.Cities = append(d.Cities, c)
 	}
 	rows.Close()

@@ -73,7 +73,9 @@ type Event struct {
 type Edge interface {
 	SaveChallenge(ctx context.Context, c domain.Challenge, ttl time.Duration) error
 	Challenge(ctx context.Context, id string) (domain.Challenge, bool, error)
-	CountAttempt(ctx context.Context, id string) error
+	// CountAttempt counts one try at a challenge and returns how many there have been; 0
+	// when the challenge is gone.
+	CountAttempt(ctx context.Context, id string) (int, error)
 	// ConsumeChallenge deletes the challenge; false when another request consumed it first.
 	ConsumeChallenge(ctx context.Context, id string) (bool, error)
 	Locked(ctx context.Context, bidx []byte) (bool, error)

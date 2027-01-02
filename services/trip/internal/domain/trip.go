@@ -95,6 +95,7 @@ const (
 	ReasonQuoteAlreadyClaimed   = "QUOTE_ALREADY_CLAIMED"
 	ReasonUnpaidBalance         = "UNPAID_BALANCE"
 	ReasonNotAtPickup           = "NOT_AT_PICKUP"
+	ReasonNoDriverFound         = "NO_DRIVER_FOUND"
 	ReasonPINMismatch           = "PIN_MISMATCH"
 	ReasonTripNotFound          = "TRIP_NOT_FOUND"
 	ReasonCancelFeeChanged      = "CANCEL_FEE_CHANGED"
@@ -131,7 +132,6 @@ type Carried struct {
 	AmountSen        int64
 }
 
-// Trip is one ride.
 // Place is what a point is called, for people (trip TSD §5.9); empty when that was not known at booking.
 type Place struct {
 	Name   string `json:"name"`
@@ -141,7 +141,7 @@ type Place struct {
 	DistanceM int `json:"distance_m,omitempty"`
 }
 
-// Trip is the aggregate.
+// Trip is one ride: the aggregate.
 type Trip struct {
 	ID, Code, RiderID   string
 	DriverID, VehicleID string

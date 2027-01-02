@@ -32,7 +32,6 @@ const (
 	ReasonAttestationStale   = "ATTESTATION_STALE"
 	ReasonDebtOverLimit      = "DEBT_OVER_LIMIT"
 	ReasonLivenessRequired   = "LIVENESS_REQUIRED"
-	ReasonLivenessFailed     = "LIVENESS_FAILED"
 	ReasonDailyHoursReached  = "DAILY_HOURS_REACHED"
 	ReasonRiskDenied         = "RISK_DENIED"
 	ReasonTrainingRequired   = "TRAINING_REQUIRED"
@@ -76,7 +75,6 @@ const (
 	OfflineReconciled  = "RECONCILED"
 	OfflineSuspended   = "SUSPENDED"
 	OfflineDeactivated = "DEACTIVATED"
-	OfflineRaced       = "STATUS_CHANGED"
 	OfflineDocument    = "DOCUMENT_EXPIRED"
 	OfflineMissed      = "CONSECUTIVE_TIMEOUTS" // dispatch, DSP-BR-05
 	OfflineHours       = "HOURS_REACHED"        // DRV-BR-09
@@ -100,7 +98,7 @@ func ShiftEndReason(offline string) string {
 	return "OTHER"
 }
 
-// Params are DRV-P-* and the eligibility limits (FSD §4; internal/params later).
+// Params are DRV-P-* and the eligibility limits (FSD §4), a parameter set of ADR-0018.
 type Params struct {
 	LivenessMax       time.Duration // DRV-P-01
 	RandomLivenessPct int           // DRV-P-02

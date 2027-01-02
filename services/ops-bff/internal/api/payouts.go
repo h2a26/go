@@ -5,6 +5,7 @@ import (
 
 	"github.com/h2a26/go/gen/openapi/opsapi"
 	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
+	"github.com/h2a26/go/internal/bffkit"
 )
 
 // Payouts for Finance and the safety lead (PAY-BR-28, 29; payments-ledger TSD §5.14):
@@ -27,9 +28,9 @@ func (a *API) ListPayouts(ctx context.Context, r opsapi.ListPayoutsRequestObject
 	for _, p := range res.GetPayouts() {
 		out.Payouts = append(out.Payouts, opsapi.Payout{PayoutId: p.GetPayoutId(), DriverId: p.GetDriverId(), Day: p.GetDay(),
 			AvailableMinor: p.GetAvailableMinor(), NettingMinor: p.GetNettingMinor(), AmountMinor: p.GetAmountMinor(),
-			State: p.GetState(), SkipReason: opt(p.GetSkipReason()), FailureReason: opt(p.GetFailureReason()),
-			BankCode: opt(p.GetBankCode()), Last4: opt(p.GetLast4()), FeeMinor: optMs(p.GetFeeMinor()),
-			ValueDate: opt(p.GetValueDate()), CreatedAtMs: p.GetCreatedAtMs(), PaidAtMs: optMs(p.GetPaidAtMs())})
+			State: p.GetState(), SkipReason: bffkit.Opt(p.GetSkipReason()), FailureReason: bffkit.Opt(p.GetFailureReason()),
+			BankCode: bffkit.Opt(p.GetBankCode()), Last4: bffkit.Opt(p.GetLast4()), FeeMinor: bffkit.Opt(p.GetFeeMinor()),
+			ValueDate: bffkit.Opt(p.GetValueDate()), CreatedAtMs: p.GetCreatedAtMs(), PaidAtMs: bffkit.Opt(p.GetPaidAtMs())})
 	}
 	if b := res.GetBatch(); b != nil {
 		out.Batch = &opsapi.PayoutBatch{Day: b.GetDay(), CreatedAtMs: b.GetCreatedAtMs(), Drivers: int(b.GetDrivers()),
@@ -40,13 +41,13 @@ func (a *API) ListPayouts(ctx context.Context, r opsapi.ListPayoutsRequestObject
 
 func payoutHoldView(h *paymentsv1.PayoutHold) opsapi.PayoutHold {
 	return opsapi.PayoutHold{HoldId: h.GetHoldId(), DriverId: h.GetDriverId(), Source: h.GetSource(), Reason: h.GetReason(),
-		Note: opt(h.GetNote()), PlacedBy: h.GetPlacedBy(), PlacedAtMs: h.GetPlacedAtMs(), State: h.GetState(),
-		ReleaseRequestedBy: opt(h.GetReleaseRequestedBy()), ReleaseNote: opt(h.GetReleaseNote()), ReleasedBy: opt(h.GetReleasedBy()),
-		ReleasedAtMs: optMs(h.GetReleasedAtMs()), ExternalRef: opt(h.GetExternalRef())}
+		Note: bffkit.Opt(h.GetNote()), PlacedBy: h.GetPlacedBy(), PlacedAtMs: h.GetPlacedAtMs(), State: h.GetState(),
+		ReleaseRequestedBy: bffkit.Opt(h.GetReleaseRequestedBy()), ReleaseNote: bffkit.Opt(h.GetReleaseNote()), ReleasedBy: bffkit.Opt(h.GetReleasedBy()),
+		ReleasedAtMs: bffkit.Opt(h.GetReleasedAtMs()), ExternalRef: bffkit.Opt(h.GetExternalRef())}
 }
 
 func (a *API) ListPayoutHolds(ctx context.Context, r opsapi.ListPayoutHoldsRequestObject) (opsapi.ListPayoutHoldsResponseObject, error) {
-	req := &paymentsv1.ListHoldsRequest{State: deref(r.Params.State), Limit: limit32(r.Params.Limit)}
+	req := &paymentsv1.ListHoldsRequest{State: bffkit.Val(r.Params.State), Limit: limit32(r.Params.Limit)}
 	if r.Params.DriverId != nil {
 		req.DriverId = r.Params.DriverId.String()
 	}

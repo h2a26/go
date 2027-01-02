@@ -284,3 +284,97 @@ func TestCancelPreviewWritesNothing(t *testing.T) {
 		t.Fatalf("cancel charged %d, preview said %d (%v)", c.CancelFeeSen, p.FeeSen, err)
 	}
 }
+
+// A search that ends without a driver gives everything held for it back: payments and
+// pricing follow TripCancelled, so it is published for it too.
+func TestNoDriverFoundTellsTheOthers(t *testing.T) {
+	s, st, _ := newService()
+	ctx := context.Background()
+	tr, err := s.CreateTrip(ctx, CreateTrip{RequestID: "a", RiderID: "r1", QuoteID: "q1", PaymentMethod: "pm-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 { // redelivery tells it once
+		if err := s.NoDriverFound(ctx, tr.ID, 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := cancelled(st)
+	if len(got) != 1 || got[0].GetFinalState() != "NO_DRIVER_FOUND" || got[0].GetFeeSen() != 0 || got[0].GetPaymentMethod() != "pm-1" ||
+		got[0].GetActor() != domain.ActorSystem {
+		t.Fatalf("TripCancelled: %v", got)
+	}
+}
+
+func cancelled(st *memStore) (out []*tripv1.TripCancelled) {
+	for _, e := range st.st.events {
+		if c, ok := e.Payload.(*tripv1.TripCancelled); ok {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// Dispatch lost the job: the search ends all the same, after twice TRP-P-06, and the
+// rider can book again.
+func TestALostSearchEnds(t *testing.T) {
+	s, st, clk := newService()
+	ctx := context.Background()
+	tr, err := s.CreateTrip(ctx, CreateTrip{RequestID: "a", RiderID: "r1", QuoteID: "q1", PaymentMethod: "CASH"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	clk.Advance(5 * time.Minute)
+	if n, err := s.SweepLostSearches(ctx); err != nil || n != 0 {
+		t.Fatalf("swept a search dispatch may still end: %d %v", n, err)
+	}
+	clk.Advance(2 * time.Minute)
+	if n, err := s.SweepLostSearches(ctx); err != nil || n != 1 {
+		t.Fatalf("sweep: %d %v", n, err)
+	}
+	if cur, _ := st.Trip(ctx, tr.ID); cur.State != domain.NoDriverFound || len(cancelled(st)) != 1 {
+		t.Fatalf("%+v, %d events", cur, len(cancelled(st)))
+	}
+	if _, err := s.CreateTrip(ctx, CreateTrip{RequestID: "b", RiderID: "r1", QuoteID: "q2", PaymentMethod: "CASH"}); err != nil {
+		t.Fatalf("the rider cannot book again: %v", err)
+	}
+}
+
+// standing is a car that is where the test puts it.
+type standing struct {
+	car Car
+	at  time.Time
+}
+
+func (p *standing) Position(context.Context, string) (Car, time.Time, error) { return p.car, p.at, nil }
+
+// The place is checked for the trip's own driver, once: a retry after the arrival was
+// recorded succeeds wherever the car is by then, and another driver learns nothing.
+func TestArrivalIsCheckedOnce(t *testing.T) {
+	s, _, clk := newService()
+	ctx := context.Background()
+	tr, err := s.CreateTrip(ctx, CreateTrip{RequestID: "a", RiderID: "r1", QuoteID: "q1", PaymentMethod: "CASH"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.AssignDriver(ctx, tr.ID, 1, "o", "d1", "v", 300); err != nil {
+		t.Fatal(err)
+	}
+	far := domain.LatLng{LatE7: tr.Quote.Pickup.LatE7 + 1_000_000, LngE7: tr.Quote.Pickup.LngE7}
+	pos := &standing{Car{At: far}, clk.Now()}
+	s.Positions = pos
+	if _, err := s.MarkArrived(ctx, tr.ID, "d1"); apperr.ReasonOf(err) != domain.ReasonNotAtPickup {
+		t.Fatalf("arrived from far away: %v", err)
+	}
+	if _, err := s.MarkArrived(ctx, tr.ID, "d2"); apperr.ReasonOf(err) != domain.ReasonTripNotFound {
+		t.Fatalf("another driver: %v", err)
+	}
+	pos.car.At = tr.Quote.Pickup
+	if _, err := s.MarkArrived(ctx, tr.ID, "d1"); err != nil {
+		t.Fatal(err)
+	}
+	pos.car.At = far
+	if _, err := s.MarkArrived(ctx, tr.ID, "d1"); err != nil {
+		t.Fatalf("a retry after the arrival: %v", err)
+	}
+}

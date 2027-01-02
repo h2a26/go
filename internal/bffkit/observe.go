@@ -16,6 +16,8 @@ import (
 	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"
+
+	"github.com/h2a26/go/internal/obs"
 )
 
 // reqState is filled in as a request passes the chain, for the access log and metrics.
@@ -101,6 +103,9 @@ func (k *Kit) Observe(next http.Handler) http.Handler {
 			reqID = uuid.NewString()
 		}
 		w.Header().Set("X-Request-Id", reqID)
+		if v := obs.TraceResponse(ctx); v != "" {
+			w.Header().Set("Traceresponse", v)
+		}
 		rec := &recorder{ResponseWriter: w, status: http.StatusOK}
 		r = r.WithContext(ctx)
 		defer func() {

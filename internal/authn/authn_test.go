@@ -139,3 +139,46 @@ func TestFallbackJWKSWhenFetchFails(t *testing.T) {
 		t.Fatalf("fallback: %v", err)
 	}
 }
+
+// Before any key was read the answer is "not now", never "bad token": the apps would sign
+// everyone out. A request that ends does not stop the read the others wait for.
+func TestNoKeysYet(t *testing.T) {
+	f := newFixture(t)
+	up := f.srv.URL
+	v := f.verifier(0, nil)
+	v.Keys.URL = "http://127.0.0.1:1/jwks"
+	tok := f.token(t, now.Add(-time.Minute), 15*time.Minute)
+	if _, err := v.Verify(context.Background(), tok, false); apperr.KindOf(err) != apperr.Unavailable || apperr.ReasonOf(err) != ReasonKeysUnavailable {
+		t.Fatalf("no keys: %v", err)
+	}
+	v.Keys.URL = up
+	time.Sleep(1100 * time.Millisecond) // tried again every second
+	gone, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := v.Verify(gone, tok, false); err != nil {
+		t.Fatalf("the caller hung up: %v", err)
+	}
+	if f.fetches.Load() != 1 {
+		t.Fatalf("%d fetches", f.fetches.Load())
+	}
+}
+
+// With a known key a refresh never makes a request wait.
+func TestARefreshIsInTheBackground(t *testing.T) {
+	f := newFixture(t)
+	v := f.verifier(0, nil)
+	tok := f.token(t, now.Add(-time.Minute), 15*time.Minute)
+	if _, err := v.Verify(context.Background(), tok, false); err != nil {
+		t.Fatal(err)
+	}
+	slow := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { <-slow }))
+	defer srv.Close()
+	defer close(slow)
+	v.Keys.URL = srv.URL
+	v.Keys.Invalidate()
+	t0 := time.Now()
+	if _, err := v.Verify(context.Background(), tok, false); err != nil || time.Since(t0) > time.Second {
+		t.Fatalf("%v after %s", err, time.Since(t0))
+	}
+}

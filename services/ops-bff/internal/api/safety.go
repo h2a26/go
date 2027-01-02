@@ -5,6 +5,7 @@ import (
 
 	"github.com/h2a26/go/gen/openapi/opsapi"
 	safetyv1 "github.com/h2a26/go/gen/rh/safety/v1"
+	"github.com/h2a26/go/internal/bffkit"
 )
 
 // Safety cases (OPS-FR-07, FSD Safety SAF-BR-08/12): trust-safety enforces who may do
@@ -12,9 +13,9 @@ import (
 
 func caseView(c *safetyv1.Case) opsapi.SafetyCase {
 	v := opsapi.SafetyCase{CaseId: c.GetCaseId(), Kind: c.GetKind(), Priority: int(c.GetPriority()), State: c.GetState(),
-		TripId: opt(c.GetTripId()), SubjectRiderId: opt(c.GetSubjectRiderId()), SubjectDriverId: opt(c.GetSubjectDriverId()),
-		Assignee: opt(c.GetAssignee()), OpenedAtMs: c.GetOpenedAtMs(), SlaAckByMs: c.GetSlaAckByMs(),
-		SlaResolveByMs: c.GetSlaResolveByMs(), ResolutionCode: opt(c.GetResolutionCode()), ParamsVersion: opt(c.GetParamsVersion()),
+		TripId: bffkit.Opt(c.GetTripId()), SubjectRiderId: bffkit.Opt(c.GetSubjectRiderId()), SubjectDriverId: bffkit.Opt(c.GetSubjectDriverId()),
+		Assignee: bffkit.Opt(c.GetAssignee()), OpenedAtMs: c.GetOpenedAtMs(), SlaAckByMs: c.GetSlaAckByMs(),
+		SlaResolveByMs: c.GetSlaResolveByMs(), ResolutionCode: bffkit.Opt(c.GetResolutionCode()), ParamsVersion: bffkit.Opt(c.GetParamsVersion()),
 		LegalHold: &[]bool{c.GetLegalHold()}[0]}
 	for _, f := range []struct {
 		dst **int64
@@ -56,11 +57,11 @@ func (a *API) GetSafetyCase(ctx context.Context, r opsapi.GetSafetyCaseRequestOb
 	out := opsapi.SafetyCaseDetail{Case: caseView(res.GetCase()), Timeline: []opsapi.SafetyCaseEvent{}, Flags: []opsapi.SafetyFlag{}}
 	for _, e := range res.GetTimeline() {
 		out.Timeline = append(out.Timeline, opsapi.SafetyCaseEvent{Seq: int(e.GetSeq()), Type: e.GetType(), Actor: e.GetActor(),
-			Text: opt(e.GetText()), AtMs: e.GetAtMs()})
+			Text: bffkit.Opt(e.GetText()), AtMs: e.GetAtMs()})
 	}
 	for _, f := range res.GetFlags() {
 		out.Flags = append(out.Flags, opsapi.SafetyFlag{FlagId: f.GetFlagId(), SubjectType: f.GetSubjectType(), SubjectId: f.GetSubjectId(),
-			Flag: f.GetFlag(), Action: f.GetAction(), Reason: opt(f.GetReason()), Cleared: f.GetCleared(), ClearedBy: opt(f.GetClearedBy())})
+			Flag: f.GetFlag(), Action: f.GetAction(), Reason: bffkit.Opt(f.GetReason()), Cleared: f.GetCleared(), ClearedBy: bffkit.Opt(f.GetClearedBy())})
 	}
 	return opsapi.GetSafetyCase200JSONResponse(out), nil
 }
@@ -88,7 +89,7 @@ func (a *API) caseAct(ctx context.Context, name, caseID, reason string, call fun
 func (a *API) AssignSafetyCase(ctx context.Context, r opsapi.AssignSafetyCaseRequestObject) (opsapi.AssignSafetyCaseResponseObject, error) {
 	id := r.CaseId.String()
 	v, err := a.caseAct(ctx, "safety.case.assign", id, "", func(ctx context.Context) (*safetyv1.Case, error) {
-		res, err := a.Safety.AssignCase(ctx, &safetyv1.AssignCaseRequest{CaseId: id, Assignee: deref(r.Body.Assignee)})
+		res, err := a.Safety.AssignCase(ctx, &safetyv1.AssignCaseRequest{CaseId: id, Assignee: bffkit.Val(r.Body.Assignee)})
 		return res.GetCase(), err
 	})
 	if err != nil {
@@ -125,7 +126,7 @@ func (a *API) ResolveSafetyCase(ctx context.Context, r opsapi.ResolveSafetyCaseR
 	id, b := r.CaseId.String(), r.Body
 	v, err := a.caseAct(ctx, "safety.case.resolve", id, b.ResolutionCode, func(ctx context.Context) (*safetyv1.Case, error) {
 		res, err := a.Safety.ResolveCase(ctx, &safetyv1.ResolveCaseRequest{CaseId: id, ResolutionCode: b.ResolutionCode,
-			KeepSuspension: deref(b.KeepSuspension)})
+			KeepSuspension: bffkit.Val(b.KeepSuspension)})
 		return res.GetCase(), err
 	})
 	if err != nil {

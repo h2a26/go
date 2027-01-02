@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Draft — transport details validated by spike S-01; built locally (§10) |
+| Status | Built, runs locally; what is missing is in §10. Transport details wait for spike S-01 |
 | ADRs | 0001 (r2), 0003, 0005, 0013 |
 | FSD | [Dispatch](../03-fsd/03-dispatch.md) DSP-BR-03, [Rider](../03-fsd/05-rider.md), [Driver](../03-fsd/06-driver.md) |
 | Stores | `valkey-edge` (registry, inbox, sequences); Kafka |
@@ -63,47 +63,50 @@ message AckRequest { repeated string msg_ids = 1; }
 | internal gRPC 9443 | `GatewayInternal.Deliver` from push-router |
 
 Responses carry `Alt-Svc: h3=":443"; ma=86400`. QUIC settings: idle timeout 30 s, keep-alive 15 s, max 4 concurrent
-bidirectional streams per connection (we only need a few), Retry tokens switched on when handshake rate exceeds a threshold.
-**Connection IDs** come from a custom `quic-go` connection-ID generator that embeds the server ID the AWS Load Balancer
-Controller injects (`AWS_LBC_QUIC_SERVER_ID`), so the NLB keeps a migrating client on this pod. Exact encoding per AWS
-documentation, verified in S-01.
+bidirectional streams per connection (we only need a few). Both listeners serve the same handlers; the local certificate is
+self-signed. **Connection IDs** start with the server ID that the AWS Load Balancer Controller gives
+(`AWS_LBC_QUIC_SERVER_ID`), then random bytes, 16 in all, so the NLB keeps a phone that changes its network on this pod. To
+be verified in S-01 (question 1).
 
 ### 3.2 Authentication
 Every request carries `Authorization: Bearer <JWT>`; verified locally via JWKS (`internal/authn`). A `Subscribe` stream is
-closed with `unauthenticated` when its token expires (during declared incident grace, when the grace window ends —
-[identity TSD](identity.md) §5.8); the app refreshes and resubscribes with `last_seq`. The gateway consumes
-`identity.session.revoked.v1` and closes the affected streams immediately. Maximum
-stream lifetime 30 min (jittered) to rebalance connections across pods. 0-RTT is accepted only for `ReportLocations`.
-- A connection that has not sent an authenticated request within 5 s is closed.
-- Per source IP: at most 2,000 concurrent connections and 200 handshakes/s per pod (limits sized for carrier-grade
-  NAT, where many phones share one IP); excess handshakes get QUIC Retry, then refusal (threat model TM-11).
+closed with `unauthenticated` when its token expires (during declared incident grace, when the grace window ends — [identity
+TSD](identity.md) §5.8); the app refreshes and resubscribes with `last_seq`. The gateway consumes
+`identity.session.revoked.v1` and closes the affected streams immediately. Maximum stream lifetime 30 min (jittered) to
+rebalance connections across pods. 0-RTT is accepted only for `ReportLocations`; anything else gets `425 Too Early`.
+- Over 200 handshakes a second, a new QUIC connection must answer a Retry. TCP connections are capped at 2,000 per source IP
+  (sized for networks where many phones share one address; threat model TM-11).
+- Per device: 2 reports a second (burst 30), 1 `Sync` or `Subscribe` (burst 20), 5 acks (burst 50).
 
 ### 3.3 Connection registry (`valkey-edge`)
 | Key | Content | TTL |
 |---|---|---|
-| `conn:{user_id}` | `pod, epoch, device_id, proto (h3/h2), since` | 90 s, refreshed every 30 s |
+| `conn:{user_id}` | `pod, epoch, device_id, proto (h3/h2), since`; the epoch comes from the counter `cep:{user_id}` in the same script | 90 s, refreshed every 30 s |
 | `dseq:{user_id}` | downstream sequence counter | 7 days |
-| `inbox:{user_id}` | ZSet msg_id → seq; `inboxm:{user_id}` hash msg_id → envelope | per message `expires_at` |
-| `last:{user_id}:{collapse_key}` | latest collapsible envelope (e.g. driver position) | 60 s |
+| `inbox:{user_id}` | ZSet msg_id → seq; `inboxm:` the envelopes; `inboxc:` collapse key → msg_id, so a withdrawal replaces its offer and only the latest `TripUpdated` waits | per message `expires_at` |
+| `last:{user_id}` | Hash: collapse key → its latest envelope (e.g. driver position) | 60 s |
 
-One active stream per user: a new `Subscribe` sets `conn` with a higher epoch; the pod holding the older epoch closes it.
+One active stream per user: a new `Subscribe` sets `conn` with a higher epoch and tells the old pod to close its stream
+(`GatewayInternalService.Disconnect`); that pod also notices at its next refresh.
 
 ### 3.4 ReportLocations
 1. Validate: caller is a driver; 1–600 points; coordinates inside Malaysia bounding box + 50 km; accuracy ≤ 200 m kept,
-   worse flagged; per-device rate limit.
+   worse flagged.
 2. Drop points with `seq ≤ last acked seq` for this device (cached in-process, authoritative check in the indexer).
 3. Produce each point to `location.driver.ping.v1` (key `driver_id`, headers: `ce_*`, `traceparent`, `gw_received_at`,
    `device_id`, `proto`). Wait for broker acks.
-4. Respond `acked_up_to_seq` = highest contiguous seq produced. On produce failure → `unavailable`; app keeps buffering.
-5. Break-glass mode (flag): call `ping_update.lua` on `valkey-geo` directly instead of Kafka (ADR-0001).
+4. Respond `acked_up_to_seq` = highest contiguous seq produced, and the next interval: 2 s during a trip, else 4 s. On
+   produce failure → `unavailable`; the app keeps its points.
 
 ### 3.5 Subscribe
-On open: register `conn`; send `inbox` entries with `seq > last_seq` and unexpired, plus `last:*` collapsible entries;
-then stream live frames from `Deliver`. Write timeouts: if a frame can't be written in 5 s, close the stream (app reconnects).
+On open: register `conn`; send the inbox entries after `last_seq` that have not expired, and the collapsible ones; then live
+frames from `Deliver`. Each stream has room for 64 frames; a phone that is too slow loses the stream (`slow`) and connects
+again.
 
 ### 3.6 Sync
-Fan-out with a 500 ms deadline: `trip.GetActiveTrip(user)`, and for drivers `dispatch.GetActiveOffer(driver)` and
-driver state from `location`/`driver-supply`. Partial failures return what is known plus `stale=true` flags; the app retries.
+Asks with a 500 ms deadline: `trip.GetActiveTrip`, and for drivers `dispatch.GetActiveOffer` and
+`driver-supply.GetOnlineStatus`. The state is `ON_TRIP` with an active trip, `OFFERED` with an open offer, `AVAILABLE` when
+online, else `OFFLINE`. If a part fails, the answer has the rest and says what is stale; the app retries.
 
 ### 3.7 Ack
 Remove acked msg_ids from the inbox; for offers, produce `rh.device.v1.DeliveryAcked{user_id, msg_id, offer_id,
@@ -113,8 +116,8 @@ the first ack of the offer's own driver. `offer_id` is `OfferCreated.offer_id` f
 envelope's `traceparent` lets the app's accept continue the booking trace.
 
 ### 3.8 Draining on deploy
-SIGTERM → readiness false (NLB stops new flows after deregistration delay) → send HTTP/3 GOAWAY → close each stream
-with a `reconnect_after_ms` hint spread over 0–60 s → exit after 75 s or when no streams remain.
+SIGTERM → not ready → close each stream with a `reconnect-after-ms` hint spread over `GATEWAY_DRAIN_SPREAD` → wait up to
+`GATEWAY_DRAIN_WAIT` → close the listeners, with at most 5 s for clients that have vanished.
 
 ## 4. Push router design
 
@@ -127,18 +130,19 @@ with a `reconnect_after_ms` hint spread over 0–60 s → exit after 75 s or whe
 | `DriverPosition` | location | No | per trip | 10 s | No |
 | `RideCheckPrompted` | trust-safety | Yes | — | until the answer is due | Always, once push exists |
 | `ShiftEnded` | driver-supply | Yes | latest | 10 min | No: notification sends its own |
-| `Notice` | notification, payments | Yes | — | 24 h | Configurable |
-| `ChatMessage` | notification | Yes | — | 1 h | Yes |
+| `Notice`, `ChatMessage` | notification (not built) | Yes | — | 24 h, 1 h | Yes |
 
-The producer names the collapse key in `OutboundMessage.collapse_key` (`pos:<trip_id>` for `DriverPosition`, whose
-payload is `rh.device.v1.DriverPosition`); it is the `{collapse_key}` of `last:{user_id}:{collapse_key}`.
+The producer names the collapse key (`pos:<trip_id>` for `DriverPosition`); the router fills in a missing one (`offer:<id>`,
+`trip:<id>`) and caps how long each type lives.
 
 ### 4.2 Pipeline per message
 1. Consume `device.outbound.v1` (24 partitions, key `user_id` → per-user ordering).
-2. `INCR dseq:{user}` → envelope `seq`; must-see → inbox; collapsible → `last:` key.
-3. `GET conn:{user}` → if present call `Deliver(pod, epoch, envelope)` (batched per pod, ≤ 5 ms linger).
-4. Not connected, or `Deliver` returns not-connected, or no ack within 2 s for must-see → `notification.SendWakeup(user, type)`
-   (rate-limited per user: 1 per 10 s).
+2. `INCR dseq:{user}` → envelope `seq`; must-see → inbox; collapsible → `last:`. A record that Kafka delivers twice gets a
+   second seq; the app drops a `msg_id` it has seen.
+3. `GET conn:{user}` → if present call `Deliver(pod, epoch, envelope)`: batched per pod (≤ 5 ms), one call under way per
+   pod, so a user's frames keep their order.
+4. Not connected, or `Deliver` returns not-connected, or no ack within 2 s for must-see → a wake-up, at most one per user in
+   10 s. **Today it is only logged and counted**: notification, which would send the push, is not built.
 5. Commit offset after steps 2–3 (delivery is best effort; the inbox and `Sync()` are the safety net).
 
 ## 5. Failure modes
@@ -147,7 +151,7 @@ payload is `rh.device.v1.DriverPosition`); it is the `{collapse_key}` of `last:{
 | Gateway pod crash | Streams drop; apps reconnect (likely to another pod); inbox replay + `Sync()` |
 | `valkey-edge` shard failover | Registry/inbox briefly unavailable → router treats users as offline → wake-up + `Sync()` on reconnect |
 | Push-router lag | Alert on delivery p99 > 1.5 s; autoscale up to 24 consumers |
-| Kafka produce failure on pings | `unavailable` to app; app buffers up to 10 min; break-glass available |
+| Kafka produce failure on pings | `unavailable` to app; app buffers up to 10 min |
 | UDP blocked | App uses TCP 443 / HTTP/2 automatically |
 | NLB CID routing not honoured | Migration fails → fast reconnect with resumption (degraded but correct) |
 
@@ -158,62 +162,32 @@ payload is `rh.device.v1.DriverPosition`); it is the `{collapse_key}` of `last:{
 - Offer delivery (router consume → frame written) p99 < 100 ms; ReportLocations p99 < 150 ms server-side.
 
 ## 7. Observability
-Per pod: connections by protocol (h3/h2), handshakes/s, 0-RTT share, migrations/s, QUIC RTT and loss histograms,
-stream closes by reason, produce latency, frames delivered/dropped, inbox depth, wake-ups sent. qlog sampling at 0.1%
-of connections (no payloads).
+Gateway: `rh_gateway_streams_opened_total`, `rh_gateway_stream_closes_total{reason}`, `rh_gateway_frames_total`,
+`rh_gateway_frame_delay_seconds`, `rh_gateway_points_total`. Router: `rh_push_messages_total`, `rh_push_delivery_seconds`,
+`rh_push_wakeups_total{type,reason,result}`. To do with S-01: handshakes, 0-RTT share, migrations, QUIC round-trip time and
+loss, qlog samples without payloads.
 
 ## 8. Security and privacy
-TLS certificates via cert-manager, apps pin the SPKI of the intermediate CA plus a backup key. Per-device rate limits
-on all RPCs. Location payloads never logged. Only push-router may call `GatewayInternal.Deliver` (Istio authorization).
+Location payloads are never logged. Only push-router may call the gateway's internal API. Limits per device and source
+address are in §3.2. In production: certificates from cert-manager; the apps pin the key of the intermediate CA and a backup
+key.
 
 ## 9. Testing
-- Device simulator (Go) speaking Connect over HTTP/3 and HTTP/2: 150k connections, `tc netem` loss/jitter, IP changes.
-- Deploy drill: rolling restart under load; assert no lost offers and reconnect spread ≤ 60 s.
-- Ordering test: per-user sequence strictly increasing across reconnects and pod moves.
+Built: both transports with real QUIC and TLS, order across reconnects and pods, replacement of a stream, revoked sessions,
+drain, slow phones. `tools/deviceapp` is a rider or driver phone on the command line; `tools/devicesim` makes many. To do:
+150k connections with loss, and a rolling restart under load (S-01).
 
-## 10. Implementation status
-Built in `services/device-gateway` (`device-gateway serve`; apps on `:9700` UDP and TCP, internal gRPC `:9702`, admin
-`:9701`) and `services/push-router` (`push-router serve`; admin `:9801`), with the registry and inbox in
-`internal/edge` shared by both:
-- **Gateway transport:** HTTP/3 (`quic-go` `http3.Server` on a `quic.Transport` with `ListenEarly`) and HTTP/2 over
-  TLS on the same port, both serving the Connect handler. QUIC settings and `Alt-Svc` as §3.1 (the advertised port is
-  the listener's). 0-RTT requests other than `ReportLocations` get `425 Too Early`. Over 200 handshakes/s new QUIC
-  connections must answer a Retry; TCP connections are capped at 2,000 per source IP. The connection-ID generator
-  puts `AWS_LBC_QUIC_SERVER_ID` (hex) first, then 8+ random bytes, 16 bytes in all (open question 1). Locally the
-  certificate is self-signed at start (`GATEWAY_TLS_CERT`/`_KEY` are required outside `ENV=local`,
-  which both services refuse until the AWS phase).
-- **Device API:** all four RPCs as §3.2–§3.7, tokens checked with `internal/authn` (JWKS and the session deny-list);
-  role claims are identity's `driver`/`rider`. Sync derives `DriverState`: `ON_TRIP` with an active trip, `OFFERED`
-  with an open offer, `AVAILABLE` when driver-supply says online, else `OFFLINE`; trip's new `GetActiveTrip` answers
-  the trip part. The ping interval is 2 s while the latest `TripUpdated` this pod wrote or Sync read is
-  `DRIVER_ASSIGNED`, `DRIVER_ARRIVED` or `ON_TRIP`, else 4 s. Streams close on replacement (`aborted`), revocation and
-  token expiry (`unauthenticated`), maximum lifetime and drain (`unavailable` with `reconnect-after-ms`).
-- **Push router:** consumer group `push-router` on `device.outbound.v1` runs §4.2 with the §4.1 policy table. The
-  policy fills in a missing collapse key (`offer:<offer_id>` for offers and withdrawals, `trip:<trip_id>` for
-  `TripUpdated`) and caps each type's expiry (an offer at 2 min). `Deliver` calls are batched per pod with a 5 ms
-  linger (`PUSH_LINGER`), one call in flight per pod so a user's frames keep their order. A batch of one keeps the
-  message's trace; a larger batch is a root span linked to every message's.
-- **Local:** `make run-device-gateway`, `make run-push-router`; `tools/deviceapp` is a driver or rider app (stream,
-  acks, location reports; frames printed as JSON lines without coordinates).
+## 10. Built and not built
+Built: everything above. `device-gateway serve` (apps on `:9700` UDP and TCP, internal `:9702`, admin `:9701`) and
+`push-router serve` (admin `:9801`); both share `internal/edge`. They refuse to start outside `ENV=local` until the AWS
+phase.
 
-Deviations from the sections above:
-- **Wake-ups are logged only** (`rh_push_wakeups_total{type,reason,result}` and an INFO line) until notification
-  exists; the per-user limit (1 per 10 s) is `SET wk:{user} NX PX`.
-- **Moving a stream between pods.** Each `Subscribe` takes its epoch from a per-user counter `cep:{user}` in the same
-  script that rewrites `conn:{user}`; the new pod calls the old one's `GatewayInternalService.Disconnect(user, epoch)`,
-  and the old pod also notices at its next 30 s refresh. `GatewayInternalService` (internal gRPC, `rh.device.v1`) is
-  `Deliver` (index-aligned results) plus `Disconnect`.
-- **Collapsible entries** are one hash `last:{user}` (field = collapse key, 60 s TTL), not a key per collapse key. A
-  must-see envelope with a collapse key replaces the user's earlier one in the inbox (`inboxc:{user}` maps the key to
-  the msg_id), so an `OfferWithdrawn` replaces its `OfferCreated` and only a trip's latest `TripUpdated` waits.
-- **Write timeout.** Frames go through a 64-frame buffer per stream; a full buffer closes the stream as `slow`
-  instead of a 5 s write deadline.
-- **Redelivered records.** A record Kafka delivers twice gets a second seq; the app drops a `msg_id` it has seen.
-- **Shutdown:** streams drain first (`GATEWAY_DRAIN_SPREAD`, then up to `GATEWAY_DRAIN_WAIT`), then the listeners get
-  at most 5 s before they are closed, since a client that vanished holds an HTTP/3 shutdown until its idle timeout.
-- **Not built:** break-glass mode (§3.4 step 5), the 5 s unauthenticated-connection timeout and per-IP limit for QUIC
-  (only TCP is capped), 1 s pings near pickup, per-device rate limits on `Subscribe`/`Ack` (`ReportLocations` and
-  `Sync` have token buckets, off by default), qlog, and the QUIC metrics of §7.
+| Not built | Needs |
+|---|---|
+| Wake-up pushes | notification and FCM |
+| Writing pings around Kafka (break-glass, ADR-0001) | AWS phase |
+| Closing a connection that stays silent for 5 s, a cap per address for QUIC, QUIC metrics, qlog | S-01 |
+| 1 s pings near the pickup | A measured need: battery against precision |
 
 ## 11. Open questions
 1. Exact connection-ID format for NLB QUIC passthrough and its behaviour when the server ID changes on pod restart.

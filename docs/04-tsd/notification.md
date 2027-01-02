@@ -2,18 +2,17 @@
 
 | | |
 |---|---|
-| Status | Draft — messaging vendors not chosen (SMS ×2, WhatsApp BSP, CPaaS for masked calls); adapters keep the design vendor-neutral |
+| Status | **Not built: this page is the design.** Vendors are not chosen (SMS ×2, WhatsApp, masked calls); adapters keep the design neutral. Until then codes come from `adapters/devotp`, pages to the safety team go to a log and wake-ups are only counted |
 | FSD | [Rider](../03-fsd/05-rider.md) (masked contact, receipts), [Driver](../03-fsd/06-driver.md) (reminders, broadcasts), [Safety](../03-fsd/07-safety.md) (SOS contacts, chat), [Ops console](../03-fsd/08-ops-console.md) (broadcasts) |
 | ADRs | 0001 (wake-ups), 0013 (OTP channels), 0017 (callers), 0018 (parameters) |
 | Stores | Aurora `platform`, schema `notification` (role and schema exist in the local stack); `valkey-edge` (dedupe, rate limits, call-session lookups); SES, FCM, APNs, SMS, WhatsApp and CPaaS vendors |
 
 ## 1. Responsibilities
-**Does:** wake-up pushes for the connection plane; OTP delivery for identity; user-visible notifications (push,
-SMS, WhatsApp, email, in-app `Notice`); templates in Bahasa Malaysia, English and Chinese; channel preferences and
-marketing consent; masked voice calls and in-app chat between rider and driver; ops broadcasts; delivery log;
-provider failover; push-token registry.
-**Does not:** decide *when* something business-relevant happens (the owning service emits an event or calls
-`Send`), deliver live trip data (device connection plane), or store OTP codes (identity).
+**Does:** wake-up pushes for the connection plane; OTP delivery for identity; user-visible notifications (push, SMS,
+WhatsApp, email, in-app `Notice`); templates in Bahasa Malaysia, English and Chinese; channel preferences and marketing
+consent; masked voice calls and in-app chat between rider and driver; ops broadcasts; delivery log; provider failover;
+push-token registry. **Does not:** decide *when* something business-relevant happens (the owning service emits an event or
+calls `Send`), deliver live trip data (device connection plane), or store OTP codes (identity).
 
 ## 2. API (`rh.notify.v1.NotificationService`, gRPC)
 

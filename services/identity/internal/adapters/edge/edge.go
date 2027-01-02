@@ -66,8 +66,10 @@ func (e Edge) Challenge(ctx context.Context, id string) (domain.Challenge, bool,
 var incrIfExists = valkey.NewLuaScript(`if redis.call('EXISTS', KEYS[1]) == 1 then
   return redis.call('HINCRBY', KEYS[1], 'n', 1) end return 0`)
 
-func (e Edge) CountAttempt(ctx context.Context, id string) error {
-	return incrIfExists.Exec(ctx, e.Client, []string{otpKey(id)}, nil).Error()
+// CountAttempt implements app.Edge.
+func (e Edge) CountAttempt(ctx context.Context, id string) (int, error) {
+	n, err := incrIfExists.Exec(ctx, e.Client, []string{otpKey(id)}, nil).AsInt64()
+	return int(n), err
 }
 
 func (e Edge) ConsumeChallenge(ctx context.Context, id string) (bool, error) {

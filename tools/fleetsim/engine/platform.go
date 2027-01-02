@@ -106,9 +106,6 @@ func (e *Engine) UsePlatform(p Platform) {
 	e.early = map[string]time.Time{}
 }
 
-// External reports whether a platform is in use.
-func (e *Engine) External() bool { return e.plat != nil }
-
 func (e *Engine) simTime(wall time.Time) time.Time {
 	return e.start.Add(time.Duration(float64(wall.Sub(e.wallStart)) * e.speed()))
 }

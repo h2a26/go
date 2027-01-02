@@ -55,9 +55,6 @@ func Jitter(p geo.Point, sigma float64, r *rand.Rand) geo.Point {
 	return geo.Offset(p, math.Mod(math.Atan2(dx, dy)*180/math.Pi+360, 360), math.Hypot(dx, dy))
 }
 
-// RawLength is the GPS path length of a trace in metres.
-func RawLength(pts []Point) float64 { return mapmatch.RawLength(pts) }
-
 // Drop removes each interior point with probability frac (first and last are kept).
 func Drop(pts []Point, frac float64, r *rand.Rand) []Point {
 	out := make([]Point, 0, len(pts))

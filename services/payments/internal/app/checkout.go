@@ -13,8 +13,8 @@ import (
 	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
 	"github.com/h2a26/go/internal/apperr"
 	"github.com/h2a26/go/internal/authn"
-	"github.com/h2a26/go/internal/obs"
 	"github.com/h2a26/go/internal/outbox"
+	"github.com/h2a26/go/internal/pgdb"
 	"github.com/h2a26/go/services/payments/internal/domain"
 	"github.com/h2a26/go/services/payments/internal/psp"
 	"github.com/h2a26/go/services/payments/internal/store"
@@ -64,7 +64,9 @@ func (s *Service) checkouts() (psp.Checkouts, error) {
 
 // CreateCheckout opens a hosted FPX or DuitNow payment of what the owner owes: a rider's
 // whole balance (its items held by a settlement charge until the checkout ends) or a
-// driver's debt, any part of at least PAY-P-22. A replay of request_id returns the same.
+// driver's debt, any part of at least PAY-P-22. A replay of request_id returns the same, and
+// a driver who asks again for a page that is still open gets that page: paying twice would
+// leave them in credit.
 func (s *Service) CreateCheckout(ctx context.Context, r *paymentsv1.CreateCheckoutRequest) (*Checkout, error) {
 	if r.GetRequestId() == "" {
 		return nil, apperr.New(apperr.Invalid, "REQUEST_ID_REQUIRED", "request_id is required")
@@ -111,6 +113,15 @@ func (s *Service) CreateCheckout(ctx context.Context, r *paymentsv1.CreateChecko
 				"pay the whole debt, or at least the smallest payment and at most the debt")
 		}
 		c.Purpose, c.Amount = domain.PurposeDriverDebt, amount
+		open, err := scanCheckout(s.Store.Pool.QueryRow(ctx, "SELECT "+checkoutCols+` FROM checkouts
+			WHERE owner_id = $1 AND purpose = $2 AND method = $3 AND amount_minor = $4 AND state = 'OPEN' AND expires_at > $5
+			ORDER BY created_at DESC LIMIT 1`, c.OwnerID, c.Purpose, c.Method, c.Amount, now.Add(time.Minute)))
+		if err == nil {
+			return open, nil
+		}
+		if apperr.KindOf(err) != apperr.NotFound {
+			return nil, err
+		}
 	}
 	err = s.Store.InTx(ctx, func(tx pgx.Tx) error {
 		if c.OwnerType == "RIDER" {
@@ -153,6 +164,10 @@ func (s *Service) CreateCheckout(ctx context.Context, r *paymentsv1.CreateChecko
 			c.ExpiresAt, now)
 		return err
 	})
+	if pgdb.UniqueViolation(err, "checkouts_request_id_key") { // the same request at the same time
+		return scanCheckout(s.Store.Pool.QueryRow(ctx, "SELECT "+checkoutCols+" FROM checkouts WHERE request_id = $1 AND owner_id = $2",
+			r.GetRequestId(), c.OwnerID))
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -193,7 +208,8 @@ func (s *Service) SweepCheckouts(ctx context.Context) (int, error) {
 	for _, id := range ids {
 		c, err := s.settleCheckout(ctx, id)
 		if err != nil {
-			return n, err
+			slog.ErrorContext(ctx, "checkout not settled; tried again next time", "checkout_id", id, "error", err)
+			continue // one the provider cannot answer never holds up the others
 		}
 		if c.State != domain.CheckoutOpen {
 			n++
@@ -283,43 +299,6 @@ func (s *Service) finishRiderCheckout(ctx context.Context, tx pgx.Tx, c *Checkou
 	if err != nil {
 		return err
 	}
-	ok := c.State == domain.CheckoutPaid
-	if ok {
-		ch.State, ch.Captured, ch.PSPRef = domain.Captured, ch.Final, c.PSPRef
-	} else {
-		ch.State, ch.FailureCode = domain.Retrying, c.FailureCode
-	}
-	if err := store.Save(ctx, tx, ch, now, &store.Attempt{Op: "CHECKOUT_" + c.Method, Result: string(ch.State), Code: c.FailureCode}); err != nil {
-		return err
-	}
-	rows, err := tx.Query(ctx, `SELECT trip_id::text, kind, amount_minor, state, opened_at, written_off_at IS NOT NULL
-		FROM rider_outstanding WHERE collecting_charge_id = $1 ORDER BY opened_at, trip_id`, ch.ID)
-	if err != nil {
-		return err
-	}
-	items, err := pgx.CollectRows(rows, pgx.RowToStructByPos[domain.Item])
-	if err != nil {
-		return err
-	}
-	if err := store.FinishItems(ctx, tx, ch.ID, ok, now); err != nil {
-		return err
-	}
-	if !ok {
-		return nil
-	}
-	trips := make([]string, 0, len(items))
-	e := &paymentsv1.ChargeCaptured{ChargeId: ch.ID, RiderId: ch.RiderID, Purpose: ch.Purpose, AmountMinor: ch.Final, Psp: ch.PSP,
-		AtMs: now.UnixMilli()}
-	for _, it := range items {
-		trips = append(trips, it.TripID)
-		e.Allocations = append(e.Allocations, &paymentsv1.Allocation{TripId: it.TripID, AmountMinor: it.Amount, Recovery: it.WrittenOff})
-	}
-	if err := store.SettleUnpaid(ctx, tx, trips, now); err != nil {
-		return err
-	}
-	if err := outbox.Write(ctx, tx, chargeEvent(ch.RiderID, e)); err != nil {
-		return err
-	}
-	slog.InfoContext(ctx, "outstanding balance paid by checkout", obs.RiderID(ch.RiderID), obs.PaymentID(ch.ID))
-	return s.outstandingChanged(ctx, tx, ch.RiderID, now)
+	return s.finishSettlement(ctx, tx, ch, psp.Result{OK: c.State == domain.CheckoutPaid, Ref: c.PSPRef, Code: c.FailureCode},
+		"CHECKOUT_"+c.Method, now)
 }

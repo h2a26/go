@@ -7,6 +7,7 @@ package domain
 
 import (
 	"fmt"
+	"maps"
 	"time"
 )
 
@@ -74,8 +75,8 @@ func (p Params) City(code string) (City, bool) {
 // table. Changing a value means a new version, never an edit, or FinalizeFare stops being
 // reproducible for quotes already given.
 var versions = map[string]Params{
-	"KUL-2026-12-01": {
-		Version:         "KUL-2026-12-01",
+	launch: {
+		Version:         launch,
 		QuoteTTL:        10 * time.Minute,
 		SurgeEvery:      time.Minute,
 		RangeConfidence: 0.6,
@@ -103,8 +104,22 @@ var versions = map[string]Params{
 	},
 }
 
-// Current is the parameter version new quotes use.
-const Current = "KUL-2026-12-01"
+// Current is the parameter version new quotes use; launch is the one before it.
+const (
+	Current = "KUL-2027-01-01"
+	launch  = "KUL-2026-12-01"
+)
+
+// Since 2027-01-01 cancelling, not being there and waiting cost the same in Plus as in Just
+// Go (PRC-P-02a, decided by the owner); only its fare differs.
+func init() {
+	p := versions[launch]
+	p.Version, p.Rules = Current, maps.Clone(p.Rules)
+	plus, car := p.Rules["KUL/car_plus"], p.Rules["KUL/car"]
+	plus.CancelFeeMinor, plus.NoShowFeeMinor, plus.WaitPerMinMinor = car.CancelFeeMinor, car.NoShowFeeMinor, car.WaitPerMinMinor
+	p.Rules["KUL/car_plus"] = plus
+	versions[Current] = p
+}
 
 // DefaultParams returns the current parameter set.
 func DefaultParams() Params { return versions[Current] }

@@ -58,11 +58,13 @@ func (s *Service) ClaimQuote(ctx context.Context, c ClaimRequest) (*pricingv1.Qu
 		}
 	}
 	if v := q.GetVoucherId(); v != "" && s.Vouchers != nil {
-		if err := s.Vouchers.Reserve(ctx, v, q.GetQuoteId(), q.GetRiderId(), s.now()); err != nil {
+		err := s.Vouchers.Reserve(ctx, v, q.GetQuoteId(), q.GetRiderId(), s.now())
+		// Also after a refusal: the quote came from an old cache, and so would the next one.
+		s.refreshVouchers(ctx, q.GetRiderId())
+		if err != nil {
 			s.m.claims.Add(ctx, 1, kv("outcome", "voucher_"+apperr.ReasonOf(err)))
 			return nil, nil, err
 		}
-		s.refreshVouchers(ctx, q.GetRiderId())
 	}
 	s.m.claims.Add(ctx, 1, kv("outcome", "ok"))
 	return q, signed, nil

@@ -39,7 +39,7 @@ func (s *Service) Send(ctx context.Context) (int, error) {
 	now := s.now()
 	refunds, err := s.sendRefunds(ctx, now)
 	if err != nil {
-		return refunds, err
+		slog.ErrorContext(ctx, "refund transfers not all sent; payouts go on", "error", err)
 	}
 	rows, err := s.Pool.Query(ctx, `SELECT i.id::text, p.id::text, p.driver_id::text, coalesce(p.bank_account_id::text, ''), i.amount_minor
 		FROM payment_instructions i JOIN payouts p ON p.instruction_id = i.id

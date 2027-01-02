@@ -15,8 +15,8 @@ import (
 func refundView(f *paymentsv1.Refund) riderapi.Refund {
 	upd := f.GetUpdatedAtMs()
 	return riderapi.Refund{RefundId: f.GetRefundId(), TripId: f.GetTripId(), Reason: f.GetReason(),
-		LiableParty: opt(f.GetLiableParty()), Destination: opt(f.GetDestination()), AmountMinor: f.GetAmountMinor(),
-		State: f.GetState(), PaymentMethod: opt(f.GetPaymentMethod()), Note: opt(f.GetNote()), CreatedAtMs: f.GetCreatedAtMs(),
+		LiableParty: bffkit.Opt(f.GetLiableParty()), Destination: bffkit.Opt(f.GetDestination()), AmountMinor: f.GetAmountMinor(),
+		State: f.GetState(), PaymentMethod: bffkit.Opt(f.GetPaymentMethod()), Note: bffkit.Opt(f.GetNote()), CreatedAtMs: f.GetCreatedAtMs(),
 		UpdatedAtMs: &upd}
 }
 
@@ -34,7 +34,7 @@ func (a *API) GetRefundReasons(ctx context.Context, _ riderapi.GetRefundReasonsR
 		out.Reasons = append(out.Reasons, struct {
 			Code       string  `json:"code"`
 			FareReview *string `json:"fare_review,omitempty"`
-		}{Code: r.GetCode(), FareReview: opt(r.GetFareReview())})
+		}{Code: r.GetCode(), FareReview: bffkit.Opt(r.GetFareReview())})
 	}
 	return out, nil
 }
@@ -78,7 +78,7 @@ func (a *API) ListVouchers(ctx context.Context, _ riderapi.ListVouchersRequestOb
 	out := riderapi.ListVouchers200JSONResponse{Vouchers: []riderapi.Voucher{}}
 	for _, v := range res.GetVouchers() {
 		x := riderapi.Voucher{VoucherId: v.GetVoucherId(), AmountMinor: v.GetAmountMinor(), State: v.GetState(),
-			ExpiresAtMs: v.GetExpiresAtMs(), TripId: opt(v.GetTripId())}
+			ExpiresAtMs: v.GetExpiresAtMs(), TripId: bffkit.Opt(v.GetTripId())}
 		if u := v.GetUsedMinor(); u > 0 {
 			x.UsedMinor = &u
 		}

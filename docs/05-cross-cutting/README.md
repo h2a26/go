@@ -34,7 +34,7 @@ and check that the TSDs add up.
 | Shield Advanced deferred to Year 1 | Threat model §6 | — |
 | Extra fraud rule: repeated book-and-cancel with the same driver | Threat model TM-10 | trust-safety TSD §5.4 |
 | Burn-rate alerting only for SLOs; runbook required for every alert | Observability §3 | — |
-| Production synthetic trips through a `SYNTHETIC` tier and payment method | Observability §8 | dispatch, pricing, payments TSD §11 |
+| Production synthetic trips through a `SYNTHETIC` tier and payment method | Observability §8 | dispatch, pricing and payments TSDs, "not built" |
 | Locked backup vault in a separate account; monthly automated restore tests | DR §3 | — |
 | Region-failover runbook, recovery mode and outbox replay | DR §5 | Trip FSD TRP-BR-11 |
 | Headless Aurora secondaries in the DR region at launch | Cost model §3 | ADR-0011, AWS deployment §4 |

@@ -7,9 +7,11 @@ import (
 	"go.opentelemetry.io/contrib/instrumentation/runtime"
 	"io"
 	"log/slog"
+	"net/http"
 	"net/url"
 	"os"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"go.opentelemetry.io/contrib/bridges/otelslog"
@@ -34,8 +36,12 @@ type Telemetry struct {
 
 	shutdown []func(context.Context) error
 	mu       sync.Mutex
+	base     slog.Level // the configured level
 	revert   *time.Timer
 }
+
+// current is the process's telemetry, for LevelHandler.
+var current atomic.Pointer[Telemetry]
 
 // Setup configures logging, tracing, metrics and propagation for the process and
 // installs them as the slog default and the OpenTelemetry globals.
@@ -47,7 +53,7 @@ func setup(ctx context.Context, c Config, out io.Writer) (*Telemetry, error) {
 	if c.Service == "" {
 		return nil, errors.New("obs: service name is required")
 	}
-	t := &Telemetry{Level: new(slog.LevelVar)}
+	t := &Telemetry{Level: new(slog.LevelVar), base: c.Level}
 	t.Level.Set(c.Level)
 
 	// Schemaless, so the SDK's own schema version applies: two different ones are an error, and
@@ -112,6 +118,7 @@ func setup(ctx context.Context, c Config, out io.Writer) (*Telemetry, error) {
 	}
 	t.Logger = slog.New(h)
 	slog.SetDefault(t.Logger)
+	current.Store(t)
 	otel.SetErrorHandler(otel.ErrorHandlerFunc(func(err error) {
 		t.Logger.Warn("telemetry export failed", Err(err))
 	}))
@@ -123,12 +130,30 @@ func setup(ctx context.Context, c Config, out io.Writer) (*Telemetry, error) {
 func (t *Telemetry) RaiseLevel(l slog.Level, d time.Duration) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	prev := t.Level.Level()
 	if t.revert != nil {
 		t.revert.Stop()
 	}
 	t.Level.Set(l)
-	t.revert = time.AfterFunc(min(d, time.Hour), func() { t.Level.Set(prev) })
+	t.revert = time.AfterFunc(min(d, time.Hour), func() { t.Level.Set(t.base) })
+}
+
+// LevelHandler is PUT /loglevel?level=debug&for=15m on a service's admin port, which only
+// the cluster's operators reach: RaiseLevel without a redeploy, for at most an hour.
+func LevelHandler(w http.ResponseWriter, r *http.Request) {
+	var l slog.Level
+	d, err := time.ParseDuration(r.FormValue("for"))
+	if err != nil || d <= 0 || l.UnmarshalText([]byte(r.FormValue("level"))) != nil {
+		http.Error(w, "want level=debug|info|warn|error and for=15m", http.StatusBadRequest)
+		return
+	}
+	t := current.Load()
+	if t == nil {
+		http.Error(w, "no telemetry", http.StatusServiceUnavailable)
+		return
+	}
+	t.RaiseLevel(l, d)
+	t.Logger.WarnContext(r.Context(), "log level changed", "level", l.String(), "for", min(d, time.Hour).String())
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // Shutdown flushes traces, metrics and logs.

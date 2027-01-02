@@ -1,0 +1,4701 @@
+{
+ "uid": "go-flow-by-flow",
+ "title": "Go — Flow by flow",
+ "description": "One row for each complete flow in docs/02-hla/flows.md: are its steps used, do they fail, are they slow, is an event waiting. An RPC or a topic that several flows use shows the traffic of them all.",
+ "tags": [
+  "go"
+ ],
+ "editable": true,
+ "schemaVersion": 39,
+ "version": 1,
+ "refresh": "30s",
+ "time": {
+  "from": "now-1h",
+  "to": "now"
+ },
+ "timezone": "browser",
+ "templating": {
+  "list": []
+ },
+ "links": [
+  {
+   "title": "Go dashboards",
+   "type": "dashboards",
+   "tags": [
+    "go"
+   ],
+   "asDropdown": true,
+   "includeVars": false,
+   "keepTime": true
+  }
+ ],
+ "panels": [
+  {
+   "type": "row",
+   "title": "Sign in",
+   "id": 2,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "timeseries",
+   "title": "Calls /s",
+   "description": "A phone number and a code open a session; the token carries who it is, so no service asks identity again.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (method, route) (rate(rh_bff_request_duration_seconds_count{route=~\"/v1/auth/logout|/v1/auth/otp|/v1/auth/refresh|/v1/auth/verify\"}[$__rate_interval]))",
+     "legendFormat": "{{method}} {{route}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (rpc_method) (rate(rpc_server_call_duration_seconds_count{rpc_method=~\".*(IdentityService/StartOtp|IdentityService/VerifyOtp|IdentityService/Refresh|IdentityService/Logout)\"}[$__rate_interval]))",
+     "legendFormat": "{{rpc_method}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 3,
+   "gridPos": {
+    "x": 0,
+    "y": 1,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "p95",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "histogram_quantile(0.95, sum by (le, method, route) (rate(rh_bff_request_duration_seconds_bucket{route=~\"/v1/auth/logout|/v1/auth/otp|/v1/auth/refresh|/v1/auth/verify\"}[$__rate_interval])))",
+     "legendFormat": "{{method}} {{route}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "histogram_quantile(0.95, sum by (le, rpc_method) (rate(rpc_server_call_duration_seconds_bucket{rpc_method=~\".*(IdentityService/StartOtp|IdentityService/VerifyOtp|IdentityService/Refresh|IdentityService/Logout)\"}[$__rate_interval])))",
+     "legendFormat": "{{rpc_method}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 4,
+   "gridPos": {
+    "x": 6,
+    "y": 1,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Errors /s",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (method, route, status) (rate(rh_bff_request_duration_seconds_count{route=~\"/v1/auth/logout|/v1/auth/otp|/v1/auth/refresh|/v1/auth/verify\", status=~\"5..\"}[$__rate_interval]))",
+     "legendFormat": "{{method}} {{route}} {{status}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (rpc_method, rpc_status_code) (rate(rpc_server_call_duration_seconds_count{rpc_method=~\".*(IdentityService/StartOtp|IdentityService/VerifyOtp|IdentityService/Refresh|IdentityService/Logout)\", rpc_status_code=~\"INTERNAL|UNAVAILABLE|DEADLINE_EXCEEDED|UNKNOWN|DATA_LOSS\"}[$__rate_interval]))",
+     "legendFormat": "{{rpc_method}} {{rpc_status_code}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0,
+     "noValue": "No errors"
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 5,
+   "gridPos": {
+    "x": 12,
+    "y": 1,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Events /s, and records waiting",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (topic) (rate(kafka_partition_current_offset_ratio{topic=~\"identity\\\\.account\\\\.lifecycle\\\\.v1|identity\\\\.session\\\\.revoked\\\\.v1\"}[5m]))",
+     "legendFormat": "{{topic}} /s",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (group) (kafka_consumer_group_lag_ratio{group=~\"driver\\\\-supply\\\\-identity|ts\\\\-identity\"}) > 0",
+     "legendFormat": "{{group}} waiting",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 6,
+   "gridPos": {
+    "x": 18,
+    "y": 1,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "row",
+   "title": "Choose a place and see the price",
+   "id": 7,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 10,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "timeseries",
+   "title": "Calls /s",
+   "description": "Nothing is stored but the signed quote, which lives ten minutes.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (method, route) (rate(rh_bff_request_duration_seconds_count{route=~\"/v1/nearby\\\\-vehicles|/v1/places/at|/v1/places/search|/v1/quotes\"}[$__rate_interval]))",
+     "legendFormat": "{{method}} {{route}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (rpc_method) (rate(rpc_server_call_duration_seconds_count{rpc_method=~\".*(LocationService/GetViewport|MapsService/Autocomplete|MapsService/ReverseGeocode|PricingService/CreateQuotes|MapsService/LookupZones|MapsService/Route|LocationService/NearbySupply|MapsService/Matrix)\"}[$__rate_interval]))",
+     "legendFormat": "{{rpc_method}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 8,
+   "gridPos": {
+    "x": 0,
+    "y": 11,
+    "w": 8,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "p95",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "histogram_quantile(0.95, sum by (le, method, route) (rate(rh_bff_request_duration_seconds_bucket{route=~\"/v1/nearby\\\\-vehicles|/v1/places/at|/v1/places/search|/v1/quotes\"}[$__rate_interval])))",
+     "legendFormat": "{{method}} {{route}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "histogram_quantile(0.95, sum by (le, rpc_method) (rate(rpc_server_call_duration_seconds_bucket{rpc_method=~\".*(LocationService/GetViewport|MapsService/Autocomplete|MapsService/ReverseGeocode|PricingService/CreateQuotes|MapsService/LookupZones|MapsService/Route|LocationService/NearbySupply|MapsService/Matrix)\"}[$__rate_interval])))",
+     "legendFormat": "{{rpc_method}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 9,
+   "gridPos": {
+    "x": 8,
+    "y": 11,
+    "w": 8,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Errors /s",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (method, route, status) (rate(rh_bff_request_duration_seconds_count{route=~\"/v1/nearby\\\\-vehicles|/v1/places/at|/v1/places/search|/v1/quotes\", status=~\"5..\"}[$__rate_interval]))",
+     "legendFormat": "{{method}} {{route}} {{status}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (rpc_method, rpc_status_code) (rate(rpc_server_call_duration_seconds_count{rpc_method=~\".*(LocationService/GetViewport|MapsService/Autocomplete|MapsService/ReverseGeocode|PricingService/CreateQuotes|MapsService/LookupZones|MapsService/Route|LocationService/NearbySupply|MapsService/Matrix)\", rpc_status_code=~\"INTERNAL|UNAVAILABLE|DEADLINE_EXCEEDED|UNKNOWN|DATA_LOSS\"}[$__rate_interval]))",
+     "legendFormat": "{{rpc_method}} {{rpc_status_code}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0,
+     "noValue": "No errors"
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 10,
+   "gridPos": {
+    "x": 16,
+    "y": 11,
+    "w": 8,
+    "h": 9
+   }
+  },
+  {
+   "type": "row",
+   "title": "Book, find a driver, accept",
+   "id": 11,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 20,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "timeseries",
+   "title": "Calls /s",
+   "description": "The trip and its events are one transaction; the search and the card hold run side by side.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (method, route) (rate(rh_bff_request_duration_seconds_count{route=~\"/v1/offers/\\\\{offerId\\\\}/accept|/v1/offers/\\\\{offerId\\\\}/decline|/v1/trips\"}[$__rate_interval]))",
+     "legendFormat": "{{method}} {{route}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (rpc_method) (rate(rpc_server_call_duration_seconds_count{rpc_method=~\".*(PaymentsService/ListMethods|TripService/CreateTrip|PricingService/ClaimQuote|MapsService/ReverseGeocode|SafetyService/GetBlocks|LocationService/Nearby|MapsService/Matrix|GatewayInternalService/Deliver|DeviceService/Ack|DispatchService/AcceptOffer|DriverSupplyService/GetOnlineStatus|TripService/AssignDriver|DispatchService/DeclineOffer|DriverSupplyService/SetOffline)\"}[$__rate_interval]))",
+     "legendFormat": "{{rpc_method}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 12,
+   "gridPos": {
+    "x": 0,
+    "y": 21,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "p95",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "histogram_quantile(0.95, sum by (le, method, route) (rate(rh_bff_request_duration_seconds_bucket{route=~\"/v1/offers/\\\\{offerId\\\\}/accept|/v1/offers/\\\\{offerId\\\\}/decline|/v1/trips\"}[$__rate_interval])))",
+     "legendFormat": "{{method}} {{route}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "histogram_quantile(0.95, sum by (le, rpc_method) (rate(rpc_server_call_duration_seconds_bucket{rpc_method=~\".*(PaymentsService/ListMethods|TripService/CreateTrip|PricingService/ClaimQuote|MapsService/ReverseGeocode|SafetyService/GetBlocks|LocationService/Nearby|MapsService/Matrix|GatewayInternalService/Deliver|DeviceService/Ack|DispatchService/AcceptOffer|DriverSupplyService/GetOnlineStatus|TripService/AssignDriver|DispatchService/DeclineOffer|DriverSupplyService/SetOffline)\"}[$__rate_interval])))",
+     "legendFormat": "{{rpc_method}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 13,
+   "gridPos": {
+    "x": 6,
+    "y": 21,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Errors /s",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (method, route, status) (rate(rh_bff_request_duration_seconds_count{route=~\"/v1/offers/\\\\{offerId\\\\}/accept|/v1/offers/\\\\{offerId\\\\}/decline|/v1/trips\", status=~\"5..\"}[$__rate_interval]))",
+     "legendFormat": "{{method}} {{route}} {{status}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (rpc_method, rpc_status_code) (rate(rpc_server_call_duration_seconds_count{rpc_method=~\".*(PaymentsService/ListMethods|TripService/CreateTrip|PricingService/ClaimQuote|MapsService/ReverseGeocode|SafetyService/GetBlocks|LocationService/Nearby|MapsService/Matrix|GatewayInternalService/Deliver|DeviceService/Ack|DispatchService/AcceptOffer|DriverSupplyService/GetOnlineStatus|TripService/AssignDriver|DispatchService/DeclineOffer|DriverSupplyService/SetOffline)\", rpc_status_code=~\"INTERNAL|UNAVAILABLE|DEADLINE_EXCEEDED|UNKNOWN|DATA_LOSS\"}[$__rate_interval]))",
+     "legendFormat": "{{rpc_method}} {{rpc_status_code}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0,
+     "noValue": "No errors"
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 14,
+   "gridPos": {
+    "x": 12,
+    "y": 21,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Events /s, and records waiting",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (topic) (rate(kafka_partition_current_offset_ratio{topic=~\"trip\\\\.trip\\\\.lifecycle\\\\.v1|dispatch\\\\.job\\\\.requested\\\\.v1|dispatch\\\\.offer\\\\.lifecycle\\\\.v1|device\\\\.outbound\\\\.v1|device\\\\.delivery\\\\.acked\\\\.v1\"}[5m]))",
+     "legendFormat": "{{topic}} /s",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (group) (kafka_consumer_group_lag_ratio{group=~\"pay\\\\-trip|prc\\\\-demand|prc\\\\-promo|prc\\\\-voucher|dispatch\\\\-jobs|push\\\\-router|dispatch\\\\-acks|loc\\\\-state\"}) > 0",
+     "legendFormat": "{{group}} waiting",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 15,
+   "gridPos": {
+    "x": 18,
+    "y": 21,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "row",
+   "title": "No driver is found",
+   "id": 16,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 30,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "timeseries",
+   "title": "Calls /s",
+   "description": "Everything the booking took is given back: the card hold, the promo or voucher, a fee carried over.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (rpc_method) (rate(rpc_server_call_duration_seconds_count{rpc_method=~\".*(GatewayInternalService/Deliver)\"}[$__rate_interval]))",
+     "legendFormat": "{{rpc_method}}",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 17,
+   "gridPos": {
+    "x": 0,
+    "y": 31,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "p95",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "histogram_quantile(0.95, sum by (le, rpc_method) (rate(rpc_server_call_duration_seconds_bucket{rpc_method=~\".*(GatewayInternalService/Deliver)\"}[$__rate_interval])))",
+     "legendFormat": "{{rpc_method}}",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 18,
+   "gridPos": {
+    "x": 6,
+    "y": 31,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Errors /s",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (rpc_method, rpc_status_code) (rate(rpc_server_call_duration_seconds_count{rpc_method=~\".*(GatewayInternalService/Deliver)\", rpc_status_code=~\"INTERNAL|UNAVAILABLE|DEADLINE_EXCEEDED|UNKNOWN|DATA_LOSS\"}[$__rate_interval]))",
+     "legendFormat": "{{rpc_method}} {{rpc_status_code}}",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0,
+     "noValue": "No errors"
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 19,
+   "gridPos": {
+    "x": 12,
+    "y": 31,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Events /s, and records waiting",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (topic) (rate(kafka_partition_current_offset_ratio{topic=~\"dispatch\\\\.offer\\\\.lifecycle\\\\.v1|trip\\\\.trip\\\\.lifecycle\\\\.v1|device\\\\.outbound\\\\.v1\"}[5m]))",
+     "legendFormat": "{{topic}} /s",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (group) (kafka_consumer_group_lag_ratio{group=~\"prc\\\\-demand|trip\\\\-dispatch\\\\-outcomes|driver\\\\-supply\\\\-session|led\\\\-trip|loc\\\\-state|pay\\\\-trip|prc\\\\-promo|prc\\\\-voucher|ts\\\\-share|ts\\\\-trip\\\\-router|push\\\\-router\"}) > 0",
+     "legendFormat": "{{group}} waiting",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 20,
+   "gridPos": {
+    "x": 18,
+    "y": 31,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "row",
+   "title": "Drive to the pickup and ride",
+   "id": 21,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 40,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "timeseries",
+   "title": "Calls /s",
+   "description": "Positions go through Kafka once and serve the map, the fare and the ride check.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (method, route) (rate(rh_bff_request_duration_seconds_count{route=~\"/v1/trips/\\\\{tripId\\\\}/arrived|/v1/trips/\\\\{tripId\\\\}/navigation|/v1/trips/\\\\{tripId\\\\}/route|/v1/trips/\\\\{tripId\\\\}/start\"}[$__rate_interval]))",
+     "legendFormat": "{{method}} {{route}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (rpc_method) (rate(rpc_server_call_duration_seconds_count{rpc_method=~\".*(DeviceService/ReportLocations|GatewayInternalService/Deliver|TripService/GetLiveRoute|LocationService/GetPosition|MapsService/Route|TripService/GetNavigation|TripService/MarkArrived|TripService/StartTrip)\"}[$__rate_interval]))",
+     "legendFormat": "{{rpc_method}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 22,
+   "gridPos": {
+    "x": 0,
+    "y": 41,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "p95",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "histogram_quantile(0.95, sum by (le, method, route) (rate(rh_bff_request_duration_seconds_bucket{route=~\"/v1/trips/\\\\{tripId\\\\}/arrived|/v1/trips/\\\\{tripId\\\\}/navigation|/v1/trips/\\\\{tripId\\\\}/route|/v1/trips/\\\\{tripId\\\\}/start\"}[$__rate_interval])))",
+     "legendFormat": "{{method}} {{route}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "histogram_quantile(0.95, sum by (le, rpc_method) (rate(rpc_server_call_duration_seconds_bucket{rpc_method=~\".*(DeviceService/ReportLocations|GatewayInternalService/Deliver|TripService/GetLiveRoute|LocationService/GetPosition|MapsService/Route|TripService/GetNavigation|TripService/MarkArrived|TripService/StartTrip)\"}[$__rate_interval])))",
+     "legendFormat": "{{rpc_method}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 23,
+   "gridPos": {
+    "x": 6,
+    "y": 41,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Errors /s",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (method, route, status) (rate(rh_bff_request_duration_seconds_count{route=~\"/v1/trips/\\\\{tripId\\\\}/arrived|/v1/trips/\\\\{tripId\\\\}/navigation|/v1/trips/\\\\{tripId\\\\}/route|/v1/trips/\\\\{tripId\\\\}/start\", status=~\"5..\"}[$__rate_interval]))",
+     "legendFormat": "{{method}} {{route}} {{status}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (rpc_method, rpc_status_code) (rate(rpc_server_call_duration_seconds_count{rpc_method=~\".*(DeviceService/ReportLocations|GatewayInternalService/Deliver|TripService/GetLiveRoute|LocationService/GetPosition|MapsService/Route|TripService/GetNavigation|TripService/MarkArrived|TripService/StartTrip)\", rpc_status_code=~\"INTERNAL|UNAVAILABLE|DEADLINE_EXCEEDED|UNKNOWN|DATA_LOSS\"}[$__rate_interval]))",
+     "legendFormat": "{{rpc_method}} {{rpc_status_code}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0,
+     "noValue": "No errors"
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 24,
+   "gridPos": {
+    "x": 12,
+    "y": 41,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Events /s, and records waiting",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (topic) (rate(kafka_partition_current_offset_ratio{topic=~\"location\\\\.driver\\\\.ping\\\\.v1|device\\\\.outbound\\\\.v1|trip\\\\.trip\\\\.lifecycle\\\\.v1\"}[5m]))",
+     "legendFormat": "{{topic}} /s",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (group) (kafka_consumer_group_lag_ratio{group=~\"loc\\\\-indexer|loc\\\\-trace|ts\\\\-ridecheck|ts\\\\-integrity|push\\\\-router|loc\\\\-state|ts\\\\-trip\\\\-router\"}) > 0",
+     "legendFormat": "{{group}} waiting",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 25,
+   "gridPos": {
+    "x": 18,
+    "y": 41,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "row",
+   "title": "Complete, pay, earn",
+   "id": 26,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 50,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "timeseries",
+   "title": "Calls /s",
+   "description": "The fare comes from the way driven, matched to the road; money moves only after it is final.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (method, route) (rate(rh_bff_request_duration_seconds_count{route=~\"/v1/earnings|/v1/trips/\\\\{tripId\\\\}/complete|/v1/trips/\\\\{tripId\\\\}/receipt\"}[$__rate_interval]))",
+     "legendFormat": "{{method}} {{route}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (rpc_method) (rate(rpc_server_call_duration_seconds_count{rpc_method=~\".*(TripService/CompleteTrip|LocationService/GetTrace|MapsService/MatchTrace|PricingService/FinalizeFare|GatewayInternalService/Deliver|DriverSupplyService/GetDriverCard|TripService/GetTrip|PaymentsService/GetTripPayment|PaymentsService/ListRefunds|LedgerService/GetEarnings)\"}[$__rate_interval]))",
+     "legendFormat": "{{rpc_method}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 27,
+   "gridPos": {
+    "x": 0,
+    "y": 51,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "p95",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "histogram_quantile(0.95, sum by (le, method, route) (rate(rh_bff_request_duration_seconds_bucket{route=~\"/v1/earnings|/v1/trips/\\\\{tripId\\\\}/complete|/v1/trips/\\\\{tripId\\\\}/receipt\"}[$__rate_interval])))",
+     "legendFormat": "{{method}} {{route}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "histogram_quantile(0.95, sum by (le, rpc_method) (rate(rpc_server_call_duration_seconds_bucket{rpc_method=~\".*(TripService/CompleteTrip|LocationService/GetTrace|MapsService/MatchTrace|PricingService/FinalizeFare|GatewayInternalService/Deliver|DriverSupplyService/GetDriverCard|TripService/GetTrip|PaymentsService/GetTripPayment|PaymentsService/ListRefunds|LedgerService/GetEarnings)\"}[$__rate_interval])))",
+     "legendFormat": "{{rpc_method}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 28,
+   "gridPos": {
+    "x": 6,
+    "y": 51,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Errors /s",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (method, route, status) (rate(rh_bff_request_duration_seconds_count{route=~\"/v1/earnings|/v1/trips/\\\\{tripId\\\\}/complete|/v1/trips/\\\\{tripId\\\\}/receipt\", status=~\"5..\"}[$__rate_interval]))",
+     "legendFormat": "{{method}} {{route}} {{status}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (rpc_method, rpc_status_code) (rate(rpc_server_call_duration_seconds_count{rpc_method=~\".*(TripService/CompleteTrip|LocationService/GetTrace|MapsService/MatchTrace|PricingService/FinalizeFare|GatewayInternalService/Deliver|DriverSupplyService/GetDriverCard|TripService/GetTrip|PaymentsService/GetTripPayment|PaymentsService/ListRefunds|LedgerService/GetEarnings)\", rpc_status_code=~\"INTERNAL|UNAVAILABLE|DEADLINE_EXCEEDED|UNKNOWN|DATA_LOSS\"}[$__rate_interval]))",
+     "legendFormat": "{{rpc_method}} {{rpc_status_code}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0,
+     "noValue": "No errors"
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 29,
+   "gridPos": {
+    "x": 12,
+    "y": 51,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Events /s, and records waiting",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (topic) (rate(kafka_partition_current_offset_ratio{topic=~\"trip\\\\.trip\\\\.lifecycle\\\\.v1|device\\\\.outbound\\\\.v1|payment\\\\.charge\\\\.lifecycle\\\\.v1|payment\\\\.account\\\\.status\\\\.v1|ledger\\\\.journal\\\\.posted\\\\.v1\"}[5m]))",
+     "legendFormat": "{{topic}} /s",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (group) (kafka_consumer_group_lag_ratio{group=~\"driver\\\\-supply\\\\-session|loc\\\\-state|trip\\\\-fare|ts\\\\-share|ts\\\\-trip\\\\-router|led\\\\-trip|pay\\\\-trip|prc\\\\-promo|prc\\\\-voucher|push\\\\-router|led\\\\-pay|prc\\\\-carry|trip\\\\-payment\\\\-blocks|pay\\\\-debt|driver\\\\-supply\\\\-debt\"}) > 0",
+     "legendFormat": "{{group}} waiting",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 30,
+   "gridPos": {
+    "x": 18,
+    "y": 51,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "row",
+   "title": "Cancel",
+   "id": 31,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 60,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "timeseries",
+   "title": "Calls /s",
+   "description": "The fee shown is the fee taken. A driver who cancels is freed at once, and the trip searches again.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (method, route) (rate(rh_bff_request_duration_seconds_count{route=~\"/v1/trips/\\\\{tripId\\\\}/cancel|/v1/trips/\\\\{tripId\\\\}/cancel\\\\-preview\"}[$__rate_interval]))",
+     "legendFormat": "{{method}} {{route}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (rpc_method) (rate(rpc_server_call_duration_seconds_count{rpc_method=~\".*(TripService/CancelPreview|PricingService/GetFeeSchedule|TripService/CancelTrip|GatewayInternalService/Deliver)\"}[$__rate_interval]))",
+     "legendFormat": "{{rpc_method}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 32,
+   "gridPos": {
+    "x": 0,
+    "y": 61,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "p95",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "histogram_quantile(0.95, sum by (le, method, route) (rate(rh_bff_request_duration_seconds_bucket{route=~\"/v1/trips/\\\\{tripId\\\\}/cancel|/v1/trips/\\\\{tripId\\\\}/cancel\\\\-preview\"}[$__rate_interval])))",
+     "legendFormat": "{{method}} {{route}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "histogram_quantile(0.95, sum by (le, rpc_method) (rate(rpc_server_call_duration_seconds_bucket{rpc_method=~\".*(TripService/CancelPreview|PricingService/GetFeeSchedule|TripService/CancelTrip|GatewayInternalService/Deliver)\"}[$__rate_interval])))",
+     "legendFormat": "{{rpc_method}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 33,
+   "gridPos": {
+    "x": 6,
+    "y": 61,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Errors /s",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (method, route, status) (rate(rh_bff_request_duration_seconds_count{route=~\"/v1/trips/\\\\{tripId\\\\}/cancel|/v1/trips/\\\\{tripId\\\\}/cancel\\\\-preview\", status=~\"5..\"}[$__rate_interval]))",
+     "legendFormat": "{{method}} {{route}} {{status}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (rpc_method, rpc_status_code) (rate(rpc_server_call_duration_seconds_count{rpc_method=~\".*(TripService/CancelPreview|PricingService/GetFeeSchedule|TripService/CancelTrip|GatewayInternalService/Deliver)\", rpc_status_code=~\"INTERNAL|UNAVAILABLE|DEADLINE_EXCEEDED|UNKNOWN|DATA_LOSS\"}[$__rate_interval]))",
+     "legendFormat": "{{rpc_method}} {{rpc_status_code}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0,
+     "noValue": "No errors"
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 34,
+   "gridPos": {
+    "x": 12,
+    "y": 61,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Events /s, and records waiting",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (topic) (rate(kafka_partition_current_offset_ratio{topic=~\"dispatch\\\\.job\\\\.requested\\\\.v1|trip\\\\.trip\\\\.lifecycle\\\\.v1|device\\\\.outbound\\\\.v1\"}[5m]))",
+     "legendFormat": "{{topic}} /s",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (group) (kafka_consumer_group_lag_ratio{group=~\"dispatch\\\\-jobs|driver\\\\-supply\\\\-session|led\\\\-trip|loc\\\\-state|pay\\\\-trip|prc\\\\-promo|prc\\\\-voucher|ts\\\\-share|ts\\\\-trip\\\\-router|push\\\\-router\"}) > 0",
+     "legendFormat": "{{group}} waiting",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 35,
+   "gridPos": {
+    "x": 18,
+    "y": 61,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "row",
+   "title": "Become a driver",
+   "id": 36,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 70,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "timeseries",
+   "title": "Calls /s",
+   "description": "Papers, car, face check, training and terms; then a person decides.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (method, route) (rate(rh_bff_request_duration_seconds_count{route=~\"/v1/documents|/v1/documents/uploads|/v1/documents/\\\\{documentId\\\\}/review|/v1/liveness/\\\\{sessionId\\\\}/complete|/v1/me/profile|/v1/onboarding/submit|/v1/review\\\\-queue|/v1/terms|/v1/training|/v1/vehicles\"}[$__rate_interval]))",
+     "legendFormat": "{{method}} {{route}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (rpc_method) (rate(rpc_server_call_duration_seconds_count{rpc_method=~\".*(DriverSupplyService/UpsertProfile|DriverSupplyService/AddVehicle|DriverSupplyService/CreateUploadUrl|DriverSupplyService/SubmitDocument|DriverSupplyService/CompleteLiveness|IdentityService/ConfirmDevice|DriverSupplyService/CompleteTraining|DriverSupplyService/AcceptTerms|DriverSupplyService/SubmitForReview|DriverSupplyService/ListReviewQueue|DriverSupplyService/ReviewDocument)\"}[$__rate_interval]))",
+     "legendFormat": "{{rpc_method}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 37,
+   "gridPos": {
+    "x": 0,
+    "y": 71,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "p95",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "histogram_quantile(0.95, sum by (le, method, route) (rate(rh_bff_request_duration_seconds_bucket{route=~\"/v1/documents|/v1/documents/uploads|/v1/documents/\\\\{documentId\\\\}/review|/v1/liveness/\\\\{sessionId\\\\}/complete|/v1/me/profile|/v1/onboarding/submit|/v1/review\\\\-queue|/v1/terms|/v1/training|/v1/vehicles\"}[$__rate_interval])))",
+     "legendFormat": "{{method}} {{route}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "histogram_quantile(0.95, sum by (le, rpc_method) (rate(rpc_server_call_duration_seconds_bucket{rpc_method=~\".*(DriverSupplyService/UpsertProfile|DriverSupplyService/AddVehicle|DriverSupplyService/CreateUploadUrl|DriverSupplyService/SubmitDocument|DriverSupplyService/CompleteLiveness|IdentityService/ConfirmDevice|DriverSupplyService/CompleteTraining|DriverSupplyService/AcceptTerms|DriverSupplyService/SubmitForReview|DriverSupplyService/ListReviewQueue|DriverSupplyService/ReviewDocument)\"}[$__rate_interval])))",
+     "legendFormat": "{{rpc_method}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 38,
+   "gridPos": {
+    "x": 6,
+    "y": 71,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Errors /s",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (method, route, status) (rate(rh_bff_request_duration_seconds_count{route=~\"/v1/documents|/v1/documents/uploads|/v1/documents/\\\\{documentId\\\\}/review|/v1/liveness/\\\\{sessionId\\\\}/complete|/v1/me/profile|/v1/onboarding/submit|/v1/review\\\\-queue|/v1/terms|/v1/training|/v1/vehicles\", status=~\"5..\"}[$__rate_interval]))",
+     "legendFormat": "{{method}} {{route}} {{status}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (rpc_method, rpc_status_code) (rate(rpc_server_call_duration_seconds_count{rpc_method=~\".*(DriverSupplyService/UpsertProfile|DriverSupplyService/AddVehicle|DriverSupplyService/CreateUploadUrl|DriverSupplyService/SubmitDocument|DriverSupplyService/CompleteLiveness|IdentityService/ConfirmDevice|DriverSupplyService/CompleteTraining|DriverSupplyService/AcceptTerms|DriverSupplyService/SubmitForReview|DriverSupplyService/ListReviewQueue|DriverSupplyService/ReviewDocument)\", rpc_status_code=~\"INTERNAL|UNAVAILABLE|DEADLINE_EXCEEDED|UNKNOWN|DATA_LOSS\"}[$__rate_interval]))",
+     "legendFormat": "{{rpc_method}} {{rpc_status_code}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0,
+     "noValue": "No errors"
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 39,
+   "gridPos": {
+    "x": 12,
+    "y": 71,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Events /s, and records waiting",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (topic) (rate(kafka_partition_current_offset_ratio{topic=~\"supply\\\\.driver\\\\.status\\\\.v1\"}[5m]))",
+     "legendFormat": "{{topic}} /s",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (group) (kafka_consumer_group_lag_ratio{group=~\"dispatch\\\\-drivers\"}) > 0",
+     "legendFormat": "{{group}} waiting",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 40,
+   "gridPos": {
+    "x": 18,
+    "y": 71,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "row",
+   "title": "Go online and offline",
+   "id": 41,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 80,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "timeseries",
+   "title": "Calls /s",
+   "description": "A driver is free for offers only while the app reports positions.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (method, route) (rate(rh_bff_request_duration_seconds_count{route=~\"/v1/offline|/v1/online\"}[$__rate_interval]))",
+     "legendFormat": "{{method}} {{route}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (rpc_method) (rate(rpc_server_call_duration_seconds_count{rpc_method=~\".*(DriverSupplyService/GoOnline|SafetyService/CheckRisk|DeviceService/Subscribe|DriverSupplyService/GoOffline|GatewayInternalService/Deliver)\"}[$__rate_interval]))",
+     "legendFormat": "{{rpc_method}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 42,
+   "gridPos": {
+    "x": 0,
+    "y": 81,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "p95",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "histogram_quantile(0.95, sum by (le, method, route) (rate(rh_bff_request_duration_seconds_bucket{route=~\"/v1/offline|/v1/online\"}[$__rate_interval])))",
+     "legendFormat": "{{method}} {{route}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "histogram_quantile(0.95, sum by (le, rpc_method) (rate(rpc_server_call_duration_seconds_bucket{rpc_method=~\".*(DriverSupplyService/GoOnline|SafetyService/CheckRisk|DeviceService/Subscribe|DriverSupplyService/GoOffline|GatewayInternalService/Deliver)\"}[$__rate_interval])))",
+     "legendFormat": "{{rpc_method}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 43,
+   "gridPos": {
+    "x": 6,
+    "y": 81,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Errors /s",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (method, route, status) (rate(rh_bff_request_duration_seconds_count{route=~\"/v1/offline|/v1/online\", status=~\"5..\"}[$__rate_interval]))",
+     "legendFormat": "{{method}} {{route}} {{status}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (rpc_method, rpc_status_code) (rate(rpc_server_call_duration_seconds_count{rpc_method=~\".*(DriverSupplyService/GoOnline|SafetyService/CheckRisk|DeviceService/Subscribe|DriverSupplyService/GoOffline|GatewayInternalService/Deliver)\", rpc_status_code=~\"INTERNAL|UNAVAILABLE|DEADLINE_EXCEEDED|UNKNOWN|DATA_LOSS\"}[$__rate_interval]))",
+     "legendFormat": "{{rpc_method}} {{rpc_status_code}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0,
+     "noValue": "No errors"
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 44,
+   "gridPos": {
+    "x": 12,
+    "y": 81,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Events /s, and records waiting",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (topic) (rate(kafka_partition_current_offset_ratio{topic=~\"supply\\\\.driver\\\\.status\\\\.v1|device\\\\.outbound\\\\.v1\"}[5m]))",
+     "legendFormat": "{{topic}} /s",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (group) (kafka_consumer_group_lag_ratio{group=~\"dispatch\\\\-drivers|loc\\\\-state|push\\\\-router\"}) > 0",
+     "legendFormat": "{{group}} waiting",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 45,
+   "gridPos": {
+    "x": 18,
+    "y": 81,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "row",
+   "title": "Pay what is owed",
+   "id": 46,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 90,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "timeseries",
+   "title": "Calls /s",
+   "description": "A rider pays a failed fare, a driver pays commission from cash trips.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (method, route) (rate(rh_bff_request_duration_seconds_count{route=~\"/v1/balance|/v1/checkouts/\\\\{checkoutId\\\\}|/v1/debt/checkout|/v1/outstanding|/v1/outstanding/checkout|/v1/outstanding/pay\"}[$__rate_interval]))",
+     "legendFormat": "{{method}} {{route}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (rpc_method) (rate(rpc_server_call_duration_seconds_count{rpc_method=~\".*(PaymentsService/GetOutstanding|PaymentsService/PayOutstanding|PaymentsService/CreateCheckout|PaymentsService/GetCheckout|LedgerService/GetDriverPosition)\"}[$__rate_interval]))",
+     "legendFormat": "{{rpc_method}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 47,
+   "gridPos": {
+    "x": 0,
+    "y": 91,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "p95",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "histogram_quantile(0.95, sum by (le, method, route) (rate(rh_bff_request_duration_seconds_bucket{route=~\"/v1/balance|/v1/checkouts/\\\\{checkoutId\\\\}|/v1/debt/checkout|/v1/outstanding|/v1/outstanding/checkout|/v1/outstanding/pay\"}[$__rate_interval])))",
+     "legendFormat": "{{method}} {{route}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "histogram_quantile(0.95, sum by (le, rpc_method) (rate(rpc_server_call_duration_seconds_bucket{rpc_method=~\".*(PaymentsService/GetOutstanding|PaymentsService/PayOutstanding|PaymentsService/CreateCheckout|PaymentsService/GetCheckout|LedgerService/GetDriverPosition)\"}[$__rate_interval])))",
+     "legendFormat": "{{rpc_method}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 48,
+   "gridPos": {
+    "x": 6,
+    "y": 91,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Errors /s",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (method, route, status) (rate(rh_bff_request_duration_seconds_count{route=~\"/v1/balance|/v1/checkouts/\\\\{checkoutId\\\\}|/v1/debt/checkout|/v1/outstanding|/v1/outstanding/checkout|/v1/outstanding/pay\", status=~\"5..\"}[$__rate_interval]))",
+     "legendFormat": "{{method}} {{route}} {{status}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (rpc_method, rpc_status_code) (rate(rpc_server_call_duration_seconds_count{rpc_method=~\".*(PaymentsService/GetOutstanding|PaymentsService/PayOutstanding|PaymentsService/CreateCheckout|PaymentsService/GetCheckout|LedgerService/GetDriverPosition)\", rpc_status_code=~\"INTERNAL|UNAVAILABLE|DEADLINE_EXCEEDED|UNKNOWN|DATA_LOSS\"}[$__rate_interval]))",
+     "legendFormat": "{{rpc_method}} {{rpc_status_code}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0,
+     "noValue": "No errors"
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 49,
+   "gridPos": {
+    "x": 12,
+    "y": 91,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Events /s, and records waiting",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (topic) (rate(kafka_partition_current_offset_ratio{topic=~\"payment\\\\.charge\\\\.lifecycle\\\\.v1|payment\\\\.account\\\\.status\\\\.v1|ledger\\\\.journal\\\\.posted\\\\.v1\"}[5m]))",
+     "legendFormat": "{{topic}} /s",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (group) (kafka_consumer_group_lag_ratio{group=~\"led\\\\-pay|prc\\\\-carry|trip\\\\-payment\\\\-blocks|pay\\\\-debt|driver\\\\-supply\\\\-debt\"}) > 0",
+     "legendFormat": "{{group}} waiting",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 50,
+   "gridPos": {
+    "x": 18,
+    "y": 91,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "row",
+   "title": "Refund and voucher",
+   "id": 51,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 100,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "timeseries",
+   "title": "Calls /s",
+   "description": "Small clear cases are decided by rule, the others by a person; the money goes back the way it came.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (method, route) (rate(rh_bff_request_duration_seconds_count{route=~\"/v1/me/vouchers|/v1/refunds/queue|/v1/refunds/\\\\{refundId\\\\}/review|/v1/refunds/\\\\{refundId\\\\}/to\\\\-bank|/v1/trips/\\\\{tripId\\\\}/refund\\\\-requests\"}[$__rate_interval]))",
+     "legendFormat": "{{method}} {{route}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (rpc_method) (rate(rpc_server_call_duration_seconds_count{rpc_method=~\".*(PaymentsService/RequestRefund|PaymentsService/GetRefund|TripService/GetTrip|SafetyService/CheckRisk|TripService/GetFareInputs|PricingService/ReviewFare|PaymentsService/ListRefunds|PaymentsService/ReviewRefund|PricingService/ListVouchers|PaymentsService/ConvertRefundToBank|PricingService/CancelVoucher)\"}[$__rate_interval]))",
+     "legendFormat": "{{rpc_method}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 52,
+   "gridPos": {
+    "x": 0,
+    "y": 101,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "p95",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "histogram_quantile(0.95, sum by (le, method, route) (rate(rh_bff_request_duration_seconds_bucket{route=~\"/v1/me/vouchers|/v1/refunds/queue|/v1/refunds/\\\\{refundId\\\\}/review|/v1/refunds/\\\\{refundId\\\\}/to\\\\-bank|/v1/trips/\\\\{tripId\\\\}/refund\\\\-requests\"}[$__rate_interval])))",
+     "legendFormat": "{{method}} {{route}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "histogram_quantile(0.95, sum by (le, rpc_method) (rate(rpc_server_call_duration_seconds_bucket{rpc_method=~\".*(PaymentsService/RequestRefund|PaymentsService/GetRefund|TripService/GetTrip|SafetyService/CheckRisk|TripService/GetFareInputs|PricingService/ReviewFare|PaymentsService/ListRefunds|PaymentsService/ReviewRefund|PricingService/ListVouchers|PaymentsService/ConvertRefundToBank|PricingService/CancelVoucher)\"}[$__rate_interval])))",
+     "legendFormat": "{{rpc_method}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 53,
+   "gridPos": {
+    "x": 6,
+    "y": 101,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Errors /s",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (method, route, status) (rate(rh_bff_request_duration_seconds_count{route=~\"/v1/me/vouchers|/v1/refunds/queue|/v1/refunds/\\\\{refundId\\\\}/review|/v1/refunds/\\\\{refundId\\\\}/to\\\\-bank|/v1/trips/\\\\{tripId\\\\}/refund\\\\-requests\", status=~\"5..\"}[$__rate_interval]))",
+     "legendFormat": "{{method}} {{route}} {{status}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (rpc_method, rpc_status_code) (rate(rpc_server_call_duration_seconds_count{rpc_method=~\".*(PaymentsService/RequestRefund|PaymentsService/GetRefund|TripService/GetTrip|SafetyService/CheckRisk|TripService/GetFareInputs|PricingService/ReviewFare|PaymentsService/ListRefunds|PaymentsService/ReviewRefund|PricingService/ListVouchers|PaymentsService/ConvertRefundToBank|PricingService/CancelVoucher)\", rpc_status_code=~\"INTERNAL|UNAVAILABLE|DEADLINE_EXCEEDED|UNKNOWN|DATA_LOSS\"}[$__rate_interval]))",
+     "legendFormat": "{{rpc_method}} {{rpc_status_code}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0,
+     "noValue": "No errors"
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 54,
+   "gridPos": {
+    "x": 12,
+    "y": 101,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Events /s, and records waiting",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (topic) (rate(kafka_partition_current_offset_ratio{topic=~\"payment\\\\.charge\\\\.lifecycle\\\\.v1|pricing\\\\.promo\\\\.lifecycle\\\\.v1|payment\\\\.payout\\\\.lifecycle\\\\.v1\"}[5m]))",
+     "legendFormat": "{{topic}} /s",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (group) (kafka_consumer_group_lag_ratio{group=~\"led\\\\-pay|prc\\\\-voucher|led\\\\-voucher|led\\\\-payout\"}) > 0",
+     "legendFormat": "{{group}} waiting",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 55,
+   "gridPos": {
+    "x": 18,
+    "y": 101,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "row",
+   "title": "Pay the drivers",
+   "id": 56,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 110,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "timeseries",
+   "title": "Calls /s",
+   "description": "Yesterday's earnings, less what the driver owes, every day.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (method, route) (rate(rh_bff_request_duration_seconds_count{route=~\"/v1/bank\\\\-account|/v1/payouts|/v1/payouts/holds|/v1/payouts/holds/\\\\{holdId\\\\}/approve\\\\-release|/v1/statements\"}[$__rate_interval]))",
+     "legendFormat": "{{method}} {{route}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (rpc_method) (rate(rpc_server_call_duration_seconds_count{rpc_method=~\".*(PaymentsService/SetBankAccount|DriverSupplyService/CheckLegalName|LedgerService/GetPayables|LedgerService/LookupJournals|PaymentsService/ListPayouts|LedgerService/GetDriverStatement|LedgerService/GetEarnings|PaymentsService/PlaceHold|PaymentsService/ApproveHoldRelease)\"}[$__rate_interval]))",
+     "legendFormat": "{{rpc_method}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 57,
+   "gridPos": {
+    "x": 0,
+    "y": 111,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "p95",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "histogram_quantile(0.95, sum by (le, method, route) (rate(rh_bff_request_duration_seconds_bucket{route=~\"/v1/bank\\\\-account|/v1/payouts|/v1/payouts/holds|/v1/payouts/holds/\\\\{holdId\\\\}/approve\\\\-release|/v1/statements\"}[$__rate_interval])))",
+     "legendFormat": "{{method}} {{route}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "histogram_quantile(0.95, sum by (le, rpc_method) (rate(rpc_server_call_duration_seconds_bucket{rpc_method=~\".*(PaymentsService/SetBankAccount|DriverSupplyService/CheckLegalName|LedgerService/GetPayables|LedgerService/LookupJournals|PaymentsService/ListPayouts|LedgerService/GetDriverStatement|LedgerService/GetEarnings|PaymentsService/PlaceHold|PaymentsService/ApproveHoldRelease)\"}[$__rate_interval])))",
+     "legendFormat": "{{rpc_method}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 58,
+   "gridPos": {
+    "x": 6,
+    "y": 111,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Errors /s",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (method, route, status) (rate(rh_bff_request_duration_seconds_count{route=~\"/v1/bank\\\\-account|/v1/payouts|/v1/payouts/holds|/v1/payouts/holds/\\\\{holdId\\\\}/approve\\\\-release|/v1/statements\", status=~\"5..\"}[$__rate_interval]))",
+     "legendFormat": "{{method}} {{route}} {{status}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (rpc_method, rpc_status_code) (rate(rpc_server_call_duration_seconds_count{rpc_method=~\".*(PaymentsService/SetBankAccount|DriverSupplyService/CheckLegalName|LedgerService/GetPayables|LedgerService/LookupJournals|PaymentsService/ListPayouts|LedgerService/GetDriverStatement|LedgerService/GetEarnings|PaymentsService/PlaceHold|PaymentsService/ApproveHoldRelease)\", rpc_status_code=~\"INTERNAL|UNAVAILABLE|DEADLINE_EXCEEDED|UNKNOWN|DATA_LOSS\"}[$__rate_interval]))",
+     "legendFormat": "{{rpc_method}} {{rpc_status_code}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0,
+     "noValue": "No errors"
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 59,
+   "gridPos": {
+    "x": 12,
+    "y": 111,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Events /s, and records waiting",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (topic) (rate(kafka_partition_current_offset_ratio{topic=~\"payment\\\\.payout\\\\.lifecycle\\\\.v1\"}[5m]))",
+     "legendFormat": "{{topic}} /s",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (group) (kafka_consumer_group_lag_ratio{group=~\"led\\\\-payout\"}) > 0",
+     "legendFormat": "{{group}} waiting",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 60,
+   "gridPos": {
+    "x": 18,
+    "y": 111,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "row",
+   "title": "Settle, reconcile, dispute",
+   "id": 61,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 120,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "timeseries",
+   "title": "Calls /s",
+   "description": "Every instruction is found again in the provider's report and the bank statement, or it is a break.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (method, route) (rate(rh_bff_request_duration_seconds_count{route=~\"/v1/chargebacks/\\\\{chargebackId\\\\}/submit|/v1/recon/breaks|/v1/recon/breaks/\\\\{breakId\\\\}/resolve\"}[$__rate_interval]))",
+     "legendFormat": "{{method}} {{route}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (rpc_method) (rate(rpc_server_call_duration_seconds_count{rpc_method=~\".*(LedgerService/LookupJournals|LedgerService/ReportReconStatus|PaymentsService/ListBreaks|PaymentsService/ResolveBreak|PaymentsService/SubmitChargeback|PaymentsService/GetChargeback)\"}[$__rate_interval]))",
+     "legendFormat": "{{rpc_method}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 62,
+   "gridPos": {
+    "x": 0,
+    "y": 121,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "p95",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "histogram_quantile(0.95, sum by (le, method, route) (rate(rh_bff_request_duration_seconds_bucket{route=~\"/v1/chargebacks/\\\\{chargebackId\\\\}/submit|/v1/recon/breaks|/v1/recon/breaks/\\\\{breakId\\\\}/resolve\"}[$__rate_interval])))",
+     "legendFormat": "{{method}} {{route}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "histogram_quantile(0.95, sum by (le, rpc_method) (rate(rpc_server_call_duration_seconds_bucket{rpc_method=~\".*(LedgerService/LookupJournals|LedgerService/ReportReconStatus|PaymentsService/ListBreaks|PaymentsService/ResolveBreak|PaymentsService/SubmitChargeback|PaymentsService/GetChargeback)\"}[$__rate_interval])))",
+     "legendFormat": "{{rpc_method}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 63,
+   "gridPos": {
+    "x": 6,
+    "y": 121,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Errors /s",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (method, route, status) (rate(rh_bff_request_duration_seconds_count{route=~\"/v1/chargebacks/\\\\{chargebackId\\\\}/submit|/v1/recon/breaks|/v1/recon/breaks/\\\\{breakId\\\\}/resolve\", status=~\"5..\"}[$__rate_interval]))",
+     "legendFormat": "{{method}} {{route}} {{status}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (rpc_method, rpc_status_code) (rate(rpc_server_call_duration_seconds_count{rpc_method=~\".*(LedgerService/LookupJournals|LedgerService/ReportReconStatus|PaymentsService/ListBreaks|PaymentsService/ResolveBreak|PaymentsService/SubmitChargeback|PaymentsService/GetChargeback)\", rpc_status_code=~\"INTERNAL|UNAVAILABLE|DEADLINE_EXCEEDED|UNKNOWN|DATA_LOSS\"}[$__rate_interval]))",
+     "legendFormat": "{{rpc_method}} {{rpc_status_code}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0,
+     "noValue": "No errors"
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 64,
+   "gridPos": {
+    "x": 12,
+    "y": 121,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Events /s, and records waiting",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (topic) (rate(kafka_partition_current_offset_ratio{topic=~\"payment\\\\.settlement\\\\.v1|payment\\\\.charge\\\\.lifecycle\\\\.v1\"}[5m]))",
+     "legendFormat": "{{topic}} /s",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (group) (kafka_consumer_group_lag_ratio{group=~\"led\\\\-settle|led\\\\-pay\"}) > 0",
+     "legendFormat": "{{group}} waiting",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 65,
+   "gridPos": {
+    "x": 18,
+    "y": 121,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "row",
+   "title": "SOS and safety cases",
+   "id": 66,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 130,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "timeseries",
+   "title": "Calls /s",
+   "description": "It works with everything else down: no rate limit, no version gate, and a way around trust-safety.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (method, route) (rate(rh_bff_request_duration_seconds_count{route=~\"/v1/safety/cases|/v1/safety/cases/\\\\{caseId\\\\}/ack|/v1/safety/cases/\\\\{caseId\\\\}/evidence|/v1/safety/cases/\\\\{caseId\\\\}/resolve|/v1/safety/flags/\\\\{flagId\\\\}/clear|/v1/trips/\\\\{tripId\\\\}/sos\"}[$__rate_interval]))",
+     "legendFormat": "{{method}} {{route}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (rpc_method) (rate(rpc_server_call_duration_seconds_count{rpc_method=~\".*(SafetyService/RaiseSos|TripService/GetTrip|SafetyService/ListCases|SafetyService/AckCase|SafetyService/GetCaseEvidence|SafetyService/ResolveCase|SafetyService/ClearFlag)\"}[$__rate_interval]))",
+     "legendFormat": "{{rpc_method}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 67,
+   "gridPos": {
+    "x": 0,
+    "y": 131,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "p95",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "histogram_quantile(0.95, sum by (le, method, route) (rate(rh_bff_request_duration_seconds_bucket{route=~\"/v1/safety/cases|/v1/safety/cases/\\\\{caseId\\\\}/ack|/v1/safety/cases/\\\\{caseId\\\\}/evidence|/v1/safety/cases/\\\\{caseId\\\\}/resolve|/v1/safety/flags/\\\\{flagId\\\\}/clear|/v1/trips/\\\\{tripId\\\\}/sos\"}[$__rate_interval])))",
+     "legendFormat": "{{method}} {{route}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "histogram_quantile(0.95, sum by (le, rpc_method) (rate(rpc_server_call_duration_seconds_bucket{rpc_method=~\".*(SafetyService/RaiseSos|TripService/GetTrip|SafetyService/ListCases|SafetyService/AckCase|SafetyService/GetCaseEvidence|SafetyService/ResolveCase|SafetyService/ClearFlag)\"}[$__rate_interval])))",
+     "legendFormat": "{{rpc_method}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 68,
+   "gridPos": {
+    "x": 6,
+    "y": 131,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Errors /s",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (method, route, status) (rate(rh_bff_request_duration_seconds_count{route=~\"/v1/safety/cases|/v1/safety/cases/\\\\{caseId\\\\}/ack|/v1/safety/cases/\\\\{caseId\\\\}/evidence|/v1/safety/cases/\\\\{caseId\\\\}/resolve|/v1/safety/flags/\\\\{flagId\\\\}/clear|/v1/trips/\\\\{tripId\\\\}/sos\", status=~\"5..\"}[$__rate_interval]))",
+     "legendFormat": "{{method}} {{route}} {{status}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (rpc_method, rpc_status_code) (rate(rpc_server_call_duration_seconds_count{rpc_method=~\".*(SafetyService/RaiseSos|TripService/GetTrip|SafetyService/ListCases|SafetyService/AckCase|SafetyService/GetCaseEvidence|SafetyService/ResolveCase|SafetyService/ClearFlag)\", rpc_status_code=~\"INTERNAL|UNAVAILABLE|DEADLINE_EXCEEDED|UNKNOWN|DATA_LOSS\"}[$__rate_interval]))",
+     "legendFormat": "{{rpc_method}} {{rpc_status_code}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0,
+     "noValue": "No errors"
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 69,
+   "gridPos": {
+    "x": 12,
+    "y": 131,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Events /s, and records waiting",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (topic) (rate(kafka_partition_current_offset_ratio{topic=~\"safety\\\\.case\\\\.lifecycle\\\\.v1|safety\\\\.sos\\\\.fallback\\\\.v1\"}[5m]))",
+     "legendFormat": "{{topic}} /s",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (group) (kafka_consumer_group_lag_ratio{group=~\"sup\\\\-safety|pay\\\\-risk|prc\\\\-promo|ts\\\\-sos\\\\-import\"}) > 0",
+     "legendFormat": "{{group}} waiting",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 70,
+   "gridPos": {
+    "x": 18,
+    "y": 131,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "row",
+   "title": "Ride check and shared trip",
+   "id": 71,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 140,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "timeseries",
+   "title": "Calls /s",
+   "description": "A long stop or another way asks both people; no answer becomes a case.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (method, route) (rate(rh_bff_request_duration_seconds_count{route=~\"/v1/ride\\\\-checks/\\\\{checkId\\\\}/answer|/v1/s/\\\\{token\\\\}|/v1/trips/\\\\{tripId\\\\}/share\\\\-link\"}[$__rate_interval]))",
+     "legendFormat": "{{method}} {{route}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (rpc_method) (rate(rpc_server_call_duration_seconds_count{rpc_method=~\".*(TripService/GetTrip|GatewayInternalService/Deliver|SafetyService/RespondRideCheck|SafetyService/CreateShareLink|SafetyService/ResolveShareLink|DriverSupplyService/GetDriverCard|LocationService/GetPosition|TripService/GetLiveRoute)\"}[$__rate_interval]))",
+     "legendFormat": "{{rpc_method}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 72,
+   "gridPos": {
+    "x": 0,
+    "y": 141,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "p95",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "histogram_quantile(0.95, sum by (le, method, route) (rate(rh_bff_request_duration_seconds_bucket{route=~\"/v1/ride\\\\-checks/\\\\{checkId\\\\}/answer|/v1/s/\\\\{token\\\\}|/v1/trips/\\\\{tripId\\\\}/share\\\\-link\"}[$__rate_interval])))",
+     "legendFormat": "{{method}} {{route}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "histogram_quantile(0.95, sum by (le, rpc_method) (rate(rpc_server_call_duration_seconds_bucket{rpc_method=~\".*(TripService/GetTrip|GatewayInternalService/Deliver|SafetyService/RespondRideCheck|SafetyService/CreateShareLink|SafetyService/ResolveShareLink|DriverSupplyService/GetDriverCard|LocationService/GetPosition|TripService/GetLiveRoute)\"}[$__rate_interval])))",
+     "legendFormat": "{{rpc_method}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 73,
+   "gridPos": {
+    "x": 6,
+    "y": 141,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Errors /s",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (method, route, status) (rate(rh_bff_request_duration_seconds_count{route=~\"/v1/ride\\\\-checks/\\\\{checkId\\\\}/answer|/v1/s/\\\\{token\\\\}|/v1/trips/\\\\{tripId\\\\}/share\\\\-link\", status=~\"5..\"}[$__rate_interval]))",
+     "legendFormat": "{{method}} {{route}} {{status}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (rpc_method, rpc_status_code) (rate(rpc_server_call_duration_seconds_count{rpc_method=~\".*(TripService/GetTrip|GatewayInternalService/Deliver|SafetyService/RespondRideCheck|SafetyService/CreateShareLink|SafetyService/ResolveShareLink|DriverSupplyService/GetDriverCard|LocationService/GetPosition|TripService/GetLiveRoute)\", rpc_status_code=~\"INTERNAL|UNAVAILABLE|DEADLINE_EXCEEDED|UNKNOWN|DATA_LOSS\"}[$__rate_interval]))",
+     "legendFormat": "{{rpc_method}} {{rpc_status_code}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0,
+     "noValue": "No errors"
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 74,
+   "gridPos": {
+    "x": 12,
+    "y": 141,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Events /s, and records waiting",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (topic) (rate(kafka_partition_current_offset_ratio{topic=~\"safety\\\\.ridecheck\\\\.trips\\\\.v1|device\\\\.outbound\\\\.v1|safety\\\\.case\\\\.lifecycle\\\\.v1\"}[5m]))",
+     "legendFormat": "{{topic}} /s",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (group) (kafka_consumer_group_lag_ratio{group=~\"ts\\\\-ridecheck|push\\\\-router\"}) > 0",
+     "legendFormat": "{{group}} waiting",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 75,
+   "gridPos": {
+    "x": 18,
+    "y": 141,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "row",
+   "title": "A message reaches a phone",
+   "id": 76,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 150,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "timeseries",
+   "title": "Calls /s",
+   "description": "Messages are hints, the server's state is the truth: after a gap the app asks for all of it at once.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (rpc_method) (rate(rpc_server_call_duration_seconds_count{rpc_method=~\".*(DeviceService/Subscribe|GatewayInternalService/Deliver|DeviceService/Ack|DeviceService/Sync|TripService/GetActiveTrip|DispatchService/GetActiveOffer|DriverSupplyService/GetOnlineStatus)\"}[$__rate_interval]))",
+     "legendFormat": "{{rpc_method}}",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 77,
+   "gridPos": {
+    "x": 0,
+    "y": 151,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "p95",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "histogram_quantile(0.95, sum by (le, rpc_method) (rate(rpc_server_call_duration_seconds_bucket{rpc_method=~\".*(DeviceService/Subscribe|GatewayInternalService/Deliver|DeviceService/Ack|DeviceService/Sync|TripService/GetActiveTrip|DispatchService/GetActiveOffer|DriverSupplyService/GetOnlineStatus)\"}[$__rate_interval])))",
+     "legendFormat": "{{rpc_method}}",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 78,
+   "gridPos": {
+    "x": 6,
+    "y": 151,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Errors /s",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (rpc_method, rpc_status_code) (rate(rpc_server_call_duration_seconds_count{rpc_method=~\".*(DeviceService/Subscribe|GatewayInternalService/Deliver|DeviceService/Ack|DeviceService/Sync|TripService/GetActiveTrip|DispatchService/GetActiveOffer|DriverSupplyService/GetOnlineStatus)\", rpc_status_code=~\"INTERNAL|UNAVAILABLE|DEADLINE_EXCEEDED|UNKNOWN|DATA_LOSS\"}[$__rate_interval]))",
+     "legendFormat": "{{rpc_method}} {{rpc_status_code}}",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0,
+     "noValue": "No errors"
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 79,
+   "gridPos": {
+    "x": 12,
+    "y": 151,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Events /s, and records waiting",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (topic) (rate(kafka_partition_current_offset_ratio{topic=~\"device\\\\.outbound\\\\.v1|device\\\\.delivery\\\\.acked\\\\.v1\"}[5m]))",
+     "legendFormat": "{{topic}} /s",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (group) (kafka_consumer_group_lag_ratio{group=~\"push\\\\-router|dispatch\\\\-acks\"}) > 0",
+     "legendFormat": "{{group}} waiting",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 80,
+   "gridPos": {
+    "x": 18,
+    "y": 151,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "row",
+   "title": "Change a price or a rule",
+   "id": 81,
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 160,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "timeseries",
+   "title": "Calls /s",
+   "description": "Two people for money and risk; running services take the new version within seconds.",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (method, route) (rate(rh_bff_request_duration_seconds_count{route=~\"/v1/params/\\\\{service\\\\}|/v1/params/\\\\{service\\\\}/\\\\{name\\\\}/proposals|/v1/params/\\\\{service\\\\}/\\\\{name\\\\}/versions/\\\\{version\\\\}/approve\"}[$__rate_interval]))",
+     "legendFormat": "{{method}} {{route}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (rpc_method) (rate(rpc_server_call_duration_seconds_count{rpc_method=~\".*(ParamsService/ListSets|ParamsService/Propose|ParamsService/GetSet|ParamsService/Approve)\"}[$__rate_interval]))",
+     "legendFormat": "{{rpc_method}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 82,
+   "gridPos": {
+    "x": 0,
+    "y": 161,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "p95",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "histogram_quantile(0.95, sum by (le, method, route) (rate(rh_bff_request_duration_seconds_bucket{route=~\"/v1/params/\\\\{service\\\\}|/v1/params/\\\\{service\\\\}/\\\\{name\\\\}/proposals|/v1/params/\\\\{service\\\\}/\\\\{name\\\\}/versions/\\\\{version\\\\}/approve\"}[$__rate_interval])))",
+     "legendFormat": "{{method}} {{route}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "histogram_quantile(0.95, sum by (le, rpc_method) (rate(rpc_server_call_duration_seconds_bucket{rpc_method=~\".*(ParamsService/ListSets|ParamsService/Propose|ParamsService/GetSet|ParamsService/Approve)\"}[$__rate_interval])))",
+     "legendFormat": "{{rpc_method}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 83,
+   "gridPos": {
+    "x": 6,
+    "y": 161,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Errors /s",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (method, route, status) (rate(rh_bff_request_duration_seconds_count{route=~\"/v1/params/\\\\{service\\\\}|/v1/params/\\\\{service\\\\}/\\\\{name\\\\}/proposals|/v1/params/\\\\{service\\\\}/\\\\{name\\\\}/versions/\\\\{version\\\\}/approve\", status=~\"5..\"}[$__rate_interval]))",
+     "legendFormat": "{{method}} {{route}} {{status}}",
+     "refId": "A"
+    },
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (rpc_method, rpc_status_code) (rate(rpc_server_call_duration_seconds_count{rpc_method=~\".*(ParamsService/ListSets|ParamsService/Propose|ParamsService/GetSet|ParamsService/Approve)\", rpc_status_code=~\"INTERNAL|UNAVAILABLE|DEADLINE_EXCEEDED|UNKNOWN|DATA_LOSS\"}[$__rate_interval]))",
+     "legendFormat": "{{rpc_method}} {{rpc_status_code}}",
+     "refId": "B"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "reqps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0,
+     "noValue": "No errors"
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 84,
+   "gridPos": {
+    "x": 12,
+    "y": 161,
+    "w": 6,
+    "h": 9
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Events /s, and records waiting",
+   "description": "",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "targets": [
+    {
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "sum by (topic) (rate(kafka_partition_current_offset_ratio{topic=~\"ops\\\\.audit\\\\.v1|platform\\\\.params\\\\.activated\\\\.v1\"}[5m]))",
+     "legendFormat": "{{topic}} /s",
+     "refId": "A"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "stacking": {
+       "mode": "none"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "lastNotNull",
+      "max"
+     ],
+     "sortBy": "Max",
+     "sortDesc": true
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 85,
+   "gridPos": {
+    "x": 18,
+    "y": 161,
+    "w": 6,
+    "h": 9
+   }
+  }
+ ],
+ "annotations": {
+  "list": []
+ }
+}

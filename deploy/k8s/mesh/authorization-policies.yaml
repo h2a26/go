@@ -21,7 +21,6 @@ spec:
       to:
         - operation:
             paths:
-              - "/rh.device.v1.GatewayInternalService/Deliver"
               - "/rh.device.v1.GatewayInternalService/Disconnect"
     - from:
         - source:
@@ -641,7 +640,6 @@ spec:
               - "/rh.payments.v1.PaymentsService/ListHolds"
               - "/rh.payments.v1.PaymentsService/ListInstructions"
               - "/rh.payments.v1.PaymentsService/ListPayouts"
-              - "/rh.payments.v1.PaymentsService/ListRefundReasons"
               - "/rh.payments.v1.PaymentsService/ListRefunds"
               - "/rh.payments.v1.PaymentsService/ListSettlementBatches"
               - "/rh.payments.v1.PaymentsService/PlaceHold"
@@ -824,7 +822,6 @@ spec:
         - operation:
             paths:
               - "/rh.trip.v1.TripService/GetActiveTrip"
-              - "/rh.trip.v1.TripService/GetTrip"
     - from:
         - source:
             principals: ["cluster.local/ns/rh/sa/dispatch"]
@@ -844,7 +841,6 @@ spec:
               - "/rh.trip.v1.TripService/GetActiveTrip"
               - "/rh.trip.v1.TripService/GetLiveRoute"
               - "/rh.trip.v1.TripService/GetNavigation"
-              - "/rh.trip.v1.TripService/GetTrip"
               - "/rh.trip.v1.TripService/MarkArrived"
               - "/rh.trip.v1.TripService/StartTrip"
     - from:
@@ -895,7 +891,6 @@ spec:
       to:
         - operation:
             paths:
-              - "/rh.trip.v1.TripService/GetFareInputs"
               - "/rh.trip.v1.TripService/GetLiveRoute"
               - "/rh.trip.v1.TripService/GetTrip"
 ---

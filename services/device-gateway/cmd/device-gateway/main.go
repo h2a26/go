@@ -182,7 +182,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 
 	h := hub.New()
 	pub := adapters.Producer{Client: producer, Source: service}
-	api := deviceapi.New(deviceapi.Config{Pod: s.podAddr, Clock: clock.System{}}, deviceapi.Deps{
+	api := deviceapi.New(deviceapi.Config{Pod: s.podAddr, Clock: clock.System{}, Limits: deviceapi.DefaultLimits()}, deviceapi.Deps{
 		Verifier: &authn.Verifier{Issuer: s.tokenIssuer, Keys: &authn.KeySet{URL: s.jwksURL}, Deny: authn.ValkeyDeny{Client: vk}},
 		Edge:     edge.Store{Client: vk}, Hub: h, Pings: pub, Acks: pub, Peers: peers,
 		Views: adapters.Views{Trips: tripv1.NewTripServiceClient(tripConn), Offers: dispatchv1.NewDispatchServiceClient(dispatchConn),

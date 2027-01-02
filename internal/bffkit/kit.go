@@ -88,9 +88,6 @@ func New(cfg Config) *Kit {
 // Mux is the router to mount the generated handlers on, under Prefix.
 func (k *Kit) Mux() *chi.Mux { return k.mux }
 
-// Domain is the BFF's own error domain.
-func (k *Kit) Domain() string { return k.cfg.Domain }
-
 // MaxBody bounds request bodies; maxStored bounds a stored idempotent response.
 const (
 	MaxBody   = 64 << 10

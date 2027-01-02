@@ -4,7 +4,7 @@
 |---|---|
 | Status | Draft |
 | Owner services | `dispatch`, `location` |
-| Related | ADR-0004, ADR-0009, [Flow 1](../02-hla/flows/01-request-to-assignment.md), [Flow 4](../02-hla/flows/04-connection-loss-mid-offer.md), [Driver](06-driver.md), REG-12, REG-14 |
+| Related | ADR-0004, ADR-0009, [flow rules §1](../02-hla/flow-rules.md#1-booking-quote-to-driver), [flow rules §4](../02-hla/flow-rules.md#4-a-lost-connection-while-an-offer-is-open), [Driver](06-driver.md), REG-12, REG-14 |
 
 ## 1. Goals, in priority order
 1. **Never** double-assign a driver or a trip.
@@ -69,7 +69,7 @@
 | DSP-P-10 | Short-trip threshold for airport re-entry | 8 km | per zone |
 
 The Valkey offer lock TTL is therefore **25 s** (hard cap + grace + margin), as reflected in ADR-0009 and
-[Flow 4](../02-hla/flows/04-connection-loss-mid-offer.md).
+[flow rules §4](../02-hla/flow-rules.md#4-a-lost-connection-while-an-offer-is-open).
 
 ## 6. Metrics Product will watch
 Time to assign (p50/p90), fulfilment rate, pickup ETA (quoted vs. actual), offer acceptance rate, offers per trip,

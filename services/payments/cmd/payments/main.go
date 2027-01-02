@@ -181,8 +181,8 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		return err
 	}
 	if s.env != "local" {
-		// Only the stand-in PSP exists; tokens are not KMS-encrypted and refunds,
-		// chargebacks, payouts and reconciliation are not built.
+		// Only the stand-in PSP, rails and bank exist, and card tokens are not
+		// KMS-encrypted yet (ADR-0021).
 		return errors.New("payments: only ENV=local is supported")
 	}
 	pool, err := pgdb.Open(ctx, s.databaseURL, pgdb.Options{})
@@ -402,6 +402,20 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	lc.Go("checkout-sweep", func(ctx context.Context) error {
 		return pgdb.Periodic(ctx, pool, "payments:checkout-sweep", time.Minute, func(ctx context.Context) error {
 			_, err := svc.SweepCheckouts(ctx)
+			return err
+		})
+	})
+	lc.Go("settlement-sweep", func(ctx context.Context) error {
+		// Balance payments whose PSP answer was never recorded (PAY-BR-05).
+		return pgdb.Periodic(ctx, pool, "payments:settlement-sweep", time.Minute, func(ctx context.Context) error {
+			_, err := svc.SweepSettlements(ctx)
+			return err
+		})
+	})
+	lc.Go("refund-sweep", func(ctx context.Context) error {
+		// Approved card refunds whose payment never started (PAY-BR-18).
+		return pgdb.Periodic(ctx, pool, "payments:refund-sweep", time.Minute, func(ctx context.Context) error {
+			_, err := svc.SweepRefunds(ctx)
 			return err
 		})
 	})

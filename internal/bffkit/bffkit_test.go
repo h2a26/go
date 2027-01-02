@@ -16,6 +16,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/valkey-io/valkey-go"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/propagation"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -60,14 +63,17 @@ func newHarness(t *testing.T, vk valkey.Client, routes Routes) *harness {
 			WriteProblem(w, r, NewProblem("test-bff.rh", http.StatusServiceUnavailable, "UNAVAILABLE", "x"))
 			return
 		}
-		JSON(w, http.StatusCreated, map[string]any{"n": n, "request_id": RequestID(r.Context()), "user": PrincipalFrom(r.Context()).UserID})
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusCreated)
+		_ = json.NewEncoder(w).Encode(map[string]any{"n": n, "request_id": RequestID(r.Context()), "user": PrincipalFrom(r.Context()).UserID})
 	}
 	h.kit.Mux().Post("/v1/things", things)
 	h.kit.Mux().Post("/v1/limited", things)
 	h.kit.Mux().Post("/v1/finish", things)
 	h.kit.Mux().Get("/v1/deadline", func(w http.ResponseWriter, r *http.Request) {
 		d, ok := r.Context().Deadline()
-		JSON(w, http.StatusOK, map[string]any{"ok": ok, "left_ms": time.Until(d).Milliseconds()})
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{"ok": ok, "left_ms": time.Until(d).Milliseconds()})
 	})
 	h.kit.Mux().Get("/v1/sos", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	h.kit.Mux().Get("/v1/page", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
@@ -116,6 +122,20 @@ func TestGateRefusesRoutesWithoutPolicy(t *testing.T) {
 	}
 	if res.Header().Get("Content-Type") != "application/problem+json" || m["trace_id"] == nil && m["instance"] != "/v1/unlisted" {
 		t.Fatalf("problem shape %v %v", res.Header(), m)
+	}
+}
+
+// Every answer carries the trace it belongs to, a refusal too (ADR-0014 D2, OBS-4).
+func TestAnswersCarryTheTrace(t *testing.T) {
+	otel.SetTracerProvider(sdktrace.NewTracerProvider())
+	otel.SetTextMapPropagator(propagation.TraceContext{})
+	h := newHarness(t, nil, testRoutes)
+	const trace = "4bf92f3577b34da6a3ce929d0e0e4736"
+	for _, path := range []string{"/v1/sos", "/v1/unlisted"} {
+		res, _ := h.do(t, "GET", path, "", map[string]string{"traceparent": "00-" + trace + "-00f067aa0ba902b7-01"})
+		if got := res.Header().Get("traceresponse"); !strings.Contains(got, trace) {
+			t.Errorf("%s: traceresponse %q", path, got)
+		}
 	}
 }
 

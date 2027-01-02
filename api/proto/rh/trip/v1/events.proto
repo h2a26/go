@@ -84,7 +84,8 @@ message TripCancelled {
   // RIDER, DRIVER, OPS or SYSTEM.
   string actor = 4;
   string reason = 5;
-  // CANCELLED_BY_RIDER, CANCELLED_BY_OPS or NO_SHOW.
+  // CANCELLED_BY_RIDER, CANCELLED_BY_OPS, NO_SHOW, or NO_DRIVER_FOUND when the search ended
+  // without a driver: no fee, and whatever was held for the trip is given back.
   string final_state = 6;
   int64 fee_sen = 7;
   // RIDER, or PLATFORM for payment-failure cancellations (PAY-BR-02).

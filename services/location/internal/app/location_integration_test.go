@@ -2,7 +2,6 @@ package app_test
 
 import (
 	"context"
-	"github.com/h2a26/go/internal/svctypes"
 	"math/rand/v2"
 	"sync"
 	"testing"
@@ -17,6 +16,7 @@ import (
 	"github.com/h2a26/go/internal/clock"
 	"github.com/h2a26/go/internal/driverstate"
 	"github.com/h2a26/go/internal/kafkax"
+	"github.com/h2a26/go/internal/svctypes"
 	"github.com/h2a26/go/internal/valkeyx/valkeytest"
 	"github.com/h2a26/go/services/location/internal/adapters/events"
 	"github.com/h2a26/go/services/location/internal/adapters/geostore"
@@ -661,8 +661,21 @@ func TestSupplySampleAndViewport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Cached for 3 s of real time, so asked at once, before the slower checks: the same snapshot comes back.
+	v2, err := e.svc.Viewport(ctx, cell8, "car")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !proto.Equal(v, v2) {
+		t.Fatal("viewport not served from cache")
+	}
 	if len(v.Vehicles) != 30 {
 		t.Fatalf("viewport has %d vehicles, want the cap of 30", len(v.Vehicles))
+	}
+	drivers := make([]geo.Point, 0, len(all))
+	for _, id := range all {
+		p := e.state(t, id)
+		drivers = append(drivers, geo.Point{LatE7: p.LatE7, LngE7: p.LngE7})
 	}
 	for _, m := range v.Vehicles {
 		if m.HeadingDeg%45 != 0 {
@@ -670,18 +683,12 @@ func TestSupplySampleAndViewport(t *testing.T) {
 		}
 		p := geo.Point{LatE7: m.Position.LatE7, LngE7: m.Position.LngE7}
 		best := 1e9
-		for _, id := range all {
-			s := e.state(t, id)
-			best = min(best, geo.DistanceM(p, geo.Point{LatE7: s.LatE7, LngE7: s.LngE7}))
+		for _, d := range drivers {
+			best = min(best, geo.DistanceM(p, d))
 		}
 		if best > 51 {
 			t.Fatalf("marker %.0f m from any driver", best)
 		}
-	}
-	// Cached for 3 s: the same snapshot comes back.
-	v2, _ := e.svc.Viewport(ctx, cell8, "car")
-	if v2.BuiltAtMs != v.BuiltAtMs || v2.Vehicles[0].Position.LatE7 != v.Vehicles[0].Position.LatE7 {
-		t.Fatal("viewport not served from cache")
 	}
 	if _, err := e.svc.Viewport(ctx, geo.Cell(e.origin, geo.ResIndex), "car"); apperr.KindOf(err) != apperr.Invalid {
 		t.Fatalf("res-9 cell accepted: %v", err)

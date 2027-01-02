@@ -6,6 +6,9 @@ repositories, [go-android](https://github.com/h2a26/go-android) and [go-ios](htt
 consume the contracts from `api/proto` at tags `api/vX.Y.Z`. Why this layout: [ADR-0016](docs/adr/0016-repositories-and-go-layout.md);
 the rules: [service conventions](docs/04-tsd/00-service-conventions.md).
 
+**Start here:** [what is built and what is next](docs/06-delivery/status.md) · [which service calls which](docs/02-hla/system-map.md) ·
+[each flow step by step](docs/02-hla/flows.md) · [every endpoint](docs/02-hla/endpoints.md). The last three are made from the code: `make sysmap`.
+
 ```
 docs/           architecture: ADRs, business, requirements, HLA, FSD, TSD (start at docs/README.md)
 api/proto/      Buf module: gRPC services, device protocol, events (rh.<domain>.v1)
@@ -14,10 +17,10 @@ gen/            Go code generated from api/proto and api/openapi (checked in)
 internal/       platform kit: obs, config, clock, apperr, grpcx, kafkax, outbox, pgdb, idem, run, valkeyx, authn,
                 driverstate, fieldcrypt, edge, bffkit; geo, valhalla (+ valhallafake) and mapmatch for maps
 services/       one folder per deployable: trip, identity, driver-supply, location, maps, pricing, dispatch,
-                device-gateway, push-router, ledger, payments, rider-bff, driver-bff, ops-bff
+                device-gateway, push-router, ledger, payments, trust-safety, rider-bff, driver-bff, ops-bff
 e2e/            end-to-end test of the booking and payment path (`make e2e`, ADR-0014 D8)
 tools/          spike harnesses and dev tools: fleetsim, devicesim, routebench, matchbench, pingsend, deviceapp, devidp
-                (tools/README.md)
+                (tools/README.md); sysmap draws the system map from the code
 deploy/local/   Docker Compose stack standing in for the AWS services (ADR-0015)
 ```
 
@@ -33,6 +36,7 @@ make up                 # start PostgreSQL, Kafka, Valkey, Temporal, Grafana and
 make test               # unit and property tests, race detector on; integration tests skip
 make test-integration   # all tests against the stack
 make e2e                # builds and starts every service, then books a ride through the BFFs (needs make maps-tiles; stop make run-* first)
+make sysmap             # renew the system map, the flows and the list of endpoints in docs/02-hla from the code
 make ci                 # what CI runs: format, vet, lint, contracts, generated code, tests, govulncheck, gitleaks (needs make tools ci-tools)
 make down               # stop; `make reset` also deletes the data
 ```
@@ -59,7 +63,7 @@ make run-ledger         # gRPC on :9900, admin on :9901; posts trip and payment 
 make run-payments       # gRPC on :9910, admin on :9911, test card page on :9912; Temporal workflows, needs run-ledger
 ```
 
-Card payments go through a stand-in card provider (payments TSD §12). `POST /v1/payment-methods/setup` on rider-bff
+Card payments go through a stand-in card provider (payments TSD §2.3). `POST /v1/payment-methods/setup` on rider-bff
 returns a `redirect_url` to its card page; enter a test card there, then `POST /v1/payment-methods/confirm` with the
 `session_id` and book with the returned `method_id`. The hold is taken at booking and captured when the fare is
 final; `GET /v1/trips/{id}/payment` shows it, and the driver's `GET /v1/earnings` and `/v1/balance` show the ledger.

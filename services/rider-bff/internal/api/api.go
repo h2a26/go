@@ -73,7 +73,7 @@ func notFound() error {
 func (a *API) StartOtp(ctx context.Context, r riderapi.StartOtpRequestObject) (riderapi.StartOtpResponseObject, error) {
 	b := r.Body
 	res, err := a.Identity.StartOtp(ctx, &identityv1.StartOtpRequest{Phone: b.Phone, Role: "RIDER", DeviceId: b.DeviceId,
-		Attestation: a.verdict(ctx, b.Attestation), ChannelPref: strings.ToUpper(str((*string)(b.Channel))), Lang: str((*string)(b.Lang))})
+		Attestation: a.verdict(ctx, b.Attestation), ChannelPref: strings.ToUpper(bffkit.Val((*string)(b.Channel))), Lang: bffkit.Val((*string)(b.Lang))})
 	if err != nil {
 		return nil, err
 	}
@@ -84,7 +84,7 @@ func (a *API) StartOtp(ctx context.Context, r riderapi.StartOtpRequestObject) (r
 func (a *API) VerifyOtp(ctx context.Context, r riderapi.VerifyOtpRequestObject) (riderapi.VerifyOtpResponseObject, error) {
 	b := r.Body
 	res, err := a.Identity.VerifyOtp(ctx, &identityv1.VerifyOtpRequest{ChallengeId: b.ChallengeId, Code: b.Code, DeviceId: b.DeviceId,
-		Device: &identityv1.DeviceInfo{Platform: string(b.Device.Platform), Model: str(b.Device.Model), AppVersion: str(b.Device.AppVersion)}})
+		Device: &identityv1.DeviceInfo{Platform: string(b.Device.Platform), Model: bffkit.Val(b.Device.Model), AppVersion: bffkit.Val(b.Device.AppVersion)}})
 	if err != nil {
 		return nil, err
 	}
@@ -175,9 +175,9 @@ func (a *API) GetNearbyVehicles(ctx context.Context, r riderapi.GetNearbyVehicle
 
 func (a *API) CreateQuotes(ctx context.Context, r riderapi.CreateQuotesRequestObject) (riderapi.CreateQuotesResponseObject, error) {
 	b := r.Body
-	req := &pricingv1.CreateQuotesRequest{RiderId: who(ctx).UserID, SessionId: str(b.SessionId),
+	req := &pricingv1.CreateQuotesRequest{RiderId: who(ctx).UserID, SessionId: bffkit.Val(b.SessionId),
 		Pickup: bffkit.LatLng(b.Pickup.Lat, b.Pickup.Lng), Dropoff: bffkit.LatLng(b.Dropoff.Lat, b.Dropoff.Lng),
-		PickupPointId: str(b.PickupPointId), PromoCode: str(b.PromoCode)}
+		PickupPointId: bffkit.Val(b.PickupPointId), PromoCode: bffkit.Val(b.PromoCode)}
 	if b.Tiers != nil {
 		req.Tiers = *b.Tiers
 	}
@@ -193,7 +193,7 @@ func (a *API) CreateQuotes(ctx context.Context, r riderapi.CreateQuotesRequestOb
 		q := o.GetQuote()
 		// Pricing routes once for all tiers. A degraded route is a straight line: not a road to draw.
 		if rt := q.GetRoute(); out.RoutePolyline == nil && !rt.GetDegraded() {
-			out.RoutePolyline = opt(rt.GetPolyline())
+			out.RoutePolyline = bffkit.Opt(rt.GetPolyline())
 		}
 		v := riderapi.QuoteOffer{QuoteId: q.GetQuoteId(), Tier: q.GetTier(), TotalMinor: q.GetTotalMinor(),
 			IsRange: q.GetIsRange(), SurgeMultiplier: q.GetSurgeMultiplier(), ExpiresAtMs: q.GetExpiresAtMs(),
@@ -233,7 +233,7 @@ func (a *API) BookTrip(ctx context.Context, r riderapi.BookTripRequestObject) (r
 		return nil, err
 	}
 	res, err := a.Trip.CreateTrip(ctx, &tripv1.CreateTripRequest{RequestId: bffkit.RequestID(ctx), RiderId: who(ctx).UserID,
-		QuoteId: b.QuoteId, PaymentMethodId: b.PaymentMethodId, Note: str(b.Note), SignedQuote: b.SignedQuote})
+		QuoteId: b.QuoteId, PaymentMethodId: b.PaymentMethodId, Note: bffkit.Val(b.Note), SignedQuote: b.SignedQuote})
 	if err != nil {
 		return nil, err
 	}
@@ -306,7 +306,7 @@ func (a *API) GetTripRoute(ctx context.Context, r riderapi.GetTripRouteRequestOb
 			Traffic: make([]riderapi.RouteTraffic, 0, len(l.GetTraffic()))}
 		for _, t := range l.GetTraffic() {
 			v.Traffic = append(v.Traffic, riderapi.RouteTraffic{FromIndex: int(t.GetFromIndex()), ToIndex: int(t.GetToIndex()),
-				Level: t.GetLevel(), DelayS: optInt(int(t.GetDelayS())), RoadName: opt(t.GetRoadName())})
+				Level: t.GetLevel(), DelayS: bffkit.Opt(int(t.GetDelayS())), RoadName: bffkit.Opt(t.GetRoadName())})
 		}
 		out.Route = &v
 	}
@@ -337,8 +337,8 @@ func (a *API) CancelTrip(ctx context.Context, r riderapi.CancelTripRequestObject
 	return riderapi.CancelTrip200JSONResponse{FeeMinor: res.GetFeeSen()}, nil
 }
 
-// ownTrip reads a trip and hides other riders' trips behind TRIP_NOT_FOUND: trip does not
-// check ownership on reads yet, so the BFF does.
+// ownTrip reads a trip and hides other riders' trips behind TRIP_NOT_FOUND: trip
+// answers any backend that may call it, so the BFF checks whose trip it is.
 func (a *API) ownTrip(ctx context.Context, id string) (*tripv1.Trip, error) {
 	res, err := a.Trip.GetTrip(ctx, &tripv1.GetTripRequest{TripId: id})
 	if err != nil {
@@ -355,7 +355,7 @@ func tripPlace(p *tripv1.Place) *riderapi.TripPlace {
 	if p.GetName() == "" {
 		return nil
 	}
-	out := &riderapi.TripPlace{Name: p.GetName(), Street: opt(p.GetStreet()), Area: opt(p.GetArea())}
+	out := &riderapi.TripPlace{Name: p.GetName(), Street: bffkit.Opt(p.GetStreet()), Area: bffkit.Opt(p.GetArea())}
 	if d := int(p.GetDistanceM()); d > 0 {
 		out.DistanceM = &d
 	}
@@ -379,7 +379,7 @@ func (a *API) view(ctx context.Context, t *tripv1.Trip) riderapi.TripView {
 		v.CancelledBy, v.CancelFeeMinor = &by, &fee
 	}
 	if w := t.GetWaiting(); w != nil { // without the no-show time: that is the driver's to know
-		v.Waiting = &riderapi.Waiting{StartedAtMs: w.GetStartedAtMs(), PaidFromMs: w.GetPaidFromMs(), PerMinuteMinor: optSen(w.GetPerMinuteSen())}
+		v.Waiting = &riderapi.Waiting{StartedAtMs: w.GetStartedAtMs(), PaidFromMs: w.GetPaidFromMs(), PerMinuteMinor: bffkit.Opt(w.GetPerMinuteSen())}
 	}
 	v.PickupPlace, v.DropoffPlace = tripPlace(t.GetPickupPlace()), tripPlace(t.GetDropoffPlace())
 	if d := t.GetDriverId(); d != "" {
@@ -390,8 +390,8 @@ func (a *API) view(ctx context.Context, t *tripv1.Trip) riderapi.TripView {
 			slog.WarnContext(ctx, "driver card left out of the trip view", "trip_id", t.GetTripId(), obs.Err(err))
 		} else {
 			v.Driver = &riderapi.DriverCard{DisplayName: card.GetDisplayName(), Plate: card.GetPlate(),
-				Make: opt(card.GetMake()), Model: opt(card.GetModel()), Colour: opt(card.GetColour()),
-				ColourCode: opt(card.GetColourCode()), PictureKey: opt(card.GetPictureKey())}
+				Make: bffkit.Opt(card.GetMake()), Model: bffkit.Opt(card.GetModel()), Colour: bffkit.Opt(card.GetColour()),
+				ColourCode: bffkit.Opt(card.GetColourCode()), PictureKey: bffkit.Opt(card.GetPictureKey())}
 		}
 	}
 	return v
@@ -399,41 +399,6 @@ func (a *API) view(ctx context.Context, t *tripv1.Trip) riderapi.TripView {
 
 func latLng(p *commonv1.LatLng) riderapi.LatLng {
 	return riderapi.LatLng{Lat: bffkit.Deg(p.GetLatE7()), Lng: bffkit.Deg(p.GetLngE7())}
-}
-
-func str(p *string) string {
-	if p == nil {
-		return ""
-	}
-	return *p
-}
-
-func opt(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
-}
-
-func deref(p *string) string {
-	if p == nil {
-		return ""
-	}
-	return *p
-}
-
-func optSen(n int64) *int64 {
-	if n == 0 {
-		return nil
-	}
-	return &n
-}
-
-func optInt(n int) *int {
-	if n == 0 {
-		return nil
-	}
-	return &n
 }
 
 // Handler mounts the API on the kit's router.

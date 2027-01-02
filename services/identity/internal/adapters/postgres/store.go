@@ -195,7 +195,8 @@ func (x txn) InsertRefresh(ctx context.Context, r domain.Refresh, parent []byte)
 }
 
 // LockRefresh locks the token row: of two concurrent refreshes with one token, the second
-// waits and then sees used_at.
+// waits and then sees used_at. It locks the family too, so a refresh and the end of its
+// session never cross: the new token comes first and is denied, or is not given out.
 func (x txn) LockRefresh(ctx context.Context, hash []byte) (domain.Refresh, domain.Family, bool, error) {
 	r := domain.Refresh{Hash: hash}
 	var used, revoked *time.Time
@@ -203,7 +204,7 @@ func (x txn) LockRefresh(ctx context.Context, hash []byte) (domain.Refresh, doma
 	err := x.tx.QueryRow(ctx, `SELECT r.family_id::text, r.issued_at, r.used_at, r.expires_at,
 		  f.id::text, f.user_id::text, f.device_id, f.created_at, f.expires_at, f.revoked_at
 		FROM refresh_tokens r JOIN token_families f ON f.id = r.family_id
-		WHERE r.hash = $1 FOR UPDATE OF r`, hash).
+		WHERE r.hash = $1 FOR UPDATE OF r, f`, hash).
 		Scan(&r.FamilyID, &r.IssuedAt, &used, &r.ExpiresAt, &f.ID, &f.UserID, &f.DeviceID, &f.CreatedAt, &f.ExpiresAt, &revoked)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return r, f, false, nil

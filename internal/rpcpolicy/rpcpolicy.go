@@ -79,14 +79,14 @@ var tables = map[string]grpcx.Policy{
 	Trip: {
 		tripv1.TripService_CreateTrip_FullMethodName:          callers(RiderBFF),
 		tripv1.TripService_CancelPreview_FullMethodName:       callers(RiderBFF),
-		tripv1.TripService_GetTrip_FullMethodName:             {Callers: []string{RiderBFF, DriverBFF, DeviceGateway, Dispatch, Location, Payments, TrustSafety}, Staff: tripReaders},
+		tripv1.TripService_GetTrip_FullMethodName:             {Callers: []string{RiderBFF, Dispatch, Location, Payments, TrustSafety}, Staff: tripReaders},
 		tripv1.TripService_GetActiveTrip_FullMethodName:       callers(RiderBFF, DriverBFF, DeviceGateway),
 		tripv1.TripService_ListRiderTrips_FullMethodName:      callers(RiderBFF),
 		tripv1.TripService_GetLiveRoute_FullMethodName:        callers(RiderBFF, DriverBFF, TrustSafety), // trust-safety: the arrival time on a shared trip
 		tripv1.TripService_GetNavigation_FullMethodName:       callers(DriverBFF),
-		tripv1.TripService_GetFareInputs_FullMethodName:       callers(Payments, TrustSafety), // trust-safety: the planned route for ride check
+		tripv1.TripService_GetFareInputs_FullMethodName:       callers(Payments),
 		tripv1.TripService_GetActiveAssignment_FullMethodName: callers(Location),
-		tripv1.TripService_CancelTrip_FullMethodName:          {Callers: []string{RiderBFF, DriverBFF}, Staff: []string{CSL2, Safety}},
+		tripv1.TripService_CancelTrip_FullMethodName:          {Callers: []string{RiderBFF, DriverBFF}, Staff: []string{CSL2, Safety, SafetyLead}},
 		tripv1.TripService_AssignDriver_FullMethodName:        callers(Dispatch),
 		tripv1.TripService_MarkArrived_FullMethodName:         callers(DriverBFF),
 		tripv1.TripService_StartTrip_FullMethodName:           callers(DriverBFF),
@@ -129,7 +129,7 @@ var tables = map[string]grpcx.Policy{
 		supplyv1.DriverSupplyService_GoOffline_FullMethodName:           callers(DriverBFF),
 		supplyv1.DriverSupplyService_GetDriver_FullMethodName:           {Callers: []string{DriverBFF}, Staff: []string{CSL1, CSL2, Onboarding, Safety, SafetyLead}},
 		supplyv1.DriverSupplyService_CheckLegalName_FullMethodName:      callers(Payments),
-		supplyv1.DriverSupplyService_GetDriverCard_FullMethodName:       {Callers: []string{RiderBFF}, Staff: []string{CSL1, CSL2, Onboarding, Safety, Finance, CityOps}},
+		supplyv1.DriverSupplyService_GetDriverCard_FullMethodName:       {Callers: []string{RiderBFF}, Staff: []string{CSL1, CSL2, Onboarding, Safety, SafetyLead, Finance, CityOps}},
 		supplyv1.DriverSupplyService_GetOnlineStatus_FullMethodName:     callers(Dispatch, Location, DeviceGateway),
 		supplyv1.DriverSupplyService_SetOffline_FullMethodName:          callers(Dispatch),
 		supplyv1.DriverSupplyService_ListReviewQueue_FullMethodName:     {Staff: []string{Onboarding}},
@@ -138,9 +138,9 @@ var tables = map[string]grpcx.Policy{
 		supplyv1.DriverSupplyService_RejectDriver_FullMethodName:        {Staff: []string{Onboarding}},
 		supplyv1.DriverSupplyService_ListAppeals_FullMethodName:         {Staff: []string{SafetyLead}},
 		supplyv1.DriverSupplyService_DecideAppeal_FullMethodName:        {Staff: []string{SafetyLead}},
-		supplyv1.DriverSupplyService_SuspendDriver_FullMethodName:       {Staff: []string{Safety}},
-		supplyv1.DriverSupplyService_DeactivateDriver_FullMethodName:    {Staff: []string{Safety}},
-		supplyv1.DriverSupplyService_ReactivateDriver_FullMethodName:    {Staff: []string{Safety}},
+		supplyv1.DriverSupplyService_SuspendDriver_FullMethodName:       {Staff: safetyStaff},
+		supplyv1.DriverSupplyService_DeactivateDriver_FullMethodName:    {Staff: []string{SafetyLead}},
+		supplyv1.DriverSupplyService_ReactivateDriver_FullMethodName:    {Staff: safetyStaff},
 	},
 	Location: {
 		locationv1.LocationService_Nearby_FullMethodName:       callers(Dispatch),
@@ -174,7 +174,7 @@ var tables = map[string]grpcx.Policy{
 		pricingv1.PricingService_ListVouchers_FullMethodName:           callers(RiderBFF),
 		pricingv1.PricingService_CancelVoucher_FullMethodName:          callers(Payments),
 		pricingv1.PricingService_GetFeeSchedule_FullMethodName:         callers(Trip),
-		pricingv1.PricingService_GetSurgeMap_FullMethodName:            {Callers: []string{DriverBFF}, Staff: []string{CityOps, Safety}},
+		pricingv1.PricingService_GetSurgeMap_FullMethodName:            {Callers: []string{DriverBFF}, Staff: []string{CityOps, Safety, SafetyLead}},
 	},
 	Dispatch: {
 		dispatchv1.DispatchService_AcceptOffer_FullMethodName:    callers(DriverBFF),
@@ -183,7 +183,7 @@ var tables = map[string]grpcx.Policy{
 		dispatchv1.DispatchService_ExplainJob_FullMethodName:     {Staff: tripReaders},
 	},
 	DeviceGateway: {
-		devicev1.GatewayInternalService_Deliver_FullMethodName:    callers(PushRouter, DeviceGateway),
+		devicev1.GatewayInternalService_Deliver_FullMethodName:    callers(PushRouter),
 		devicev1.GatewayInternalService_Disconnect_FullMethodName: callers(DeviceGateway),
 	},
 	Ledger: {
@@ -223,7 +223,7 @@ var tables = map[string]grpcx.Policy{
 		paymentsv1.PaymentsService_ReviewRefund_FullMethodName:          {Staff: refunders},
 		paymentsv1.PaymentsService_GetRefund_FullMethodName:             {Callers: []string{RiderBFF}, Staff: refunders},
 		paymentsv1.PaymentsService_ListRefunds_FullMethodName:           {Callers: []string{RiderBFF}, Staff: refunders},
-		paymentsv1.PaymentsService_ListRefundReasons_FullMethodName:     {Callers: []string{RiderBFF}, Staff: refunders},
+		paymentsv1.PaymentsService_ListRefundReasons_FullMethodName:     callers(RiderBFF),
 		paymentsv1.PaymentsService_ListInstructions_FullMethodName:      {Staff: finance},
 		paymentsv1.PaymentsService_ListSettlementBatches_FullMethodName: {Staff: finance},
 		paymentsv1.PaymentsService_ListBreaks_FullMethodName:            {Staff: finance},

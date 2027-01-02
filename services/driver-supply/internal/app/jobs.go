@@ -157,15 +157,19 @@ func (s *Service) ExpireDocuments(ctx context.Context) (ExpiryResult, error) {
 				return err
 			}
 			if doc.VehicleID != "" {
-				if err := tx.SetVehicleState(ctx, doc.VehicleID, domain.VehiclePending); err != nil {
-					return err
-				}
-				if doc.VehicleID != d.ActiveVehicleID {
-					return nil
-				}
 				vs, err := tx.Vehicles(ctx, d.ID)
 				if err != nil {
 					return err
+				}
+				if i := slices.IndexFunc(vs, func(v domain.Vehicle) bool { return v.ID == doc.VehicleID }); i >= 0 &&
+					vs[i].State == domain.VehicleActive { // a car taken out of use stays out of use
+					vs[i].State = domain.VehiclePending
+					if err := tx.SetVehicleState(ctx, doc.VehicleID, domain.VehiclePending); err != nil {
+						return err
+					}
+				}
+				if doc.VehicleID != d.ActiveVehicleID {
+					return nil
 				}
 				if i := slices.IndexFunc(vs, func(v domain.Vehicle) bool { return v.State == domain.VehicleActive }); i >= 0 {
 					switched, d.ActiveVehicleID = true, vs[i].ID

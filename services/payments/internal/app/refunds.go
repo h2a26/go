@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"strings"
 	"time"
@@ -29,7 +30,7 @@ type Trips interface {
 	FareInputs(ctx context.Context, id string) (*tripv1.GetFareInputsResponse, error)
 }
 
-// RefundRuns starts the refund workflow (refund-{id}); one that already exists is not an
+// RefundRuns starts the refund workflow (refund-{id}); one that is still running is not an
 // error.
 type RefundRuns interface {
 	Refund(ctx context.Context, refundID string) error
@@ -354,10 +355,27 @@ func (s *Service) approve(ctx context.Context, f *store.Refund, paid payment, wa
 		"liable_party", f.Liable, "amount_minor", f.Amount)
 	if f.State == domain.RefundApproved && f.Destination == domain.DestOriginal {
 		if err := s.RefundRuns.Refund(ctx, f.ID); err != nil {
-			return nil, err
+			// The approval stands; SweepRefunds starts the payment.
+			slog.ErrorContext(ctx, "refund workflow not started", "refund_id", f.ID, obs.Err(err))
 		}
 	}
 	return f, nil
+}
+
+// SweepRefunds starts again the payment of every approved card refund still unpaid after
+// stuckAfter (job payments:refund-sweep): the workflow engine was away when it was
+// approved, or the run that a decline ended was still closing. One that is running is left alone.
+func (s *Service) SweepRefunds(ctx context.Context) (int, error) {
+	ids, err := store.UnpaidRefunds(ctx, s.Store.Pool, s.now().Add(-stuckAfter), 100)
+	if err != nil {
+		return 0, err
+	}
+	for i, id := range ids {
+		if err := s.RefundRuns.Refund(ctx, id); err != nil {
+			return i, err // the workflow engine is away for all of them
+		}
+	}
+	return len(ids), nil
 }
 
 func (s *Service) refunded(f *store.Refund, voucherExpires, now time.Time) outbox.Message {
@@ -372,7 +390,9 @@ func (s *Service) refunded(f *store.Refund, voucherExpires, now time.Time) outbo
 
 // PayRefund is the refund workflow's activity: the PSP refund to the original method,
 // keyed refund:{id} so a retry never refunds twice. A decline sends the refund back to
-// the agents with the provider's code; an error is retried by the workflow.
+// the agents with the provider's code, and the next approval is a new try with its own
+// key (refund:{id}:2): a provider repeats its answer for a key it has seen. An error is
+// retried by the workflow.
 func (s *Service) PayRefund(ctx context.Context, refundID string) error {
 	f, err := store.GetRefund(ctx, s.Store.Pool, refundID)
 	if err != nil || f.State != domain.RefundApproved || f.Destination != domain.DestOriginal {
@@ -386,9 +406,17 @@ func (s *Service) PayRefund(ctx context.Context, refundID string) error {
 	if err != nil {
 		return err
 	}
+	declines, err := store.DeclinedRefunds(ctx, s.Store.Pool, f.ID)
+	if err != nil {
+		return err
+	}
+	key := "refund:" + f.ID
+	if declines > 0 {
+		key = fmt.Sprintf("%s:%d", key, declines+1)
+	}
 	res, err := s.call(ctx, store.Instruction{Kind: store.InsRefund, Direction: store.DirOut, Rail: c.PSP, PartyType: "RIDER",
-		PartyID: f.RiderID, Amount: f.Amount, Key: "refund:" + f.ID, SourceType: "REFUND", SourceID: f.ID, LedgerRef: "refund:" + f.ID},
-		func() (psp.Result, error) { return a.Refund(ctx, c.PSPRef, f.Amount, "refund:"+f.ID) })
+		PartyID: f.RiderID, Amount: f.Amount, Key: key, SourceType: "REFUND", SourceID: f.ID, LedgerRef: "refund:" + f.ID},
+		func() (psp.Result, error) { return a.Refund(ctx, c.PSPRef, f.Amount, key) })
 	if err != nil {
 		return err
 	}

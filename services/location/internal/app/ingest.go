@@ -47,8 +47,8 @@ func (s *Service) IndexPing(ctx context.Context, p driverstate.Ping) error {
 	}
 	if r.Suspect != "" {
 		s.m.suspect.Add(ctx, 1, kv("reason", r.Suspect))
-		// Reported to trust-safety once its intake contract exists (TSD §5.1); until then
-		// the log line and metric are the report.
+		// For the operators only: trust-safety judges the same pings itself (its consumer
+		// group ts-integrity, trust-safety TSD §13.10).
 		slog.WarnContext(ctx, "suspect ping", obs.DriverID(p.DriverID), "reason", r.Suspect)
 	}
 	s.m.freshness.Record(ctx, s.now().Sub(p.Received).Seconds())

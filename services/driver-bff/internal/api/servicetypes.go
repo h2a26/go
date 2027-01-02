@@ -34,7 +34,7 @@ func (a *API) GetMyServiceTypes(ctx context.Context, r driverapi.GetMyServiceTyp
 	if err != nil {
 		return nil, err
 	}
-	out, err := a.serviceTypes(ctx, res, string(deref(r.Params.Lang)))
+	out, err := a.serviceTypes(ctx, res, string(bffkit.Val(r.Params.Lang)))
 	return driverapi.GetMyServiceTypes200JSONResponse(out), err
 }
 
@@ -44,12 +44,12 @@ func (a *API) SwitchServiceType(ctx context.Context, r driverapi.SwitchServiceTy
 	if err != nil {
 		return nil, err
 	}
-	out, err := a.serviceTypes(ctx, res.GetServiceTypes(), string(deref(r.Params.Lang)))
+	out, err := a.serviceTypes(ctx, res.GetServiceTypes(), string(bffkit.Val(r.Params.Lang)))
 	return driverapi.SwitchServiceType200JSONResponse(out), err
 }
 
 // serviceTypes lists the types in the city's catalog order with their names. A type the
-// city does not offer is left out; if the catalog cannot be read, the IDs stand in.
+// city does not offer is left out.
 func (a *API) serviceTypes(ctx context.Context, res *supplyv1.GetServiceTypesResponse, lang string) (driverapi.DriverServiceTypes, error) {
 	out := driverapi.DriverServiceTypes{NextCheckAtMs: res.GetNextCheckAtMs(), RulesVersion: res.GetRulesVersion(),
 		Types: []driverapi.DriverServiceType{}}
@@ -70,8 +70,8 @@ func (a *API) serviceTypes(ctx context.Context, res *supplyv1.GetServiceTypesRes
 		if !ok {
 			continue
 		}
-		x := driverapi.DriverServiceType{Tier: t.GetTier(), Name: d.GetName(), Promise: opt(d.GetPromise()),
-			LeadPictureKey: opt(d.GetLeadPictureKey()), Held: t.GetHeld(), SwitchedOff: t.GetSwitchedOff(),
+		x := driverapi.DriverServiceType{Tier: t.GetTier(), Name: d.GetName(), Promise: bffkit.Opt(d.GetPromise()),
+			LeadPictureKey: bffkit.Opt(d.GetLeadPictureKey()), Held: t.GetHeld(), SwitchedOff: t.GetSwitchedOff(),
 			CanSwitchOff: t.GetCanSwitchOff()}
 		x.Failing = make([]struct {
 			Actual string                                 `json:"actual"`
@@ -91,7 +91,7 @@ func (a *API) serviceTypes(ctx context.Context, res *supplyv1.GetServiceTypesRes
 }
 
 func (a *API) SearchVehicleModels(ctx context.Context, r driverapi.SearchVehicleModelsRequestObject) (driverapi.SearchVehicleModelsResponseObject, error) {
-	req := &supplyv1.SearchVehicleModelsRequest{Query: deref(r.Params.Q)}
+	req := &supplyv1.SearchVehicleModelsRequest{Query: bffkit.Val(r.Params.Q)}
 	if r.Params.Limit != nil {
 		req.Limit = int32(*r.Params.Limit)
 	}
@@ -118,11 +118,4 @@ func (a *API) ListColours(ctx context.Context, _ driverapi.ListColoursRequestObj
 		return nil, err
 	}
 	return driverapi.ListColours200JSONResponse{Colours: res.GetColours()}, nil
-}
-
-func deref[T ~string](p *T) T {
-	if p == nil {
-		return ""
-	}
-	return *p
 }

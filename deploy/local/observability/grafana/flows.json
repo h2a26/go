@@ -1,0 +1,506 @@
+[
+  {
+    "title": "Sign in",
+    "why": "A phone number and a code open a session; the token carries who it is, so no service asks identity again.",
+    "routes": [
+      "rider-bff POST /v1/auth/otp",
+      "rider-bff POST /v1/auth/verify",
+      "rider-bff POST /v1/auth/refresh",
+      "rider-bff POST /v1/auth/logout"
+    ],
+    "rpcs": [
+      "IdentityService/StartOtp",
+      "IdentityService/VerifyOtp",
+      "IdentityService/Refresh",
+      "IdentityService/Logout"
+    ],
+    "topics": [
+      "identity.account.lifecycle.v1",
+      "identity.session.revoked.v1"
+    ],
+    "groups": [
+      "driver-supply-identity",
+      "ts-identity"
+    ]
+  },
+  {
+    "title": "Choose a place and see the price",
+    "why": "Nothing is stored but the signed quote, which lives ten minutes.",
+    "routes": [
+      "rider-bff GET /v1/nearby-vehicles",
+      "rider-bff POST /v1/places/search",
+      "rider-bff POST /v1/places/at",
+      "rider-bff POST /v1/quotes"
+    ],
+    "rpcs": [
+      "LocationService/GetViewport",
+      "MapsService/Autocomplete",
+      "MapsService/ReverseGeocode",
+      "PricingService/CreateQuotes",
+      "MapsService/LookupZones",
+      "MapsService/Route",
+      "LocationService/NearbySupply",
+      "MapsService/Matrix"
+    ],
+    "topics": [],
+    "groups": []
+  },
+  {
+    "title": "Book, find a driver, accept",
+    "why": "The trip and its events are one transaction; the search and the card hold run side by side.",
+    "routes": [
+      "rider-bff POST /v1/trips",
+      "driver-bff POST /v1/offers/{offerId}/accept",
+      "driver-bff POST /v1/offers/{offerId}/decline"
+    ],
+    "rpcs": [
+      "PaymentsService/ListMethods",
+      "TripService/CreateTrip",
+      "PricingService/ClaimQuote",
+      "MapsService/ReverseGeocode",
+      "SafetyService/GetBlocks",
+      "LocationService/Nearby",
+      "MapsService/Matrix",
+      "GatewayInternalService/Deliver",
+      "DeviceService/Ack",
+      "DispatchService/AcceptOffer",
+      "DriverSupplyService/GetOnlineStatus",
+      "TripService/AssignDriver",
+      "DispatchService/DeclineOffer",
+      "DriverSupplyService/SetOffline"
+    ],
+    "topics": [
+      "trip.trip.lifecycle.v1",
+      "dispatch.job.requested.v1",
+      "dispatch.offer.lifecycle.v1",
+      "device.outbound.v1",
+      "device.delivery.acked.v1"
+    ],
+    "groups": [
+      "pay-trip",
+      "prc-demand",
+      "prc-promo",
+      "prc-voucher",
+      "dispatch-jobs",
+      "push-router",
+      "dispatch-acks",
+      "loc-state"
+    ]
+  },
+  {
+    "title": "No driver is found",
+    "why": "Everything the booking took is given back: the card hold, the promo or voucher, a fee carried over.",
+    "routes": [],
+    "rpcs": [
+      "GatewayInternalService/Deliver"
+    ],
+    "topics": [
+      "dispatch.offer.lifecycle.v1",
+      "trip.trip.lifecycle.v1",
+      "device.outbound.v1"
+    ],
+    "groups": [
+      "prc-demand",
+      "trip-dispatch-outcomes",
+      "driver-supply-session",
+      "led-trip",
+      "loc-state",
+      "pay-trip",
+      "prc-promo",
+      "prc-voucher",
+      "ts-share",
+      "ts-trip-router",
+      "push-router"
+    ]
+  },
+  {
+    "title": "Drive to the pickup and ride",
+    "why": "Positions go through Kafka once and serve the map, the fare and the ride check.",
+    "routes": [
+      "rider-bff GET /v1/trips/{tripId}/route",
+      "driver-bff POST /v1/trips/{tripId}/navigation",
+      "driver-bff POST /v1/trips/{tripId}/arrived",
+      "driver-bff POST /v1/trips/{tripId}/start"
+    ],
+    "rpcs": [
+      "DeviceService/ReportLocations",
+      "GatewayInternalService/Deliver",
+      "TripService/GetLiveRoute",
+      "LocationService/GetPosition",
+      "MapsService/Route",
+      "TripService/GetNavigation",
+      "TripService/MarkArrived",
+      "TripService/StartTrip"
+    ],
+    "topics": [
+      "location.driver.ping.v1",
+      "device.outbound.v1",
+      "trip.trip.lifecycle.v1"
+    ],
+    "groups": [
+      "loc-indexer",
+      "loc-trace",
+      "ts-ridecheck",
+      "ts-integrity",
+      "push-router",
+      "loc-state",
+      "ts-trip-router"
+    ]
+  },
+  {
+    "title": "Complete, pay, earn",
+    "why": "The fare comes from the way driven, matched to the road; money moves only after it is final.",
+    "routes": [
+      "driver-bff POST /v1/trips/{tripId}/complete",
+      "rider-bff GET /v1/trips/{tripId}/receipt",
+      "driver-bff GET /v1/earnings"
+    ],
+    "rpcs": [
+      "TripService/CompleteTrip",
+      "LocationService/GetTrace",
+      "MapsService/MatchTrace",
+      "PricingService/FinalizeFare",
+      "GatewayInternalService/Deliver",
+      "DriverSupplyService/GetDriverCard",
+      "TripService/GetTrip",
+      "PaymentsService/GetTripPayment",
+      "PaymentsService/ListRefunds",
+      "LedgerService/GetEarnings"
+    ],
+    "topics": [
+      "trip.trip.lifecycle.v1",
+      "device.outbound.v1",
+      "payment.charge.lifecycle.v1",
+      "payment.account.status.v1",
+      "ledger.journal.posted.v1"
+    ],
+    "groups": [
+      "driver-supply-session",
+      "loc-state",
+      "trip-fare",
+      "ts-share",
+      "ts-trip-router",
+      "led-trip",
+      "pay-trip",
+      "prc-promo",
+      "prc-voucher",
+      "push-router",
+      "led-pay",
+      "prc-carry",
+      "trip-payment-blocks",
+      "pay-debt",
+      "driver-supply-debt"
+    ]
+  },
+  {
+    "title": "Cancel",
+    "why": "The fee shown is the fee taken. A driver who cancels is freed at once, and the trip searches again.",
+    "routes": [
+      "rider-bff GET /v1/trips/{tripId}/cancel-preview",
+      "rider-bff POST /v1/trips/{tripId}/cancel",
+      "driver-bff POST /v1/trips/{tripId}/cancel"
+    ],
+    "rpcs": [
+      "TripService/CancelPreview",
+      "PricingService/GetFeeSchedule",
+      "TripService/CancelTrip",
+      "GatewayInternalService/Deliver"
+    ],
+    "topics": [
+      "dispatch.job.requested.v1",
+      "trip.trip.lifecycle.v1",
+      "device.outbound.v1"
+    ],
+    "groups": [
+      "dispatch-jobs",
+      "driver-supply-session",
+      "led-trip",
+      "loc-state",
+      "pay-trip",
+      "prc-promo",
+      "prc-voucher",
+      "ts-share",
+      "ts-trip-router",
+      "push-router"
+    ]
+  },
+  {
+    "title": "Become a driver",
+    "why": "Papers, car, face check, training and terms; then a person decides.",
+    "routes": [
+      "driver-bff PUT /v1/me/profile",
+      "driver-bff POST /v1/vehicles",
+      "driver-bff POST /v1/documents/uploads",
+      "driver-bff POST /v1/documents",
+      "driver-bff POST /v1/liveness/{sessionId}/complete",
+      "driver-bff POST /v1/training",
+      "driver-bff POST /v1/terms",
+      "driver-bff POST /v1/onboarding/submit",
+      "ops-bff GET /v1/review-queue",
+      "ops-bff POST /v1/documents/{documentId}/review"
+    ],
+    "rpcs": [
+      "DriverSupplyService/UpsertProfile",
+      "DriverSupplyService/AddVehicle",
+      "DriverSupplyService/CreateUploadUrl",
+      "DriverSupplyService/SubmitDocument",
+      "DriverSupplyService/CompleteLiveness",
+      "IdentityService/ConfirmDevice",
+      "DriverSupplyService/CompleteTraining",
+      "DriverSupplyService/AcceptTerms",
+      "DriverSupplyService/SubmitForReview",
+      "DriverSupplyService/ListReviewQueue",
+      "DriverSupplyService/ReviewDocument"
+    ],
+    "topics": [
+      "supply.driver.status.v1"
+    ],
+    "groups": [
+      "dispatch-drivers"
+    ]
+  },
+  {
+    "title": "Go online and offline",
+    "why": "A driver is free for offers only while the app reports positions.",
+    "routes": [
+      "driver-bff POST /v1/online",
+      "driver-bff POST /v1/offline"
+    ],
+    "rpcs": [
+      "DriverSupplyService/GoOnline",
+      "SafetyService/CheckRisk",
+      "DeviceService/Subscribe",
+      "DriverSupplyService/GoOffline",
+      "GatewayInternalService/Deliver"
+    ],
+    "topics": [
+      "supply.driver.status.v1",
+      "device.outbound.v1"
+    ],
+    "groups": [
+      "dispatch-drivers",
+      "loc-state",
+      "push-router"
+    ]
+  },
+  {
+    "title": "Pay what is owed",
+    "why": "A rider pays a failed fare, a driver pays commission from cash trips.",
+    "routes": [
+      "rider-bff GET /v1/outstanding",
+      "rider-bff POST /v1/outstanding/pay",
+      "rider-bff POST /v1/outstanding/checkout",
+      "rider-bff GET /v1/checkouts/{checkoutId}",
+      "driver-bff GET /v1/balance",
+      "driver-bff POST /v1/debt/checkout"
+    ],
+    "rpcs": [
+      "PaymentsService/GetOutstanding",
+      "PaymentsService/PayOutstanding",
+      "PaymentsService/CreateCheckout",
+      "PaymentsService/GetCheckout",
+      "LedgerService/GetDriverPosition"
+    ],
+    "topics": [
+      "payment.charge.lifecycle.v1",
+      "payment.account.status.v1",
+      "ledger.journal.posted.v1"
+    ],
+    "groups": [
+      "led-pay",
+      "prc-carry",
+      "trip-payment-blocks",
+      "pay-debt",
+      "driver-supply-debt"
+    ]
+  },
+  {
+    "title": "Refund and voucher",
+    "why": "Small clear cases are decided by rule, the others by a person; the money goes back the way it came.",
+    "routes": [
+      "rider-bff POST /v1/trips/{tripId}/refund-requests",
+      "ops-bff GET /v1/refunds/queue",
+      "ops-bff POST /v1/refunds/{refundId}/review",
+      "rider-bff GET /v1/me/vouchers",
+      "rider-bff POST /v1/refunds/{refundId}/to-bank"
+    ],
+    "rpcs": [
+      "PaymentsService/RequestRefund",
+      "PaymentsService/GetRefund",
+      "TripService/GetTrip",
+      "SafetyService/CheckRisk",
+      "TripService/GetFareInputs",
+      "PricingService/ReviewFare",
+      "PaymentsService/ListRefunds",
+      "PaymentsService/ReviewRefund",
+      "PricingService/ListVouchers",
+      "PaymentsService/ConvertRefundToBank",
+      "PricingService/CancelVoucher"
+    ],
+    "topics": [
+      "payment.charge.lifecycle.v1",
+      "pricing.promo.lifecycle.v1",
+      "payment.payout.lifecycle.v1"
+    ],
+    "groups": [
+      "led-pay",
+      "prc-voucher",
+      "led-voucher",
+      "led-payout"
+    ]
+  },
+  {
+    "title": "Pay the drivers",
+    "why": "Yesterday's earnings, less what the driver owes, every day.",
+    "routes": [
+      "driver-bff PUT /v1/bank-account",
+      "driver-bff GET /v1/payouts",
+      "driver-bff GET /v1/statements",
+      "ops-bff POST /v1/payouts/holds",
+      "ops-bff POST /v1/payouts/holds/{holdId}/approve-release"
+    ],
+    "rpcs": [
+      "PaymentsService/SetBankAccount",
+      "DriverSupplyService/CheckLegalName",
+      "LedgerService/GetPayables",
+      "LedgerService/LookupJournals",
+      "PaymentsService/ListPayouts",
+      "LedgerService/GetDriverStatement",
+      "LedgerService/GetEarnings",
+      "PaymentsService/PlaceHold",
+      "PaymentsService/ApproveHoldRelease"
+    ],
+    "topics": [
+      "payment.payout.lifecycle.v1"
+    ],
+    "groups": [
+      "led-payout"
+    ]
+  },
+  {
+    "title": "Settle, reconcile, dispute",
+    "why": "Every instruction is found again in the provider's report and the bank statement, or it is a break.",
+    "routes": [
+      "ops-bff GET /v1/recon/breaks",
+      "ops-bff POST /v1/recon/breaks/{breakId}/resolve",
+      "ops-bff POST /v1/chargebacks/{chargebackId}/submit"
+    ],
+    "rpcs": [
+      "LedgerService/LookupJournals",
+      "LedgerService/ReportReconStatus",
+      "PaymentsService/ListBreaks",
+      "PaymentsService/ResolveBreak",
+      "PaymentsService/SubmitChargeback",
+      "PaymentsService/GetChargeback"
+    ],
+    "topics": [
+      "payment.settlement.v1",
+      "payment.charge.lifecycle.v1"
+    ],
+    "groups": [
+      "led-settle",
+      "led-pay"
+    ]
+  },
+  {
+    "title": "SOS and safety cases",
+    "why": "It works with everything else down: no rate limit, no version gate, and a way around trust-safety.",
+    "routes": [
+      "rider-bff POST /v1/trips/{tripId}/sos",
+      "ops-bff GET /v1/safety/cases",
+      "ops-bff POST /v1/safety/cases/{caseId}/ack",
+      "ops-bff GET /v1/safety/cases/{caseId}/evidence",
+      "ops-bff POST /v1/safety/cases/{caseId}/resolve",
+      "ops-bff POST /v1/safety/flags/{flagId}/clear"
+    ],
+    "rpcs": [
+      "SafetyService/RaiseSos",
+      "TripService/GetTrip",
+      "SafetyService/ListCases",
+      "SafetyService/AckCase",
+      "SafetyService/GetCaseEvidence",
+      "SafetyService/ResolveCase",
+      "SafetyService/ClearFlag"
+    ],
+    "topics": [
+      "safety.case.lifecycle.v1",
+      "safety.sos.fallback.v1"
+    ],
+    "groups": [
+      "sup-safety",
+      "pay-risk",
+      "prc-promo",
+      "ts-sos-import"
+    ]
+  },
+  {
+    "title": "Ride check and shared trip",
+    "why": "A long stop or another way asks both people; no answer becomes a case.",
+    "routes": [
+      "rider-bff POST /v1/ride-checks/{checkId}/answer",
+      "rider-bff POST /v1/trips/{tripId}/share-link",
+      "rider-bff GET /v1/s/{token}"
+    ],
+    "rpcs": [
+      "TripService/GetTrip",
+      "GatewayInternalService/Deliver",
+      "SafetyService/RespondRideCheck",
+      "SafetyService/CreateShareLink",
+      "SafetyService/ResolveShareLink",
+      "DriverSupplyService/GetDriverCard",
+      "LocationService/GetPosition",
+      "TripService/GetLiveRoute"
+    ],
+    "topics": [
+      "safety.ridecheck.trips.v1",
+      "device.outbound.v1",
+      "safety.case.lifecycle.v1"
+    ],
+    "groups": [
+      "ts-ridecheck",
+      "push-router"
+    ]
+  },
+  {
+    "title": "A message reaches a phone",
+    "why": "Messages are hints, the server's state is the truth: after a gap the app asks for all of it at once.",
+    "routes": [],
+    "rpcs": [
+      "DeviceService/Subscribe",
+      "GatewayInternalService/Deliver",
+      "DeviceService/Ack",
+      "DeviceService/Sync",
+      "TripService/GetActiveTrip",
+      "DispatchService/GetActiveOffer",
+      "DriverSupplyService/GetOnlineStatus"
+    ],
+    "topics": [
+      "device.outbound.v1",
+      "device.delivery.acked.v1"
+    ],
+    "groups": [
+      "push-router",
+      "dispatch-acks"
+    ]
+  },
+  {
+    "title": "Change a price or a rule",
+    "why": "Two people for money and risk; running services take the new version within seconds.",
+    "routes": [
+      "ops-bff GET /v1/params/{service}",
+      "ops-bff POST /v1/params/{service}/{name}/proposals",
+      "ops-bff POST /v1/params/{service}/{name}/versions/{version}/approve"
+    ],
+    "rpcs": [
+      "ParamsService/ListSets",
+      "ParamsService/Propose",
+      "ParamsService/GetSet",
+      "ParamsService/Approve"
+    ],
+    "topics": [
+      "ops.audit.v1",
+      "platform.params.activated.v1"
+    ],
+    "groups": []
+  }
+]

@@ -130,9 +130,8 @@ func (r *Relay) lead(ctx context.Context, age metric.Float64Gauge) error {
 			continue // more waiting
 		}
 		if time.Since(pruned) > time.Hour {
-			if _, err := r.Pool.Exec(ctx, "DELETE FROM outbox WHERE published_at < now() - $1::interval",
-				fmt.Sprintf("%d seconds", int(r.Retention.Seconds()))); err != nil {
-				return fmt.Errorf("prune: %w", err)
+			if err := r.prune(ctx); err != nil && ctx.Err() == nil {
+				slog.WarnContext(ctx, "old rows not deleted; tried again in an hour", obs.Err(err))
 			}
 			pruned = time.Now()
 		}
@@ -149,6 +148,41 @@ func (r *Relay) lead(ctx context.Context, age metric.Float64Gauge) error {
 			return fmt.Errorf("wait for notification: %w", err)
 		}
 	}
+}
+
+// marksRetention is how long a service remembers the events and requests it has handled:
+// longer than any topic keeps an event that could come again, or an app repeats a request.
+const marksRetention = 30 * 24 * time.Hour
+
+// prune deletes old rows of the tables conventions §4 gives every service that needs them.
+// The leader does it, so there is one place and one replica for all three.
+func (r *Relay) prune(ctx context.Context) error {
+	const batch = 10_000
+	for _, t := range []struct {
+		table, column string
+		keep          time.Duration
+	}{
+		{"outbox", "published_at", r.Retention},
+		{"processed_events", "processed_at", marksRetention},
+		{"idempotency_keys", "created_at", marksRetention},
+	} {
+		var exists bool
+		if err := r.Pool.QueryRow(ctx, "SELECT to_regclass($1) IS NOT NULL", t.table).Scan(&exists); err != nil {
+			return err
+		}
+		for exists {
+			tag, err := r.Pool.Exec(ctx, fmt.Sprintf(`DELETE FROM %[1]s WHERE ctid = ANY(ARRAY(
+				SELECT ctid FROM %[1]s WHERE %[2]s < now() - $1::interval LIMIT %[3]d))`, t.table, t.column, batch),
+				fmt.Sprintf("%d seconds", int(t.keep.Seconds())))
+			if err != nil {
+				return fmt.Errorf("prune %s: %w", t.table, err)
+			}
+			if tag.RowsAffected() < batch {
+				break
+			}
+		}
+	}
+	return nil
 }
 
 type row struct {

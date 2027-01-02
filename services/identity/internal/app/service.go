@@ -198,26 +198,7 @@ func (s *Service) VerifyOtp(ctx context.Context, r VerifyOtp) (Session, error) {
 		return Session{}, lockedOr(err)
 	}
 	now := s.Clock.Now()
-	match := hmac.Equal(s.Crypto.OTPMAC(c.ID, r.Code), c.CodeMAC)
-	switch c.Answer(match, r.DeviceID, p, now) {
-	case domain.OTPExpired:
-		return Session{}, apperr.New(apperr.FailedPrecondition, domain.ReasonOTPExpired, "code expired; request a new one")
-	case domain.OTPWrongAndLock:
-		_, _ = s.Edge.ConsumeChallenge(ctx, c.ID)
-		if err := s.Edge.Lock(ctx, c.PhoneBidx, p.OTPLock); err != nil {
-			return Session{}, err
-		}
-		return Session{}, apperr.New(apperr.FailedPrecondition, domain.ReasonOTPLocked, "too many wrong codes; try again later")
-	case domain.OTPWrong:
-		if err := s.Edge.CountAttempt(ctx, c.ID); err != nil {
-			return Session{}, err
-		}
-		return Session{}, apperr.New(apperr.Invalid, domain.ReasonOTPInvalid, "wrong code")
-	}
-	if first, err := s.Edge.ConsumeChallenge(ctx, c.ID); err != nil || !first {
-		if err == nil {
-			err = apperr.New(apperr.FailedPrecondition, domain.ReasonOTPExpired, "code already used")
-		}
+	if err := s.answer(ctx, c, r.Code, r.DeviceID, p, now); err != nil {
 		return Session{}, err
 	}
 
@@ -290,7 +271,7 @@ func (s *Service) VerifyOtp(ctx context.Context, r VerifyOtp) (Session, error) {
 	if err != nil {
 		return Session{}, err
 	}
-	s.deny(ctx, sess.UserID, revoked, now)
+	s.deny(ctx, sess.UserID, revoked)
 	slog.InfoContext(ctx, "signed in", "user_id", sess.UserID, "sid", sess.SessionID, "new_user", sess.NewUser,
 		"device_confirmed", sess.DeviceConfirmed)
 	return sess, nil
@@ -336,7 +317,8 @@ func (s *Service) revoke(ctx context.Context, tx Tx, userID, familyID, reason st
 
 // deny writes revocations to the deny-list. If valkey-edge is down, revoked access
 // tokens stay valid until they expire (identity TSD §6); that is logged, not fatal.
-func (s *Service) deny(ctx context.Context, userID string, families []string, now time.Time) {
+func (s *Service) deny(ctx context.Context, userID string, families []string) {
+	now := s.Clock.Now() // after the commit: no token of the session is younger
 	for _, sid := range families {
 		if err := s.Edge.Deny(ctx, userID, sid, now, s.params().DenyTTL()); err != nil {
 			slog.WarnContext(ctx, "deny-list write failed; revocation relies on token expiry", "sid", sid, obs.Err(err))
@@ -389,6 +371,10 @@ func (s *Service) Refresh(ctx context.Context, r Refresh) (Session, error) {
 		if err != nil {
 			return err
 		}
+		if u.Status != domain.StatusActive {
+			// Signed in at the moment the account was locked.
+			return apperr.New(apperr.PermissionDenied, domain.ReasonAccountLocked, "account is locked; contact support")
+		}
 		d, _, err := tx.Device(ctx, f.UserID, f.DeviceID)
 		if err != nil {
 			return err
@@ -422,11 +408,46 @@ func (s *Service) Refresh(ctx context.Context, r Refresh) (Session, error) {
 		return Session{}, err
 	}
 	if reused.ID != "" {
-		s.deny(ctx, reused.UserID, []string{reused.ID}, now)
+		s.deny(ctx, reused.UserID, []string{reused.ID})
 		slog.WarnContext(ctx, "refresh token reuse; session revoked", "user_id", reused.UserID, "sid", reused.ID)
 		return Session{}, apperr.New(apperr.Unauthenticated, domain.ReasonRefreshReused, "session ended")
 	}
 	return sess, nil
+}
+
+// answer judges a code and, when it is right, uses the challenge up: once, whoever gets
+// there first. The try is counted before the code is looked at, so guesses sent at the
+// same moment each spend one of the phone's IDN-P-02 tries.
+func (s *Service) answer(ctx context.Context, c domain.Challenge, code, deviceID string, p domain.Params, now time.Time) error {
+	expired := apperr.New(apperr.FailedPrecondition, domain.ReasonOTPExpired, "code expired; request a new one")
+	locked := apperr.New(apperr.FailedPrecondition, domain.ReasonOTPLocked, "too many wrong codes; try again later")
+	n, err := s.Edge.CountAttempt(ctx, c.ID)
+	switch {
+	case err != nil:
+		return err
+	case n == 0:
+		return expired // used or expired meanwhile
+	case n > p.OTPAttempts:
+		return locked // the try that reached the limit locks the phone
+	}
+	c.Attempts = n - 1
+	switch c.Answer(hmac.Equal(s.Crypto.OTPMAC(c.ID, code), c.CodeMAC), deviceID, p, now) {
+	case domain.OTPExpired:
+		return expired
+	case domain.OTPWrongAndLock:
+		if err := s.Edge.Lock(ctx, c.PhoneBidx, p.OTPLock); err != nil {
+			return err
+		}
+		_, _ = s.Edge.ConsumeChallenge(ctx, c.ID)
+		return locked
+	case domain.OTPWrong:
+		return apperr.New(apperr.Invalid, domain.ReasonOTPInvalid, "wrong code")
+	}
+	first, err := s.Edge.ConsumeChallenge(ctx, c.ID)
+	if err == nil && !first {
+		err = apperr.New(apperr.FailedPrecondition, domain.ReasonOTPExpired, "code already used")
+	}
+	return err
 }
 
 // Logout revokes the caller's session. With a user token, only its own session.
@@ -445,7 +466,7 @@ func (s *Service) Logout(ctx context.Context, sessionID string) error {
 		return s.revoke(ctx, tx, f.UserID, f.ID, "LOGOUT", now)
 	})
 	if err == nil && userID != "" {
-		s.deny(ctx, userID, []string{sessionID}, now)
+		s.deny(ctx, userID, []string{sessionID})
 	}
 	return err
 }
@@ -479,7 +500,7 @@ func (s *Service) ConfirmDevice(ctx context.Context, driverID, deviceID string) 
 		return nil
 	})
 	if err == nil {
-		s.deny(ctx, driverID, revoked, now)
+		s.deny(ctx, driverID, revoked)
 	}
 	return err
 }
@@ -511,7 +532,7 @@ func (s *Service) RevokeSessions(ctx context.Context, userID, reason string, loc
 	if err != nil {
 		return 0, err
 	}
-	if derr := s.Edge.Deny(ctx, userID, "", now, s.params().DenyTTL()); derr != nil {
+	if derr := s.Edge.Deny(ctx, userID, "", s.Clock.Now(), s.params().DenyTTL()); derr != nil {
 		slog.WarnContext(ctx, "deny-list write failed; revocation relies on token expiry", "user_id", userID, obs.Err(derr))
 	}
 	return n, nil

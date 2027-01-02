@@ -36,8 +36,20 @@ func TestCarTiers(t *testing.T) {
 	}
 }
 
+// Until drivers are rated, the car alone decides Plus (decision S5).
+func TestPlusNeedsNoRatingYet(t *testing.T) {
+	for id, r := range DefaultServiceRules().For("KUL") {
+		if f := DriverFailures(r, Quality{}); len(f) != 0 {
+			t.Errorf("%s refuses a driver without ratings: %+v", id, f)
+		}
+	}
+}
+
 func TestDriverRulesAndAssess(t *testing.T) {
 	rules := DefaultServiceRules().For("KUL")
+	plus := rules["car_plus"]
+	plus.MinRating, plus.MinRatedTrips, plus.MaxCancelRate = 4.85, 50, 0.05
+	rules["car_plus"] = plus
 	today := date("2026-12-09")
 	civic := &VehicleFacts{"honda-civic", BodySedan, 2019, 4}
 	good := Quality{RatingAvg: 4.90, RatedTrips: 120}

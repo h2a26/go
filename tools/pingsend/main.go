@@ -1,7 +1,7 @@
 // Command pingsend sends one driver's location pings to location.driver.ping.v1 the way
 // the device gateway does (gateway TSD §3.4): key driver_id, a LocationPing payload,
 // CloudEvents and gw_received_at headers, and a traceparent, so the location service can
-// be driven on a laptop before the gateway exists. The driver moves in a straight line.
+// be driven on a laptop without a gateway. The driver moves in a straight line.
 //
 //	pingsend -driver <id> -from 3.1580,101.7120 -to 3.1578,101.7119 -n 5 -every 1s
 //

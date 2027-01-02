@@ -156,6 +156,25 @@ func TestDriverCheckout(t *testing.T) {
 	if again, err := e.svc.CreateCheckout(ctx, r); err != nil || again.ID != c.ID {
 		t.Fatalf("replay: %+v %v", again, err)
 	}
+	if again, err := e.svc.CreateCheckout(ctx, req(3_000)); err != nil || again.ID != c.ID {
+		t.Fatalf("the open page again, not a second one to pay: %+v %v", again, err)
+	}
+	same := req(4_000)
+	ids := make(chan string, 2)
+	for range 2 { // one request sent twice at once
+		go func() {
+			c, err := e.svc.CreateCheckout(ctx, same)
+			if err != nil {
+				t.Error(err)
+				ids <- ""
+				return
+			}
+			ids <- c.ID
+		}()
+	}
+	if a, b := <-ids, <-ids; a != b {
+		t.Fatalf("two checkouts for one request: %s %s", a, b)
+	}
 	e.payOnPage(t, c, "", "pay") // DuitNow-style: no bank chosen
 	got, err := e.svc.GetCheckout(ctx, c.ID)
 	if err != nil || got.State != domain.CheckoutPaid {

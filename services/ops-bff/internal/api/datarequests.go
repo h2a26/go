@@ -5,6 +5,7 @@ import (
 
 	"github.com/h2a26/go/gen/openapi/opsapi"
 	safetyv1 "github.com/h2a26/go/gen/rh/safety/v1"
+	"github.com/h2a26/go/internal/bffkit"
 )
 
 // The disclosure log (FSD Safety SAF-BR-11, trust-safety TSD §13.8): the safety lead's, and
@@ -12,7 +13,7 @@ import (
 
 func dataRequestView(d *safetyv1.DataRequest) opsapi.DataRequest {
 	v := opsapi.DataRequest{RequestId: d.GetRequestId(), Authority: d.GetAuthority(), Reference: d.GetReference(),
-		Scope: d.GetScope(), CaseId: opt(d.GetCaseId()), Note: opt(d.GetNote()), ApprovedBy: d.GetApprovedBy(),
+		Scope: d.GetScope(), CaseId: bffkit.Opt(d.GetCaseId()), Note: bffkit.Opt(d.GetNote()), ApprovedBy: d.GetApprovedBy(),
 		CreatedAtMs: d.GetCreatedAtMs()}
 	if t := d.GetDisclosedAtMs(); t > 0 {
 		v.DisclosedAtMs = &t
@@ -40,7 +41,7 @@ func (a *API) dataAct(ctx context.Context, name, subject, reason, caseID string,
 
 func (a *API) RecordDataRequest(ctx context.Context, r opsapi.RecordDataRequestRequestObject) (opsapi.RecordDataRequestResponseObject, error) {
 	b := r.Body
-	req := &safetyv1.RecordDataRequestRequest{Authority: b.Authority, Reference: b.Reference, Scope: b.Scope, Note: deref(b.Note)}
+	req := &safetyv1.RecordDataRequestRequest{Authority: b.Authority, Reference: b.Reference, Scope: b.Scope, Note: bffkit.Val(b.Note)}
 	if b.CaseId != nil {
 		req.CaseId = b.CaseId.String()
 	}

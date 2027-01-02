@@ -4,7 +4,7 @@
 |---|---|
 | Status | Draft — eligibility rules depend on REG-02 and REG-06 |
 | Owner services | `driver-bff`, `driver-supply`, `dispatch`, `trip`, `payments`, `trust-safety` |
-| Related | [Flow 3](../02-hla/flows/03-driver-goes-online.md), [Dispatch](03-dispatch.md), [Payments](04-payments.md), ADR-0013 |
+| Related | [flow rules §3](../02-hla/flow-rules.md#3-going-online-and-offline), [Dispatch](03-dispatch.md), [Payments](04-payments.md), ADR-0013 |
 
 ## 1. Onboarding
 
@@ -48,9 +48,9 @@ stateDiagram-v2
 | DRV-FR-02 | Automated checks (OCR, KYC, expiry) then manual review queue in the ops console | MVP |
 | DRV-FR-03 | Short in-app training and quiz before first online session | MVP |
 | DRV-FR-04 | Multiple vehicles per driver; one active vehicle per session; tier eligibility per vehicle | MVP |
-| DRV-FR-05 | Go online/offline (Flow 3); preferences: accept cash yes/no | MVP |
+| DRV-FR-05 | Go online/offline ([rules](../02-hla/flow-rules.md#3-going-online-and-offline)); preferences: accept cash yes/no | MVP |
 | DRV-FR-06 | Offer screen per DSP §4; accept/decline; auto-offline after consecutive timeouts (DSP-BR-05) | MVP |
-| DRV-FR-07 | Trip screens: navigate to pickup (in the app, or hand-off to Google Maps or Waze if the driver prefers; hand-off only until ADR-0022's MAP-3b), arrived, start, complete; call/chat masked | MVP |
+| DRV-FR-07 | Trip screens: navigate to pickup (in the app, or hand-off to Google Maps or Waze if the driver prefers), arrived, start, complete; call/chat masked | MVP |
 | DRV-FR-08 | Cash trips: show amount to collect, with any carried fee from the rider's earlier trip as a separate line collected for the platform (PAY-BR-13); confirm collected; report "rider didn't pay" | MVP |
 | DRV-FR-15 | See refund recoveries from earnings with reason and evidence, and appeal them (PAY-BR-15, DRV-BR-08) | MVP |
 | DRV-FR-09 | Earnings: today, week, per trip; payouts history; commission debt and settle button (PAY-FR-08) | MVP |
@@ -131,7 +131,7 @@ What the decision was based on (DRV-BR-08, "evidence category"): `DOCUMENT`, `LI
 | DRV-P-07 | Rating coaching threshold | 4.6 |
 | DRV-P-08 | Rating review threshold | 4.3 |
 | DRV-P-09 | Appeal window | 14 days |
-| DRV-P-10 | Max online hours per day | off (no limit) until REG-01 confirms |
+| DRV-P-10 | Max online hours per day | off (no limit) until REG-01 confirms; not built |
 | DRV-P-11 | Liveness grace when the vendor is down | 24 h |
 | DRV-P-12 | An unused photo is deleted after | 24 h |
 

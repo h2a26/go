@@ -22,6 +22,15 @@ import (
 type ledger struct {
 	closed map[string]bool
 	ps     []payouts.Payable
+	behind bool // it has not posted the payouts' journals yet
+}
+
+func (l *ledger) Posted(_ context.Context, refs []string) (map[string]bool, error) {
+	out := map[string]bool{}
+	for _, r := range refs {
+		out[r] = !l.behind
+	}
+	return out, nil
 }
 
 func (l *ledger) Payables(_ context.Context, day, after string) ([]payouts.Payable, string, error) {
@@ -265,6 +274,52 @@ func TestPayoutCycle(t *testing.T) {
 	}
 	if _, err := f.svc.ApproveHoldRelease(finance2, uuid.NewString()); apperr.ReasonOf(err) != payouts.ReasonHoldNotFound {
 		t.Fatalf("no hold: %v", err)
+	}
+}
+
+// TestABatchWaitsForTheLastPayout: two days' batches made close together, as after an
+// outage, with the ledger still behind. Its balances show the first day's money again, so
+// the second batch must leave that driver out; the day after that pays what is left.
+func TestABatchWaitsForTheLastPayout(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	l := &ledger{closed: map[string]bool{"2026-12-17": true, "2026-12-18": true, "2026-12-19": true}}
+	f.svc.Ledger = l
+	f.now = time.Date(2026, 12, 16, 10, 0, 0, 0, rails.MYT)
+	paid, fresh := f.driver(t, "0001"), f.driver(t, "0001")
+	l.ps = []payouts.Payable{{DriverID: paid, ClosingPayable: 9000, CurrentPayable: 9000, ClosingReceivable: 100, CurrentReceivable: 100}}
+	batch := func(now time.Time, want string) {
+		t.Helper()
+		f.now = now
+		if day, err := f.svc.Batch(ctx); err != nil || day != want {
+			t.Fatalf("batch: %q %v, want %s", day, err, want)
+		}
+	}
+	batch(time.Date(2026, 12, 18, 10, 0, 0, 0, rails.MYT), "2026-12-17")
+	l.behind = true
+	l.ps = append(l.ps, payouts.Payable{DriverID: fresh, ClosingPayable: 3000, CurrentPayable: 3000})
+	batch(time.Date(2026, 12, 19, 10, 0, 0, 0, rails.MYT), "2026-12-18")
+	states := func(driver string) (out []string) {
+		ps, _, err := f.svc.ListPayouts(ctx, "", driver, 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range ps {
+			out = append(out, fmt.Sprintf("%s %s%s %d-%d", p.Day, p.State, p.SkipReason, p.Amount, p.Netting))
+		}
+		return out
+	}
+	if got := states(paid); !slices.Equal(got, []string{"2026-12-18 SKIPPEDLEDGER_PENDING 0-0", "2026-12-17 CREATED 8900-100"}) {
+		t.Fatalf("the driver whose payout is not posted: %v", got)
+	}
+	if got := states(fresh); !slices.Equal(got, []string{"2026-12-18 CREATED 3000-0"}) {
+		t.Fatalf("another driver: %v", got)
+	}
+	l.behind = false
+	l.ps = []payouts.Payable{{DriverID: paid, ClosingPayable: 1500, CurrentPayable: 1500}}
+	batch(time.Date(2026, 12, 20, 10, 0, 0, 0, rails.MYT), "2026-12-19")
+	if got := states(paid); got[0] != "2026-12-19 CREATED 1500-0" {
+		t.Fatalf("once it is posted: %v", got)
 	}
 }
 

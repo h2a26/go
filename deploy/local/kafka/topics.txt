@@ -17,7 +17,6 @@ payment.account.status.v1        3
 payment.payout.lifecycle.v1      3
 payment.settlement.v1            3
 ledger.journal.posted.v1         6
-notify.delivery.v1               3
 safety.case.lifecycle.v1         3
 safety.ridecheck.trips.v1        12
 safety.sos.fallback.v1           3
@@ -34,6 +33,8 @@ supply.driver.status.v1.dlq.location 1
 trip.trip.lifecycle.v1.dlq.pricing-demand 1
 dispatch.offer.lifecycle.v1.dlq.pricing-demand 1
 trip.trip.lifecycle.v1.dlq.pricing-promo 1
+trip.trip.lifecycle.v1.dlq.pricing-voucher 1
+payment.charge.lifecycle.v1.dlq.pricing-voucher 1
 dispatch.job.requested.v1.dlq.dispatch-jobs 1
 device.delivery.acked.v1.dlq.dispatch-acks 1
 supply.driver.status.v1.dlq.dispatch-drivers 1
@@ -41,12 +42,15 @@ device.outbound.v1.dlq.push-router 1
 trip.trip.lifecycle.v1.dlq.trip 1
 payment.account.status.v1.dlq.trip 1
 payment.account.status.v1.dlq.driver-supply 1
+payment.account.status.v1.dlq.pricing-carry 1
 trip.trip.lifecycle.v1.dlq.ledger 1
 payment.charge.lifecycle.v1.dlq.ledger 1
 payment.settlement.v1.dlq.ledger 1
 payment.payout.lifecycle.v1.dlq.ledger 1
+pricing.promo.lifecycle.v1.dlq.ledger 1
 payment.payout.lifecycle.v1.dlq.pricing-voucher 1
 safety.case.lifecycle.v1.dlq.payments 1
+safety.case.lifecycle.v1.dlq.driver-supply 1
 trip.trip.lifecycle.v1.dlq.payments 1
 ledger.journal.posted.v1.dlq.payments 1
 trip.trip.lifecycle.v1.dlq.trust-safety 1

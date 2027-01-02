@@ -18,6 +18,8 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
+
+	"github.com/h2a26/go/internal/obs"
 )
 
 // Lifecycle runs tasks and stops them in order.
@@ -131,6 +133,7 @@ func (l *Lifecycle) Run(ctx context.Context) error {
 // registered as a task and stopped last by its own OnStop step.
 func (l *Lifecycle) AdminServer(addr string) (*http.Server, net.Listener, error) {
 	mux := http.NewServeMux()
+	mux.HandleFunc("PUT /loglevel", obs.LevelHandler)
 	mux.HandleFunc("GET /livez", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
 		if !l.Ready() {

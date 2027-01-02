@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/h2a26/go/internal/geo"
+	"github.com/h2a26/go/internal/mapmatch"
 )
 
 var start = geo.Point{Lat: 3.1579, Lng: 101.7123}
@@ -18,8 +19,8 @@ func line(m float64) []geo.Point {
 func TestSynthesize(t *testing.T) {
 	r := rand.New(rand.NewPCG(1, 1))
 	pts := Synthesize(line(6000), time.Unix(0, 0), 10*time.Minute, 2*time.Second, 0, r)
-	if len(pts) != 301 || math.Abs(RawLength(pts)-6000) > 1 {
-		t.Fatalf("n=%d len=%.1f", len(pts), RawLength(pts))
+	if m := mapmatch.RawLength(pts); len(pts) != 301 || math.Abs(m-6000) > 1 {
+		t.Fatalf("n=%d len=%.1f", len(pts), m)
 	}
 	if pts[300].T.Sub(pts[0].T) != 10*time.Minute {
 		t.Fatal("timestamps")
@@ -44,7 +45,7 @@ func TestDegradations(t *testing.T) {
 		t.Fatal("spoof jump")
 	}
 	n := Noise(pts, 20, r)
-	if RawLength(n) < RawLength(pts)*1.5 {
+	if mapmatch.RawLength(n) < mapmatch.RawLength(pts)*1.5 {
 		t.Fatal("noise should lengthen a dense raw trace")
 	}
 }

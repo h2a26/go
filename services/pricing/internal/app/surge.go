@@ -83,18 +83,28 @@ func (s *Service) SurgeCells(city, tier string) (SurgeMap, error) {
 	return out, nil
 }
 
-// cityCells returns a city's res-7 cells and their in-city neighbours, computed once.
+// cellsFor is how long a city's cells are reused: a changed service area is seen after it.
+const cellsFor = 10 * time.Minute
+
+// cityCells returns a city's res-7 cells and their neighbours. While maps is away the last
+// ones stay in use.
 func (s *Service) cityCells(ctx context.Context, city string) (cityCells, error) {
 	s.cellsMu.Lock()
 	defer s.cellsMu.Unlock()
-	if cc, ok := s.cells[city]; ok {
-		return cc, nil
+	now := s.now()
+	old, ok := s.cells[city]
+	if ok && now.Sub(old.at) < cellsFor {
+		return old, nil
 	}
 	cells, err := s.Maps.CityCells(ctx, city)
 	if err != nil {
+		if ok {
+			slog.WarnContext(ctx, "city cells not refreshed; using the last ones", "city", city, obs.Err(err))
+			return old, nil
+		}
 		return cityCells{}, err
 	}
-	cc := cityCells{cells: cells, neighbours: map[string][]string{}}
+	cc := cityCells{at: now, cells: cells, neighbours: map[string][]string{}}
 	for _, c := range cells {
 		ns, err := geo.Neighbours(c)
 		if err != nil {

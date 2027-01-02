@@ -12,6 +12,8 @@ func TestParamsValidate(t *testing.T) {
 	for name, change := range map[string]func(*Params){
 		"no SOS ack":             func(p *Params) { p.SOSAck = 0 },
 		"SOS ack over 5 minutes": func(p *Params) { p.SOSAck = 6 * time.Minute },
+		"no PIN hours":           func(p *Params) { p.PinFrom = "" },
+		"PIN hours not a time":   func(p *Params) { p.PinTo = "25:00" },
 		"no share link expiry":   func(p *Params) { p.ShareLinkExpiry = 0 },
 		"retention under a year": func(p *Params) { p.EvidenceRetention = 364 * 24 * time.Hour },
 		"no hold review":         func(p *Params) { p.HoldReview = 0 },

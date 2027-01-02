@@ -118,13 +118,14 @@ var (
 
 // DefaultServiceRules are SVC-P-01..10's values (FSD §5). Just Go has no model list and
 // no driver rules, so every eligible driver with a roadworthy car holds it (SVC-BR-01).
+// Plus has none either until drivers are rated (decision S5): with the rating feed it gets
+// SVC-P-05..07 back, 4.85 over 50 rated trips and at most 5 % cancelled.
 func DefaultServiceRules() ServiceRules {
 	excl := []string{BodyPickup, BodyVan}
 	return ServiceRules{Weekly: Weekly{Day: "FRIDAY", Time: "04:00"}, NoticeDays: 14, Cities: map[string]map[string]TypeRule{AnyCity: {
-		"car":    {MaxAgeYears: 14, MinSeats: 4, ExcludedBodies: excl},
-		"car_xl": {MaxAgeYears: 14, MinSeats: 6, ExcludedBodies: excl, Models: SixSeatsModels},
-		"car_plus": {MaxAgeYears: 10, MinSeats: 4, ExcludedBodies: excl, Models: PlusModels, IncludeModelsOf: []string{"car_xl"},
-			MinRating: 4.85, MinRatedTrips: 50, MaxCancelRate: 0.05},
+		"car":      {MaxAgeYears: 14, MinSeats: 4, ExcludedBodies: excl},
+		"car_xl":   {MaxAgeYears: 14, MinSeats: 6, ExcludedBodies: excl, Models: SixSeatsModels},
+		"car_plus": {MaxAgeYears: 10, MinSeats: 4, ExcludedBodies: excl, Models: PlusModels, IncludeModelsOf: []string{"car_xl"}},
 	}}}
 }
 

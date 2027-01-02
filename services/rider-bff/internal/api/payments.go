@@ -123,12 +123,12 @@ func (a *API) PayOutstanding(ctx context.Context, r riderapi.PayOutstandingReque
 		return nil, err
 	}
 	return riderapi.PayOutstanding200JSONResponse{ChargeId: res.GetChargeId(), State: res.GetState(), PaidMinor: res.GetPaidMinor(),
-		FailureCode: opt(res.GetFailureCode())}, nil
+		FailureCode: bffkit.Opt(res.GetFailureCode())}, nil
 }
 
 func checkoutView(c *paymentsv1.Checkout) riderapi.Checkout {
 	return riderapi.Checkout{CheckoutId: c.GetCheckoutId(), Purpose: c.GetPurpose(), Method: c.GetMethod(), AmountMinor: c.GetAmountMinor(),
-		State: c.GetState(), Url: opt(c.GetUrl()), ExpiresAtMs: c.GetExpiresAtMs(), FailureCode: opt(c.GetFailureCode())}
+		State: c.GetState(), Url: bffkit.Opt(c.GetUrl()), ExpiresAtMs: c.GetExpiresAtMs(), FailureCode: bffkit.Opt(c.GetFailureCode())}
 }
 
 // CreateOutstandingCheckout opens an FPX or DuitNow payment of the whole balance (PAY-BR-32).

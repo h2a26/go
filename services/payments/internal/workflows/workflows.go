@@ -1,8 +1,9 @@
 // Package workflows runs payments' Temporal workflows (ADR-0008): AuthoriseWorkflow
 // (auth-{trip_id}, TSD §5.2), CollectWorkflow (capture-{trip_id} for a fare,
-// cancel-{trip_id} for a cancellation, TSD §5.3–5.4) and RefundWorkflow (refund-{id}, §5.9). Workflow IDs reject duplicates, so a
-// redelivered event never starts a second collection; PSP idempotency keys make a retried
-// activity harmless. Workflows hold no I/O: activities call app.Service.
+// cancel-{trip_id} for a cancellation, TSD §5.3–5.4) and RefundWorkflow (refund-{id}, §5.9).
+// The IDs of the first two reject duplicates, so a redelivered event never starts a second
+// collection; PSP idempotency keys make a retried activity harmless. Workflows hold no
+// I/O: activities call app.Service.
 package workflows
 
 import (
@@ -180,9 +181,12 @@ var (
 	_ app.RefundRuns = Starter{}
 )
 
-func (s Starter) start(ctx context.Context, tripID, id, name string, arg any) error {
+// once lets a workflow ID run a single time, whatever its outcome.
+const once = enumspb.WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE
+
+func (s Starter) start(ctx context.Context, tripID, id, name string, reuse enumspb.WorkflowIdReusePolicy, arg any) error {
 	_, err := s.C.ExecuteWorkflow(ctx, client.StartWorkflowOptions{ID: id, TaskQueue: TaskQueue,
-		WorkflowIDReusePolicy: enumspb.WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE}, name, arg)
+		WorkflowIDReusePolicy: reuse, WorkflowExecutionErrorWhenAlreadyStarted: true}, name, arg)
 	var started *serviceerror.WorkflowExecutionAlreadyStarted
 	if errors.As(err, &started) {
 		return nil // a redelivered event: the workflow already exists
@@ -195,7 +199,7 @@ func (s Starter) start(ctx context.Context, tripID, id, name string, arg any) er
 
 // Authorise implements app.Workflows.
 func (s Starter) Authorise(ctx context.Context, tripID string) error {
-	return s.start(ctx, tripID, "auth-"+tripID, AuthoriseName, AuthInput{TripID: tripID, Traceparent: obs.Traceparent(ctx)})
+	return s.start(ctx, tripID, "auth-"+tripID, AuthoriseName, once, AuthInput{TripID: tripID, Traceparent: obs.Traceparent(ctx)})
 }
 
 // Collect implements app.Workflows.
@@ -204,12 +208,13 @@ func (s Starter) Collect(ctx context.Context, in app.CollectInput) error {
 	if in.Kind == app.CollectCancel {
 		prefix = "cancel-"
 	}
-	return s.start(ctx, in.TripID, prefix+in.TripID, CollectName, in)
+	return s.start(ctx, in.TripID, prefix+in.TripID, CollectName, once, in)
 }
 
-// Refund implements app.RefundRuns.
+// Refund implements app.RefundRuns. A refund the PSP declined can be approved again, so a
+// closed run may be followed by another; PayRefund pays only an APPROVED refund.
 func (s Starter) Refund(ctx context.Context, refundID string) error {
-	return s.start(ctx, "", "refund-"+refundID, RefundName, RefundInput{RefundID: refundID, Traceparent: obs.Traceparent(ctx)})
+	return s.start(ctx, "", "refund-"+refundID, RefundName, enumspb.WORKFLOW_ID_REUSE_POLICY_ALLOW_DUPLICATE, RefundInput{RefundID: refundID, Traceparent: obs.Traceparent(ctx)})
 }
 
 // QuietLogger is the SDK's logger: only warnings and errors, so the worker's routine

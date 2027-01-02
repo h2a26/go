@@ -2,138 +2,76 @@
 
 | | |
 |---|---|
-| Status | Draft |
+| Status | Built on the local stack; what is left is in §12 |
 | FSD | [Trip lifecycle](../03-fsd/01-trip-lifecycle.md) |
 | ADRs | 0003, 0007, 0009 |
 | Store | Aurora `trip` cluster, schema `trip` |
 
 ## 1. Responsibilities
 **Does:** owns trip state and its state machine; the authoritative driver↔trip assignment; quote snapshot;
-cancellation and fee decisions; fare finalisation orchestration; ratings.
+cancellation and fee decisions; working out the final fare.
 **Does not:** choose drivers (dispatch), compute prices (pricing), move money (payments/ledger), store traces (location).
 
 ## 2. API (`rh.trip.v1.TripService`, gRPC)
 
 | RPC | Caller | Notes |
 |---|---|---|
-| `CreateTrip(request_id, rider_id, quote_id, payment_method_id, note, signed_quote?)` | rider-bff | Idempotent by `request_id`; verifies the quote and reserves its promo via `pricing.ClaimQuote(quote_id, request_id)`, or verifies `signed_quote` (the app's copy from `CreateQuotes`) locally if pricing is down; single use via `trip_quotes` (`QUOTE_ALREADY_CLAIMED`) |
-| `GetTrip(trip_id, include_route?)` / `GetActiveTrip(user_id)` | BFFs, device-gateway `Sync()`, trust-safety (ride-check polyline), payments (refunds: rider, driver, method, `completed_at_ms`, `final_breakdown`) | Reads from writer for active trips, reader for history; `include_route` fills `planned_polyline` from the stored quote (trust-safety TSD §13.6) |
+| `CreateTrip(request_id, rider_id, quote_id, payment_method_id, note, signed_quote?)` | rider-bff | Idempotent by `request_id`; verifies the quote and reserves its promo with `pricing.ClaimQuote(quote_id, request_id)`, or verifies `signed_quote` (the app's copy from `CreateQuotes`) locally if pricing is down; single use via `trip_quotes` (`QUOTE_ALREADY_CLAIMED`) |
+| `GetTrip(trip_id, include_route?)` / `GetActiveTrip(user_id)` | `GetTrip`: rider-bff, ops-bff, dispatch, location, trust-safety (the planned way), payments (refunds: rider, driver, method, `completed_at_ms`, `final_breakdown`). `GetActiveTrip`: rider-bff, driver-bff, device-gateway `Sync()` | A trip of somebody else is `TRIP_NOT_FOUND`; `include_route` fills `planned_polyline` from the stored quote (trust-safety TSD §13.6) |
 | `GetFareInputs(trip_id)` | payments (refund fare review, PAY-BR-14) | What the fare was computed from: the quote snapshot, the actuals and billable waiting sent to `pricing.FinalizeFare`, the parameter version and source of the final fare (`PRICED`, `FALLBACK`), the final total, and whether the arrival was geofence-verified. Service callers only; `NOT_FOUND` before the fare is final |
 | `AssignDriver(trip_id, search_round, offer_id, driver_id, vehicle_id, pickup_eta_s)` | dispatch | Authoritative assignment (§5.1), with the pickup time of the offer (§5.4); a retry for the same driver and round succeeds again |
 | `MarkArrived(trip_id, driver_id)` | driver-bff | Geofence check via `location.GetPosition` |
-| `StartTrip(trip_id, driver_id, pin?)` | driver-bff | PIN check when required (SAF-FR-02) |
+| `StartTrip(trip_id, driver_id, pin?)` | driver-bff | The PIN is accepted and not checked yet (§12) |
 | `CompleteTrip(trip_id, driver_id, final_seq, final_point)` | driver-bff | Returns within 5 s with final or pending fare (§5.3) |
 | `CancelTrip(trip_id, actor, reason, user_id, shown_fee_sen?)` | BFFs, ops-bff | Fee decided per TRP-BR-01..07 and 12, never above the fee the rider was shown (§5.4); `user_id` is the cancelling rider or driver; a driver sends reason `NO_SHOW` for TRP-BR-06 |
 | `CancelPreview(trip_id, rider_id)` | rider-bff | The fee a rider cancellation would cost now until when it is free, and the reasons that are always free; runs the same decision without writing (§5.4) |
-| `ProposeDestinationChange` / `ConfirmDestinationChange` | rider-bff | Two-step with new quote (TRP-FR-06) |
-| `RateTrip(trip_id, rater, stars, tags, comment)` | BFFs | Within TRP-P-07 |
-| `ChangePaymentMethod(trip_id, rider_id, method)` | rider-bff | After a failed pre-auth (PAY-BR-02); emits `PaymentMethodChanged` |
 | `GetLiveRoute(trip_id, user_id)` | rider-bff, driver-bff, trust-safety (the arrival time on a shared trip) | The road from the driver to where they go now, with distance and arrival time (§5.6). |
 | `ListRiderTrips(rider_id, before_trip_id, page_size)` | rider-bff | The rider's rides (RID-BR-06), newest first (§5.11) |
 | `GetActiveAssignment(driver_id)` | location reconciler | For state recovery (location TSD §5.5) |
 
-`ErrorInfo.reason` values: `QUOTE_EXPIRED`, `QUOTE_INVALID`, `QUOTE_ALREADY_CLAIMED`, `PROMO_NO_LONGER_VALID`, `ACTIVE_TRIP_EXISTS`, `UNPAID_BALANCE`,
-pricing's `QUOTE_RIDER_MISMATCH` and `PROMO_*` passed through,
-`ILLEGAL_TRANSITION`, `STALE_SEARCH_ROUND`, `DRIVER_ALREADY_ASSIGNED`, `NOT_AT_PICKUP`, `PIN_MISMATCH`, `CANCEL_FEE_CHANGED`.
+`ErrorInfo.reason` values: `QUOTE_EXPIRED`, `QUOTE_INVALID`, `QUOTE_ALREADY_CLAIMED`, `PROMO_NO_LONGER_VALID`,
+`ACTIVE_TRIP_EXISTS`, `UNPAID_BALANCE`, pricing's `QUOTE_RIDER_MISMATCH` and `PROMO_*` passed through, `ILLEGAL_TRANSITION`,
+`STALE_SEARCH_ROUND`, `DRIVER_ALREADY_ASSIGNED`, `NOT_AT_PICKUP`, `CANCEL_FEE_CHANGED`.
 
 ## 3. Data model
 
-```sql
-CREATE TYPE trip_state AS ENUM ('SEARCHING','DRIVER_ASSIGNED','DRIVER_ARRIVED','ON_TRIP',
-  'COMPLETED_PENDING_FARE','COMPLETED','NO_DRIVER_FOUND','NO_SHOW','CANCELLED_BY_RIDER','CANCELLED_BY_OPS');
+The columns are in `services/trip/migrations/`. What matters about the tables:
 
-CREATE TABLE trips (
-  id               uuid PRIMARY KEY,               -- UUIDv7; partitioned by month on id ranges
-  code             text NOT NULL,                  -- human trip code (uniqueness via trip_codes)
-  rider_id         uuid NOT NULL,
-  driver_id        uuid,
-  vehicle_id       uuid,
-  state            trip_state NOT NULL,
-  version          int  NOT NULL DEFAULT 0,
-  search_round     int  NOT NULL DEFAULT 1,        -- bumped on every re-dispatch
-  city             text NOT NULL,
-  tier             text NOT NULL,
-  region_id        int  NOT NULL,                  -- dispatch region of pickup
-  pickup_lat_e7    int NOT NULL, pickup_lng_e7 int NOT NULL, pickup_point_id uuid,
-  dropoff_lat_e7   int NOT NULL, dropoff_lng_e7 int NOT NULL,
-  quote_snapshot   bytea NOT NULL,                 -- signed pricing.v1.Quote (immutable)
-  upfront_fare_minor bigint NOT NULL,              -- copied from the snapshot for reads
-  payment_method   text NOT NULL,                  -- CASH | token reference
-  payment_status   text NOT NULL DEFAULT 'PENDING',
-  payment_action_deadline timestamptz,           -- set when pre-auth fails (PAY-BR-02)
-  final_fare       bytea,                          -- pricing.v1.FareBreakdown
-  final_fare_minor bigint,
-  fare_actuals     bytea,                          -- pricing.v1.Actuals sent to FinalizeFare; NULL: none (upfront)
-  fare_waiting_s   int,                            -- billable waiting sent to FinalizeFare (after TRP-P-04)
-  fare_source      text,                           -- PRICED | FALLBACK; NULL before the fare is final
-  review_flags     text[] NOT NULL DEFAULT '{}',
-  waiting_started_at timestamptz, started_at timestamptz, completed_at timestamptz,
-  final_seq        bigint,
-  pickup_eta_s     int,                            -- of the accepted offer; with assigned_at the promised arrival (TRP-BR-04)
-  cancel_actor     text, cancel_reason text, cancel_fee_minor bigint,
-  created_at       timestamptz NOT NULL, updated_at timestamptz NOT NULL
-);
-CREATE INDEX trips_rider_recent  ON trips (rider_id, id DESC);
-CREATE INDEX trips_driver_recent ON trips (driver_id, id DESC);
-CREATE INDEX trips_active ON trips (state) WHERE state IN ('SEARCHING','DRIVER_ASSIGNED','DRIVER_ARRIVED','ON_TRIP','COMPLETED_PENDING_FARE');
--- trips is partitioned, and PostgreSQL unique indexes on a partitioned table must include the
--- partition key. Cross-trip uniqueness rules therefore live in small non-partitioned tables:
+| Table | Holds | Rule it protects |
+|---|---|---|
+| `trips` | One row per trip: state, `version`, `search_round` (one more at every new search), the two points and their names, the note, the signed quote as it was booked, the offer's pickup time, the final fare with the inputs it was worked out from, the cancellation and its fee, `params_version` | Partitioned by month on the UUIDv7 `id` |
+| `rider_active_trip` | rider → trip | One active trip per rider (RID-BR-01): primary key |
+| `driver_active_assignment` | driver → trip | One trip per driver (NFR §3 invariant 1): primary key |
+| `trip_quotes` | quote → trip | A quote books at most one trip, also when pricing is down |
+| `trip_codes` | The short code people read out | Unique |
+| `rider_payment_blocks` | Riders who must pay first (PAY-BR-05) | Kept from `RiderOutstandingChanged` |
+| `trip_events` | Every change with who made it | `seq` is the trip's version after the change; only added to |
+| `ratings` | Empty until ratings are built (§5.12) | – |
+| `outbox`, `idempotency_keys`, `processed_events`, `param_sets` | Shared patterns (conventions §4, §7) | – |
 
-CREATE TABLE rider_active_trip (                   -- RID-BR-01: one active trip per rider
-  rider_id uuid PRIMARY KEY,
-  trip_id  uuid NOT NULL UNIQUE
-);
-
-CREATE TABLE trip_codes (code text PRIMARY KEY, trip_id uuid NOT NULL UNIQUE);
-
-CREATE TABLE trip_quotes (quote_id text PRIMARY KEY, trip_id uuid NOT NULL UNIQUE); -- a quote books at most one trip, even when pricing is down
-
-CREATE TABLE driver_active_assignment (            -- NFR §3 invariant 1, ADR-0009 L2
-  driver_id   uuid PRIMARY KEY,
-  trip_id     uuid NOT NULL UNIQUE,
-  assigned_at timestamptz NOT NULL
-);
-
-CREATE TABLE rider_payment_blocks (rider_id uuid PRIMARY KEY, blocking_minor bigint NOT NULL); -- PAY-BR-05, §4
-
-CREATE TABLE trip_events (                         -- seq = trip version after the change                         -- append-only timeline for ops and disputes
-  trip_id uuid NOT NULL, seq int NOT NULL, type text NOT NULL, actor text NOT NULL,
-  payload bytea, at timestamptz NOT NULL, PRIMARY KEY (trip_id, seq)
-);
-
-CREATE TABLE ratings (
-  trip_id uuid NOT NULL, rater_role text NOT NULL, stars smallint NOT NULL CHECK (stars BETWEEN 1 AND 5),
-  tags text[], comment text, created_at timestamptz NOT NULL, PRIMARY KEY (trip_id, rater_role)
-);
--- plus outbox, idempotency_keys, processed_events (conventions §4)
-```
-Monthly `trips` partitions are created by `trip_ensure_partitions(3)` (this month and three ahead), run by the
-service at start-up and daily. There is no default partition, so a missing month fails loudly rather than filling
-a partition that would block creating the real one. Mutating RPCs other than `CreateTrip` are idempotent by state:
-repeating a transition that already happened returns success without a change.
+Rules across trips live in small tables of their own, because a unique index on a partitioned table must contain the
+partition key. `trip_ensure_partitions(3)` makes this month's partition and three ahead, at start and daily. There is no
+default partition, so a missing month fails loudly. Mutating RPCs other than `CreateTrip` are idempotent by state: repeating a
+transition that already happened succeeds without a change.
 
 ## 4. Events
 
-| Produces (outbox) | Topic | When |
-|---|---|---|
-| `TripRequested` | `trip.trip.lifecycle.v1` | CreateTrip; carries the quote's carried items (`carried`), which payments marks `COLLECTING` on this trip (PAY-BR-13) |
-| `JobRequested` (explicit partition = region) | `dispatch.job.requested.v1` | CreateTrip, re-dispatch (with `priority`, `excluded_driver_ids`) |
-| `JobCancelled` | `dispatch.job.requested.v1` | Rider/ops cancel while searching or assigned |
-| `DriverAssigned`, `DriverArrived`, `TripStarted` | `trip.trip.lifecycle.v1` | Transitions |
-| `DriverUnassigned` (`driver_id` who left, `search_round` they had, reason) | `trip.trip.lifecycle.v1` | A driver cancels after accepting and the trip searches again (§5.2). Not `TripCancelled`: the trip goes on, and payments, ledger and pricing would close it |
-| `TripCompleted` | `trip.trip.lifecycle.v1` | CompleteTrip → `COMPLETED_PENDING_FARE` (driver freed) |
-| `FareFinalized` | `trip.trip.lifecycle.v1` | Fare final → `COMPLETED` (ledger and payments act on this) |
-| `TripRated` (rater role, stars, tags, rider-fault flag) | `trip.trip.lifecycle.v1` | RateTrip; driver-supply (quality) and trust-safety (1-star mutual block) consume it |
-| `TripCancelled` (with fee, actor, fee payer) | `trip.trip.lifecycle.v1` | Cancellations, no-show; fee payer `PLATFORM` for PAY-BR-02 cancellations |
-| `PaymentMethodChanged` | `trip.trip.lifecycle.v1` | ChangePaymentMethod; payments re-authorises or switches to cash |
-| `TripUpdated` to rider and driver | `device.outbound.v1` | Every user-visible change |
+Who acts on each event is in the [system map](../02-hla/system-map.md#2-events). When trip writes them, always in the same
+transaction as the change:
 
-| Consumes | Effect |
+| Event | When |
 |---|---|
-| `dispatch.offer.lifecycle.v1` `NoDriverFound` | `SEARCHING → NO_DRIVER_FOUND` if `search_round` matches |
-| `payment.account.status.v1` `RiderOutstandingChanged` | Upsert/delete local `rider_payment_blocks(rider_id PK, blocking_minor)` from `blocked` (carried fees alone never block, PAY-BR-13); `CreateTrip` rejects blocked riders with `UNPAID_BALANCE` without calling payments (PAY-BR-05) |
-| `payment.charge.lifecycle.v1` | Update `payment_status`; on `ChargeFailed{stage=AUTH}` before pickup set `payment_action_deadline = now + 2 min` and send `TripUpdated` (action required) to the rider |
-| `trip.trip.lifecycle.v1` `TripCompleted` (own) | Fare finaliser worker (§5.3) |
+| `TripRequested` | `CreateTrip`; with the carried items of the quote, which payments marks `COLLECTING` on this trip (PAY-BR-13) |
+| `JobRequested`, `JobCancelled` | A search starts, also again after a driver cancels (`priority`, `excluded_driver_ids`); a search or assignment is over. Partition = dispatch region |
+| `DriverAssigned`, `DriverArrived`, `TripStarted` | The transitions |
+| `DriverUnassigned` (who left, in which round, why) | A driver cancels after accepting and the trip searches again (§5.2). Not `TripCancelled`: the trip goes on |
+| `TripCompleted` | The ride is over, the fare is pending, the driver is free |
+| `FareFinalized` | The fare is final: ledger and payments act on this |
+| `TripCancelled` (who, why, fee, who pays it, `final_state`) | Any end without a ride: cancelled, no-show, and **no driver found** (`actor SYSTEM`, reason `NO_DRIVER_FOUND`, no fee), on which payments gives the card hold back and pricing the promo or voucher |
+| `TripUpdated` to the phones | Every change a person can see |
+
+Trip itself reads `NoDriverFound` (ends the search if the round matches), `RiderOutstandingChanged` (carried fees alone never
+block) and its own `TripCompleted` (the fare, §5.3).
 
 ## 5. Key algorithms
 
@@ -164,15 +102,17 @@ excluded:[driver]}` + `TripUpdated`.
 1. `CompleteTrip` transaction: `ON_TRIP → COMPLETED_PENDING_FARE`, store `final_seq`, **delete the assignment row**
    (driver can take the next job) and the `rider_active_trip` row, outbox `TripCompleted`.
    CreateTrip inserts `rider_active_trip` in its transaction; every terminal transition deletes it.
-2. **Fare finaliser** (consumer group in `trip` on its own `TripCompleted`): `location.GetTrace(trip, until=final_seq, wait≤3 s)`
-   → `maps.MatchTrace` → `pricing.FinalizeFare(snapshot, actuals, billable_waiting_s, changes)` (waiting time after the TRP-P-04 grace) → transaction: `COMPLETED`,
-   `final_fare`, the inputs (`fare_actuals`, `fare_waiting_s`, `fare_source`), outbox `FareFinalized` + `TripUpdated`.
-   Idempotent: no-op if already `COMPLETED`. The inputs are kept so a refund's fare review can replay the fare
-   exactly (NFR §3 invariant 5); the trace itself may since have been archived.
+2. **Fare finaliser** (consumer group in `trip` on its own `TripCompleted`): `location.GetTrace(trip, until=final_seq,
+   wait≤5 s)` → `maps.MatchTrace` → `pricing.FinalizeFare(snapshot, actuals, billable_waiting_s, changes)` (waiting time
+   after the TRP-P-04 grace) → transaction: `COMPLETED`, `final_fare`, the inputs (`fare_actuals`, `fare_waiting_s`,
+   `fare_source`), outbox `FareFinalized` + `TripUpdated`. Idempotent: no-op if already `COMPLETED`. The inputs are kept so
+   a refund's fare review can replay the fare exactly (NFR §3 invariant 5); the trace itself may since have been archived.
 3. `CompleteTrip` waits on a Postgres `LISTEN` for that trip (max 5 s) and returns the final fare, else the pending view.
 4. **Sweeper** every 60 s: trips in `COMPLETED_PENDING_FARE` older than `TRP-P-08` → finalise at upfront fare + waiting
-   + quoted tolls, flag `FARE_FALLBACK`. The same sweeper cancels trips whose `payment_action_deadline` has passed
-   without a successful authorisation or a switch to cash (`CANCELLED_BY_OPS`, reason `PAYMENT_FAILED`, fee payer `PLATFORM`).
+   + quoted tolls, flag `FARE_FALLBACK`.
+5. **Lost searches.** Dispatch ends every search it knows with `NoDriverFound`. If it never answers, a job ends a trip that is
+   still `SEARCHING` after twice the search limit (`TRP-P-06`, so after 6 minutes) in the same way. `TRP-P-06` is also in
+   dispatch's own set: change both together.
 
 ### 5.4 Cancellation fee
 Rules TRP-BR-01..06 and 12 are pure functions in `internal/domain` taking (state, timestamps, arrival time at assignment,
@@ -195,19 +135,18 @@ The live route is asked for only when a fee would be due otherwise, before the t
 arrival (assigned before this was built) has no late driver.
 
 **A driver who drives away (TRP-BR-04).** From `location.GetTrace`, without waiting, the last 2 minutes: every position is
-farther from the pickup in a straight line than the one before (30 m are allowed for GPS), and together they are at
-least 300 m. Less than 2 minutes of positions, or a last one older than 30 s, decides nothing. An error in location decides nothing either: the clock
-in the table above still protects the rider.
+farther from the pickup in a straight line than the one before (30 m are allowed for GPS), and together they are at least
+300 m. Less than 2 minutes of positions, or a last one older than 30 s, decides nothing. An error in location decides
+nothing either: the clock in the table above still protects the rider.
 
 **The driver asked (TRP-BR-12).** The reason `DRIVER_ASKED` costs nothing in `DRIVER_ASSIGNED` and `DRIVER_ARRIVED`. The
 trip is flagged `DRIVER_ASKED_TO_CANCEL`; when the rider has already cancelled `TRP-P-09` trips with this reason in the
 last 30 days, `RIDER_CLAIMS_OFTEN` too. Flags never change the fee.
 
 **The rider never pays more than they were shown.** `CancelPreview` answers the fee, when the free time ends, and the
-reasons that are free whatever the fee (`free_reasons`). The app sends the fee it showed with the cancel
-(`shown_fee_sen`).
-When the fee is higher by now, nothing is cancelled and the answer is `CANCEL_FEE_CHANGED`: the app asks again and shows
-the new fee. A lower fee is simply taken. Without `shown_fee_sen`, as from an older app, there is no check.
+reasons that are free whatever the fee (`free_reasons`). The app sends the fee it showed with the cancel (`shown_fee_sen`).
+When the fee is higher by now, nothing is cancelled and the answer is `CANCEL_FEE_CHANGED`: the app asks again and shows the
+new fee. A lower fee is simply taken. Without `shown_fee_sen`, as from an older app, there is no check.
 
 ### 5.5 Arrival check
 `location.GetPosition(driver)` must be fresher than 15 s and within `TRP-P-01` of pickup (pickup point override wins).
@@ -402,68 +341,49 @@ rating of the rider after it.
   many routes in maps before its cache. The load test must show this fits the routing pool (maps TSD §7).
 
 ## 8. Parameters owned
-`TRP-P-01..09` (`internal/params`, per city/zone scope).
+`TRP-P-01..09`, one value for the whole system. Values per city or zone (airports) are not built.
 
 ## 9. Observability
-`rh_trip_transitions_total{from,to}`, `rh_trip_fare_pending_seconds`, `rh_trip_fare_fallback_total`,
-`rh_trip_assign_conflicts_total{reason}`, outbox age; alert if `FARE_FALLBACK` rate > 1% over 15 min.
+`rh_trip_transitions_total{from,to}` (a fare that waits is a trip in `COMPLETED_PENDING_FARE`),
+`rh_trip_assign_conflicts_total{reason}`, `rh_trip_live_routes_total`, outbox age. How often a fare falls back to the quote
+is not counted yet.
 
 ## 10. Security and privacy
 Only BFFs, dispatch, location and ops-bff may call (Istio authorization by SPIFFE ID). Pickup/dropoff coordinates
 are P1 data; ops reads go through ops-bff with audit. PIN stored hashed.
 
 ## 11. Testing
-- Property test: random interleavings of assign/cancel/arrive/start/complete/re-dispatch never violate one-driver-one-trip or one-active-trip-per-rider.
+- Property test: random interleavings of assign/cancel/arrive/start/complete/re-dispatch never violate one-driver-one-trip or
+  one-active-trip-per-rider.
 - Concurrency test: 100 parallel `AssignDriver` for one trip → exactly one success; one driver across 50 trips → one success.
 - Finaliser chaos: kill pods mid-finalisation → every trip reaches `COMPLETED` exactly once.
 
 ## 12. Implementation status
-Built in `services/trip` (local only, `ENV=local`): CreateTrip, GetTrip, AssignDriver, MarkArrived, StartTrip,
-CompleteTrip, CancelTrip (all actors), CancelPreview, GetActiveAssignment, GetActiveTrip (the rider's active trip, else the
-driver's assignment; for the device gateway's `Sync`), the `NoDriverFound` consumer, outbox events, the property
-and concurrency tests of §11. `adapters/pricingclient` calls `pricing.ClaimQuote` (150 ms budget) with local
-verification when pricing is unavailable (§6), and `GetFeeSchedule` for cancellation fees (`TRIP_PRICING_ADDR`,
-`TRIP_QUOTE_KEYS`); with `TRIP_PRICING_ADDR` empty, `adapters/devpricing` still prices every quote as a fixed ride and
-charges a flat fee. `adapters/locationclient` reads `location.GetPosition` for the arrival geofence (`TRIP_LOCATION_ADDR`, 300 ms
-budget; empty or unreachable → `ARRIVAL_UNVERIFIED`). CreateTrip looks up a finished `request_id` before claiming
-the quote, so a retry after the quote expired still returns the trip. Trips keep the offer's terms from the quote
-(`est_driver_net_minor`, `route_distance_m`, `route_duration_s`, `surge_x10`; migration `0002_offer_terms.sql`) and
-send them in `JobRequested` (fields 14–17), so dispatch can show the driver what the trip is worth (DSP-FR-04).
-Dispatch (`services/dispatch`) consumes the job events and calls `AssignDriver`; trip's `NoDriverFound` consumer
-ends rounds it gives up on.
-The fare finaliser (§5.3): for each `TripCompleted` the `trip-fare` group map-matches the ride
-(`adapters/actuals`, when `TRIP_MAPS_ADDR` and `TRIP_LOCATION_ADDR` are set): `location.GetTrace` up to the final seq
-(waiting up to 5 s), the points from `StartedAt` on, then `maps.MatchTrace` (10 s budget). A trace that never reaches
-the final seq, is too sparse or matches no road finalises without actuals (upfront fare); maps unavailable is retried
-like pricing. It then calls `pricing.FinalizeFare` (2 s budget) with the actuals; `CompleteTrip` waits up to 5 s for the result through Postgres `LISTEN trip_fare` and answers
-`COMPLETED` with the fare, or `COMPLETED_PENDING_FARE`. A sweeper settles trips still pending after TRP-P-08 at the
-upfront fare plus waiting, flagged `FARE_FALLBACK`. A snapshot pricing refuses (`QUOTE_INVALID`) falls back at
-once; one that cannot be priced at all (only a corrupt row: the quote is verified at booking) is flagged
-`FARE_UNPRICED` for ops and left out of the sweep. The `trip-payment-blocks` group keeps `rider_payment_blocks` from
-`RiderOutstandingChanged`, and `CreateTrip` refuses a blocked rider with `UNPAID_BALANCE` (PAY-BR-05).
-A driver's cancel after accepting writes `DriverUnassigned` before the new `JobRequested` (§5.2, 2027-01-01).
-`GetLiveRoute` (§5.6) is `internal/app/liveroute.go`, over `adapters/locationclient` and `adapters/mapsclient`
-(`TRIP_MAPS_ADDR`; empty: never a route).
-Built on 2027-01-01: TRP-BR-04, TRP-BR-12 and the shown fee (§5.4, migration `0006_pickup_eta.sql`), and the waiting clock
-(§5.8).
-Not built yet: the PIN check, `PaymentMethodChanged` after a failed authorisation, ratings, destination change and a list of trips for
-the driver (it needs the earnings of each trip, from ledger).
 
-Built in hardening round 1 (`docs/06-delivery/hardening.md`): caller allowlists by SPIFFE ID; object-level authorisation in trip
-itself (conventions §5.1: `GetTrip` answers `TRIP_NOT_FOUND` unless the token's subject is the trip's rider or
-driver, and every rider or driver RPC refuses a request for another user); and the TRP-P parameters as the `trip`
-set in `internal/params` with four-eyes. `trips.params_version` records the version behind the trip's last
-parameter-dependent decision: the cancellation fee window (TRP-P-02, 03), the no-show wait (TRP-P-05) or the
-billable waiting in the final fare (TRP-P-04).
+**Built** in `services/trip`: everything above except §5.12. Worth knowing:
+- `CreateTrip` looks for a finished `request_id` before it claims the quote, so a repeat after the quote ran out still returns
+  the trip. Without pricing it checks the signed quote itself (§6).
+- The fare: positions from the start of the ride to `final_seq` (waiting up to 5 s), then `MatchTrace` (10 s), then
+  `FinalizeFare` (2 s). A trace that is incomplete, too thin or on no road gives the upfront fare; an answer that maps or pricing
+  cannot give now is asked for again. `CompleteTrip` itself answers within 5 s, with the fare or as pending.
+- A quote that pricing refuses (`QUOTE_INVALID`) falls back at once. A fare that cannot be worked out at all is flagged
+  `FARE_UNPRICED` for ops and left out of the sweep.
+- `params_version` on the trip is the version behind its last decision by rule: the cancellation fee, the no-show or the paid
+  waiting.
+- `GetFareInputs` answers payments only. Trips from before 16 December 2026 have no inputs; their refunds go to an agent.
+- Without `TRIP_PRICING_ADDR` a stand-in prices every quote the same; without `TRIP_LOCATION_ADDR` or `TRIP_MAPS_ADDR` an
+  arrival is `ARRIVAL_UNVERIFIED` and there is no live route.
 
-Since payments slice A1b (2026-12-16), the finaliser keeps the fare's inputs (`fare_actuals`, `fare_waiting_s`,
-`fare_source`; migration `0005_fare_inputs.sql`), for `PRICED` fares and for `FALLBACK` ones from the pricing refusal
-and the sweeper, and `GetFareInputs` serves them to payments only (a user's token gets `TRIP_NOT_FOUND`, as does a trip
-not yet `COMPLETED`). Trips finalised before 0005 have no inputs; their refunds go to an agent.
+**Not built:**
 
-Since payments slice A3 (2026-12-16), `TripRequested` lists the quote's carried items and the fallback fare keeps
-them in its breakdown. Since payments slice A1 (2026-12-15), `Trip` carries `completed_at_ms` (22) and `final_breakdown` (23, the stored
-`FareBreakdown`), and payments may call `GetTrip` (rpcpolicy), for the refund window and commission share.
+| What | Needs |
+|---|---|
+| Ratings (TRP-FR-09, §5.12) | The owner's yes to the new rules. Plus is refactored after them (SVC S5) |
+| PIN at the start (SAF-FR-02) | The app screens; the PIN is hashed when it comes |
+| Change of destination (TRP-FR-06): `ProposeDestinationChange`, `ConfirmDestinationChange` | A second quote during the trip |
+| Another way to pay after a failed card hold (PAY-BR-02): `ChangePaymentMethod`, reading `ChargeFailed`, the 2 minutes | A decision how the rider is asked. Today the card is charged after the ride, and a failed charge blocks the next booking |
+| A list of trips for the driver (DRV-FR-10) | The earnings of each trip, from ledger |
+| Waiting, arrival distance and no-show time per zone (TRP-P-01, 04, 05: airports) | The owner's decision between 10 and 3 minutes |
 
 ## 13. Open questions
 1. Keep ratings in `trip` or move to a separate reputation context when incentives arrive?

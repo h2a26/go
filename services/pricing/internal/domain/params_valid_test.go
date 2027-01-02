@@ -14,3 +14,17 @@ func TestDefaultParamsAreValid(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Until drivers have ratings, Plus keeps its own fare and has Just Go's cancelling,
+// no-show and waiting fees (decision S5, PRC-P-02a).
+func TestPlusHasJustGosFees(t *testing.T) {
+	p := domain.DefaultParams()
+	plus, car := p.Rules["KUL/car_plus"], p.Rules["KUL/car"]
+	if plus.CancelFeeMinor != car.CancelFeeMinor || plus.NoShowFeeMinor != car.NoShowFeeMinor ||
+		plus.WaitPerMinMinor != car.WaitPerMinMinor || car.CancelFeeMinor != 500 {
+		t.Fatalf("plus %+v\njust go %+v", plus, car)
+	}
+	if plus.BaseMinor != 250 || plus.PerKmMinor != 80 || plus.MinimumMinor != 650 {
+		t.Fatalf("the Plus fare changed: %+v", plus)
+	}
+}

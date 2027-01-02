@@ -38,6 +38,10 @@ func (s *Service) UpsertProfile(ctx context.Context, p Profile) (DriverView, err
 	if p.ICNumber != "" && (len(ic) != 12 || strings.Trim(ic, "0123456789") != "") {
 		return DriverView{}, apperr.New(apperr.Invalid, "", "ic_number must be a 12-digit MyKad number")
 	}
+	city := strings.ToUpper(p.City)
+	if city != "" && (len(city) != 3 || strings.Trim(city, "ABCDEFGHIJKLMNOPQRSTUVWXYZ") != "") {
+		return DriverView{}, apperr.New(apperr.Invalid, "", "city is a three-letter city code")
+	}
 	var v DriverView
 	err := s.Store.Tx(ctx, func(tx Tx) error {
 		d, err := tx.Driver(ctx, p.DriverID, true)
@@ -47,8 +51,8 @@ func (s *Service) UpsertProfile(ctx context.Context, p Profile) (DriverView, err
 		if p.DisplayName != "" {
 			d.DisplayName = p.DisplayName
 		}
-		if p.City != "" {
-			d.City = strings.ToUpper(p.City)
+		if city != "" {
+			d.City = city
 		}
 		if p.LegalName != "" || ic != "" {
 			if d.Status != domain.SignedUp && d.Status != domain.DocumentsPending {

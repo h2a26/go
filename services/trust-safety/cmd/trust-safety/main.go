@@ -140,8 +140,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		return err
 	}
 	if s.env != "local" {
-		// The pager and the evidence object store are local stand-ins, and blocks and fraud
-		// rules are not built (TSD §13.1).
+		// The pager and the evidence object store are local stand-ins (TSD §13.1).
 		return errors.New("trust-safety: only ENV=local is supported")
 	}
 	pool, err := pgdb.Open(ctx, s.databaseURL, pgdb.Options{})
@@ -169,7 +168,7 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 		return err
 	}
 
-	// SAF-P-01..08 (ADR-0018); not four-eyes (the risk rule set in T5 is).
+	// SAF-P-* but the risk rules (ADR-0018); not four-eyes.
 	paramStore := &params.Store{Pool: pool, Service: service, Clock: clock.System{}, Emit: params.Outbox(service)}
 	paramSet := params.Register(paramStore, params.Def[domain.Params]{Name: service, Default: domain.DefaultParams,
 		Validate: params.Validator(domain.Params.Validate), Stamp: func(p *domain.Params, v params.Version) { p.Ref = v.Ref }})

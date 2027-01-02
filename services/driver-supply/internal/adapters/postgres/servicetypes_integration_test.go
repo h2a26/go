@@ -23,10 +23,31 @@ func row(t *testing.T, st app.ServiceTypes, tier string) domain.Held {
 	return domain.Held{}
 }
 
-// SVC acceptance: a Civic holds Just Go and Plus once the driver qualifies; the weekly run
-// moves the driver in and out on quality; the online mask follows at once.
+// ratedRules asks Plus drivers for a rating, as SVC-P-05..07 will once drivers are rated.
+func ratedRules() domain.ServiceRules {
+	r := domain.DefaultServiceRules()
+	plus := r.Cities[domain.AnyCity]["car_plus"]
+	plus.MinRating, plus.MinRatedTrips, plus.MaxCancelRate = 4.85, 50, 0.05
+	r.Cities[domain.AnyCity]["car_plus"] = plus
+	return r
+}
+
+// SVC acceptance: a new driver with a Civic holds Just Go and Plus (decision S5).
+func TestNewDriverHoldsPlus(t *testing.T) {
+	e := setup(t)
+	id, _ := e.onboardWith(t, domain.Today(e.clock.Now()).AddDays(365),
+		app.NewVehicle{ModelID: "honda-civic", ColourCode: "GREY", Year: e.clock.Now().Year() - 1})
+	st := must[app.ServiceTypes](t)(e.svc.GetServiceTypes(context.Background(), id))
+	if !row(t, st, "car").Held || !row(t, st, "car_plus").Held {
+		t.Fatalf("types of a new driver with a new Civic: %+v", st.Rows)
+	}
+}
+
+// With driver rules, a Civic holds Just Go at first and Plus once the driver qualifies; the
+// weekly run moves the driver in and out on quality; the online mask follows at once.
 func TestServiceTypesLifecycle(t *testing.T) {
 	e := setup(t)
+	e.svc.Rules = ratedRules()
 	ctx := context.Background()
 	store := postgres.Store{Pool: e.pool}
 	// Thursday 2026-12-10 12:00 MYT: the next run is Friday 04:00.
@@ -107,7 +128,7 @@ func TestServiceTypesLifecycle(t *testing.T) {
 	}
 	// ...until ops lock it on in the driver's city: the switch is refused, and the driver
 	// is switched back on at the next assessment.
-	locked := domain.DefaultServiceRules()
+	locked := ratedRules()
 	kul := map[string]domain.TypeRule{}
 	for k, v := range locked.For("KUL") {
 		kul[k] = v
@@ -127,7 +148,7 @@ func TestServiceTypesLifecycle(t *testing.T) {
 	if snap = must[driverstate.Snapshot](t)(e.state.Get(ctx, id)); snap.TierMask != svctypes.Default().Mask("car", "car_plus") {
 		t.Fatalf("mask after the lock: %b", snap.TierMask)
 	}
-	e.svc.Rules = domain.ServiceRules{}
+	e.svc.Rules = ratedRules()
 
 	// Rating falls below 4.85: out at the next weekly run, with the reason.
 	if err := store.SetQuality(ctx, id, domain.Quality{RatingAvg: 4.81, RatedTrips: 90}, e.clock.Now()); err != nil {

@@ -1,5 +1,5 @@
-// Package geo wraps H3 (uber/h3-go v4, pure Go since v4.6) and the distance maths the
-// location service needs. Resolutions follow ADR-0004: 9 for the live index, 8 for
+// Package geo is the shared geometry as location uses it, and the H3 sets of its live index
+// (uber/h3-go v4, pure Go since v4.6). Resolutions follow ADR-0004: 9 for the live index, 8 for
 // viewports, 7 for supply samples.
 package geo
 
@@ -9,6 +9,8 @@ import (
 	"math/rand/v2"
 
 	"github.com/uber/h3-go/v4"
+
+	"github.com/h2a26/go/internal/geo"
 )
 
 // Resolutions.
@@ -18,33 +20,17 @@ const (
 	ResSupply   = 7
 )
 
-// Point is a WGS84 position in degrees × 1e7, the platform's wire format.
-type Point struct{ LatE7, LngE7 int32 }
-
-// Deg returns the point in degrees.
-func (p Point) Deg() (lat, lng float64) { return float64(p.LatE7) / 1e7, float64(p.LngE7) / 1e7 }
+// Point is the platform's wire point.
+type Point = geo.Wire
 
 // FromDeg builds a point from degrees.
-func FromDeg(lat, lng float64) Point {
-	return Point{int32(math.Round(lat * 1e7)), int32(math.Round(lng * 1e7))}
-}
+func FromDeg(lat, lng float64) Point { return geo.FromDeg(lat, lng) }
 
-// Valid reports whether the point is on the globe and not the null island the apps send
-// when they have no fix.
-func (p Point) Valid() bool {
-	lat, lng := p.Deg()
-	return lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180 && (p.LatE7 != 0 || p.LngE7 != 0)
-}
+// DistanceM is the great-circle distance in metres.
+func DistanceM(a, b Point) float64 { return geo.DistanceM(a, b) }
 
-// Cell returns the point's cell at res as a hex string.
-func Cell(p Point, res int) string {
-	lat, lng := p.Deg()
-	c, err := h3.LatLngToCell(h3.LatLng{Lat: lat, Lng: lng}, res)
-	if err != nil {
-		return "" // only for invalid coordinates, which callers reject first
-	}
-	return c.String()
-}
+// Cell returns the point's cell at res as a hex string, "" for an invalid point.
+func Cell(p Point, res int) string { return geo.Cell(p, res) }
 
 // Rings returns the cells at grid distance 0..k from the point's res-9 cell, ring by ring.
 func Rings(p Point, k int) ([][]string, error) {
@@ -121,17 +107,6 @@ func strs(cs []h3.Cell) []string {
 		out[i] = c.String()
 	}
 	return out
-}
-
-// DistanceM is the haversine distance in metres.
-func DistanceM(a, b Point) float64 {
-	const r = 6371000.0
-	la1, lo1 := a.Deg()
-	la2, lo2 := b.Deg()
-	rad := math.Pi / 180
-	dLat, dLng := (la2-la1)*rad, (lo2-lo1)*rad
-	h := math.Sin(dLat/2)*math.Sin(dLat/2) + math.Cos(la1*rad)*math.Cos(la2*rad)*math.Sin(dLng/2)*math.Sin(dLng/2)
-	return 2 * r * math.Asin(math.Min(1, math.Sqrt(h)))
 }
 
 // Jitter moves p by a random distance up to maxM in a random direction, uniform over

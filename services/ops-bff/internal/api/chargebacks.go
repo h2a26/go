@@ -6,6 +6,7 @@ import (
 
 	"github.com/h2a26/go/gen/openapi/opsapi"
 	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
+	"github.com/h2a26/go/internal/bffkit"
 )
 
 // Chargebacks are Finance's (PAY-BR-33, 34): the list, one case with its evidence pack, and
@@ -13,9 +14,9 @@ import (
 
 func chargebackView(c *paymentsv1.Chargeback) opsapi.Chargeback {
 	out := opsapi.Chargeback{ChargebackId: c.GetChargebackId(), CaseId: c.GetCaseId(), Psp: c.GetPsp(), PaymentRef: c.GetPaymentRef(),
-		ChargeId: opt(c.GetChargeId()), TripId: opt(c.GetTripId()), RiderId: opt(c.GetRiderId()),
-		MethodId: opt(c.GetMethodId()), AmountMinor: c.GetAmountMinor(), FeeMinor: c.GetFeeMinor(), Reason: c.GetReason(),
-		State: c.GetState(), DueAtMs: c.GetDueAtMs(), SubmitAtMs: c.GetSubmitAtMs(), AnsweredBy: opt(c.GetAnsweredBy()),
+		ChargeId: bffkit.Opt(c.GetChargeId()), TripId: bffkit.Opt(c.GetTripId()), RiderId: bffkit.Opt(c.GetRiderId()),
+		MethodId: bffkit.Opt(c.GetMethodId()), AmountMinor: c.GetAmountMinor(), FeeMinor: c.GetFeeMinor(), Reason: c.GetReason(),
+		State: c.GetState(), DueAtMs: c.GetDueAtMs(), SubmitAtMs: c.GetSubmitAtMs(), AnsweredBy: bffkit.Opt(c.GetAnsweredBy()),
 		OpenedAtMs: c.GetOpenedAtMs()}
 	if at := c.GetClosedAtMs(); at != 0 {
 		out.ClosedAtMs = &at
@@ -30,7 +31,7 @@ func chargebackView(c *paymentsv1.Chargeback) opsapi.Chargeback {
 }
 
 func (a *API) ListChargebacks(ctx context.Context, r opsapi.ListChargebacksRequestObject) (opsapi.ListChargebacksResponseObject, error) {
-	res, err := a.Payments.ListChargebacks(ctx, &paymentsv1.ListChargebacksRequest{State: deref(r.Params.State),
+	res, err := a.Payments.ListChargebacks(ctx, &paymentsv1.ListChargebacksRequest{State: bffkit.Val(r.Params.State),
 		Limit: limit32(r.Params.Limit)})
 	if err != nil {
 		return nil, err

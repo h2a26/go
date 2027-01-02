@@ -4,7 +4,7 @@
 |---|---|
 | Status | Draft — phase 2 scoped 2026-12-15 (§7): collection model and refund destinations proposed, counsel to confirm REG-04/05; PSP vendor, payout rail, REG-06/08/09 open |
 | Owner services | `payments`, `ledger` |
-| Related | ADR-0008, ADR-0012, [Flow 2](../02-hla/flows/02-trip-to-payout.md), [Pricing](02-pricing.md) |
+| Related | ADR-0008, ADR-0012, [flow rules §2](../02-hla/flow-rules.md#2-ride-fare-and-money), [Pricing](02-pricing.md) |
 
 ## 1. Payment methods
 
@@ -68,7 +68,7 @@ rules below check flags, not method names.
 | PAY-BR-24 | **Every movement through a rail is a payment instruction** (ADR-0021 D2): a capture, a card charge, a refund, later a payout or a collection. It records the amount, the party, the rail and the rail's reference, and moves through one lifecycle: submitted, accepted by the rail, settled, or failed. It is settled only when the rail's settlement report lists it with the same amount; the settlement batch is settled only when the bank statement shows its payout. |
 | PAY-BR-25 | **Unexplained money is never guessed.** Money the rail or the bank reports that no instruction explains, and any difference in amount, is booked to `suspense`. Each is a **break** that Finance resolves: by a manual journal (PAY-BR-21, four-eyes) that moves the money where it belongs, or with a written reason when no money has to move. A break that matching can still clear (an instruction not yet settled after `PAY-P-18`, a payout not yet in the bank, a journal not yet in the ledger) clears itself when the match arrives. |
 | PAY-BR-27 | **Bank accounts** (E3, ADR-0021 D8). A driver or rider has at most one payout account (a Malaysian bank and account number). Adding or replacing it needs a step-up made in the last `IDN-P-07` (PAY-BR-08). The payout rail's name check must find the account. For a **driver**, the holder name it returns must match the driver's verified legal name: case, punctuation, spacing, word order and the connectors `BIN`, `BINTI`, `A/L`, `A/P` and `@` are ignored. Riders have no verified name, so for them the check proves only that the account exists, and its holder name is shown back to them. A new account replaces the old one and cannot be paid for `PAY-P-04`. The account number is stored encrypted and shown only as its last four digits. |
-| PAY-BR-28 | **Daily payouts** (PAY-FR-07, PAY-BR-07). Once a day closes (PAY-BR-22), each driver is paid what the closed day's balances say they are owed, net of commission debt, if it reaches `PAY-P-03`. The batch for a day is made once; running it again pays no one twice. A driver is skipped and paid in a later batch if they have no account, the account is cooling off, or a hold is open. Each payment is one payout instruction (PAY-BR-24). The money is set aside when it is sent, cleared when the rail pays it, and given back to the driver's balance if it fails or is returned. The platform bears the rail's fee (owner, 2026-12-18). |
+| PAY-BR-28 | **Daily payouts** (PAY-FR-07, PAY-BR-07). Once a day closes (PAY-BR-22), each driver is paid what the closed day's balances say they are owed, net of commission debt, if it reaches `PAY-P-03`. The batch for a day is made once; running it again pays no one twice. A driver is skipped and paid in a later batch if they have no account, the account is cooling off, a hold is open, or their last payout is not in the books yet. Each payment is one payout instruction (PAY-BR-24). The money is set aside when it is sent, cleared when the rail pays it, and given back to the driver's balance if it fails or is returned. The platform bears the rail's fee (owner, 2026-12-18). |
 | PAY-BR-29 | **Payout holds** (owner, 2026-12-18). A Finance user or the safety lead can hold a driver's payouts at once, with a reason; trust-safety's `HOLD_PAYOUT` signal holds them automatically. Releasing a hold needs two Finance users: one asks, a different one approves. The earnings stay owed while held. Every hold and release is audited. |
 | PAY-BR-30 | **Failed and returned payouts.** A payout the rail refuses, or that the bank returns after paying it, goes back to the driver's balance and is paid again in a later batch. The account is marked invalid and the driver is asked to add one again (with step-up and cool-off). |
 | PAY-BR-31 | **Refunds by bank transfer** (PAY-BR-18, E3). Once riders can add an account, `BANK_TRANSFER` is an allowed destination for cash trips in `PAY-P-12`. The refund is paid to the rider's account through the payout rail once the account's cool-off has passed. A rider may ask for an unexpired refund voucher to be paid out this way instead; the voucher is then cancelled. A transfer that fails or is returned becomes a voucher again. |
@@ -157,34 +157,21 @@ rules below check flags, not method names.
 4. Is a refund voucher outside e-money rules (REG-04)? Proposed: yes, as a platform-funded discount with no cash
    value (Grab treats its vouchers the same way); counsel to confirm. If not, cash refunds are `BANK_TRANSFER` only.
 
-## 7. Phase 2 scope (decided 2026-12-15; re-sliced 2026-12-17)
+## 7. What is built
 
-**Re-sliced 2026-12-17 (owner, ADR-0021).** Integration with real payment rails is not in this phase. The system is
-built now as a complete payment engine on simulated rails: the ledger of record with a governed chart of accounts
-and period close, every external movement a payment instruction, settlement, payouts and three-way reconciliation.
-Real PSPs, banks and payout rails come later as adapters that pass the same contract tests. Slices B–C below are
-replaced by:
+Built on simulated rails (owner, 2026-12-17, ADR-0021): a complete payment engine whose every outside movement goes through an
+adapter. A real PSP, bank or payout rail replaces a simulated one and must pass the same contract tests.
 
-| Slice | Covers | State |
-|---|---|---|
-| **E1 Ledger of record** | Chart-of-accounts registry (four-eyes, Finance), accounting date and daily close, reversals, manual journals (four-eyes, Finance), trial balance, balance sheet, P&L, account history | **Built 2026-12-17** (TSD §5.12, §12) |
-| **E2 Instructions, settlement, reconciliation** | Payment instructions (today's captures and refunds mapped, PAY-BR-24), simulated PSP settlement reports and bank statements, three-way reconciliation (PAY-FR-10), breaks and suspense (PAY-BR-25), month close gated on reconciliation (PAY-BR-26) | **Built** 2026-12-18 (TSD §5.13, §12) |
-| **E3 Payouts** | Bank accounts with OTP step-up, name check and cool-off (PAY-BR-08, PAY-BR-27), daily payouts with netting and holds (PAY-FR-07, PAY-BR-07, PAY-BR-28..30), simulated payout rail with failures and returns, `BANK_TRANSFER` refunds (PAY-BR-31), earnings statements as data (PAY-BR-10/11). Decided 2026-12-18: riders' bank transfers are in E3; one person holds, two release; the platform bears the payout fee. Built in parts: **E3a** step-up, bank accounts and the payout rail; **E3b** daily payouts, holds, failures and returns, payout reconciliation; **E3c** bank-transfer refunds and statements | **Built** 2026-12-18: E3a, E3b and E3c (TSD §5.14, §12) |
-| **E4 Collections and disputes** | Riders and drivers paying what they owe by a simulated FPX/DuitNow checkout (PAY-FR-08, PAY-BR-32), chargebacks with evidence packs (PAY-FR-11, PAY-BR-33, 34). Decided 2026-12-18: a driver pays any part of at least RM 10; riders use the same checkout; a lost chargeback is the platform's, and the card is removed; disputes are contested automatically unless Finance accepts first. Built in parts: **E4a** the checkout; **E4b** chargebacks | **Built 2026-12-18** |
-| Future | Real PSP, bank and payout-rail adapters (PAY-1, PAY-2); e-wallets; tax and e-invoices (slice D, REG-08/09) | Waits |
+| Part | Covers |
+|---|---|
+| Cards and trips | Holds, captures with retries, unpaid balances, cash commission debt, the default card |
+| Corrections (slice A) | Refunds with fare review, reasons and destinations, vouchers, carried cash fees, write-offs, receipts in the app, nightly checks of the ledger |
+| Ledger of record (E1) | Chart of accounts, accounting dates, day and month close, reversals, manual journals, trial balance, balance sheet, profit and loss |
+| Instructions, settlement, reconciliation (E2) | PAY-FR-10, PAY-BR-24 to 26 |
+| Payouts (E3) | Bank accounts, daily payouts, holds, failures and returns, refunds by bank transfer, statements as data |
+| Collections and disputes (E4) | FPX and DuitNow pages for debts, chargebacks with evidence |
 
-The original slicing, kept for reference:
-
-Phase 1 (built): card holds and captures, retries and unpaid balances, cash commission debt, driver earnings, the
-ledger. Phase 2 is split by what blocks each part:
-
-| Slice | Covers | Blocked by | State |
-|---|---|---|---|
-| **A. Money corrections** | Refunds and goodwill with fare review, reason catalog and destinations (PAY-FR-05, PAY-BR-14..16, 18, 19); carried cash-cancellation fees (PAY-BR-13); write-offs (PAY-BR-17); in-app receipts (PAY-FR-09, receipt part); nightly ledger invariant checks | Nothing external; the stand-in PSP gains a refund call | **In scope now** |
-| B. Real PSP | PSP adapters and routing (PAY-P-15), e-wallets, FPX/DuitNow settlement (PAY-FR-08), chargebacks (PAY-FR-11), PSP settlement reconciliation (PAY-FR-10) | PSP vendor (Finance); REG-05 counsel | Specified; waits |
-| C. Payouts | Bank accounts with step-up (PAY-BR-08), daily payouts (PAY-FR-07), payout reconciliation, `BANK_TRANSFER` refunds, earnings statements (PAY-BR-11) | Payout rail (open question 2); identity step-up; REG-06 | Specified; waits |
-| D. Tax | E-invoices (PAY-FR-09, PAY-BR-12), SST lines | REG-08, REG-09 counsel | Specified; waits |
-
-Slice A needs from other services: rider and ops routes in the BFFs, a pricing voucher (pricing owns promos), a
-notice to a driver when a refund is recovered from earnings (notification; a stand-in until it exists), and
-`CheckRisk(REFUND)` (trust-safety; a stand-in that allows until it exists).
+Not built:
+- **PAY-BR-02**, another way to pay after a failed hold: the ride goes on, and a failed charge blocks the next booking.
+- **PAY-BR-12**, e-invoices, receipts by email, statements as PDF, and tax lines (REG-08, REG-09).
+- The real rails (PAY-1, PAY-2), e-wallets, and statutory deductions (PAY-BR-10).

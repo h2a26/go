@@ -657,7 +657,7 @@ components:
         netting_minor: { type: integer, format: int64, description: Money owed to the platform taken from it }
         amount_minor: { type: integer, format: int64 }
         status: { type: string, description: 'PAID, ON_THE_WAY, NOT_PAID, NETTED (the debt took all of it), FAILED or RETURNED' }
-        why_not: { type: string, description: 'For NOT_PAID: BELOW_MINIMUM, NO_ACCOUNT, COOL_OFF or ON_HOLD' }
+        why_not: { type: string, description: 'For NOT_PAID: BELOW_MINIMUM, NO_ACCOUNT, COOL_OFF, ON_HOLD or LEDGER_PENDING (counted again the next day)' }
         last4: { type: string }
         value_date: { type: string }
     DebtCheckoutRequest:

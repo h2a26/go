@@ -18,9 +18,11 @@ type Params struct {
 	ETAGrowthFree    time.Duration // TRP-P-03
 	WaitingGrace     time.Duration // TRP-P-04
 	NoShowWait       time.Duration // TRP-P-05
-	SearchLimit      time.Duration // TRP-P-06
-	FarePendingMax   time.Duration // TRP-P-08
-	ArrivalRadiusM   float64       // TRP-P-01
+	// SearchLimit is TRP-P-06. Dispatch ends a search at its own SearchTimeout; trip ends one
+	// dispatch never answered at twice this. Change the two sets together.
+	SearchLimit    time.Duration
+	FarePendingMax time.Duration // TRP-P-08
+	ArrivalRadiusM float64       // TRP-P-01
 	// A rider with more than DriverAskedClaims cancels for DRIVER_ASKED in DriverAskedWindow is
 	// flagged (TRP-P-09).
 	DriverAskedClaims int
@@ -165,7 +167,7 @@ func (t *Trip) CancelByOps(actor, reason string, now time.Time) (bool, error) {
 		return false, nil
 	}
 	switch t.State {
-	case Searching, DriverAssigned, OnTrip:
+	case Searching, DriverAssigned, DriverArrived, OnTrip:
 	default:
 		return false, illegal(t, "ops cancel")
 	}

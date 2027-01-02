@@ -25,13 +25,15 @@ func Routes() bffkit.Routes {
 		"POST /v1/auth/logout":  {},
 		"GET /v1/me":            {},
 
-		"GET /v1/trips/{tripId}":         read(CSL1, CSL2, Safety, Finance, CityOps),
-		"POST /v1/trips/{tripId}/cancel": write(CSL2, Safety),
+		"GET /v1/trips/{tripId}":         read(CSL1, CSL2, Safety, SafetyLead, Finance, CityOps),
+		"POST /v1/trips/{tripId}/cancel": write(CSL2, Safety, SafetyLead),
 
-		"GET /v1/drivers/{driverId}":             read(CSL1, CSL2, Onboarding, Safety, SafetyLead),
-		"POST /v1/drivers/{driverId}/suspend":    write(Safety),
-		"POST /v1/drivers/{driverId}/deactivate": write(Safety),
-		"POST /v1/drivers/{driverId}/reactivate": write(Safety),
+		"GET /v1/drivers/{driverId}":          read(CSL1, CSL2, Onboarding, Safety, SafetyLead),
+		"POST /v1/drivers/{driverId}/suspend": write(Safety, SafetyLead),
+		// For good, so the lead's alone (SAF-BR-12).
+		"POST /v1/drivers/{driverId}/deactivate": write(SafetyLead),
+		// A suspension from a safety case ends with its flag, which the lead clears.
+		"POST /v1/drivers/{driverId}/reactivate": write(Safety, SafetyLead),
 		// Refusing a driver in review is the reviewer's (DRV-BR-14); appeals are the lead's (DRV-BR-13).
 		"POST /v1/drivers/{driverId}/reject": write(Onboarding),
 		"GET /v1/appeals":                    read(SafetyLead),
@@ -41,7 +43,7 @@ func Routes() bffkit.Routes {
 		"POST /v1/documents/{documentId}/review": write(Onboarding),
 		"GET /v1/documents/{documentId}/photos":  read(Onboarding),
 
-		"GET /v1/ops-map": read(CityOps, Safety),
+		"GET /v1/ops-map": read(CityOps, Safety, SafetyLead),
 
 		// Safety cases (OPS-FR-07): trust-safety keeps P1 resolution and clearing a flag to the
 		// safety lead (SAF-BR-12).

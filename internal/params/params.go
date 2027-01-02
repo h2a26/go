@@ -18,6 +18,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -102,7 +103,9 @@ type Def[T any] struct {
 	// FourEyes: the approver must not be the proposer (OPS-BR-01).
 	FourEyes bool
 	// Default is version 1 when the store has none; also the base every stored body is
-	// decoded onto, so a field added in code takes its default in older versions.
+	// decoded onto, so a field added in code takes its default in older versions. A map or
+	// list in the body replaces the default's as a whole. The kit works on copies, so Default
+	// may return shared maps.
 	Default func() T
 	// Validate refuses a proposal (and a stored version at load) that must never be used.
 	Validate func(T) error
@@ -189,7 +192,7 @@ func (s *Set[T]) AtRef(ctx context.Context, ref string) (T, error) {
 // decode reads a stored or proposed body onto the defaults. strict refuses unknown
 // fields (proposals); stored bodies may carry fields since removed from the code.
 func (s *Set[T]) decode(body []byte, version int32, strict bool) (T, error) {
-	v := s.def.Default()
+	v := clone(s.def.Default())
 	if err := unmarshal(body, &v, strict); err != nil {
 		return v, apperr.Wrap(apperr.Invalid, ReasonInvalid, err)
 	}
@@ -222,7 +225,7 @@ func (s *Set[T]) meta() (string, string, bool) { return s.def.Name, s.def.Scope,
 func (s *Set[T]) seed() ([]byte, error) { return marshal(s.def.Default()) }
 
 func (s *Set[T]) check(body []byte) ([]byte, error) {
-	v := s.def.Default()
+	v := clone(s.def.Default())
 	if err := unmarshal(body, &v, true); err != nil {
 		return nil, apperr.Wrap(apperr.Invalid, ReasonInvalid, err)
 	}
@@ -271,14 +274,23 @@ type Store struct {
 	keys [][2]string
 }
 
+// NamePattern is what a set may be called. The console's contract has the same pattern (ParamName in
+// api/openapi/ops.yaml), so every set that is registered can be read and changed there.
+const NamePattern = `^[a-z][a-z0-9._-]{1,40}$`
+
+var validName = regexp.MustCompile(NamePattern)
+
 // Register adds a set to s, before Start. Until Start the set holds the code defaults
 // as version 0, which no decision should record.
 func Register[T any](s *Store, d Def[T]) *Set[T] {
 	if d.Default == nil {
 		panic("params: Def.Default is required")
 	}
+	if !validName.MatchString(d.Name) {
+		panic("params: set name " + d.Name + " does not match " + NamePattern)
+	}
 	st := &Set[T]{def: d, store: s, past: map[int32]T{}}
-	v := d.Default()
+	v := clone(d.Default())
 	if d.Override != nil {
 		d.Override(&v)
 	}

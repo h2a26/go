@@ -4,7 +4,7 @@
 |---|---|
 | Status | Draft |
 | Owner service | `trip` |
-| Related | [Flow 1](../02-hla/flows/01-request-to-assignment.md), [Flow 2](../02-hla/flows/02-trip-to-payout.md), [Pricing](02-pricing.md), [Dispatch](03-dispatch.md), ADR-0009 |
+| Related | [flow rules §1](../02-hla/flow-rules.md#1-booking-quote-to-driver), [flow rules §2](../02-hla/flow-rules.md#2-ride-fare-and-money), [Pricing](02-pricing.md), [Dispatch](03-dispatch.md), ADR-0009 |
 
 ## 1. State machine
 
@@ -25,6 +25,7 @@ stateDiagram-v2
   COMPLETED_PENDING_FARE --> COMPLETED: fare finalised
   SEARCHING --> CANCELLED_BY_OPS: ops action
   DRIVER_ASSIGNED --> CANCELLED_BY_OPS: ops action
+  DRIVER_ARRIVED --> CANCELLED_BY_OPS: ops action
   ON_TRIP --> CANCELLED_BY_OPS: safety or ops action
   COMPLETED --> [*]
   NO_DRIVER_FOUND --> [*]
@@ -45,7 +46,7 @@ Payment status is a **separate** field (see [Payments](04-payments.md)) so payme
 | TRP-FR-04 | `DRIVER_ARRIVED` only when the driver's latest fresh position is within `TRP-P-01` of the pickup point | MVP |
 | TRP-FR-05 | Waiting-time clock starts at `DRIVER_ARRIVED` and stops at `ON_TRIP` | MVP |
 | TRP-FR-06 | Rider can change destination during `DRIVER_ASSIGNED`, `DRIVER_ARRIVED` or `ON_TRIP`; a new fare is quoted and must be confirmed by the rider | MVP |
-| TRP-FR-07 | `CompleteTrip` includes `final_seq`; trip waits up to 3 s for points up to it before map matching | MVP |
+| TRP-FR-07 | `CompleteTrip` includes `final_seq`; trip waits up to 5 s for points up to it before map matching | MVP |
 | TRP-FR-08 | Fare finalisation per [Pricing](02-pricing.md) PRC-BR-04; result stored with all inputs | MVP |
 | TRP-FR-09 | Ratings (1–5 + reason tags + comment) by rider and driver within `TRP-P-07` after completion | MVP |
 | TRP-FR-10 | Rider and driver see a reason-coded cancellation flow; reason stored | MVP |
@@ -64,7 +65,7 @@ Payment status is a **separate** field (see [Payments](04-payments.md)) so payme
 | TRP-BR-06 | Driver may cancel as **no-show** after `TRP-P-05` from arrival if the rider has not started the trip; the app requires the driver to have called or messaged first | No-show fee = `PRC-P-10` to driver minus commission |
 | TRP-BR-07 | Driver cancels for any other reason after accepting | Rider not charged; trip goes back to `SEARCHING` with priority (DSP-BR-07); counts in driver cancellation rate (DRV-BR-06). The driver can take other jobs at once, and the rider stops seeing that driver's car |
 | TRP-BR-12 | Rider cancels because **the driver asked them to** (reason `DRIVER_ASKED`), after assignment and before the trip starts. Decided by the owner 2026-12-09 | Free at once, without proof; nothing is paid to the driver; driver flagged for review. A rider with more than `TRP-P-09` such claims is flagged too, and still pays nothing until the review decides otherwise |
-| TRP-BR-08 | Search stops after `TRP-P-06` | `NO_DRIVER_FOUND`; rider offered retry or another tier |
+| TRP-BR-08 | Search stops after `TRP-P-06` | `NO_DRIVER_FOUND`, free: the card hold, a promo or voucher and a carried fee are given back. The rider is offered a retry or another type |
 
 ## 4. Fare-pending state (resolves HLA failure-mode gap F8)
 
@@ -87,6 +88,9 @@ Payment status is a **separate** field (see [Payments](04-payments.md)) so payme
 | TRP-P-07 | Rating window | 72 h | global |
 | TRP-P-08 | Maximum fare-pending time | 15 min | global |
 | TRP-P-09 | `DRIVER_ASKED` claims before the rider is reviewed (TRP-BR-12) | 3 in 30 days | global |
+
+Today each value is one for the whole system; "per city" and "per zone" are the goal (trip TSD §12). `TRP-P-06` is also in
+dispatch's parameters: change both together.
 
 ## 6. Acceptance criteria (examples)
 

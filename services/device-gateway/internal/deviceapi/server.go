@@ -41,6 +41,8 @@ const (
 	StreamLifetime = 30 * time.Minute // jittered by up to 10% so streams do not end together
 	IntervalIdle   = 4 * time.Second
 	IntervalTrip   = 2 * time.Second
+	// phaseKept is how long a trip state counts without news: longer than a long ride.
+	phaseKept = 6 * time.Hour
 	// The Malaysia bounding box plus about 50 km (gateway TSD §3.4).
 	minLatE7, maxLatE7 = 4_000_000, 79_000_000
 	minLngE7, maxLngE7 = 991_000_000, 1_197_000_000
@@ -54,11 +56,26 @@ const (
 
 // Config are the server's settings.
 type Config struct {
-	Pod   string // this pod's internal address, registered in conn:{user}
-	Clock clock.Clock
-	// Rate limits per user: requests per second and burst.
-	ReportsPerSec, SyncsPerSec float64
-	ReportsBurst, SyncsBurst   int
+	Pod    string // this pod's internal address, registered in conn:{user}
+	Clock  clock.Clock
+	Limits Limits
+}
+
+// Limit is a token bucket's rate per second and burst; the zero Limit refuses nothing.
+type Limit struct{ PerSec, Burst float64 }
+
+// Limits are per device (gateway TSD §8).
+type Limits struct {
+	Reports Limit // ReportLocations
+	Opens   Limit // Subscribe and Sync, which an app calls when it starts or reconnects
+	Acks    Limit
+}
+
+// DefaultLimits are several times what the apps do: a batch of points every 2 s, one
+// Subscribe and one Sync per connection, an Ack per frame. The bursts cover a phone coming
+// back after a tunnel.
+func DefaultLimits() Limits {
+	return Limits{Reports: Limit{2, 30}, Opens: Limit{1, 20}, Acks: Limit{5, 50}}
 }
 
 // Server implements devicev1connect.DeviceServiceHandler.
@@ -75,7 +92,7 @@ type Server struct {
 	mu      sync.Mutex
 	devices map[string]*device   // per device: last acked ping seq, rate limits
 	written map[string]time.Time // msg_id → when an ack-requiring frame was written
-	phase   map[string]string    // user → latest trip state seen in a TripUpdated frame
+	phase   map[string]phase     // user → latest trip state seen in a TripUpdated frame
 
 	m struct {
 		points, frames  metric.Int64Counter
@@ -85,9 +102,14 @@ type Server struct {
 }
 
 type device struct {
-	lastSeq       uint64
-	reports, sync bucket
-	seen          time.Time
+	lastSeq              uint64
+	reports, opens, acks bucket
+	seen                 time.Time
+}
+
+type phase struct {
+	state string
+	at    time.Time
 }
 
 // Deps are the server's collaborators.
@@ -107,7 +129,7 @@ func New(cfg Config, d Deps) *Server {
 		cfg.Clock = clock.System{}
 	}
 	s := &Server{cfg: cfg, verifier: d.Verifier, edge: d.Edge, hub: d.Hub, pings: d.Pings, acks: d.Acks, peers: d.Peers,
-		views: d.Views, devices: map[string]*device{}, written: map[string]time.Time{}, phase: map[string]string{}}
+		views: d.Views, devices: map[string]*device{}, written: map[string]time.Time{}, phase: map[string]phase{}}
 	m := otel.Meter("github.com/h2a26/go/services/device-gateway")
 	s.m.points, _ = m.Int64Counter("rh_gateway_points_total", metric.WithDescription("Location points by result"))
 	s.m.frames, _ = m.Int64Counter("rh_gateway_frames_total", metric.WithDescription("Frames written, by type"))
@@ -143,8 +165,8 @@ func (s *Server) deviceOf(c *authn.Claims) *device {
 	defer s.mu.Unlock()
 	d := s.devices[id]
 	if d == nil {
-		d = &device{reports: bucket{rate: s.cfg.ReportsPerSec, burst: float64(s.cfg.ReportsBurst)},
-			sync: bucket{rate: s.cfg.SyncsPerSec, burst: float64(s.cfg.SyncsBurst)}}
+		l := s.cfg.Limits
+		d = &device{reports: bucket{Limit: l.Reports}, opens: bucket{Limit: l.Opens}, acks: bucket{Limit: l.Acks}}
 		s.devices[id] = d
 	}
 	d.seen = s.now()
@@ -244,7 +266,7 @@ func inArea(p *devicev1.LocationPoint) bool {
 func (s *Server) interval(user string) time.Duration {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	switch s.phase[user] {
+	switch s.phase[user].state {
 	case "DRIVER_ASSIGNED", "DRIVER_ARRIVED", "ON_TRIP":
 		return IntervalTrip
 	}
@@ -262,7 +284,7 @@ func (s *Server) Observe(user string, e *devicev1.DeviceEnvelope) {
 		return
 	}
 	s.mu.Lock()
-	s.phase[user] = t.GetState()
+	s.phase[user] = phase{t.GetState(), s.now()}
 	s.mu.Unlock()
 }
 
@@ -272,6 +294,9 @@ func (s *Server) Observe(user string, e *devicev1.DeviceEnvelope) {
 func (s *Server) Subscribe(ctx context.Context, req *connect.Request[devicev1.SubscribeRequest], out *connect.ServerStream[devicev1.DeviceEnvelope]) error {
 	c, err := s.auth(ctx, req.Header())
 	if err != nil {
+		return err
+	}
+	if err := s.allow(func(d *device) *bucket { return &d.opens }, s.deviceOf(c)); err != nil {
 		return err
 	}
 	proto := protoOf(ctx)
@@ -438,7 +463,7 @@ func (s *Server) Sync(ctx context.Context, req *connect.Request[devicev1.SyncReq
 	if err != nil {
 		return nil, err
 	}
-	if err := s.allow(func(d *device) *bucket { return &d.sync }, s.deviceOf(c)); err != nil {
+	if err := s.allow(func(d *device) *bucket { return &d.opens }, s.deviceOf(c)); err != nil {
 		return nil, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, SyncDeadline)
@@ -467,7 +492,7 @@ func (s *Server) Sync(ctx context.Context, req *connect.Request[devicev1.SyncReq
 	res.ActiveTrip = trip
 	if trip != nil && trip.GetState() != "" {
 		s.mu.Lock()
-		s.phase[c.Subject] = trip.GetState()
+		s.phase[c.Subject] = phase{trip.GetState(), s.now()}
 		s.mu.Unlock()
 	}
 	if driver {
@@ -497,6 +522,9 @@ func (s *Server) Sync(ctx context.Context, req *connect.Request[devicev1.SyncReq
 func (s *Server) Ack(ctx context.Context, req *connect.Request[devicev1.AckRequest]) (*connect.Response[devicev1.AckResponse], error) {
 	c, err := s.auth(ctx, req.Header())
 	if err != nil {
+		return nil, err
+	}
+	if err := s.allow(func(d *device) *bucket { return &d.acks }, s.deviceOf(c)); err != nil {
 		return nil, err
 	}
 	ids := req.Msg.GetMsgIds()
@@ -541,6 +569,11 @@ func (s *Server) Sweep() {
 			delete(s.devices, id)
 		}
 	}
+	for user, p := range s.phase {
+		if now.Sub(p.at) > phaseKept {
+			delete(s.phase, user)
+		}
+	}
 	for id, at := range s.written {
 		if now.Sub(at) > 10*time.Minute {
 			delete(s.written, id)
@@ -550,18 +583,19 @@ func (s *Server) Sweep() {
 
 // bucket is a token bucket; callers hold Server.mu.
 type bucket struct {
-	rate, burst, tokens float64
-	at                  time.Time
+	Limit
+	tokens float64
+	at     time.Time
 }
 
 func (b *bucket) take(now time.Time) bool {
-	if b.rate <= 0 {
+	if b.PerSec <= 0 {
 		return true
 	}
 	if b.at.IsZero() {
-		b.tokens = b.burst
+		b.tokens = b.Burst
 	} else {
-		b.tokens = min(b.burst, b.tokens+now.Sub(b.at).Seconds()*b.rate)
+		b.tokens = min(b.Burst, b.tokens+now.Sub(b.at).Seconds()*b.PerSec)
 	}
 	b.at = now
 	if b.tokens < 1 {

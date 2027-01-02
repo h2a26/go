@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"net/http"
 	"net/http/httptest"
 	"sync"
 	"testing"
@@ -103,6 +104,31 @@ func TestRouteFallsBackWhenValhallaIsDown(t *testing.T) {
 	m, err := s.Matrix(context.Background(), &mapsv1.MatrixRequest{Sources: []*commonv1.LatLng{ll(klcc)}, Targets: []*commonv1.LatLng{ll(merdeka)}})
 	if err != nil || !m.Degraded || len(m.DurationsS) != 1 || m.DurationsS[0] <= 0 {
 		t.Fatalf("%+v %v", m, err)
+	}
+}
+
+// Pricing waits 120 ms for a route. An engine that takes longer must not use up that time: the straight line has to
+// arrive before the caller stops listening, or there is no price at all.
+func TestTheFallbackArrivesBeforeTheCallerGivesUp(t *testing.T) {
+	over := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { <-over }))
+	defer func() { close(over); srv.Close() }()
+	s, _ := newService(valhalla.NewClient(srv.URL, 4), offPeak, nil)
+	waits := func() context.Context {
+		ctx, cancel := context.WithTimeout(context.Background(), 120*time.Millisecond)
+		t.Cleanup(cancel)
+		return ctx
+	}
+
+	ctx := waits()
+	r, err := s.Route(ctx, &mapsv1.RouteRequest{Origin: ll(klcc), Destination: ll(merdeka)})
+	if err != nil || !r.Degraded || ctx.Err() != nil {
+		t.Fatalf("route %+v %v, caller: %v", r, err, ctx.Err())
+	}
+	ctx = waits()
+	m, err := s.Matrix(ctx, &mapsv1.MatrixRequest{Sources: []*commonv1.LatLng{ll(klcc)}, Targets: []*commonv1.LatLng{ll(merdeka)}})
+	if err != nil || !m.Degraded || ctx.Err() != nil {
+		t.Fatalf("matrix %+v %v, caller: %v", m, err, ctx.Err())
 	}
 }
 

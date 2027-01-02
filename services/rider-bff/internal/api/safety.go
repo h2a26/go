@@ -85,7 +85,7 @@ func (a *API) GetSharedTrip(ctx context.Context, r riderapi.GetSharedTripRequest
 		} else {
 			first, _, _ := strings.Cut(strings.TrimSpace(card.GetDisplayName()), " ")
 			veh := strings.Join(strings.Fields(card.GetColour()+" "+card.GetMake()+" "+card.GetModel()), " ")
-			out.DriverFirstName, out.Plate, out.Vehicle = opt(first), opt(card.GetPlate()), opt(veh)
+			out.DriverFirstName, out.Plate, out.Vehicle = bffkit.Opt(first), bffkit.Opt(card.GetPlate()), bffkit.Opt(veh)
 		}
 		if liveStates[link.GetState()] {
 			pctx, cancel := context.WithTimeout(ctx, 300*time.Millisecond)
@@ -118,7 +118,7 @@ func (a *API) AnswerRideCheck(ctx context.Context, r riderapi.AnswerRideCheckReq
 
 func (a *API) ReportSafetyIssue(ctx context.Context, r riderapi.ReportSafetyIssueRequestObject) (riderapi.ReportSafetyIssueResponseObject, error) {
 	res, err := a.Safety.ReportIssue(ctx, &safetyv1.ReportIssueRequest{TripId: r.TripId.String(), UserId: who(ctx).UserID,
-		Category: string(r.Body.Category), Text: deref(r.Body.Text)})
+		Category: string(r.Body.Category), Text: bffkit.Val(r.Body.Text)})
 	if err != nil {
 		return nil, err
 	}

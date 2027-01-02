@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/h2a26/go/internal/apperr"
+	"github.com/h2a26/go/internal/authn"
 	"github.com/h2a26/go/services/driver-supply/internal/domain"
 )
 
@@ -53,6 +54,9 @@ func (s *Service) CompleteLiveness(ctx context.Context, sessionID string) (strin
 	var l Liveness
 	if err := s.Store.Tx(ctx, func(tx Tx) (err error) { l, err = tx.Liveness(ctx, sessionID); return err }); err != nil {
 		return "", err
+	}
+	if c := authn.FromContext(ctx); c != nil && c.Subject != l.DriverID {
+		return "", apperr.New(apperr.NotFound, "", "liveness session not found")
 	}
 	if l.Result == LivenessPending {
 		passed, mismatch, score, err := s.Vendor.Result(ctx, l.VendorRef)

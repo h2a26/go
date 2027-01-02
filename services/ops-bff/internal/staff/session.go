@@ -8,7 +8,6 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"slices"
 	"time"
@@ -181,15 +180,4 @@ func (a Auth) Authenticate(r *http.Request, pol bffkit.Policy) (*bffkit.Principa
 		return nil, bffkit.NewProblem(domain, http.StatusForbidden, "ROLE_REQUIRED", "your role cannot do this")
 	}
 	return p, nil
-}
-
-var errNoSession = errors.New("no session")
-
-// FromRequest is the session behind the request's principal (for /me).
-func (a Auth) FromRequest(ctx context.Context) (*Session, error) {
-	p := bffkit.PrincipalFrom(ctx)
-	if p == nil {
-		return nil, errNoSession
-	}
-	return a.Store.Get(ctx, p.SID)
 }

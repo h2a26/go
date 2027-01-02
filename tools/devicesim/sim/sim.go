@@ -87,9 +87,6 @@ func New(cfg Config) (*Sim, error) {
 	return &Sim{cfg: cfg, st: newStats()}, nil
 }
 
-// Stats exposes live counters.
-func (s *Sim) Stats() *Stats { return s.st }
-
 func (s *Sim) nextIP() net.IP {
 	if len(s.cfg.LocalIPs) == 0 {
 		return nil

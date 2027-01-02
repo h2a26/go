@@ -34,14 +34,19 @@ internal/                   platform kit, shared by all services; the compiler k
   svctypes/   the service type registry reader (ADR-0020 r2): IDs and tier_mask bits from pricing, last-known and default fallback, unknown IDs skipped
   carpics/    car picture keys and colours, kept equal to design/cars/models.json by a test
   fieldcrypt/ field encryption and blind indexes for personal data (local keys; KMS in production)
-  inbox/ params/ money/ h3x/   added with the first service that needs them
+  rpcpolicy/  who may call which RPC, whose data a request may name, who may write which event (ADR-0017)
+  params/     versioned business values with approval (§7, ADR-0018)
+  bffkit/ edge/  what the three BFFs share: idempotency, limits, version gate, problems; the client address
+  geo/ mapmatch/ valhalla/  distances, cells and points on the wire; matching a trace; the Valhalla client
+  devca/      local mTLS certificates
 services/<name>/            one deployable
   cmd/<name>/main.go        package main: wiring only (config, obs, adapters, app, servers); no logic
   internal/domain/          entities, state machines, rules: no I/O, no logging, no transport types
   internal/app/             use cases; ports (interfaces) for what they need; transactions
   internal/adapters/        grpc server, postgres, kafka consumers, clients of other services, fakes for local runs
   migrations/               versioned SQL, embedded in the binary
-tools/                      spike harnesses and test tools (fleetsim, devicesim, routebench, matchbench, pingsend)
+tools/                      sysmap (draws docs/02-hla from the source), meshpolicy, postmangen; stand-ins (devidp, devca, driverphone);
+                            spike harnesses (fleetsim, devicesim, routebench, matchbench)
 deploy/local/               Docker Compose stack for local development (ADR-0015)
 bin/, data/                 local tool binaries and data (ignored)
 ```
@@ -122,9 +127,11 @@ CREATE TABLE idempotency_keys (
   first. Per-key order therefore holds; order across keys is not promised.
 - Relay: one leader per service (session advisory lock keyed by the service's schema), woken by `NOTIFY outbox` from
   an `AFTER INSERT` trigger, polls every 500 ms as a safety net, publishes in `(created_at, id)` order, marks rows
-  published up to the first failure (so a failed row and everything after it retry in order), prunes after 3 days.
+  published up to the first failure (so a failed row and everything after it retry in order).
   Each record gets CloudEvents headers (`ce_id` = row id, `ce_type`, `ce_source`, `ce_time`) and a producer span that
   continues the writer's stored trace context. On shutdown it publishes one last round.
+- The relay's leader also cleans up every hour: published outbox rows after 72 hours, `processed_events` and
+  `idempotency_keys` after 30 days (each table has an index on its age).
 - Idempotency: BFFs hold client `Idempotency-Key`s (ADR-0006); domain RPCs that can be retried take an explicit
   `request_id` and store the result in `idempotency_keys` inside the same transaction.
 
@@ -148,7 +155,7 @@ reading another user's trip by changing an ID.
   carry `x-staff-*` instead (bffs TSD §5.5). Service-to-service calls with no end user (consumers, workflows) carry
   neither and are authorised by the caller's SPIFFE ID alone.
 - Services verify with the same `internal/authn` as the BFFs, so the identity-outage grace (identity TSD §5.8) and the
-  SOS exception for recently expired tokens (bffs TSD §3) apply identically; a BFF never accepts a token that a
+  SOS exception for recently expired tokens (bffs TSD §3) apply identically (the grace has no switch yet: it comes with AppConfig on AWS); a BFF never accepts a token that a
   domain service would then reject.
 - Staff calls (only from ops-bff's SPIFFE ID) skip the ownership check and are checked against the staff roles for
   that RPC instead.
@@ -228,8 +235,13 @@ the targets. In short:
   line that concerns them; no PII; an error is logged once, where it is handled.
 - One access-log line per RPC, HTTP request and consumed event, written by the shared middleware.
 - RED metrics per RPC and per consumer (`rate`, `errors`, `duration`), consumer lag, outbox age (oldest unpublished).
+- A single service can log more for a while without a restart: `PUT /loglevel?level=debug&for=15m` on its admin port. It goes
+  back by itself.
+- Every answer of the BFFs and the gateway carries the trace's number in `traceresponse`, so a person's report leads to its trace.
 - Business metrics named `rh_<service>_<thing>_<unit>` (e.g. `rh_dispatch_time_to_first_offer_seconds`).
-- Every service ships dashboards and SLO burn-rate alerts with its first deploy.
+- Dashboards are code (`deploy/local/observability/grafana/generate.py`); a new endpoint, RPC, event or job shows up in the
+  [system map](../02-hla/system-map.md) by `make sysmap`, and a new flow is added to `tools/sysmap/flows.go`. `make ci` refuses a
+  stale map. Burn-rate alerts come with the first deploy.
 
 ## 10. Testing baseline
 - Unit tests for domain rules; **property tests for every state machine** (random event sequences never reach an illegal state or break an invariant).

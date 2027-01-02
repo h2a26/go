@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -20,6 +21,7 @@ import (
 	opsv1 "github.com/h2a26/go/gen/rh/ops/v1"
 	"github.com/h2a26/go/internal/bffkit"
 	"github.com/h2a26/go/internal/grpcx"
+	"github.com/h2a26/go/internal/params"
 )
 
 // roleAuth signs the request in as staff "s1" with the roles in X-Test-Roles and applies
@@ -112,6 +114,28 @@ func TestEveryOperationHasAPolicy(t *testing.T) {
 	spec, _ := opsapi.GetSpec()
 	if bad := bffkit.CheckRoutes(spec, Routes()); len(bad) > 0 {
 		t.Fatal(bad)
+	}
+}
+
+// The contract once had a narrower pattern than the services: the console could not reach three sets, such as
+// driver-supply.service_rules, and the kit refused them before any service saw the request.
+func TestEveryParameterSetCanBeNamed(t *testing.T) {
+	spec, _ := opsapi.GetSpec()
+	if got := spec.Components.Parameters["ParamName"].Value.Schema.Value.Pattern; got != params.NamePattern {
+		t.Errorf("the contract takes %s, a set may be called %s", got, params.NamePattern)
+	}
+}
+
+// What a safety lead may do beyond an agent, and what both may (FSD Ops Console §1, SAF-BR-12).
+func TestTheSafetyLeadsActions(t *testing.T) {
+	r := Routes()
+	if got := r["POST /v1/drivers/{driverId}/deactivate"].Roles; !slices.Equal(got, []string{SafetyLead}) {
+		t.Errorf("deactivating a driver for good: %v", got)
+	}
+	for route, p := range r {
+		if slices.Contains(p.Roles, Safety) && !slices.Contains(p.Roles, SafetyLead) {
+			t.Errorf("%s: an agent may, the lead may not", route)
+		}
 	}
 }
 

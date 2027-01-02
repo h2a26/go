@@ -9,7 +9,7 @@ TEST_ENV := TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/trip?s
             TEST_KAFKA_BROKERS=localhost:9092 \
             TEST_VALKEY_ADDR=localhost:6379
 
-.PHONY: dev-up dev-down dev-status dev-restart dev-logs driver-phone kafka-tail postman postman-run dashboards
+.PHONY: dev-up dev-down dev-status dev-restart dev-logs driver-phone kafka-tail postman postman-run dashboards sysmap
 .PHONY: ci ci-tools check fmt-check generated meshpolicy vuln secrets certs maps-tiles maps-basemap migrate-maps run-maps up down reset ps logs tools proto test test-integration e2e vet lint build run-trip migrate-trip run-identity migrate-identity run-driver-supply migrate-driver-supply run-location run-pricing migrate-pricing run-dispatch migrate-dispatch run-device-gateway run-push-router openapi run-rider-bff run-driver-bff run-ops-bff run-devidp migrate-ledger run-ledger migrate-payments run-payments migrate-trust-safety run-trust-safety
 
 VALHALLA_IMAGE := ghcr.io/valhalla/valhalla:3.9.3
@@ -131,12 +131,15 @@ fmt-check:
 meshpolicy: ## regenerate the Istio AuthorizationPolicy from internal/rpcpolicy (ADR-0017)
 	go run ./tools/meshpolicy > deploy/k8s/mesh/authorization-policies.yaml
 
-generated: ## the generated code, mesh policy, Postman collection and Grafana dashboards match their sources
-	@sum() { find gen deploy/k8s/mesh api/postman deploy/local/observability/grafana/dashboards -type f -exec shasum {} + | sort | shasum; }; before=$$(sum); \
-	$(MAKE) -s proto openapi meshpolicy postman dashboards >/dev/null; \
-	if [ "$$(sum)" != "$$before" ]; then echo "generated files were stale: run make proto openapi meshpolicy postman dashboards and commit the result"; exit 1; fi
+generated: ## the generated code, mesh policy, Postman collection, system map and dashboards match their sources
+	@sum() { find gen deploy/k8s/mesh api/postman deploy/local/observability/grafana docs/02-hla/system-map.md docs/02-hla/flows.md docs/02-hla/endpoints.md -type f -exec shasum {} + | sort | shasum; }; before=$$(sum); \
+	$(MAKE) -s proto openapi meshpolicy postman sysmap dashboards >/dev/null; \
+	if [ "$$(sum)" != "$$before" ]; then echo "generated files were stale: run make proto openapi meshpolicy postman sysmap dashboards and commit the result"; exit 1; fi
 
-dashboards: ## regenerate the Grafana dashboards in deploy/local/observability/grafana/dashboards from generate.py
+sysmap: ## draw the system map, the flows and the endpoint tables in docs/02-hla from the source
+	go run ./tools/sysmap
+
+dashboards: sysmap ## regenerate the Grafana dashboards in deploy/local/observability/grafana/dashboards from generate.py
 	python3 -I deploy/local/observability/grafana/generate.py deploy/local/observability/grafana/dashboards
 
 vuln:     ## known vulnerabilities in the code paths we call (govulncheck)

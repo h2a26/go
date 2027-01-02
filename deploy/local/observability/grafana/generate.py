@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Writes the Go dashboards for Grafana into dashboards/ (python3 generate.py dashboards). Edit here, not the JSON."""
-import json, sys, os
+import json, os, re, sys
 
 OUT = sys.argv[1]
 PROM = {"type": "prometheus", "uid": "prometheus"}
@@ -71,15 +71,17 @@ def targets(*ts):
     return out
 
 
-def ts(title, *t, unit="short", desc="", stack=False, min0=True):
+def ts(title, *t, unit="short", desc="", stack=False, min0=True, legend="right", none=""):
     fc = {"defaults": {"unit": unit, "custom": {"lineWidth": 1, "fillOpacity": 10, "showPoints": "never",
                                                 "stacking": {"mode": "normal" if stack else "none"}}},
           "overrides": []}
     if min0:
         fc["defaults"]["min"] = 0
+    if none:
+        fc["defaults"]["noValue"] = none
     return {"type": "timeseries", "title": title, "description": desc, "datasource": PROM,
             "targets": targets(*t), "fieldConfig": fc,
-            "options": {"legend": {"displayMode": "table", "placement": "right", "calcs": ["lastNotNull", "max"],
+            "options": {"legend": {"displayMode": "table", "placement": legend, "calcs": ["lastNotNull", "max"],
                                    "sortBy": "Max", "sortDesc": True},
                         "tooltip": {"mode": "multi", "sort": "desc"}}}
 
@@ -142,7 +144,7 @@ b.add(stat("App requests /s", f'sum(rate(rh_bff_request_duration_seconds_count[{
            desc="HTTP requests to rider-bff, driver-bff and ops-bff."), 4, 4)
 b.add(stat("App 5xx", f'(sum(rate(rh_bff_request_duration_seconds_count{{status=~"5.."}}[{RI}])) or vector(0)) / sum(rate(rh_bff_request_duration_seconds_count[{RI}]))',
            unit="percentunit", decimals=2, thresholds=RED, desc="Share of BFF responses that were server errors."), 4, 4)
-b.add(stat("gRPC server errors /s", f'sum(rate(rpc_server_call_duration_seconds_count{{rpc_response_status_code=~"INTERNAL|UNAVAILABLE|DEADLINE_EXCEEDED|UNKNOWN|DATA_LOSS"}}[{RI}])) or vector(0)',
+b.add(stat("gRPC server errors /s", f'sum(rate(rpc_server_call_duration_seconds_count{{rpc_status_code=~"INTERNAL|UNAVAILABLE|DEADLINE_EXCEEDED|UNKNOWN|DATA_LOSS"}}[{RI}])) or vector(0)',
            unit="reqps", thresholds=RED, desc="Calls answered with a server-side failure code (INTERNAL, UNAVAILABLE, DEADLINE_EXCEEDED, UNKNOWN, DATA_LOSS). Expected codes such as NOT_FOUND or FAILED_PRECONDITION are not counted."), 4, 4)
 b.add(stat("Oldest unpublished event", 'max(rh_outbox_oldest_unpublished_seconds) or vector(0)', unit="s",
            thresholds=[{"color": "green", "value": None}, {"color": "orange", "value": 5}, {"color": "red", "value": 30}],
@@ -166,7 +168,7 @@ b.add(table("Problems returned (time range)", 'topk(15, round(sum by (service_na
 b.row("gRPC between services")
 b.add(ts("Calls served /s by service", tgt(f'sum by (service_name) (rate(rpc_server_call_duration_seconds_count[{RI}]))', "{{service_name}}"), unit="reqps"), 8, 8)
 b.add(ts("p95 server latency by service", tgt(p95("rpc_server_call_duration_seconds", "service_name"), "{{service_name}}"), unit="s"), 8, 8)
-b.add(ts("Non-OK answers by code", tgt(f'sum by (service_name, rpc_response_status_code) (rate(rpc_server_call_duration_seconds_count{{rpc_response_status_code!="OK"}}[{RI}]))', "{{service_name}} {{rpc_response_status_code}}"), unit="reqps"), 8, 8)
+b.add(ts("Non-OK answers by code", tgt(f'sum by (service_name, rpc_status_code) (rate(rpc_server_call_duration_seconds_count{{rpc_status_code!="OK"}}[{RI}]))', "{{service_name}} {{rpc_status_code}}"), unit="reqps"), 8, 8)
 b.add(table("Slowest methods (p95, last 5 min)",
             'topk(15, histogram_quantile(0.95, sum by (le, service_name, rpc_method) (rate(rpc_server_call_duration_seconds_bucket[5m]))))',
             unit="s", rename={"service_name": "Service", "rpc_method": "Method", "Value": "p95"}), 12, 9)
@@ -313,7 +315,7 @@ b.add(ts("Served /s by method", tgt(f'sum by (rpc_method) (rate(rpc_server_call_
          desc="gRPC methods, or HTTP routes for a BFF."), 12, 9)
 b.add(ts("Served p95 by method", tgt(f'histogram_quantile(0.95, sum by (le, rpc_method) (rate(rpc_server_call_duration_seconds_bucket{{{S}}}[{RI}])))', "{{rpc_method}}"),
          tgt(f'histogram_quantile(0.95, sum by (le, route) (rate(rh_bff_request_duration_seconds_bucket{{{S}}}[{RI}])))', "{{route}}"), unit="s"), 12, 9)
-b.add(ts("Answers other than OK", tgt(f'sum by (rpc_method, rpc_response_status_code) (rate(rpc_server_call_duration_seconds_count{{{S}, rpc_response_status_code!="OK"}}[{RI}]))', "{{rpc_method}} {{rpc_response_status_code}}"),
+b.add(ts("Answers other than OK", tgt(f'sum by (rpc_method, rpc_status_code) (rate(rpc_server_call_duration_seconds_count{{{S}, rpc_status_code!="OK"}}[{RI}]))', "{{rpc_method}} {{rpc_status_code}}"),
          tgt(f'sum by (route, status) (rate(rh_bff_request_duration_seconds_count{{{S}, status!~"2.."}}[{RI}]))', "{{route}} {{status}}"), unit="reqps"), 12, 8)
 b.add(ts("Calls made /s by method", tgt(f'sum by (rpc_method) (rate(rpc_client_call_duration_seconds_count{{{S}}}[{RI}]))', "{{rpc_method}}"), unit="reqps",
          desc="Calls this service makes to others."), 12, 8)
@@ -336,7 +338,41 @@ b.add({"type": "table", "title": "Slowest traces through this service", "datasou
        "fieldConfig": {"defaults": {}, "overrides": []}}, 24, 10)
 board_service = b
 
-for board, name in [(board_overview, "overview"), (board_flows, "flows"), (board_infra, "infrastructure"), (board_service, "service")]:
+# ---------------------------------------------------------------- 5. Flow by flow
+# The flows come from tools/sysmap (flows.json): the same endpoints, RPCs, topics and consumer groups as the
+# drawings in docs/02-hla/flows.md.
+b = Board("go-flow-by-flow", "Go — Flow by flow",
+          "One row for each complete flow in docs/02-hla/flows.md: are its steps used, do they fail, are they slow, "
+          "is an event waiting. An RPC or a topic that several flows use shows the traffic of them all.")
+any_of = lambda names: "|".join(re.escape(n).replace("\\", "\\\\") for n in names)
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "flows.json")) as f:
+    flows = json.load(f)
+for f in flows:
+    b.row(f["title"])
+    routes = [r.split(" ", 2) for r in f["routes"]]
+    sel_http = f'route=~"{any_of(sorted(set(r[2] for r in routes)))}"' if routes else ""
+    sel_rpc = f'rpc_method=~".*({any_of(f["rpcs"])})"' if f["rpcs"] else ""
+    used, slow, bad = [], [], []
+    if routes:
+        used.append(tgt(f'sum by (method, route) (rate(rh_bff_request_duration_seconds_count{{{sel_http}}}[{RI}]))', "{{method}} {{route}}"))
+        slow.append(tgt(f'histogram_quantile(0.95, sum by (le, method, route) (rate(rh_bff_request_duration_seconds_bucket{{{sel_http}}}[{RI}])))', "{{method}} {{route}}"))
+        bad.append(tgt(f'sum by (method, route, status) (rate(rh_bff_request_duration_seconds_count{{{sel_http}, status=~"5.."}}[{RI}]))', "{{method}} {{route}} {{status}}"))
+    if f["rpcs"]:
+        used.append(tgt(f'sum by (rpc_method) (rate(rpc_server_call_duration_seconds_count{{{sel_rpc}}}[{RI}]))', "{{rpc_method}}"))
+        slow.append(tgt(f'histogram_quantile(0.95, sum by (le, rpc_method) (rate(rpc_server_call_duration_seconds_bucket{{{sel_rpc}}}[{RI}])))', "{{rpc_method}}"))
+        bad.append(tgt(f'sum by (rpc_method, rpc_status_code) (rate(rpc_server_call_duration_seconds_count{{{sel_rpc}, rpc_status_code=~"INTERNAL|UNAVAILABLE|DEADLINE_EXCEEDED|UNKNOWN|DATA_LOSS"}}[{RI}]))', "{{rpc_method}} {{rpc_status_code}}"))
+    w = 6 if f["topics"] else 8
+    b.add(ts("Calls /s", *used, unit="reqps", desc=f["why"], legend="bottom"), w, 9)
+    b.add(ts("p95", *slow, unit="s", legend="bottom"), w, 9)
+    b.add(ts("Errors /s", *bad, unit="reqps", legend="bottom", none="No errors"), w, 9)
+    if f["topics"]:
+        t = [tgt(f'sum by (topic) (rate(kafka_partition_current_offset_ratio{{topic=~"{any_of(f["topics"])}"}}[5m]))', "{{topic}} /s")]
+        if f["groups"]:
+            t.append(tgt(f'sum by (group) (kafka_consumer_group_lag_ratio{{group=~"{any_of(f["groups"])}"}}) > 0', "{{group}} waiting"))
+        b.add(ts("Events /s, and records waiting", *t, legend="bottom"), 6, 9)
+board_flow_by_flow = b
+
+for board, name in [(board_overview, "overview"), (board_flows, "flows"), (board_flow_by_flow, "flow-by-flow"), (board_infra, "infrastructure"), (board_service, "service")]:
     with open(os.path.join(OUT, f"go-{name}.json"), "w") as f:
         json.dump(board.json(), f, indent=1, ensure_ascii=False)
         f.write("\n")

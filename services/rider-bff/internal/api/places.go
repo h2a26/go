@@ -11,7 +11,7 @@ import (
 // SearchPlaces is "Where to?" as the rider types (RID-FR-08, maps TSD §5.7).
 func (a *API) SearchPlaces(ctx context.Context, r riderapi.SearchPlacesRequestObject) (riderapi.SearchPlacesResponseObject, error) {
 	b := r.Body
-	req := &mapsv1.AutocompleteRequest{RiderId: who(ctx).UserID, SessionToken: str(b.SessionId), Text: b.Text, Lang: str((*string)(b.Lang))}
+	req := &mapsv1.AutocompleteRequest{RiderId: who(ctx).UserID, SessionToken: bffkit.Val(b.SessionId), Text: b.Text, Lang: bffkit.Val((*string)(b.Lang))}
 	if b.Near != nil {
 		req.Near = bffkit.LatLng(b.Near.Lat, b.Near.Lng)
 	}
@@ -33,7 +33,7 @@ func (a *API) SearchPlaces(ctx context.Context, r riderapi.SearchPlacesRequestOb
 // GetPlaceAt names a pin.
 func (a *API) GetPlaceAt(ctx context.Context, r riderapi.GetPlaceAtRequestObject) (riderapi.GetPlaceAtResponseObject, error) {
 	res, err := a.Maps.ReverseGeocode(ctx, &mapsv1.ReverseGeocodeRequest{
-		Point: bffkit.LatLng(r.Body.Point.Lat, r.Body.Point.Lng), Lang: str((*string)(r.Body.Lang))})
+		Point: bffkit.LatLng(r.Body.Point.Lat, r.Body.Point.Lng), Lang: bffkit.Val((*string)(r.Body.Lang))})
 	if err != nil {
 		return nil, err
 	}
@@ -55,8 +55,8 @@ func (a *API) ListMyPlaces(ctx context.Context, _ riderapi.ListMyPlacesRequestOb
 
 func (a *API) SaveMyPlace(ctx context.Context, r riderapi.SaveMyPlaceRequestObject) (riderapi.SaveMyPlaceResponseObject, error) {
 	b, p := r.Body, r.Body.Place
-	res, err := a.Maps.SavePlace(ctx, &mapsv1.SavePlaceRequest{RiderId: who(ctx).UserID, Kind: string(b.Kind), Label: str(b.Label),
-		Place: &mapsv1.Place{PlaceId: str(p.PlaceId), Name: p.Name, Address: p.Address, Category: p.Category,
+	res, err := a.Maps.SavePlace(ctx, &mapsv1.SavePlaceRequest{RiderId: who(ctx).UserID, Kind: string(b.Kind), Label: bffkit.Val(b.Label),
+		Place: &mapsv1.Place{PlaceId: bffkit.Val(p.PlaceId), Name: p.Name, Address: p.Address, Category: p.Category,
 			Point: bffkit.LatLng(p.Point.Lat, p.Point.Lng)}})
 	if err != nil {
 		return nil, err
@@ -72,7 +72,7 @@ func (a *API) DeleteMyPlace(ctx context.Context, r riderapi.DeleteMyPlaceRequest
 }
 
 func place(p *mapsv1.Place) riderapi.Place {
-	out := riderapi.Place{PlaceId: opt(p.GetPlaceId()), Name: p.GetName(), Address: p.GetAddress(),
+	out := riderapi.Place{PlaceId: bffkit.Opt(p.GetPlaceId()), Name: p.GetName(), Address: p.GetAddress(),
 		Point: latLng(p.GetPoint()), Category: p.GetCategory()}
 	if d := int(p.GetDistanceM()); d > 0 {
 		out.DistanceM = &d
@@ -81,7 +81,7 @@ func place(p *mapsv1.Place) riderapi.Place {
 }
 
 func myPlace(p *mapsv1.RiderPlace) riderapi.MyPlace {
-	return riderapi.MyPlace{Id: p.GetId(), Kind: p.GetKind(), Label: opt(p.GetLabel()), Place: place(p.GetPlace())}
+	return riderapi.MyPlace{Id: p.GetId(), Kind: p.GetKind(), Label: bffkit.Opt(p.GetLabel()), Place: place(p.GetPlace())}
 }
 
 func myPlaces(ps []*mapsv1.RiderPlace) []riderapi.MyPlace {

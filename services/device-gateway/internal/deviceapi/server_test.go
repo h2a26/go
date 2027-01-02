@@ -6,12 +6,16 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"connectrpc.com/connect"
 	"github.com/golang-jwt/jwt/v5"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/propagation"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"google.golang.org/protobuf/proto"
 
 	devicev1 "github.com/h2a26/go/gen/rh/device/v1"
@@ -20,6 +24,7 @@ import (
 	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
 	"github.com/h2a26/go/internal/apperr"
 	"github.com/h2a26/go/internal/authn"
+	"github.com/h2a26/go/internal/clock"
 	"github.com/h2a26/go/internal/edge"
 	"github.com/h2a26/go/services/device-gateway/internal/hub"
 )
@@ -361,5 +366,67 @@ func TestSync(t *testing.T) {
 	res, _ = f.client.Sync(context.Background(), req("rider", &devicev1.SyncRequest{}))
 	if res.Msg.GetDriverState() != nil || res.Msg.GetActiveTrip().GetTripId() != "t1" {
 		t.Fatal(res.Msg)
+	}
+}
+
+// Each device has its own limits (gateway TSD §8); what the sweep drops is only old state.
+func TestLimitsArePerDevice(t *testing.T) {
+	f := setup(t, views{})
+	clk := clock.NewFake(time.Now())
+	f.srv.cfg.Clock, f.srv.cfg.Limits = clk, DefaultLimits()
+	ctx := context.Background()
+	send := func(tok string) error {
+		_, err := f.client.Ack(ctx, req(tok, &devicev1.AckRequest{MsgIds: []string{"m"}}))
+		return err
+	}
+	for i := range 50 {
+		if err := send("drv"); err != nil {
+			t.Fatalf("ack %d within the burst: %v", i, err)
+		}
+	}
+	if err := send("drv"); connect.CodeOf(err) != connect.CodeResourceExhausted {
+		t.Fatalf("over the burst: %v", err)
+	}
+	if err := send("rider"); err != nil {
+		t.Fatalf("another device pays for it: %v", err)
+	}
+	clk.Advance(time.Second)
+	if err := send("drv"); err != nil {
+		t.Fatalf("a second later: %v", err)
+	}
+
+	payload, _ := proto.Marshal(&tripv1.TripUpdated{TripId: "t", State: "ON_TRIP"})
+	f.srv.Observe("driver-1", &devicev1.DeviceEnvelope{Type: "TripUpdated", Payload: payload})
+	clk.Advance(time.Hour)
+	f.srv.Sweep()
+	if f.srv.interval("driver-1") != IntervalTrip {
+		t.Fatal("a ride of an hour lost its ping interval")
+	}
+	clk.Advance(phaseKept)
+	f.srv.Sweep()
+	if len(f.srv.phase) != 0 || len(f.srv.devices) != 0 {
+		t.Fatalf("kept %d phases and %d devices", len(f.srv.phase), len(f.srv.devices))
+	}
+}
+
+// Every answer carries the trace it belongs to, a refusal too (ADR-0014 D2).
+func TestAnswersCarryTheTrace(t *testing.T) {
+	otel.SetTracerProvider(sdktrace.NewTracerProvider())
+	otel.SetTextMapPropagator(propagation.TraceContext{})
+	f := setup(t, views{})
+	const trace = "4bf92f3577b34da6a3ce929d0e0e4736"
+	call := func(tok string) string {
+		r := req(tok, &devicev1.AckRequest{MsgIds: []string{"m"}})
+		r.Header().Set("traceparent", "00-"+trace+"-00f067aa0ba902b7-01")
+		res, err := f.client.Ack(context.Background(), r)
+		if ce, ok := errors.AsType[*connect.Error](err); ok {
+			return ce.Meta().Get("traceresponse")
+		}
+		return res.Header().Get("traceresponse")
+	}
+	for _, tok := range []string{"drv", "nobody"} {
+		if got := call(tok); !strings.Contains(got, trace) {
+			t.Errorf("%s: traceresponse %q", tok, got)
+		}
 	}
 }

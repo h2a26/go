@@ -99,8 +99,3 @@ const (
 )
 
 type clientIPKey struct{}
-
-// WithClientIP returns ctx carrying the client's address (tests).
-func WithClientIP(ctx context.Context, ip string) context.Context {
-	return context.WithValue(ctx, clientIPKey{}, ip)
-}

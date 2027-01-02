@@ -34,7 +34,7 @@ flowchart LR
     TRP["trip"]
     PAY["payments"]
     LED["ledger"]
-    NOT["notification"]
+    NOT["notification<br/>(not built)"]
     TS["trust-safety"]
   end
 
@@ -58,15 +58,10 @@ flowchart LR
   K -- "device.outbound" --> PR -- "gRPC Deliver" --> GW
   GW & PR --- VE
 
-  RB --> ID & MAPS & PRC & TRP & PAY & LOC
-  DB --> ID & DS & DSP & TRP & PAY
-  OB --> DS & TRP & PAY & LED & PRC & MAPS & TS
+  RB & DB & OB -- "see the system map" --> Domain
 
-  K --> LOC
   LOC --- VG
-  PRC --> MAPS & LOC
   PRC --- VG
-  DSP --> LOC & MAPS & TRP
   DSP --- VG
   MAPS --> VR & VM
   MAPS --- PGP
@@ -77,15 +72,16 @@ flowchart LR
   DSP --- PGT
   PAY --- PGL
   LED --- PGL
-  PAY & LED & DS --- TMP
+  PAY --- TMP
 
-  TRP & DSP & PAY & LED & DS & PRC & TS -- "outbox events" --> K
-  K --> TRP & DSP & PAY & LED & NOT & TS & PRC
+  Domain -- "events" --> K
+  K --> Domain
   K --> S3
   PR --> NOT
 ```
 
-Arrows into Kafka are produces; arrows out of Kafka are consumer groups. Lines to stores (`---`) are ownership.
+Lines to stores (`---`) are ownership. The single calls, and which service reads which event, are in the
+[system map](system-map.md).
 
 ## Communication styles
 
@@ -98,7 +94,8 @@ Arrows into Kafka are produces; arrows out of Kafka are consumer groups. Lines t
 | Ops → service parameters | Propose and approve parameter versions | ops-bff → each owner's `ParamsService` | Four-eyes; validated before activation; `ParamsActivated` event (ADR-0018) |
 | Service → Kafka | Domain events, device-bound messages | Protobuf, CloudEvents headers | Via outbox when tied to a DB change (ADR-0003) |
 | Kafka → service | Reactions, read models, fan-out | Consumer groups | At-least-once; idempotent consumers; DLQ |
-| Long-running money flows | Capture, refund, payout, e-invoice, onboarding | Temporal workflows | Activities idempotent by business ID (ADR-0008) |
+| Money that must not be lost | Card hold, capture, refund | Temporal workflows | Activities idempotent by business ID (ADR-0008) |
+| Work by the clock | Payouts, reconciliation, sweeps, closing the books | Jobs inside the service, one instance at a time | Safe to run again; the list is in the [system map](system-map.md#3-jobs) |
 
 ## Data stores
 
@@ -106,9 +103,9 @@ Arrows into Kafka are produces; arrows out of Kafka are consumer groups. Lines t
 |---|---|---|---|---|
 | `valkey-geo` | location (write), dispatch/pricing (read, CAS) | Driver hot state, H3 cells, supply/demand counters, surge, quotes, viewport snapshots, active-trip traces | Ephemeral; rebuilt from Kafka replay + live pings | ADR-0004 |
 | `valkey-edge` | BFFs, gateway, push-router, identity | Idempotency records, rate limits, connection registry, device inbox, OTP hashes, token deny-list | Ephemeral with replica | ADR-0001, 0006, 0013 |
-| Aurora `trip` | trip, dispatch | Trips, assignments, offers, ratings, outbox | RPO 0 | ADR-0007, 0009 |
-| Aurora `ledger` | ledger, payments | Journal, balances, charges, payouts, outbox | RPO 0, strictest access | ADR-0012 |
-| Aurora `accounts` | identity, driver-supply | Riders, drivers, vehicles, document metadata, consents | RPO 0, P0 PII encrypted | ADR-0007, 0013 |
+| Aurora `trip` | trip, dispatch | Trips, assignments, offers, outbox | RPO 0 | ADR-0007, 0009 |
+| Aurora `ledger` | ledger, payments | Journal, balances, charges, instructions, payouts, outbox | RPO 0, strictest access | ADR-0012 |
+| Aurora `accounts` | identity, driver-supply | Riders, drivers, vehicles, document metadata | RPO 0, P0 PII encrypted | ADR-0007, 0013 |
 | Aurora `platform` | maps, pricing, notification, trust-safety | Zones, pickup points (PostGIS), fare rules, toll tables, promos, notification log, safety cases | RPO 0 | ADR-0007 |
 | `param_sets` table in each owner's database | every service with parameters | Versioned parameter sets with proposer, approver and state | As its database | ADR-0018 |
 | MSK | all | Telemetry, domain events, device-bound messages | RF 3, tier-0 | ADR-0003 |
@@ -123,7 +120,7 @@ must not be starved by it, and has different failover tolerance. Separate cluste
   immutable snapshot — into the trip row. That keeps ~500 quote writes/s out of Postgres while keeping fares
   reproducible (NFR §3 invariant 5).
 - **Active-trip traces live in Valkey** (`trace:{trip_id}`, ~18 KB per trip) so fare finalisation can map-match in
-  seconds; they are archived to S3 after the fare is final.
+  seconds. Archiving them to S3 is not built.
 - **Rider tracking fan-out sits in `location`**: it already consumes every ping and learns driver → trip → rider
   from trip events, so it can emit `device.outbound.v1` messages for riders on a trip.
 - **Provider webhooks** (PSP, payout rail) reach `payments` through the ALB on a separate path with a provider IP

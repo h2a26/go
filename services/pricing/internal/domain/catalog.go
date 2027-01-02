@@ -58,7 +58,7 @@ func DefaultCatalog() Catalog {
 			Seats:   4, Lead: "perodua-bezza", Pictured: []string{"perodua-bezza", "perodua-myvi", "proton-saga"},
 			PicturedNames: []string{"Perodua Bezza", "Perodua Myvi", "Proton Saga"}},
 		{ID: "car_plus", Names: Text{"en": "Standard | Plus", "ms": "Standard | Plus", "zh": "Standard | Plus"},
-			Promise: Text{"en": "Newer, roomier cars and top-rated drivers", "ms": "Kereta lebih baharu dan luas, pemandu berpenarafan tinggi", "zh": "更新更宽敞的车，高评分司机"},
+			Promise: Text{"en": "Newer, roomier cars", "ms": "Kereta lebih baharu dan luas", "zh": "更新更宽敞的车"},
 			Seats:   4, Lead: "honda-civic", Pictured: []string{"honda-civic", "toyota-corolla", "mazda-3"},
 			PicturedNames: []string{"Honda Civic", "Toyota Corolla", "Mazda 3"}},
 		{ID: "car_xl", Names: Text{"en": "Standard | 6 Seats", "ms": "Standard | 6 Tempat Duduk", "zh": "Standard | 6座"},

@@ -1204,7 +1204,7 @@ type Payout struct {
 	// SKIPPED, NETTED (the debt took all of it), CREATED, SUBMITTED, PAID, FAILED, RETURNED,
 	// or CANCELLED (a hold or a new account came before it was sent).
 	State string `protobuf:"bytes,7,opt,name=state,proto3" json:"state,omitempty"`
-	// For SKIPPED: BELOW_MINIMUM, NO_ACCOUNT, COOL_OFF or HOLD.
+	// For SKIPPED: BELOW_MINIMUM, NO_ACCOUNT, COOL_OFF, HOLD or LEDGER_PENDING (the last payout is not posted yet).
 	SkipReason string `protobuf:"bytes,8,opt,name=skip_reason,json=skipReason,proto3" json:"skip_reason,omitempty"`
 	// For FAILED or RETURNED, the rail's reason.
 	FailureReason string `protobuf:"bytes,9,opt,name=failure_reason,json=failureReason,proto3" json:"failure_reason,omitempty"`

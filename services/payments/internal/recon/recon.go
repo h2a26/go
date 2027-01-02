@@ -412,7 +412,7 @@ func (e *Engine) importBankLine(ctx context.Context, acct string, l rails.BankLi
 	if l.Ref == "" || l.Amount == 0 {
 		return false, apperr.New(apperr.Invalid, "", "a bank line without a reference or an amount")
 	}
-	imported := false
+	imported, explained := false, false
 	err := pgdb.InTx(ctx, e.Pool, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `INSERT INTO bank_lines (account, bank_ref, value_date, amount_minor, reference, imported_at)
 			VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING`, acct, l.Ref, l.ValueDate, l.Amount, l.Reference, now)
@@ -420,7 +420,7 @@ func (e *Engine) importBankLine(ctx context.Context, acct string, l rails.BankLi
 			return err
 		}
 		imported = true
-		if matched, err := matchTransfer(ctx, tx, acct, l); err != nil || matched {
+		if explained, err = matchTransfer(ctx, tx, acct, l); err != nil || explained {
 			return err
 		}
 		var rail, batch string
@@ -435,6 +435,7 @@ func (e *Engine) importBankLine(ctx context.Context, acct string, l rails.BankLi
 		case err != nil:
 			return err
 		default:
+			explained = true
 			if _, err := tx.Exec(ctx, `UPDATE settlement_batches SET bank_account = $3, bank_ref = $4 WHERE rail = $1 AND batch_id = $2`,
 				rail, batch, acct, l.Ref); err != nil {
 				return err
@@ -454,7 +455,7 @@ func (e *Engine) importBankLine(ctx context.Context, acct string, l rails.BankLi
 			AtMs: now.UnixMilli()}})
 	})
 	if err == nil && imported {
-		slog.InfoContext(ctx, "bank line reconciled", "bank_account", acct, "bank_ref", l.Ref, "matched", err == nil)
+		slog.InfoContext(ctx, "bank line reconciled", "bank_account", acct, "bank_ref", l.Ref, "matched", explained)
 	}
 	return imported, err
 }

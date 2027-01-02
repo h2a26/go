@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"crypto/hmac"
 	"encoding/base64"
 	"log/slog"
 	"strings"
@@ -116,25 +115,7 @@ func (s *Service) CompleteStepUp(ctx context.Context, challengeID, code string) 
 		return StepUpToken{}, lockedOr(err)
 	}
 	now := s.Clock.Now()
-	switch c.Answer(hmac.Equal(s.Crypto.OTPMAC(c.ID, code), c.CodeMAC), cl.DeviceID, p, now) {
-	case domain.OTPExpired:
-		return StepUpToken{}, apperr.New(apperr.FailedPrecondition, domain.ReasonOTPExpired, "code expired; request a new one")
-	case domain.OTPWrongAndLock:
-		_, _ = s.Edge.ConsumeChallenge(ctx, c.ID)
-		if err := s.Edge.Lock(ctx, c.PhoneBidx, p.OTPLock); err != nil {
-			return StepUpToken{}, err
-		}
-		return StepUpToken{}, apperr.New(apperr.FailedPrecondition, domain.ReasonOTPLocked, "too many wrong codes; try again later")
-	case domain.OTPWrong:
-		if err := s.Edge.CountAttempt(ctx, c.ID); err != nil {
-			return StepUpToken{}, err
-		}
-		return StepUpToken{}, apperr.New(apperr.Invalid, domain.ReasonOTPInvalid, "wrong code")
-	}
-	if first, err := s.Edge.ConsumeChallenge(ctx, c.ID); err != nil || !first {
-		if err == nil {
-			err = apperr.New(apperr.FailedPrecondition, domain.ReasonOTPExpired, "code already used")
-		}
+	if err := s.answer(ctx, c, code, cl.DeviceID, p, now); err != nil {
 		return StepUpToken{}, err
 	}
 	var u User
@@ -174,7 +155,8 @@ func (s *Service) CompleteStepUp(ctx context.Context, challengeID, code string) 
 	return StepUpToken{Access: tok, ExpiresAt: exp, Purpose: c.Purpose}, nil
 }
 
-// openSession refuses a token whose session has since been revoked or has expired.
+// openSession refuses a token whose session has since been revoked. The token itself is
+// still valid, or authn had refused it, so the session has not expired.
 func openSession(ctx context.Context, tx Tx, cl *authn.Claims) error {
 	f, ok, err := tx.Family(ctx, cl.SID)
 	if err != nil {

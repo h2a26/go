@@ -13,11 +13,11 @@ import (
 
 func refundView(f *paymentsv1.Refund) opsapi.Refund {
 	upd := f.GetUpdatedAtMs()
-	return opsapi.Refund{RefundId: f.GetRefundId(), TripId: f.GetTripId(), RiderId: opt(f.GetRiderId()),
-		DriverId: opt(f.GetDriverId()), Reason: f.GetReason(), LiableParty: opt(f.GetLiableParty()),
-		Destination: opt(f.GetDestination()), AmountMinor: f.GetAmountMinor(), State: f.GetState(),
-		PaymentMethod: opt(f.GetPaymentMethod()), RequestedBy: opt(f.GetRequestedBy()), Note: opt(f.GetNote()),
-		CreatedAtMs: f.GetCreatedAtMs(), UpdatedAtMs: &upd, ParamsVersion: opt(f.GetParamsVersion())}
+	return opsapi.Refund{RefundId: f.GetRefundId(), TripId: f.GetTripId(), RiderId: bffkit.Opt(f.GetRiderId()),
+		DriverId: bffkit.Opt(f.GetDriverId()), Reason: f.GetReason(), LiableParty: bffkit.Opt(f.GetLiableParty()),
+		Destination: bffkit.Opt(f.GetDestination()), AmountMinor: f.GetAmountMinor(), State: f.GetState(),
+		PaymentMethod: bffkit.Opt(f.GetPaymentMethod()), RequestedBy: bffkit.Opt(f.GetRequestedBy()), Note: bffkit.Opt(f.GetNote()),
+		CreatedAtMs: f.GetCreatedAtMs(), UpdatedAtMs: &upd, ParamsVersion: bffkit.Opt(f.GetParamsVersion())}
 }
 
 func refundList(fs []*paymentsv1.Refund) opsapi.RefundList {
@@ -60,9 +60,9 @@ func (a *API) CreateRefund(ctx context.Context, r opsapi.CreateRefundRequestObje
 	id, b := r.TripId.String(), r.Body
 	var out *paymentsv1.Refund
 	_, err := a.act(ctx, action{Name: "refund.request", SubjectType: "TRIP", SubjectID: id, Reason: b.Reason,
-		Note: deref(b.Note)}, func(ctx context.Context) (map[string]string, error) {
+		Note: bffkit.Val(b.Note)}, func(ctx context.Context) (map[string]string, error) {
 		res, err := a.Payments.RequestRefund(ctx, &paymentsv1.RequestRefundRequest{RequestId: bffkit.RequestID(ctx), TripId: id,
-			Reason: b.Reason, AmountMinor: deref(b.AmountMinor), Note: deref(b.Note)})
+			Reason: b.Reason, AmountMinor: bffkit.Val(b.AmountMinor), Note: bffkit.Val(b.Note)})
 		if err != nil {
 			return nil, err
 		}
@@ -77,8 +77,8 @@ func (a *API) CreateRefund(ctx context.Context, r opsapi.CreateRefundRequestObje
 
 func (a *API) ReviewRefund(ctx context.Context, r opsapi.ReviewRefundRequestObject) (opsapi.ReviewRefundResponseObject, error) {
 	id, b := r.RefundId.String(), r.Body
-	req := &paymentsv1.ReviewRefundRequest{RefundId: id, Decision: string(b.Decision), AmountMinor: deref(b.AmountMinor),
-		Note: deref(b.Note)}
+	req := &paymentsv1.ReviewRefundRequest{RefundId: id, Decision: string(b.Decision), AmountMinor: bffkit.Val(b.AmountMinor),
+		Note: bffkit.Val(b.Note)}
 	if b.Destination != nil {
 		req.Destination = string(*b.Destination)
 	}
@@ -87,7 +87,7 @@ func (a *API) ReviewRefund(ctx context.Context, r opsapi.ReviewRefundRequestObje
 	}
 	var out *paymentsv1.Refund
 	_, err := a.act(ctx, action{Name: "refund.review", SubjectType: "REFUND", SubjectID: id, Reason: string(b.Decision),
-		Note: deref(b.Note)}, func(ctx context.Context) (map[string]string, error) {
+		Note: bffkit.Val(b.Note)}, func(ctx context.Context) (map[string]string, error) {
 		res, err := a.Payments.ReviewRefund(ctx, req)
 		if err != nil {
 			return nil, err
@@ -99,12 +99,4 @@ func (a *API) ReviewRefund(ctx context.Context, r opsapi.ReviewRefundRequestObje
 		return nil, err
 	}
 	return opsapi.ReviewRefund200JSONResponse(refundView(out)), nil
-}
-
-func deref[T any](p *T) T {
-	var z T
-	if p == nil {
-		return z
-	}
-	return *p
 }

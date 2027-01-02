@@ -77,5 +77,5 @@ decision rows, the image): all pass again, and the e2e databases hold `trip@/v1`
 
 ### 5.2 Open items
 - Acceptance 5 is met: `make ci` passes locally, the image builds (trip: arm64, distroless, 45 MB, `nonroot`), and
-  `ci`, `integration` and `images` pass on GitHub. The nightly e2e has not run there yet.
+  `ci`, `integration` and `images` pass on GitHub, and the nightly e2e since 2026-12-19.
 - Location's parameters stay code (it has no database).

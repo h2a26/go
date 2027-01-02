@@ -12,9 +12,6 @@ const (
 	OfferWithdrawn = "WITHDRAWN"
 )
 
-// Open reports whether an offer in state s still holds its driver.
-func Open(s string) bool { return s == OfferOffered || s == OfferAccepting }
-
 // Withdrawal reasons.
 const (
 	WithdrawJobCancelled    = "JOB_CANCELLED"
@@ -27,13 +24,12 @@ const (
 
 // Error reasons (dispatch TSD §3).
 const (
-	ReasonOfferExpired       = "OFFER_EXPIRED"
-	ReasonOfferNotOpen       = "OFFER_NOT_OPEN"
-	ReasonNotOfferRecipient  = "NOT_OFFER_RECIPIENT"
-	ReasonNotSearching       = "TRIP_NO_LONGER_SEARCHING"
-	ReasonOfferNotFound      = "OFFER_NOT_FOUND"
-	ReasonJobNotFound        = "JOB_NOT_FOUND"
-	ReasonDriverNotAvailable = "DRIVER_NOT_AVAILABLE"
+	ReasonOfferExpired      = "OFFER_EXPIRED"
+	ReasonOfferNotOpen      = "OFFER_NOT_OPEN"
+	ReasonNotOfferRecipient = "NOT_OFFER_RECIPIENT"
+	ReasonNotSearching      = "TRIP_NO_LONGER_SEARCHING"
+	ReasonOfferNotFound     = "OFFER_NOT_FOUND"
+	ReasonJobNotFound       = "JOB_NOT_FOUND"
 )
 
 // Times of a new offer: it expires at the hard cap until the device acks it (DSP-BR-03).

@@ -151,9 +151,6 @@ func FromPOIs(pois []poi.POI, centre geo.Point, cityR float64, r *rand.Rand) *Mo
 	return m
 }
 
-// SetCityRadius changes the background area.
-func (m *Model) SetCityRadius(rm float64) { m.cityR = rm }
-
 func (m *Model) draw(hour int, dest bool, r *rand.Rand) geo.Point {
 	total := m.background
 	for _, l := range m.layers {
@@ -182,16 +179,3 @@ func (m *Model) Origin(hour int, r *rand.Rand) geo.Point { return m.draw(hour, f
 
 // Destination draws a drop-off point for the hour.
 func (m *Model) Destination(hour int, r *rand.Rand) geo.Point { return m.draw(hour, true, r) }
-
-// Shares returns each layer's share of origins at an hour, for reports and tests.
-func (m *Model) Shares(hour int) map[string]float64 {
-	total := m.background
-	for _, l := range m.layers {
-		total += l.weight * l.origin[hour%24]
-	}
-	out := map[string]float64{"background": m.background / total}
-	for _, l := range m.layers {
-		out[l.name] = l.weight * l.origin[hour%24] / total
-	}
-	return out
-}

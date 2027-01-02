@@ -80,6 +80,7 @@ type Service struct {
 }
 
 type cityCells struct {
+	at         time.Time // when maps gave them
 	cells      []string
 	neighbours map[string][]string
 }
@@ -168,8 +169,6 @@ func (s *Service) campaign(ctx context.Context, code string) (domain.Campaign, b
 	return c, ok, nil
 }
 
-// params is the active parameter set: the store's when there is one, else Params. Read
-// it once per decision so the decision and the version it records agree.
 // ServiceTypes is the active service type registry.
 func (s *Service) ServiceTypes() svctypes.Registry {
 	if s.RegistrySet != nil {
@@ -191,6 +190,8 @@ func (s *Service) catalog() domain.Catalog {
 	return s.Catalog
 }
 
+// params is the active parameter set: the store's when there is one, else Params. Read
+// it once per decision so the decision and the version it records agree.
 func (s *Service) params() domain.Params {
 	if s.ParamSet != nil {
 		return s.ParamSet.Value()

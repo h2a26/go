@@ -713,7 +713,16 @@ func TestVoucherLifecycle(t *testing.T) {
 		qa.GetTotalMinor() != plain[0].Quote.GetTotalMinor()-500 {
 		t.Fatalf("voucher quote %d of %d (plain %d)", qa.GetVoucherMinor(), qa.GetTotalMinor(), plain[0].Quote.GetTotalMinor())
 	}
+	stale, err := e.svc.VoucherCache.Vouchers(ctx, rider)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, _, err := e.svc.ClaimQuote(ctx, app.ClaimRequest{QuoteID: qa.GetQuoteId(), RequestID: "a", RiderID: rider}); err != nil {
+		t.Fatal(err)
+	}
+	// A cache left behind still offers the voucher: the refusal puts it right, or every
+	// new quote would be refused the same way.
+	if err := e.svc.VoucherCache.PutVouchers(ctx, rider, stale); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := e.svc.ClaimQuote(ctx, app.ClaimRequest{QuoteID: qb.GetQuoteId(), RequestID: "b", RiderID: rider}); reason(err) != domain.ReasonVoucherNoLongerValid {

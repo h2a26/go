@@ -6,13 +6,14 @@ import (
 	"github.com/h2a26/go/gen/openapi/driverapi"
 	identityv1 "github.com/h2a26/go/gen/rh/identity/v1"
 	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
+	"github.com/h2a26/go/internal/bffkit"
 )
 
 // --- step-up and the payout account (identity TSD §5.5, payments TSD §5.14) ----------------
 
 func (a *API) StartStepUp(ctx context.Context, r driverapi.StartStepUpRequestObject) (driverapi.StartStepUpResponseObject, error) {
 	res, err := a.Identity.StartStepUp(ctx, &identityv1.StartStepUpRequest{Purpose: string(r.Body.Purpose),
-		Lang: str((*string)(r.Body.Lang))})
+		Lang: bffkit.Val((*string)(r.Body.Lang))})
 	if err != nil {
 		return nil, err
 	}
@@ -33,10 +34,10 @@ func bankView(b *paymentsv1.BankAccount) driverapi.BankAccountView {
 	if b == nil {
 		return driverapi.BankAccountView{HasAccount: false}
 	}
-	v := driverapi.BankAccountView{HasAccount: true, BankCode: ptr(b.GetBankCode()), BankName: ptr(b.GetBankName()),
-		Last4: ptr(b.GetLast4()), State: ptr(b.GetState()), CoolOffUntilMs: ptr(b.GetCoolOffUntilMs())}
+	v := driverapi.BankAccountView{HasAccount: true, BankCode: new(b.GetBankCode()), BankName: new(b.GetBankName()),
+		Last4: new(b.GetLast4()), State: new(b.GetState()), CoolOffUntilMs: new(b.GetCoolOffUntilMs())}
 	if b.GetHolderName() != "" {
-		v.HolderName = ptr(b.GetHolderName())
+		v.HolderName = new(b.GetHolderName())
 	}
 	return v
 }
@@ -61,8 +62,6 @@ func (a *API) PutBankAccount(ctx context.Context, r driverapi.PutBankAccountRequ
 	return driverapi.PutBankAccount200JSONResponse(v), nil
 }
 
-func ptr[T any](v T) *T { return &v }
-
 // driverStatus is what the driver sees of a payout's state; a hold shows only as on hold.
 func driverStatus(p *paymentsv1.Payout) (string, *string) {
 	switch p.GetState() {
@@ -81,7 +80,7 @@ func driverStatus(p *paymentsv1.Payout) (string, *string) {
 	if why == "HOLD" {
 		why = "ON_HOLD"
 	}
-	return "NOT_PAID", ptr(why)
+	return "NOT_PAID", new(why)
 }
 
 func (a *API) ListPayouts(ctx context.Context, r driverapi.ListPayoutsRequestObject) (driverapi.ListPayoutsResponseObject, error) {
@@ -99,10 +98,10 @@ func (a *API) ListPayouts(ctx context.Context, r driverapi.ListPayoutsRequestObj
 		v := driverapi.Payout{PayoutId: p.GetPayoutId(), Day: p.GetDay(), AvailableMinor: p.GetAvailableMinor(),
 			NettingMinor: p.GetNettingMinor(), AmountMinor: p.GetAmountMinor(), Status: status, WhyNot: why}
 		if p.GetLast4() != "" {
-			v.Last4 = ptr(p.GetLast4())
+			v.Last4 = new(p.GetLast4())
 		}
 		if p.GetValueDate() != "" {
-			v.ValueDate = ptr(p.GetValueDate())
+			v.ValueDate = new(p.GetValueDate())
 		}
 		out.Payouts = append(out.Payouts, v)
 	}

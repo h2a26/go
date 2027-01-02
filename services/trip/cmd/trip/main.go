@@ -270,6 +270,15 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 			return err
 		})
 	})
+	lc.Go("search-sweeper", func(ctx context.Context) error {
+		return pgdb.Periodic(ctx, pool, "search-sweeper", time.Minute, func(ctx context.Context) error {
+			n, err := svc.SweepLostSearches(ctx)
+			if n > 0 {
+				slog.WarnContext(ctx, "searches ended that dispatch never answered", "trips", n)
+			}
+			return err
+		})
+	})
 	relay := &outbox.Relay{Pool: pool, Producer: producer, Source: service}
 	lc.Go("outbox-relay", relay.Run)
 	lc.Go("partitions", daily(store.EnsurePartitions))

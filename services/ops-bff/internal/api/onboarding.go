@@ -5,6 +5,7 @@ import (
 
 	opsapi "github.com/h2a26/go/gen/openapi/opsapi"
 	supplyv1 "github.com/h2a26/go/gen/rh/driversupply/v1"
+	"github.com/h2a26/go/internal/bffkit"
 )
 
 // Papers' photos, refusals and appeals (driver FSD DRV-BR-11, 13, 14).
@@ -42,7 +43,7 @@ func (a *API) RejectDriver(ctx context.Context, r opsapi.RejectDriverRequestObje
 		if err != nil {
 			return nil, err
 		}
-		out.ActionId, out.DriverStatus = opt(res.GetAction().GetActionId()), opt(res.GetDriverStatus())
+		out.ActionId, out.DriverStatus = bffkit.Opt(res.GetAction().GetActionId()), bffkit.Opt(res.GetDriverStatus())
 		return map[string]string{"status": res.GetDriverStatus(), "action_id": res.GetAction().GetActionId()}, nil
 	})
 	if err != nil {
@@ -64,9 +65,9 @@ func (a *API) ListAppeals(ctx context.Context, r opsapi.ListAppealsRequestObject
 	out := opsapi.ListAppeals200JSONResponse{Appeals: make([]opsapi.Appeal, 0, len(res.GetAppeals()))}
 	for _, p := range res.GetAppeals() {
 		x := p.GetAction()
-		out.Appeals = append(out.Appeals, opsapi.Appeal{AppealId: p.GetAppealId(), DriverId: p.GetDriverId(), Text: opt(p.GetText()),
-			ActionId: x.GetActionId(), Action: x.GetAction(), ReasonCode: x.GetReasonCode(), EvidenceCategory: opt(x.GetEvidenceCategory()),
-			CaseId: opt(x.GetCaseId()), ActionActor: p.GetActionActor(), AtMs: x.GetAtMs(), CreatedAtMs: p.GetCreatedAtMs()})
+		out.Appeals = append(out.Appeals, opsapi.Appeal{AppealId: p.GetAppealId(), DriverId: p.GetDriverId(), Text: bffkit.Opt(p.GetText()),
+			ActionId: x.GetActionId(), Action: x.GetAction(), ReasonCode: x.GetReasonCode(), EvidenceCategory: bffkit.Opt(x.GetEvidenceCategory()),
+			CaseId: bffkit.Opt(x.GetCaseId()), ActionActor: p.GetActionActor(), AtMs: x.GetAtMs(), CreatedAtMs: p.GetCreatedAtMs()})
 	}
 	return out, nil
 }
@@ -84,7 +85,7 @@ func (a *API) DecideAppeal(ctx context.Context, r opsapi.DecideAppealRequestObje
 			if err != nil {
 				return nil, err
 			}
-			out.DriverStatus = opt(res.GetDriverStatus())
+			out.DriverStatus = bffkit.Opt(res.GetDriverStatus())
 			return map[string]string{"state": res.GetState(), "driver_id": res.GetDriverId(), "status": res.GetDriverStatus()}, nil
 		})
 	if err != nil {

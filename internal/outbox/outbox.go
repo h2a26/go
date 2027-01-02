@@ -28,9 +28,6 @@ type Message struct {
 	Payload proto.Message
 }
 
-// Partition returns p as a Message.Partition.
-func Partition(p int32) *int32 { return &p }
-
 // Write inserts msgs in tx. The caller commits the transaction with the state change.
 // created_at is clock_timestamp(), not now(): two transactions that change the same row
 // are serialised by its lock, so the later one's rows always sort after the earlier's

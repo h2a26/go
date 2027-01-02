@@ -105,8 +105,7 @@ func (s *Service) params() domain.Params {
 	return s.Params
 }
 
-// now is the time as the database keeps it, so an answer and a later read of the same row agree.
-func (s *Service) now() time.Time { return s.Clock.Now().UTC().Truncate(time.Microsecond) }
+func (s *Service) now() time.Time { return s.Clock.Now().UTC() }
 
 func notFound(reason, msg string) error { return apperr.New(apperr.NotFound, reason, msg) }
 
@@ -159,7 +158,10 @@ func (s *Service) RaiseSos(ctx context.Context, tripID, userID, role string, poi
 			}
 		}
 		if !created {
-			return store.AppendEvent(ctx, tx, c.ID, store.Event{Type: "SOS_REPEATED", Actor: role, At: now})
+			if err := store.AppendEvent(ctx, tx, c.ID, store.Event{Type: "SOS_REPEATED", Actor: role, At: now}); err != nil {
+				return err
+			}
+			return s.riderSOS(ctx, tx, c, role, now)
 		}
 		if err := store.AppendEvent(ctx, tx, c.ID, store.Event{Type: "OPENED", Actor: role, Text: "SOS", At: now}); err != nil {
 			return err
@@ -181,11 +183,7 @@ func (s *Service) RaiseSos(ctx context.Context, tripID, userID, role string, poi
 				return err
 			}
 		}
-		// SAF-BR-10: a rider's SOS is an allegation against the driver until classified.
-		if role == "RIDER" && c.DriverID != "" {
-			return s.raiseFlag(ctx, tx, c, domain.FlagSOSPending, domain.FlagSOSPending, "trust-safety", now)
-		}
-		return nil
+		return s.riderSOS(ctx, tx, c, role, now)
 	})
 	if err != nil {
 		return store.Case{}, Link{}, err
@@ -197,6 +195,25 @@ func (s *Service) RaiseSos(ctx context.Context, tripID, userID, role string, poi
 		slog.InfoContext(ctx, "sos raised", obs.TripID(tripID), "case_id", c.ID, "role", role)
 	}
 	return c, link, nil
+}
+
+// riderSOS suspends the driver of a rider's SOS: it is an allegation until it is
+// classified (SAF-BR-10), also when the driver had asked for help on the trip first. Once
+// per case: a rider who taps again does not undo what an agent decided since.
+func (s *Service) riderSOS(ctx context.Context, tx pgx.Tx, c store.Case, role string, now time.Time) error {
+	if role != "RIDER" || c.DriverID == "" {
+		return nil
+	}
+	flags, err := store.CaseFlags(ctx, tx, c.ID)
+	if err != nil {
+		return err
+	}
+	for _, f := range flags {
+		if f.Flag == domain.FlagSOSPending {
+			return nil
+		}
+	}
+	return s.raiseFlag(ctx, tx, c, domain.FlagSOSPending, domain.FlagSOSPending, "trust-safety", now)
 }
 
 func opened(c store.Case) *safetyv1.CaseOpened {

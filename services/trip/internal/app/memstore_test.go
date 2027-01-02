@@ -197,6 +197,18 @@ func (m *memStore) PendingFares(_ context.Context, before time.Time, limit int) 
 	return ids, nil
 }
 
+func (m *memStore) LostSearches(_ context.Context, before time.Time, limit int) ([]string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var ids []string
+	for id, t := range m.st.trips {
+		if t.State == domain.Searching && t.UpdatedAt.Before(before) && len(ids) < limit {
+			ids = append(ids, id)
+		}
+	}
+	return ids, nil
+}
+
 func (t *memTx) SetRiderBlock(_ context.Context, r string, blockingSen int64) error {
 	if blockingSen > 0 {
 		t.st.blocked[r] = true

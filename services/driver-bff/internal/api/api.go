@@ -74,7 +74,7 @@ func Handler(kit *bffkit.Kit, a *API) http.Handler {
 func (a *API) StartOtp(ctx context.Context, r driverapi.StartOtpRequestObject) (driverapi.StartOtpResponseObject, error) {
 	b := r.Body
 	res, err := a.Identity.StartOtp(ctx, &identityv1.StartOtpRequest{Phone: b.Phone, Role: "DRIVER", DeviceId: b.DeviceId,
-		Attestation: a.verdict(ctx, b.Attestation), ChannelPref: strings.ToUpper(str((*string)(b.Channel))), Lang: str((*string)(b.Lang))})
+		Attestation: a.verdict(ctx, b.Attestation), ChannelPref: strings.ToUpper(bffkit.Val((*string)(b.Channel))), Lang: bffkit.Val((*string)(b.Lang))})
 	if err != nil {
 		return nil, err
 	}
@@ -85,7 +85,7 @@ func (a *API) StartOtp(ctx context.Context, r driverapi.StartOtpRequestObject) (
 func (a *API) VerifyOtp(ctx context.Context, r driverapi.VerifyOtpRequestObject) (driverapi.VerifyOtpResponseObject, error) {
 	b := r.Body
 	res, err := a.Identity.VerifyOtp(ctx, &identityv1.VerifyOtpRequest{ChallengeId: b.ChallengeId, Code: b.Code, DeviceId: b.DeviceId,
-		Device: &identityv1.DeviceInfo{Platform: string(b.Device.Platform), Model: str(b.Device.Model), AppVersion: str(b.Device.AppVersion)}})
+		Device: &identityv1.DeviceInfo{Platform: string(b.Device.Platform), Model: bffkit.Val(b.Device.Model), AppVersion: bffkit.Val(b.Device.AppVersion)}})
 	if err != nil {
 		return nil, err
 	}
@@ -161,8 +161,8 @@ func (a *API) ListVehicles(ctx context.Context, _ driverapi.ListVehiclesRequestO
 
 func (a *API) AddVehicle(ctx context.Context, r driverapi.AddVehicleRequestObject) (driverapi.AddVehicleResponseObject, error) {
 	b := r.Body
-	req := &supplyv1.AddVehicleRequest{DriverId: me(ctx).UserID, Plate: b.Plate, Make: deref(b.Make), Model: deref(b.Model),
-		Colour: deref(b.Colour), ModelId: deref(b.ModelId), Year: int32(b.Year)}
+	req := &supplyv1.AddVehicleRequest{DriverId: me(ctx).UserID, Plate: b.Plate, Make: bffkit.Val(b.Make), Model: bffkit.Val(b.Model),
+		Colour: bffkit.Val(b.Colour), ModelId: bffkit.Val(b.ModelId), Year: int32(b.Year)}
 	if b.ColourCode != nil {
 		req.ColourCode = string(*b.ColourCode)
 	}
@@ -178,7 +178,7 @@ func (a *API) AddVehicle(ctx context.Context, r driverapi.AddVehicleRequestObjec
 
 func (a *API) SubmitDocument(ctx context.Context, r driverapi.SubmitDocumentRequestObject) (driverapi.SubmitDocumentResponseObject, error) {
 	b := r.Body
-	req := &supplyv1.SubmitDocumentRequest{DriverId: me(ctx).UserID, Kind: string(b.Kind), VehicleId: str(b.VehicleId), Number: str(b.Number)}
+	req := &supplyv1.SubmitDocumentRequest{DriverId: me(ctx).UserID, Kind: string(b.Kind), VehicleId: bffkit.Val(b.VehicleId), Number: bffkit.Val(b.Number)}
 	for _, u := range b.UploadIds {
 		req.UploadIds = append(req.UploadIds, id(u))
 	}
@@ -216,7 +216,7 @@ func (a *API) StartLiveness(ctx context.Context, r driverapi.StartLivenessReques
 	if err != nil {
 		return nil, err
 	}
-	return driverapi.StartLiveness201JSONResponse{SessionId: res.GetSessionId(), VendorSession: opt(res.GetVendorSession())}, nil
+	return driverapi.StartLiveness201JSONResponse{SessionId: res.GetSessionId(), VendorSession: bffkit.Opt(res.GetVendorSession())}, nil
 }
 
 func (a *API) CompleteLiveness(ctx context.Context, r driverapi.CompleteLivenessRequestObject) (driverapi.CompleteLivenessResponseObject, error) {
@@ -236,8 +236,8 @@ func (a *API) GoOnline(ctx context.Context, r driverapi.GoOnlineRequestObject) (
 	if err != nil {
 		return nil, err
 	}
-	return driverapi.GoOnline200JSONResponse{Status: res.GetStatus(), LivenessPurpose: opt(res.GetLivenessPurpose()),
-		SessionId: opt(res.GetSessionId())}, nil
+	return driverapi.GoOnline200JSONResponse{Status: res.GetStatus(), LivenessPurpose: bffkit.Opt(res.GetLivenessPurpose()),
+		SessionId: bffkit.Opt(res.GetSessionId())}, nil
 }
 
 func (a *API) GoOffline(ctx context.Context, _ driverapi.GoOfflineRequestObject) (driverapi.GoOfflineResponseObject, error) {
@@ -274,12 +274,12 @@ func (a *API) GetActiveOffer(ctx context.Context, _ driverapi.GetActiveOfferRequ
 		if o.GetDropoffAreaLatE7() != 0 || o.GetDropoffAreaLngE7() != 0 {
 			v.DropoffArea = &driverapi.LatLng{Lat: bffkit.Deg(o.GetDropoffAreaLatE7()), Lng: bffkit.Deg(o.GetDropoffAreaLngE7())}
 		}
-		v.PickupAreaName, v.DropoffAreaName = opt(o.GetPickupAreaName()), opt(o.GetDropoffAreaName())
+		v.PickupAreaName, v.DropoffAreaName = bffkit.Opt(o.GetPickupAreaName()), bffkit.Opt(o.GetDropoffAreaName())
 		cash, surge := o.GetPaymentIsCash(), o.GetSurgeMultiplier()
 		v.PaymentIsCash, v.SurgeMultiplier = &cash, &surge
-		v.PickupEtaS = optInt(int(o.GetPickupEtaS()))
-		v.TripDistanceM = optInt(int(o.GetTripDistanceM()))
-		v.TripDurationS = optInt(int(o.GetTripDurationS()))
+		v.PickupEtaS = bffkit.Opt(int(o.GetPickupEtaS()))
+		v.TripDistanceM = bffkit.Opt(int(o.GetTripDistanceM()))
+		v.TripDurationS = bffkit.Opt(int(o.GetTripDurationS()))
 		out.Offer = &v
 	}
 	return out, nil
@@ -317,7 +317,7 @@ func (a *API) GetActiveTrip(ctx context.Context, _ driverapi.GetActiveTripReques
 	if t := res.GetTrip(); t != nil && t.GetDriverId() == me(ctx).UserID {
 		v := driverapi.TripView{TripId: t.GetTripId(), Code: t.GetCode(), State: t.GetState(), Tier: t.GetTier(),
 			Pickup: latLng(t.GetPickup()), Dropoff: latLng(t.GetDropoff()), UpfrontFareMinor: t.GetUpfrontFareSen(),
-			PaymentMethod: t.GetPaymentMethod(), City: opt(t.GetCity())}
+			PaymentMethod: t.GetPaymentMethod(), City: bffkit.Opt(t.GetCity())}
 		if u := t.GetUpdatedAtMs(); u > 0 {
 			v.UpdatedAtMs = &u
 		}
@@ -331,7 +331,7 @@ func (a *API) GetActiveTrip(ctx context.Context, _ driverapi.GetActiveTripReques
 			}
 		}
 		v.PickupPlace, v.DropoffPlace = tripPlace(t.GetPickupPlace()), tripPlace(t.GetDropoffPlace())
-		v.RiderName, v.Note = opt(a.riderName(ctx, t)), opt(t.GetNote())
+		v.RiderName, v.Note = bffkit.Opt(a.riderName(ctx, t)), bffkit.Opt(t.GetNote())
 		out.Trip = &v
 	}
 	return out, nil
@@ -354,7 +354,7 @@ func tripPlace(p *tripv1.Place) *driverapi.TripPlace {
 	if p.GetName() == "" {
 		return nil
 	}
-	return &driverapi.TripPlace{Name: p.GetName(), Street: opt(p.GetStreet()), Area: opt(p.GetArea()), DistanceM: optInt(int(p.GetDistanceM()))}
+	return &driverapi.TripPlace{Name: p.GetName(), Street: bffkit.Opt(p.GetStreet()), Area: bffkit.Opt(p.GetArea()), DistanceM: bffkit.Opt(int(p.GetDistanceM()))}
 }
 
 // GetPlaceAt names where the driver's car is, for a call to 999 (trip TSD §5.9).
@@ -365,7 +365,7 @@ func (a *API) GetPlaceAt(ctx context.Context, r driverapi.GetPlaceAtRequestObjec
 	}
 	out := driverapi.GetPlaceAt200JSONResponse{}
 	if p := res.GetPlace(); p.GetName() != "" {
-		out.Place = &driverapi.NearestPlace{Name: p.GetName(), Address: p.GetAddress(), Category: p.GetCategory(), DistanceM: optInt(int(p.GetDistanceM()))}
+		out.Place = &driverapi.NearestPlace{Name: p.GetName(), Address: p.GetAddress(), Category: p.GetCategory(), DistanceM: bffkit.Opt(int(p.GetDistanceM()))}
 	}
 	return out, nil
 }
@@ -389,7 +389,7 @@ func liveRoute(l *tripv1.LiveRoute) *driverapi.LiveRoute {
 		Traffic: make([]driverapi.RouteTraffic, 0, len(l.GetTraffic()))}
 	for _, t := range l.GetTraffic() {
 		v.Traffic = append(v.Traffic, driverapi.RouteTraffic{FromIndex: int(t.GetFromIndex()), ToIndex: int(t.GetToIndex()),
-			Level: t.GetLevel(), DelayS: optInt(int(t.GetDelayS())), RoadName: opt(t.GetRoadName())})
+			Level: t.GetLevel(), DelayS: bffkit.Opt(int(t.GetDelayS())), RoadName: bffkit.Opt(t.GetRoadName())})
 	}
 	return &v
 }
@@ -415,9 +415,9 @@ func (a *API) NavigateTrip(ctx context.Context, r driverapi.NavigateTripRequestO
 	}
 	turns := make([]driverapi.Turn, 0, len(res.GetTurns()))
 	for _, t := range res.GetTurns() {
-		v := driverapi.Turn{AtIndex: int(t.GetAtIndex()), EndIndex: int(t.GetEndIndex()), Kind: t.GetKind(), Road: opt(t.GetRoad()),
-			RouteNumbers: list(t.GetRouteNumbers()), ExitNumber: opt(t.GetExitNumber()), Toward: list(t.GetToward()),
-			RoundaboutExit: optInt(int(t.GetRoundaboutExit())), Lanes: make([]driverapi.Lane, 0, len(t.GetLanes()))}
+		v := driverapi.Turn{AtIndex: int(t.GetAtIndex()), EndIndex: int(t.GetEndIndex()), Kind: t.GetKind(), Road: bffkit.Opt(t.GetRoad()),
+			RouteNumbers: list(t.GetRouteNumbers()), ExitNumber: bffkit.Opt(t.GetExitNumber()), Toward: list(t.GetToward()),
+			RoundaboutExit: bffkit.Opt(int(t.GetRoundaboutExit())), Lanes: make([]driverapi.Lane, 0, len(t.GetLanes()))}
 		for _, l := range t.GetLanes() {
 			v.Lanes = append(v.Lanes, driverapi.Lane{Arrows: list(l.GetArrows()), Use: l.GetUse()})
 		}
@@ -453,7 +453,7 @@ func (a *API) MarkArrived(ctx context.Context, r driverapi.MarkArrivedRequestObj
 func (a *API) StartTrip(ctx context.Context, r driverapi.StartTripRequestObject) (driverapi.StartTripResponseObject, error) {
 	pin := ""
 	if r.Body != nil {
-		pin = str(r.Body.Pin)
+		pin = bffkit.Val(r.Body.Pin)
 	}
 	if _, err := a.Trip.StartTrip(ctx, &tripv1.StartTripRequest{TripId: id(r.TripId), DriverId: me(ctx).UserID, Pin: pin}); err != nil {
 		return nil, err
@@ -512,8 +512,8 @@ func (a *API) GetSurgeMap(ctx context.Context, r driverapi.GetSurgeMapRequestObj
 // --- mapping -------------------------------------------------------------------------------
 
 func driver(d *supplyv1.Driver) driverapi.Driver {
-	out := driverapi.Driver{DriverId: d.GetDriverId(), Status: d.GetStatus(), City: opt(d.GetCity()),
-		DisplayName: opt(d.GetDisplayName()), ActiveVehicleId: opt(d.GetActiveVehicleId()), TermsVersion: opt(d.GetTermsVersion())}
+	out := driverapi.Driver{DriverId: d.GetDriverId(), Status: d.GetStatus(), City: bffkit.Opt(d.GetCity()),
+		DisplayName: bffkit.Opt(d.GetDisplayName()), ActiveVehicleId: bffkit.Opt(d.GetActiveVehicleId()), TermsVersion: bffkit.Opt(d.GetTermsVersion())}
 	cash, trained := d.GetAcceptCash(), d.GetTrainingDone()
 	out.AcceptCash, out.TrainingDone = &cash, &trained
 	docs := make([]driverapi.Document, 0, len(d.GetDocuments()))
@@ -530,9 +530,9 @@ func driver(d *supplyv1.Driver) driverapi.Driver {
 }
 
 func vehicle(v *supplyv1.Vehicle) driverapi.Vehicle {
-	out := driverapi.Vehicle{VehicleId: v.GetVehicleId(), Plate: v.GetPlate(), State: v.GetState(), Make: opt(v.GetMake()),
-		Model: opt(v.GetModel()), Colour: opt(v.GetColour()), Year: optInt(int(v.GetYear())), Seats: optInt(int(v.GetSeats())),
-		ModelId: opt(v.GetModelId()), ColourCode: opt(v.GetColourCode()), PictureKey: opt(v.GetPictureKey())}
+	out := driverapi.Vehicle{VehicleId: v.GetVehicleId(), Plate: v.GetPlate(), State: v.GetState(), Make: bffkit.Opt(v.GetMake()),
+		Model: bffkit.Opt(v.GetModel()), Colour: bffkit.Opt(v.GetColour()), Year: bffkit.Opt(int(v.GetYear())), Seats: bffkit.Opt(int(v.GetSeats())),
+		ModelId: bffkit.Opt(v.GetModelId()), ColourCode: bffkit.Opt(v.GetColourCode()), PictureKey: bffkit.Opt(v.GetPictureKey())}
 	if t := v.GetTiers(); len(t) > 0 {
 		out.Tiers = &t
 	}
@@ -541,7 +541,7 @@ func vehicle(v *supplyv1.Vehicle) driverapi.Vehicle {
 
 func document(d *supplyv1.Document) driverapi.Document {
 	out := driverapi.Document{DocumentId: d.GetDocumentId(), Kind: d.GetKind(), State: d.GetState(),
-		VehicleId: opt(d.GetVehicleId()), RejectReasonCode: opt(d.GetRejectReasonCode())}
+		VehicleId: bffkit.Opt(d.GetVehicleId()), RejectReasonCode: bffkit.Opt(d.GetRejectReasonCode())}
 	if t, err := time.Parse(time.DateOnly, d.GetExpiresOn()); err == nil {
 		out.ExpiresOn = &openapi_types.Date{Time: t}
 	}
@@ -553,27 +553,6 @@ func latLng(p *commonv1.LatLng) driverapi.LatLng {
 }
 
 func id(u openapi_types.UUID) string { return u.String() }
-
-func str(p *string) string {
-	if p == nil {
-		return ""
-	}
-	return *p
-}
-
-func opt(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
-}
-
-func optInt(n int) *int {
-	if n == 0 {
-		return nil
-	}
-	return &n
-}
 
 // RaiseSos is the driver's SOS (SAF-FR-03): it never flags the driver (SAF-BR-10).
 func (a *API) RaiseSos(ctx context.Context, r driverapi.RaiseSosRequestObject) (driverapi.RaiseSosResponseObject, error) {
@@ -610,7 +589,7 @@ func (a *API) AnswerRideCheck(ctx context.Context, r driverapi.AnswerRideCheckRe
 // ReportSafetyIssue is the driver's report after a trip (SAF-FR-07, trust-safety TSD §13.8).
 func (a *API) ReportSafetyIssue(ctx context.Context, r driverapi.ReportSafetyIssueRequestObject) (driverapi.ReportSafetyIssueResponseObject, error) {
 	res, err := a.Safety.ReportIssue(ctx, &safetyv1.ReportIssueRequest{TripId: r.TripId.String(), UserId: me(ctx).UserID,
-		Category: string(r.Body.Category), Text: deref(r.Body.Text)})
+		Category: string(r.Body.Category), Text: bffkit.Val(r.Body.Text)})
 	if err != nil {
 		return nil, err
 	}

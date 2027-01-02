@@ -59,8 +59,30 @@ func (s *Service) ConfirmMethod(ctx context.Context, sessionID, ownerID string) 
 	if _, err := uuid.Parse(sessionID); err != nil {
 		return nil, apperr.New(apperr.NotFound, domain.ReasonSetupNotFound, "setup session not found")
 	}
+	sess, err := store.LockSession(ctx, s.Store.Pool, sessionID, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	if sess.State == "CONFIRMED" {
+		return store.GetMethod(ctx, s.Store.Pool, sess.MethodID)
+	}
+	now := s.now()
+	if now.After(sess.ExpiresAt) {
+		return nil, apperr.New(apperr.FailedPrecondition, domain.ReasonSetupNotDone, "setup session expired")
+	}
+	card, done, err := s.PSP.SetupResult(ctx, sess.PSPSession)
+	if err != nil {
+		return nil, err
+	}
+	if !done {
+		return nil, apperr.New(apperr.FailedPrecondition, domain.ReasonSetupNotDone, "the card has not been entered yet")
+	}
+	if sess.StepUp && !card.Authenticated {
+		return nil, apperr.New(apperr.FailedPrecondition, domain.ReasonCardNotAuthed, "the card did not pass 3-D Secure")
+	}
 	var out *store.Method
-	err := s.Store.InTx(ctx, func(tx pgx.Tx) error {
+	err = s.Store.InTx(ctx, func(tx pgx.Tx) error {
+		// Two confirmations at once: the second finds the card the first one saved.
 		sess, err := store.LockSession(ctx, tx, sessionID, ownerID)
 		if err != nil {
 			return err
@@ -68,20 +90,6 @@ func (s *Service) ConfirmMethod(ctx context.Context, sessionID, ownerID string) 
 		if sess.State == "CONFIRMED" {
 			out, err = store.GetMethod(ctx, tx, sess.MethodID)
 			return err
-		}
-		now := s.now()
-		if now.After(sess.ExpiresAt) {
-			return apperr.New(apperr.FailedPrecondition, domain.ReasonSetupNotDone, "setup session expired")
-		}
-		card, done, err := s.PSP.SetupResult(ctx, sess.PSPSession)
-		if err != nil {
-			return err
-		}
-		if !done {
-			return apperr.New(apperr.FailedPrecondition, domain.ReasonSetupNotDone, "the card has not been entered yet")
-		}
-		if sess.StepUp && !card.Authenticated {
-			return apperr.New(apperr.FailedPrecondition, domain.ReasonCardNotAuthed, "the card did not pass 3-D Secure")
 		}
 		id, _ := uuid.NewV7()
 		m := &store.Method{ID: id.String(), OwnerID: ownerID, OwnerType: sess.OwnerType, PSP: sess.PSP, Token: card.Token,

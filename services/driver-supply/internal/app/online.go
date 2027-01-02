@@ -52,8 +52,12 @@ func (s *Service) GoOnline(ctx context.Context, r GoOnline) (Online, error) {
 		if open, ok, err := tx.OpenSession(ctx, d.ID); err != nil {
 			return err
 		} else if ok {
+			// Asked again. The state store gets what holds now: cash may have been switched
+			// off, or stopped by a debt, since the session started.
+			debt, err := tx.Debt(ctx, d.ID)
 			sess, existing = open, true
-			return nil
+			sess.CashOK = d.AcceptCash && debt.CashAllowed
+			return err
 		}
 		p := s.params() // one version decides eligibility and liveness, and the session records it
 		e := domain.Eligibility{Driver: d, Attestation: r.Attestation, AttestedAt: r.AttestedAt, Now: now}

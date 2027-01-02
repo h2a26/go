@@ -230,7 +230,7 @@ message Payout {
   // SKIPPED, NETTED (the debt took all of it), CREATED, SUBMITTED, PAID, FAILED, RETURNED,
   // or CANCELLED (a hold or a new account came before it was sent).
   string state = 7;
-  // For SKIPPED: BELOW_MINIMUM, NO_ACCOUNT, COOL_OFF or HOLD.
+  // For SKIPPED: BELOW_MINIMUM, NO_ACCOUNT, COOL_OFF, HOLD or LEDGER_PENDING (the last payout is not posted yet).
   string skip_reason = 8;
   // For FAILED or RETURNED, the rail's reason.
   string failure_reason = 9;

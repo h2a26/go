@@ -52,6 +52,19 @@ func (c Client) LookupJournals(ctx context.Context, account string, refs []strin
 	return out, nil
 }
 
+// Posted implements payouts.Ledger.
+func (c Client) Posted(ctx context.Context, refs []string) (map[string]bool, error) {
+	found, err := c.LookupJournals(ctx, "", refs)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]bool, len(found))
+	for ref := range found {
+		out[ref] = true
+	}
+	return out, nil
+}
+
 // ReportReconStatus implements recon.Ledger.
 func (c Client) ReportReconStatus(ctx context.Context, days []recon.Day) error {
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)

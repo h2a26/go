@@ -4,7 +4,7 @@
 |---|---|
 | Status | Draft |
 | Owner services | `rider-bff` (orchestration), `identity`, `maps`, `pricing`, `trip`, `payments`, `trust-safety`, `notification` |
-| Related | [Business scope](../00-business/business-scope.md) §3.1, [Flow 1](../02-hla/flows/01-request-to-assignment.md), ADR-0006, ADR-0013, REG-03 |
+| Related | [Business scope](../00-business/business-scope.md) §3.1, [flow rules §1](../02-hla/flow-rules.md#1-booking-quote-to-driver), ADR-0006, ADR-0013, REG-03 |
 
 ## 1. Main journey
 

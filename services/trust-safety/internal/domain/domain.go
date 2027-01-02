@@ -95,6 +95,8 @@ func (p Params) Validate() error {
 	switch {
 	case p.SOSAck <= 0 || p.SOSAck > 5*time.Minute:
 		return errors.New("SOSAck (SAF-P-05) must be between 0 and 5 minutes")
+	case !clockTime(p.PinFrom) || !clockTime(p.PinTo):
+		return errors.New("PinFrom and PinTo (SAF-P-01) must be times of day, HH:MM")
 	case p.ShareLinkExpiry <= 0:
 		return errors.New("ShareLinkExpiry (SAF-P-02) must be positive")
 	case p.EvidenceRetention < 365*24*time.Hour:
@@ -158,6 +160,8 @@ const (
 	// RideCheckRepeat is the least time between two prompts of one kind on a trip (§5.3).
 	RideCheckRepeat = 10 * time.Minute
 )
+
+func clockTime(s string) bool { _, err := time.Parse("15:04", s); return err == nil }
 
 // Night says whether t's clock time is in [from, to) given as HH:MM, across midnight when
 // from is after to (SAF-P-01's hours, also ride check's night).

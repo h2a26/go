@@ -17,7 +17,8 @@ import (
 func marshal(v any) ([]byte, error) { return json.Marshal(v) }
 
 // unmarshal decodes body onto v (a pointer), turning duration strings into nanoseconds.
-// strict refuses fields v does not have.
+// strict refuses fields v does not have. Maps and lists the body has are emptied first: the
+// decoder would otherwise keep removed entries, and mix v's elements with the body's.
 func unmarshal(body []byte, v any, strict bool) error {
 	var raw any
 	d := json.NewDecoder(bytes.NewReader(body))
@@ -33,11 +34,84 @@ func unmarshal(body []byte, v any, strict bool) error {
 	if err != nil {
 		return err
 	}
+	empty(reflect.ValueOf(v).Elem(), raw)
 	d = json.NewDecoder(bytes.NewReader(b))
 	if strict {
 		d.DisallowUnknownFields()
 	}
 	return d.Decode(v)
+}
+
+// empty clears the maps and lists of v that raw has a value for.
+func empty(v reflect.Value, raw any) {
+	switch v.Kind() {
+	case reflect.Map, reflect.Slice:
+		v.SetZero()
+	case reflect.Struct:
+		m, _ := raw.(map[string]any)
+		for i := range v.NumField() {
+			name := fieldName(v.Type().Field(i))
+			for k, x := range m {
+				if name != "" && strings.EqualFold(k, name) {
+					empty(v.Field(i), x)
+				}
+			}
+		}
+	}
+}
+
+// fieldName is a field's name in JSON, or "" when it has none.
+func fieldName(f reflect.StructField) string {
+	tag, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+	switch {
+	case !f.IsExported() || tag == "-":
+		return ""
+	case tag != "":
+		return tag
+	}
+	return f.Name
+}
+
+// clone copies v with its maps and lists.
+func clone[T any](v T) T {
+	rv := reflect.ValueOf(&v).Elem()
+	rv.Set(cloned(rv))
+	return v
+}
+
+func cloned(v reflect.Value) reflect.Value {
+	out := reflect.New(v.Type()).Elem()
+	out.Set(v)
+	switch v.Kind() {
+	case reflect.Struct:
+		for i := range v.NumField() {
+			if v.Type().Field(i).IsExported() {
+				out.Field(i).Set(cloned(v.Field(i)))
+			}
+		}
+	case reflect.Map:
+		if v.IsNil() {
+			return out
+		}
+		out.Set(reflect.MakeMapWithSize(v.Type(), v.Len()))
+		for it := v.MapRange(); it.Next(); {
+			out.SetMapIndex(it.Key(), cloned(it.Value()))
+		}
+	case reflect.Slice:
+		if v.IsNil() {
+			return out
+		}
+		out.Set(reflect.MakeSlice(v.Type(), v.Len(), v.Len()))
+		for i := range v.Len() {
+			out.Index(i).Set(cloned(v.Index(i)))
+		}
+	case reflect.Pointer:
+		if !v.IsNil() {
+			out.Set(reflect.New(v.Type().Elem()))
+			out.Elem().Set(cloned(v.Elem()))
+		}
+	}
+	return out
 }
 
 var durationType = reflect.TypeFor[time.Duration]()
@@ -66,17 +140,9 @@ func durations(raw any, t reflect.Type, path string) (any, error) {
 		}
 		for i := range t.NumField() {
 			f := t.Field(i)
-			if !f.IsExported() {
-				continue
-			}
-			name := f.Name
-			if tag, _, _ := strings.Cut(f.Tag.Get("json"), ","); tag == "-" {
-				continue
-			} else if tag != "" {
-				name = tag
-			}
+			name := fieldName(f)
 			for k, v := range m {
-				if strings.EqualFold(k, name) {
+				if name != "" && strings.EqualFold(k, name) {
 					if m[k], err = durations(v, f.Type, path+"."+name); err != nil {
 						return nil, err
 					}

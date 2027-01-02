@@ -6,13 +6,14 @@ import (
 	"github.com/h2a26/go/gen/openapi/riderapi"
 	identityv1 "github.com/h2a26/go/gen/rh/identity/v1"
 	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
+	"github.com/h2a26/go/internal/bffkit"
 )
 
 // --- step-up and the payout account (identity TSD §5.5, payments TSD §5.14) ----------------
 
 func (a *API) StartStepUp(ctx context.Context, r riderapi.StartStepUpRequestObject) (riderapi.StartStepUpResponseObject, error) {
 	res, err := a.Identity.StartStepUp(ctx, &identityv1.StartStepUpRequest{Purpose: string(r.Body.Purpose),
-		Lang: str((*string)(r.Body.Lang))})
+		Lang: bffkit.Val((*string)(r.Body.Lang))})
 	if err != nil {
 		return nil, err
 	}
@@ -33,10 +34,10 @@ func bankView(b *paymentsv1.BankAccount) riderapi.BankAccountView {
 	if b == nil {
 		return riderapi.BankAccountView{HasAccount: false}
 	}
-	v := riderapi.BankAccountView{HasAccount: true, BankCode: ptr(b.GetBankCode()), BankName: ptr(b.GetBankName()),
-		Last4: ptr(b.GetLast4()), State: ptr(b.GetState()), CoolOffUntilMs: ptr(b.GetCoolOffUntilMs())}
+	v := riderapi.BankAccountView{HasAccount: true, BankCode: new(b.GetBankCode()), BankName: new(b.GetBankName()),
+		Last4: new(b.GetLast4()), State: new(b.GetState()), CoolOffUntilMs: new(b.GetCoolOffUntilMs())}
 	if b.GetHolderName() != "" {
-		v.HolderName = ptr(b.GetHolderName())
+		v.HolderName = new(b.GetHolderName())
 	}
 	return v
 }
@@ -60,5 +61,3 @@ func (a *API) PutBankAccount(ctx context.Context, r riderapi.PutBankAccountReque
 	v.Changed = &changed
 	return riderapi.PutBankAccount200JSONResponse(v), nil
 }
-
-func ptr[T any](v T) *T { return &v }

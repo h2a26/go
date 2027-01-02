@@ -22,7 +22,7 @@ func quote() Quote {
 var edges = map[State][]State{
 	Searching:            {DriverAssigned, NoDriverFound, CancelledByRider, CancelledByOps},
 	DriverAssigned:       {DriverArrived, Searching, CancelledByRider, CancelledByOps},
-	DriverArrived:        {OnTrip, NoShow, CancelledByRider, Searching},
+	DriverArrived:        {OnTrip, NoShow, CancelledByRider, CancelledByOps, Searching},
 	OnTrip:               {CompletedPendingFare, CancelledByOps},
 	CompletedPendingFare: {Completed},
 }

@@ -69,6 +69,16 @@ func (s Store) PendingFares(ctx context.Context, before time.Time, limit int) ([
 	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
 
+// LostSearches implements app.Store.
+func (s Store) LostSearches(ctx context.Context, before time.Time, limit int) ([]string, error) {
+	rows, err := s.Pool.Query(ctx, `SELECT id::text FROM trips WHERE state = 'SEARCHING' AND updated_at < $1
+		ORDER BY updated_at LIMIT $2`, before, limit)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
+
 // RiderTrips implements app.Store.
 func (s Store) RiderTrips(ctx context.Context, riderID, before string, limit int) ([]domain.PastTrip, error) {
 	rows, err := s.Pool.Query(ctx, `SELECT id::text, state, pickup_place, dropoff_place, coalesce(final_fare_minor, 0),

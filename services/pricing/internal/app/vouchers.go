@@ -76,11 +76,11 @@ func (s *Service) voucherFor(ctx context.Context, riderID string, now time.Time)
 	return nil
 }
 
-// voucherBooked follows a booking's voucher (consumer prc-voucher, TripRequested): name the
+// VoucherBooked follows a booking's voucher (consumer prc-voucher, TripRequested): name the
 // trip on the quote's reservation or, for a booking verified locally while ClaimQuote was
 // down, reserve it now. If it was meanwhile used elsewhere the shown price still stands
 // (RID-BR-04); see TSD §5.3.
-func (s *Service) voucherBooked(ctx context.Context, e TripRequested) error {
+func (s *Service) VoucherBooked(ctx context.Context, e TripRequested) error {
 	found, err := s.Vouchers.AttachTrip(ctx, e.EventID, e.QuoteID, e.TripID)
 	if err != nil || found {
 		return err
@@ -117,11 +117,6 @@ func (s *Service) VoucherTrip(ctx context.Context, eventID, tripID string, consu
 		s.refreshVouchers(ctx, rider)
 	}
 	return err
-}
-
-// VoucherBooked is voucherBooked for the consumer.
-func (s *Service) VoucherBooked(ctx context.Context, e TripRequested) error {
-	return s.voucherBooked(ctx, e)
 }
 
 // ExpireVouchers expires due vouchers (a periodic job on one pod). It catches up on its

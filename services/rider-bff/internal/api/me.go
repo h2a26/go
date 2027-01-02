@@ -5,6 +5,7 @@ import (
 
 	"github.com/h2a26/go/gen/openapi/riderapi"
 	identityv1 "github.com/h2a26/go/gen/rh/identity/v1"
+	"github.com/h2a26/go/internal/bffkit"
 )
 
 // GetMe is the rider's own name (identity TSD §5.9).
@@ -13,7 +14,7 @@ func (a *API) GetMe(ctx context.Context, _ riderapi.GetMeRequestObject) (riderap
 	if err != nil {
 		return nil, err
 	}
-	return riderapi.GetMe200JSONResponse{Name: opt(res.GetName())}, nil
+	return riderapi.GetMe200JSONResponse{Name: bffkit.Opt(res.GetName())}, nil
 }
 
 // UpdateMe changes it.
@@ -22,5 +23,5 @@ func (a *API) UpdateMe(ctx context.Context, r riderapi.UpdateMeRequestObject) (r
 	if err != nil {
 		return nil, err
 	}
-	return riderapi.UpdateMe200JSONResponse{Name: opt(res.GetName())}, nil
+	return riderapi.UpdateMe200JSONResponse{Name: bffkit.Opt(res.GetName())}, nil
 }

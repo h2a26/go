@@ -17,6 +17,13 @@ import (
 // accounts (TSD §5.5). The position is re-read from the ledger, so order only avoids
 // work: a transaction older than the last one applied is skipped.
 func (s *Service) DriverPositionChanged(ctx context.Context, driverID, txnID string) error {
+	before := ""
+	if txnID == "" { // the sweep: a journal applied while it read the ledger is the newer truth
+		var err error
+		if _, before, err = store.Debt(ctx, s.Store.Pool, driverID); err != nil {
+			return err
+		}
+	}
 	payable, receivable, err := s.Ledger.Position(ctx, driverID)
 	if err != nil {
 		return err
@@ -26,7 +33,7 @@ func (s *Service) DriverPositionChanged(ctx context.Context, driverID, txnID str
 		if err != nil {
 			return err
 		}
-		if txnID != "" && txnID < seen { // UUIDv7 sorts by time: a later journal was applied already
+		if (txnID == "" && seen != before) || (txnID != "" && txnID < seen) { // UUIDv7 sorts by time: a later journal was applied already
 			return nil
 		}
 		return s.applyDebt(ctx, tx, driverID, prev, payable, receivable, max(seen, txnID))
@@ -62,10 +69,13 @@ func (s *Service) SweepDebt(ctx context.Context) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	n := 0
 	for _, id := range ids {
 		if err := s.DriverPositionChanged(ctx, id, ""); err != nil {
-			return 0, err
+			slog.ErrorContext(ctx, "driver debt not re-evaluated; tried again next time", "driver_id", id, "error", err)
+			continue
 		}
+		n++
 	}
-	return len(ids), nil
+	return n, nil
 }

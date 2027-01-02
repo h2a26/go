@@ -193,7 +193,7 @@ func (s *Service) Route(ctx context.Context, req *mapsv1.RouteRequest) (*mapsv1.
 	}
 
 	ask := func() (*valhalla.RouteResult, error) {
-		rctx, cancel := context.WithTimeout(ctx, p.RouteTimeout)
+		rctx, cancel := engineContext(ctx, p.RouteTimeout)
 		defer cancel()
 		defer s.observe(ctx, "route", time.Now())
 		return s.Valhalla.RouteWith(rctx, pts, cost, opts)
@@ -219,7 +219,7 @@ func (s *Service) Route(ctx context.Context, req *mapsv1.RouteRequest) (*mapsv1.
 		Turns: turns(res.Maneuvers),
 	}
 	if tolls := s.data.Load().Tolls; res.HasToll && !tolls.Empty() {
-		wctx, cancel := context.WithTimeout(ctx, s.params().RouteTimeout)
+		wctx, cancel := engineContext(ctx, s.params().RouteTimeout)
 		start := time.Now()
 		edges, err := s.Valhalla.EdgeWalk(wctx, res.Shape, cost)
 		s.observe(ctx, "edge_walk", start)
@@ -241,6 +241,20 @@ func (s *Service) Route(ctx context.Context, req *mapsv1.RouteRequest) (*mapsv1.
 		}
 	}
 	return out, nil
+}
+
+// answerReserve is the part of the caller's time that the engine never gets. Without it a slow engine used up the
+// caller's deadline as well, and the straight line was worked out for nobody: pricing, which waits 120 ms, had no quote
+// instead of a range.
+const answerReserve = 20 * time.Millisecond
+
+// engineContext is for a call to the engine that has a fallback: it ends after timeout, and early enough to send the
+// fallback to a caller who waits for less.
+func engineContext(ctx context.Context, timeout time.Duration) (context.Context, context.CancelFunc) {
+	if end, ok := ctx.Deadline(); ok {
+		timeout = min(timeout, time.Until(end)-answerReserve)
+	}
+	return context.WithTimeout(ctx, timeout)
 }
 
 // routeKey is rt:{costing}:{o_cell12}:{d_cell12}:{15-min bucket} (TSD §3). Cells of about 20 m:
@@ -300,7 +314,7 @@ func (s *Service) Matrix(ctx context.Context, req *mapsv1.MatrixRequest) (*mapsv
 		}
 	}
 	mult := s.params().band(s.Clock.Now()).Multiplier
-	mctx, cancel := context.WithTimeout(ctx, s.params().MatrixTimeout)
+	mctx, cancel := engineContext(ctx, s.params().MatrixTimeout)
 	start := time.Now()
 	res, err := s.Valhalla.Matrix(mctx, src, dst, cost)
 	s.observe(ctx, "sources_to_targets", start)

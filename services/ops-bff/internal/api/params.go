@@ -7,6 +7,7 @@ import (
 
 	"github.com/h2a26/go/gen/openapi/opsapi"
 	paramsv1 "github.com/h2a26/go/gen/rh/params/v1"
+	"github.com/h2a26/go/internal/bffkit"
 )
 
 // Parameter sets (ADR-0018). The owning service validates proposals and enforces
@@ -149,8 +150,8 @@ func (a *API) activeRef(ctx context.Context, c paramsv1.ParamsServiceClient, nam
 func paramSet(s *paramsv1.ParamSet) opsapi.ParamSet {
 	out := opsapi.ParamSet{Name: s.GetName(), Scope: s.GetScope(), Version: s.GetVersion(), State: opsapi.ParamSetState(s.GetState()),
 		VersionRef: s.GetVersionRef(), FourEyes: s.GetFourEyes(), ProposedBy: s.GetProposedBy(), ProposedAtMs: s.GetProposedAtMs(),
-		Reason: opt(s.GetReason()), DecidedBy: opt(s.GetDecidedBy()), DecisionReason: opt(s.GetDecisionReason()),
-		DecidedAtMs: optMs(s.GetDecidedAtMs()), ActivateAtMs: optMs(s.GetActivateAtMs()), ActivatedAtMs: optMs(s.GetActivatedAtMs())}
+		Reason: bffkit.Opt(s.GetReason()), DecidedBy: bffkit.Opt(s.GetDecidedBy()), DecisionReason: bffkit.Opt(s.GetDecisionReason()),
+		DecidedAtMs: bffkit.Opt(s.GetDecidedAtMs()), ActivateAtMs: bffkit.Opt(s.GetActivateAtMs()), ActivatedAtMs: bffkit.Opt(s.GetActivatedAtMs())}
 	if v := s.GetBaseVersion(); v > 0 {
 		out.BaseVersion = &v
 	}

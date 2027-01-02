@@ -124,6 +124,10 @@ func TripCharges(ctx context.Context, q Q, tripID string) ([]*Charge, error) {
 	if err != nil {
 		return nil, err
 	}
+	return collectCharges(rows)
+}
+
+func collectCharges(rows pgx.Rows) ([]*Charge, error) {
 	defer rows.Close()
 	var out []*Charge
 	for rows.Next() {
@@ -340,6 +344,27 @@ func ClaimItems(ctx context.Context, q Q, riderID, chargeID string) ([]domain.It
 		err := r.Scan(&it.TripID, &it.Kind, &it.Amount, &it.State, &it.Opened, &it.WrittenOff)
 		return it, err
 	})
+}
+
+// ClaimedItems lists the items a settlement charge claimed, oldest first.
+func ClaimedItems(ctx context.Context, q Q, chargeID string) ([]domain.Item, error) {
+	rows, err := q.Query(ctx, `SELECT trip_id::text, kind, amount_minor, state, opened_at, written_off_at IS NOT NULL
+		FROM rider_outstanding WHERE collecting_charge_id = $1 ORDER BY opened_at, trip_id`, chargeID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[domain.Item])
+}
+
+// StuckSettlements lists balance payments by card still CAPTURING since before t. Hosted
+// checkouts also use a settlement charge; their own sweep finishes those.
+func StuckSettlements(ctx context.Context, q Q, t time.Time, limit int) ([]*Charge, error) {
+	rows, err := q.Query(ctx, "SELECT "+chargeCols+` FROM charges c WHERE purpose = 'RIDER_SETTLEMENT' AND state = 'CAPTURING'
+		AND updated_at < $1 AND NOT EXISTS (SELECT 1 FROM checkouts k WHERE k.charge_id = c.id) ORDER BY created_at LIMIT $2`, t, limit)
+	if err != nil {
+		return nil, err
+	}
+	return collectCharges(rows)
 }
 
 // FinishItems settles (paid) or reopens (declined) the items a settlement charge claimed.

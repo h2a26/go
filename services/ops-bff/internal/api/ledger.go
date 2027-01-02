@@ -32,7 +32,7 @@ func (a *API) GetTrialBalance(ctx context.Context, r opsapi.GetTrialBalanceReque
 		out.Rows[i].Accounts, out.Rows[i].DebitMinor, out.Rows[i].CreditMinor = int(row.GetAccounts()), row.GetDebitMinor(), row.GetCreditMinor()
 		e := row.GetEntry()
 		out.Rows[i].Entry = opsapi.ChartEntry{Key: e.GetKey(), Name: e.GetName(), Class: e.GetClass(), NormalSide: e.GetNormalSide(),
-			ReportLine: e.GetReportLine(), GlCode: opt(e.GetGlCode())}
+			ReportLine: e.GetReportLine(), GlCode: bffkit.Opt(e.GetGlCode())}
 	}
 	return opsapi.GetTrialBalance200JSONResponse(out), nil
 }
@@ -58,7 +58,7 @@ func (a *API) GetStatements(ctx context.Context, r opsapi.GetStatementsRequestOb
 
 func (a *API) GetAccountHistory(ctx context.Context, r opsapi.GetAccountHistoryRequestObject) (opsapi.GetAccountHistoryResponseObject, error) {
 	req := &ledgerv1.GetAccountHistoryRequest{AccountCode: r.Params.Account, FromDate: day(r.Params.From), ToDate: day(r.Params.To),
-		PageToken: deref(r.Params.PageToken)}
+		PageToken: bffkit.Val(r.Params.PageToken)}
 	if r.Params.PageSize != nil {
 		req.PageSize = int32(*r.Params.PageSize) //nolint:gosec // the spec caps it at 200
 	}
@@ -67,7 +67,7 @@ func (a *API) GetAccountHistory(ctx context.Context, r opsapi.GetAccountHistoryR
 		return nil, err
 	}
 	out := opsapi.AccountHistory{AccountCode: res.GetAccountCode(), NormalSide: res.GetNormalSide(), OpeningMinor: res.GetOpeningMinor(),
-		NextPageToken: opt(res.GetNextPageToken())}
+		NextPageToken: bffkit.Opt(res.GetNextPageToken())}
 	es := res.GetEntries()
 	out.Entries = make([]struct {
 		AccountingDate string  `json:"accounting_date"`
@@ -83,7 +83,7 @@ func (a *API) GetAccountHistory(ctx context.Context, r opsapi.GetAccountHistoryR
 	for i, e := range es {
 		o := &out.Entries[i]
 		o.AccountingDate, o.AmountMinor, o.Direction, o.ExternalRef = e.GetAccountingDate(), e.GetAmountMinor(), e.GetDirection(), e.GetExternalRef()
-		o.LineKind, o.PostedAtMs, o.RunningMinor, o.SubjectId, o.Type = e.GetLineKind(), e.GetPostedAtMs(), e.GetRunningMinor(), opt(e.GetSubjectId()), e.GetType()
+		o.LineKind, o.PostedAtMs, o.RunningMinor, o.SubjectId, o.Type = e.GetLineKind(), e.GetPostedAtMs(), e.GetRunningMinor(), bffkit.Opt(e.GetSubjectId()), e.GetType()
 	}
 	return opsapi.GetAccountHistory200JSONResponse(out), nil
 }
@@ -95,11 +95,11 @@ func (a *API) GetLedgerJournal(ctx context.Context, r opsapi.GetLedgerJournalReq
 	}
 	t := res.GetTransaction()
 	out := opsapi.Journal{TxnId: t.GetTxnId(), ExternalRef: t.GetExternalRef(), Type: t.GetType(), AccountingDate: t.GetAccountingDate(),
-		LateFor: opt(t.GetLateFor()), ReversesTxnId: opt(t.GetReversesTxnId()), OccurredAtMs: t.GetOccurredAtMs(),
+		LateFor: bffkit.Opt(t.GetLateFor()), ReversesTxnId: bffkit.Opt(t.GetReversesTxnId()), OccurredAtMs: t.GetOccurredAtMs(),
 		PostedAtMs: t.GetPostedAtMs(), Entries: []opsapi.LedgerEntry{}}
 	for _, e := range t.GetEntries() {
 		out.Entries = append(out.Entries, opsapi.LedgerEntry{AccountCode: e.GetAccountCode(), Direction: opsapi.LedgerEntryDirection(e.GetDirection()),
-			AmountMinor: e.GetAmountMinor(), LineKind: e.GetLineKind(), SubjectId: opt(e.GetSubjectId())})
+			AmountMinor: e.GetAmountMinor(), LineKind: e.GetLineKind(), SubjectId: bffkit.Opt(e.GetSubjectId())})
 	}
 	return opsapi.GetLedgerJournal200JSONResponse(out), nil
 }
@@ -109,7 +109,7 @@ func (a *API) ListLedgerDays(ctx context.Context, r opsapi.ListLedgerDaysRequest
 	if err != nil {
 		return nil, err
 	}
-	out := opsapi.LedgerDays{ClosedThrough: opt(res.GetClosedThrough())}
+	out := opsapi.LedgerDays{ClosedThrough: bffkit.Opt(res.GetClosedThrough())}
 	ds := res.GetDays()
 	out.Days = make([]struct {
 		Closed       bool   `json:"closed"`
@@ -134,9 +134,9 @@ func (a *API) ListLedgerDays(ctx context.Context, r opsapi.ListLedgerDaysRequest
 
 func adjustmentView(x *ledgerv1.Adjustment) opsapi.Adjustment {
 	out := opsapi.Adjustment{AdjustmentId: x.GetId(), Kind: x.GetKind(), State: x.GetState(), Lines: []opsapi.AdjustmentLine{},
-		ReversesRef: opt(x.GetReversesRef()), ReasonCode: x.GetReasonCode(), Note: x.GetNote(), ProposedBy: x.GetProposedBy(),
-		ProposedAtMs: x.GetProposedAtMs(), DecidedBy: opt(x.GetDecidedBy()), DecisionNote: opt(x.GetDecisionNote()),
-		ExternalRef: opt(x.GetExternalRef())}
+		ReversesRef: bffkit.Opt(x.GetReversesRef()), ReasonCode: x.GetReasonCode(), Note: x.GetNote(), ProposedBy: x.GetProposedBy(),
+		ProposedAtMs: x.GetProposedAtMs(), DecidedBy: bffkit.Opt(x.GetDecidedBy()), DecisionNote: bffkit.Opt(x.GetDecisionNote()),
+		ExternalRef: bffkit.Opt(x.GetExternalRef())}
 	if x.GetDecidedAtMs() != 0 {
 		at := x.GetDecidedAtMs()
 		out.DecidedAtMs = &at
@@ -173,9 +173,9 @@ func (a *API) ListAdjustments(ctx context.Context, r opsapi.ListAdjustmentsReque
 
 func (a *API) ProposeAdjustment(ctx context.Context, r opsapi.ProposeAdjustmentRequestObject) (opsapi.ProposeAdjustmentResponseObject, error) {
 	b := r.Body
-	req := &ledgerv1.ProposeAdjustmentRequest{RequestId: bffkit.RequestID(ctx), Kind: string(b.Kind), ReversesRef: deref(b.ReversesRef),
+	req := &ledgerv1.ProposeAdjustmentRequest{RequestId: bffkit.RequestID(ctx), Kind: string(b.Kind), ReversesRef: bffkit.Val(b.ReversesRef),
 		ReasonCode: string(b.ReasonCode), Note: b.Note}
-	for _, l := range deref(b.Lines) {
+	for _, l := range bffkit.Val(b.Lines) {
 		line := &ledgerv1.AdjustmentLine{AccountCode: l.AccountCode, Direction: string(l.Direction), AmountMinor: l.AmountMinor}
 		if l.SubjectId != nil {
 			line.SubjectId = l.SubjectId.String()
@@ -183,7 +183,7 @@ func (a *API) ProposeAdjustment(ctx context.Context, r opsapi.ProposeAdjustmentR
 		req.Lines = append(req.Lines, line)
 	}
 	var out *ledgerv1.Adjustment
-	_, err := a.act(ctx, action{Name: "ledger.adjustment.propose", SubjectType: "LEDGER", SubjectID: deref(b.ReversesRef),
+	_, err := a.act(ctx, action{Name: "ledger.adjustment.propose", SubjectType: "LEDGER", SubjectID: bffkit.Val(b.ReversesRef),
 		Reason: string(b.ReasonCode), Note: b.Note}, func(ctx context.Context) (map[string]string, error) {
 		res, err := a.Ledger.ProposeAdjustment(ctx, req)
 		if err != nil {
@@ -199,7 +199,7 @@ func (a *API) ProposeAdjustment(ctx context.Context, r opsapi.ProposeAdjustmentR
 }
 
 func (a *API) ApproveAdjustment(ctx context.Context, r opsapi.ApproveAdjustmentRequestObject) (opsapi.ApproveAdjustmentResponseObject, error) {
-	id, note := r.AdjustmentId.String(), deref(r.Body.Note)
+	id, note := r.AdjustmentId.String(), bffkit.Val(r.Body.Note)
 	var out *ledgerv1.Adjustment
 	_, err := a.act(ctx, action{Name: "ledger.adjustment.approve", SubjectType: "ADJUSTMENT", SubjectID: id, Note: note},
 		func(ctx context.Context) (map[string]string, error) {
@@ -217,7 +217,7 @@ func (a *API) ApproveAdjustment(ctx context.Context, r opsapi.ApproveAdjustmentR
 }
 
 func (a *API) RejectAdjustment(ctx context.Context, r opsapi.RejectAdjustmentRequestObject) (opsapi.RejectAdjustmentResponseObject, error) {
-	id, note := r.AdjustmentId.String(), deref(r.Body.Note)
+	id, note := r.AdjustmentId.String(), bffkit.Val(r.Body.Note)
 	var out *ledgerv1.Adjustment
 	_, err := a.act(ctx, action{Name: "ledger.adjustment.reject", SubjectType: "ADJUSTMENT", SubjectID: id, Note: note},
 		func(ctx context.Context) (map[string]string, error) {
@@ -236,7 +236,7 @@ func (a *API) RejectAdjustment(ctx context.Context, r opsapi.RejectAdjustmentReq
 
 func monthView(m *ledgerv1.LedgerMonth) opsapi.LedgerMonth {
 	out := opsapi.LedgerMonth{Month: m.GetMonth(), State: m.GetState(), ProposedBy: m.GetProposedBy(), ProposedAtMs: m.GetProposedAtMs(),
-		ApprovedBy: opt(m.GetApprovedBy())}
+		ApprovedBy: bffkit.Opt(m.GetApprovedBy())}
 	if m.GetApprovedAtMs() != 0 {
 		at := m.GetApprovedAtMs()
 		out.ApprovedAtMs = &at

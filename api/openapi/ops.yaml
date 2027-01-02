@@ -676,7 +676,7 @@ components:
       required: true
       description: The service that owns the set (internal/rpcpolicy ParamsOwners)
       schema: { type: string, enum: [trip, dispatch, pricing, driver-supply, payments, maps, identity, trust-safety, ledger] }
-    ParamName: { name: name, in: path, required: true, schema: { type: string, pattern: '^[a-z][a-z0-9.-]{1,40}$' } }
+    ParamName: { name: name, in: path, required: true, schema: { type: string, pattern: '^[a-z][a-z0-9._-]{1,40}$' } }
     ParamScope:
       name: scope
       in: query
@@ -1217,7 +1217,7 @@ components:
         netting_minor: { type: integer, format: int64, description: The driver's debt settled from it }
         amount_minor: { type: integer, format: int64, description: What was sent }
         state: { type: string, description: 'SKIPPED, NETTED, CREATED, SUBMITTED, PAID, FAILED, RETURNED or CANCELLED (a hold or a new account came before it was sent)' }
-        skip_reason: { type: string, description: 'BELOW_MINIMUM, NO_ACCOUNT, COOL_OFF or HOLD' }
+        skip_reason: { type: string, description: 'BELOW_MINIMUM, NO_ACCOUNT, COOL_OFF, HOLD or LEDGER_PENDING' }
         failure_reason: { type: string }
         bank_code: { type: string }
         last4: { type: string }

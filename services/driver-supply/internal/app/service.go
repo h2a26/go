@@ -137,8 +137,7 @@ func (s *Service) GetDriverCard(ctx context.Context, id string) (Card, error) {
 	return c, err
 }
 
-// params is the active parameter set: the store's when there is one, else Params. Read
-// it once per decision so the decision and the version it records agree.
+// rules are the active service type rules (ADR-0021), read like params.
 func (s *Service) rules() domain.ServiceRules {
 	if s.RuleSet != nil {
 		return s.RuleSet.Value()
@@ -149,6 +148,8 @@ func (s *Service) rules() domain.ServiceRules {
 	return s.Rules
 }
 
+// params is the active parameter set: the store's when there is one, else Params. Read
+// it once per decision so the decision and the version it records agree.
 func (s *Service) params() domain.Params {
 	if s.ParamSet != nil {
 		return s.ParamSet.Value()

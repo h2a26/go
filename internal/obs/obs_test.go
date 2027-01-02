@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -120,13 +122,28 @@ func TestErrorsAndLevels(t *testing.T) {
 	slog.Debug("hidden")
 	err := fmt.Errorf("assign driver: %w", errors.New("FAILED_PRECONDITION"))
 	slog.Error("accept failed", Err(err))
-	tel.RaiseLevel(slog.LevelDebug, 50*time.Millisecond)
+	tel.RaiseLevel(slog.LevelDebug, 20*time.Millisecond)
+	tel.RaiseLevel(slog.LevelDebug, 50*time.Millisecond) // raised again: still back to the configured level
 	slog.Debug("visible")
 	time.Sleep(120 * time.Millisecond)
 	slog.Debug("hidden again")
 	ls := lines(t, buf)
 	if len(ls) != 2 || ls[0]["error"] != "assign driver: FAILED_PRECONDITION" || ls[1]["msg"] != "visible" {
 		t.Fatalf("%v", ls)
+	}
+}
+
+func TestLevelHandler(t *testing.T) {
+	tel, _ := newTest(t, slog.LevelInfo)
+	for query, want := range map[string]int{"level=debug&for=1m": 204, "level=loud&for=1m": 400, "level=debug": 400} {
+		w := httptest.NewRecorder()
+		LevelHandler(w, httptest.NewRequest(http.MethodPut, "/loglevel?"+query, nil))
+		if w.Code != want {
+			t.Errorf("%s: %d, want %d", query, w.Code, want)
+		}
+	}
+	if tel.Level.Level() != slog.LevelDebug {
+		t.Fatal("not raised")
 	}
 }
 

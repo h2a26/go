@@ -49,8 +49,7 @@ Decided 2026-12-17 (owner), thresholds are placeholders for the Trust & Safety t
 - These thresholds are one rule set, changed with a second approver (four-eyes), apart from `SAF-P-01..10`.
 
 Decided 2026-12-17 (owner, slice T5b), thresholds are placeholders for the Trust & Safety team to confirm:
-- **SAF-BR-03 waits for payments phase 2:** there are no payouts to hold yet, and its signal is a nightly job over
-  the data lake.
+- **SAF-BR-03 is not built:** its signal is a nightly job over the data lake, which does not exist yet. Payouts can be held.
 - **SAF-BR-05:** a new rider account is over the limit from the third account on one device within `SAF-P-16`, or
   the twentieth from one phone number range (the range identity already counts for OTP abuse: country code and the
   first four national digits, IDN-P-03) in a day. That rider cannot use promo

@@ -41,11 +41,13 @@ type Claims struct {
 	TV       int    `json:"tv"`
 }
 
-// Reasons for refusing a token. All are UNAUTHENTICATED: the app signs out or refreshes.
+// Reasons for refusing a token. All are UNAUTHENTICATED, so the app signs out or refreshes,
+// but for the last: without keys nothing is known about the token, and the app tries again.
 const (
-	ReasonTokenInvalid   = "TOKEN_INVALID"
-	ReasonTokenExpired   = "TOKEN_EXPIRED"
-	ReasonSessionRevoked = "SESSION_REVOKED"
+	ReasonTokenInvalid    = "TOKEN_INVALID"
+	ReasonTokenExpired    = "TOKEN_EXPIRED"
+	ReasonSessionRevoked  = "SESSION_REVOKED"
+	ReasonKeysUnavailable = "TOKEN_KEYS_UNAVAILABLE"
 )
 
 // DenyList answers when a user or a session was revoked; zero means never. Identity
@@ -102,6 +104,9 @@ func (v *Verifier) Verify(ctx context.Context, token string, sensitive bool) (*C
 	case errors.Is(err, jwt.ErrTokenExpired):
 		result = "expired"
 		return nil, apperr.New(apperr.Unauthenticated, ReasonTokenExpired, "access token expired")
+	case apperr.ReasonOf(err) == ReasonKeysUnavailable:
+		result = "no_keys"
+		return nil, apperr.Wrap(apperr.Unavailable, ReasonKeysUnavailable, err)
 	case err != nil:
 		result = "invalid"
 		return nil, apperr.Wrap(apperr.Unauthenticated, ReasonTokenInvalid, err)
@@ -152,7 +157,8 @@ type KeySet struct {
 }
 
 // Key returns the key for kid, refreshing the set when it is stale or does not know kid
-// (at most once a minute, so a flood of bad kids cannot hammer the JWKS).
+// (at most once a minute, so a flood of bad kids cannot hammer the JWKS; every second while
+// there are no keys at all). Without keys the answer is UNAVAILABLE, not a bad token.
 func (s *KeySet) Key(ctx context.Context, kid string) (*ecdsa.PublicKey, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -163,15 +169,31 @@ func (s *KeySet) Key(ctx context.Context, kid string) (*ecdsa.PublicKey, error) 
 	if refresh <= 0 {
 		refresh = 10 * time.Minute
 	}
+	pause := time.Minute
+	if s.keys == nil {
+		pause = time.Second
+	}
 	k, ok := s.keys[kid]
-	if (!ok || time.Since(s.fetchedAt) > refresh) && time.Since(s.triedAt) > time.Minute && s.URL != "" {
+	if (!ok || time.Since(s.fetchedAt) > refresh) && time.Since(s.triedAt) > pause && s.URL != "" {
 		s.triedAt = time.Now()
-		if keys, err := s.fetch(ctx); err != nil {
-			slog.WarnContext(ctx, "jwks refresh failed; using cached keys", "url", s.URL, obs.Err(err))
-		} else {
+		// The keys are for every request, so this one's end does not stop the fetch.
+		ctx := context.WithoutCancel(ctx)
+		if ok {
+			// A regular refresh: nobody waits for it, however slow identity is.
+			go func() {
+				if keys := s.read(ctx); keys != nil {
+					s.mu.Lock()
+					s.keys, s.fetchedAt = keys, time.Now()
+					s.mu.Unlock()
+				}
+			}()
+		} else if keys := s.read(ctx); keys != nil {
 			s.keys, s.fetchedAt = keys, time.Now()
 			k, ok = s.keys[kid]
 		}
+	}
+	if s.keys == nil {
+		return nil, apperr.New(apperr.Unavailable, ReasonKeysUnavailable, "the signing keys could not be read yet")
 	}
 	if !ok {
 		return nil, fmt.Errorf("unknown kid %q", kid)
@@ -184,6 +206,16 @@ func (s *KeySet) Invalidate() {
 	s.mu.Lock()
 	s.fetchedAt, s.triedAt = time.Time{}, time.Time{}
 	s.mu.Unlock()
+}
+
+// read is fetch with its failure logged: the keys there are stay in use.
+func (s *KeySet) read(ctx context.Context) map[string]*ecdsa.PublicKey {
+	keys, err := s.fetch(ctx)
+	if err != nil {
+		slog.WarnContext(ctx, "jwks refresh failed; using cached keys", "url", s.URL, obs.Err(err))
+		return nil
+	}
+	return keys
 }
 
 func (s *KeySet) fetch(ctx context.Context) (map[string]*ecdsa.PublicKey, error) {

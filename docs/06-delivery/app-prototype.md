@@ -8,6 +8,9 @@
 | Figma file | [Go apps](https://www.figma.com/design/7BIEJcBogU7bPBqLKFgzFn) (in the owner's drafts) |
 | Inputs | [Rider](../03-fsd/05-rider.md), [Driver](../03-fsd/06-driver.md) and [Safety](../03-fsd/07-safety.md) FSDs; go-android's rider and driver TSDs |
 
+**Colours and logo below are history.** Since 2027-01-01 the apps and the file use Radish's [colours](../design/colour.md) and
+[mark](../design/logo.md). What is drawn and what is not: [screens](../design/screens.md).
+
 This page lives here, not in `go-android`, because the iOS apps will use the same design.
 
 ## 1. What changes

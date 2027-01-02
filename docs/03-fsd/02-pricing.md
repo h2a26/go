@@ -61,7 +61,7 @@ driver_net    = driver_gross − commission
 |---|---|---|---|---|
 | PRC-P-01 | Quote validity | 10 min | 10 min | global |
 | PRC-P-02 | Base / per km / per min | RM 2.00 / RM 0.65 / RM 0.20 | RM 3.00 / RM 0.95 / RM 0.30 | per city, tier |
-| PRC-P-02a | Plus: base / per km / per min, minimum fare | RM 2.50 / RM 0.80 / RM 0.25, RM 6.50 (other Plus values as Just Go) | — | per city, tier |
+| PRC-P-02a | Plus: base / per km / per min, minimum fare | RM 2.50 / RM 0.80 / RM 0.25, RM 6.50. Everything else, also cancelling and waiting, as Just Go (SVC S5) | — | per city, tier |
 | PRC-P-03 | Minimum fare | RM 5.00 | RM 8.00 | per city, tier |
 | PRC-P-04 | Booking fee / commission rate | RM 1.00 / 20% | RM 1.00 / 20% | per city, tier |
 | PRC-P-05 | Surge interval | 60 s | 60 s | global |

@@ -39,7 +39,7 @@ What this tells us about the business:
 |---|---|---|---|---|
 | `car` | **Just Go** (Standard) | The nearest good car at a fair price | 4 | Base fare table |
 | `car_xl` | **Standard \| 6 Seats** | Room for up to 6 riders | 6 | About 1.5 × Just Go |
-| `car_plus` | **Standard \| Plus** | A newer, roomier sedan and a top-rated driver | 4 | About 1.25 × Just Go |
+| `car_plus` | **Standard \| Plus** | A newer, roomier sedan (and, once there are ratings, a top-rated driver: S5) | 4 | About 1.25 × Just Go; fees as Just Go |
 
 Premium types come later. Each is one new wire ID, a fare table, a rule set and pictures (ADR-0020); nothing else
 changes.
@@ -65,7 +65,7 @@ drivers own, not flattering ones.
 | SVC-FR-02 | The rider sees only the types offered in the pickup's city. A type with no driver nearby still shows, marked "few cars nearby", and stays bookable (PRC `no_supply`) | MVP |
 | SVC-FR-03 | Each type has an "about" sheet: promise, seats, the three pictured cars ("cars like …") and the driver standard | MVP |
 | SVC-FR-04 | Drivers choose make, model and colour from lists. "My model isn't listed" sends it to ops, who add it to the vehicle model catalog | MVP |
-| SVC-FR-05 | The driver app lists every type offered in their city: held or not, and for each one not held, the rule that is missing and their current value ("Rating 4.81, Plus needs 4.85") | MVP |
+| SVC-FR-05 | The driver app lists every type offered in their city: held or not, and for each one not held, the rule that is missing and their current value ("Your car is from 2014, Plus needs 2017 or newer") | MVP |
 | SVC-FR-06 | A driver may switch off a type they hold, where `SVC-P-10` allows it for that type and city (decision S2) | MVP |
 | SVC-FR-07 | Dispatch offers a job only to drivers who hold its type and have it switched on (DSP-FR-02) | MVP |
 | SVC-FR-08 | After booking, the rider sees the assigned car's picture: its model's picture in its colour; if the model has none, its body type's picture in its colour; if the colour is "Other", no picture | MVP |
@@ -79,7 +79,7 @@ drivers own, not flattering ones.
 |---|---|
 | SVC-BR-01 | Every active driver with an eligible vehicle holds Just Go. |
 | SVC-BR-02 | A **vehicle** qualifies for a type when every car rule passes: age (`SVC-P-01`), passenger seats with belts (`SVC-P-02`), body type not excluded (`SVC-P-03`), and model on the type's list (`SVC-P-04`). Ownership and permits stay with onboarding (DRV §1, REG-02). |
-| SVC-BR-03 | A **driver** qualifies when every driver rule passes: rating over `DRV-P-06` rated trips at least `SVC-P-05` once they have `SVC-P-06` rated trips; cancellation rate at most `SVC-P-07`; no open disciplinary case; any required training done. |
+| SVC-BR-03 | A **driver** qualifies when every driver rule passes: rating over `DRV-P-06` rated trips at least `SVC-P-05` once they have `SVC-P-06` rated trips; cancellation rate at most `SVC-P-07`; no open disciplinary case; any required training done. **Until ratings are built no type has such a rule (S5).** |
 | SVC-BR-04 | A driver **holds** a type when both their active vehicle and they qualify. Whether the city offers it is separate: riders cannot book a type the city doesn't offer, so holding it there does no harm. |
 | SVC-BR-05 | Car facts apply at once: a newly approved vehicle, or one that fails a rule (for example after a model correction), changes what is held immediately. Driver-quality rules are re-assessed weekly (`SVC-P-08`), so drivers are not moved in and out every day. Safety suspensions are separate (SAF). |
 | SVC-BR-06 | A driver who loses a type for quality gets it back at the first weekly run where they qualify again. They can appeal only a data error (wrong model, year or seats), not the rating rule, which they can see (SVC-FR-05). |
@@ -95,9 +95,9 @@ drivers own, not flattering ones.
 | SVC-P-02 | Passenger seats with belts | ≥ 4 | ≥ 6 | ≥ 4 | per type |
 | SVC-P-03 | Excluded body types | pickup (allowed in Sabah and Sarawak), van | pickup, van | pickup, van | per city, type |
 | SVC-P-04 | Model list | all models in the catalog | 6 Seats list | Plus list, which includes the 6 Seats list | per type |
-| SVC-P-05 | Minimum rating | none (DRV-BR-07 applies) | none (DRV-BR-07) | 4.85 | per city, type |
-| SVC-P-06 | Rated trips before a rating rule applies | — | — | 50 | per type |
-| SVC-P-07 | Maximum cancellation rate, last 7 days | — | — | 5% | per city, type |
+| SVC-P-05 | Minimum rating | none (DRV-BR-07 applies) | none (DRV-BR-07) | none until ratings; then 4.85 (S5) | per city, type |
+| SVC-P-06 | Rated trips before a rating rule applies | — | — | none until ratings; then 50 (S5) | per type |
+| SVC-P-07 | Maximum cancellation rate, last 7 days | — | — | none until ratings; then 5 % (S5) | per city, type |
 | SVC-P-08 | Weekly re-assessment | Friday 04:00 MYT | same | same | global |
 | SVC-P-09 | Notice before a rule change removes a type | 14 days | 14 days | 14 days | global |
 | SVC-P-10 | A driver may switch the type off | yes | yes | yes | per city, type (decision S2) |
@@ -117,13 +117,14 @@ Taken by the owner on 2026-12-15 unless marked open.
 | S2 | May drivers switch off a type, Just Go included? | **Yes, like Grab** (`SVC-P-10`, default yes for every type; ops can turn it off per city and type). Grab drivers choose their service types in the driver app's Service Type setting, and Malaysian drivers report switching economy jobs off to keep only Plus, then getting few Plus jobs; Grab steers supply with entry criteria and incentives rather than a ban. Sources are older (2018–2020) and to be re-checked in the current Grab Driver app: [Lowyat forum, GrabCar Plus](https://forum.lowyat.net/topic/4748247/all), [Grab MY multi-city support](https://www.grab.com/my/blog/driver/car/multi-city-support-feature/), [Grab MY Auto Accept](https://www.grab.com/my/blog/driver/car/auto-accept-for-an-easier-drive-with-grab/), [Malay Mail on GrabCar Plus criteria](https://www.malaymail.com/news/money/2018/02/02/new-grabcar-plus-service-for-singapore-riders-to-pay-20pc-more/1568299). Watch Just Go supply after launch (fulfilment, DSP metrics) |
 | S3 | Vehicle age limits | **Open: waiting for counsel** on APAD's e-hailing vehicle age rule (REG-02). 14 / 14 / 10 years are placeholders in `SVC-P-01`; counsel's answer is a parameter change, not code |
 | S4 | Taxis in Just Go, as Grab does | **Not at launch** |
+| S5 | Plus before there are ratings | **As Just Go** (2027-01-01): every driver with a car on the Plus list holds Plus, and cancelling, no-show and waiting cost the same as Just Go. Only the car rules and the fare are its own. When ratings are built, Plus is refactored: the driver rules of `SVC-P-05` to `07` come back |
 
 ## 7. Acceptance criteria
 
 - A city with only Just Go and Plus offered shows exactly those two, in the configured order, with no app release.
-- A 2012 Perodua Alza with 6 seats holds Just Go and 6 Seats, not Plus (age). A 2019 Honda Civic driver rated 4.90
-  over 120 trips holds Just Go and Plus; at 4.81 after the next Friday run they hold Just Go only, and the driver app
-  says why.
+- A 2014 Perodua Alza with 6 seats holds Just Go and 6 Seats, not Plus (age). A 2019 Honda Civic holds Just Go and Plus.
+- Once there are ratings (S5): a Civic driver rated 4.90 over 120 trips holds Plus; at 4.81 after the next Friday run they hold
+  Just Go only, and the driver app says why.
 - Adding a model to the Plus list, approved by a second person, gives Plus to qualifying drivers at the next weekly run.
 - A rider whose driver has a grey Honda City (no own picture) sees the grey sedan picture; a driver whose colour is
   "Other" shows no picture.

@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/h2a26/go/internal/apperr"
+	"github.com/h2a26/go/internal/pgdb"
 	"github.com/h2a26/go/services/payments/internal/domain"
 )
 
@@ -72,7 +72,7 @@ func InsertRefund(ctx context.Context, q Q, f *Refund, now time.Time) (*Refund, 
 		f.ID, f.TripID, f.RiderID, null(f.DriverID), f.City, f.PaymentMethod, f.MethodKind, null(f.ChargeID), f.Amount,
 		f.Commission, f.Reason, f.Liable, f.State, f.Review, f.RequestedBy, f.RequesterID, null(f.Note), f.RequestID,
 		f.ParamsVersion, now)
-	if isUnique(err, "one_open_refund_per_trip") {
+	if pgdb.UniqueViolation(err, "one_open_refund_per_trip") {
 		return nil, apperr.New(apperr.FailedPrecondition, domain.ReasonRefundAlreadyOpen, "this trip already has an open refund")
 	}
 	if err != nil {
@@ -108,6 +108,24 @@ func RefundedOnTrip(ctx context.Context, q Q, tripID string) (int64, error) {
 	err := q.QueryRow(ctx, `SELECT coalesce(sum(amount_minor), 0) FROM refunds
 		WHERE trip_id = $1 AND state IN ('APPROVED','PAID')`, tripID).Scan(&n)
 	return n, err
+}
+
+// DeclinedRefunds counts the tries of a refund a PSP has declined.
+func DeclinedRefunds(ctx context.Context, q Q, id string) (int, error) {
+	var n int
+	err := q.QueryRow(ctx, `SELECT count(*) FROM payment_instructions
+		WHERE source_type = 'REFUND' AND source_id = $1 AND kind = 'REFUND' AND state = 'FAILED'`, id).Scan(&n)
+	return n, err
+}
+
+// UnpaidRefunds lists refunds to the original method approved before t and not paid yet.
+func UnpaidRefunds(ctx context.Context, q Q, t time.Time, limit int) ([]string, error) {
+	rows, err := q.Query(ctx, `SELECT id::text FROM refunds WHERE state = 'APPROVED' AND destination = 'ORIGINAL_METHOD'
+		AND updated_at < $1 ORDER BY updated_at LIMIT $2`, t, limit)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
 
 // SaveRefund writes a refund's decision fields if nobody changed it meanwhile.
@@ -165,10 +183,4 @@ func AddRefunded(ctx context.Context, q Q, chargeID string, amount int64, now ti
 	_, err := q.Exec(ctx, `UPDATE charges SET refunded_minor = refunded_minor + $2, version = version + 1, updated_at = $3
 		WHERE id = $1`, chargeID, amount, now)
 	return err
-}
-
-// isUnique reports whether err is a unique violation of the named constraint or index.
-func isUnique(err error, name string) bool {
-	var pg *pgconn.PgError
-	return errors.As(err, &pg) && pg.Code == "23505" && pg.ConstraintName == name
 }
