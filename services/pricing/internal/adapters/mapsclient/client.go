@@ -46,8 +46,11 @@ func (c Client) LookupZones(ctx context.Context, pickup, dropoff geo.Point) (app
 	}
 	z := app.Zones{City: p.GetCity(), InServiceArea: true, RegionID: p.GetDispatchRegion()}
 	seen := map[string]bool{}
-	for _, pz := range res {
+	for i, pz := range res {
 		for _, zone := range pz.GetZones() {
+			if i == 0 {
+				z.PickupZoneIDs = append(z.PickupZoneIDs, zone.GetId())
+			}
 			if !seen[zone.GetId()] {
 				seen[zone.GetId()] = true
 				z.ZoneIDs = append(z.ZoneIDs, zone.GetId())

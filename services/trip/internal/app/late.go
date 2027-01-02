@@ -23,8 +23,8 @@ const (
 // whoIsLate completes c with what location and maps know of a driver on the way. They are asked
 // only when a fee is due otherwise, and never fail the cancel: when they cannot tell, the clock
 // decides alone (trip TSD §5.4). Positions are personal data and never logged.
-func (s *Service) whoIsLate(ctx context.Context, t *domain.Trip, c *domain.RiderCancel) {
-	p, now := s.params(), s.Clock.Now()
+func (s *Service) whoIsLate(ctx context.Context, t *domain.Trip, p domain.Params, c *domain.RiderCancel) {
+	now := s.Clock.Now()
 	if t.State != domain.DriverAssigned || c.Reason == domain.ReasonDriverAsked ||
 		now.Sub(t.AssignedAt) <= p.FreeCancelWindow || t.LateBy(time.Time{}, now) > p.ETAGrowthFree {
 		return
@@ -78,11 +78,19 @@ func droveAway(path []Seen, pickup domain.LatLng, assigned, now time.Time) bool 
 
 // Waiting is the clock at the pickup with its price, or nil when nobody waits (trip TSD §5.8).
 func (s *Service) Waiting(ctx context.Context, t *domain.Trip) *domain.Waiting {
-	w, ok := t.Waiting(s.params())
+	if t.State != domain.DriverArrived {
+		return nil
+	}
+	p, err := s.rules(ctx, t)
+	if err != nil { // no clock for now is better than a wrong one
+		slog.WarnContext(ctx, "trip without its waiting clock", obs.TripID(t.ID), obs.Err(err))
+		return nil
+	}
+	w, ok := t.Waiting(p)
 	if !ok {
 		return nil
 	}
-	sched, err := s.Fees.Schedule(ctx, t.Quote.City, t.Quote.Tier)
+	sched, err := s.Fees.Schedule(ctx, t.Quote)
 	if err != nil {
 		slog.WarnContext(ctx, "waiting clock without its price", obs.TripID(t.ID), obs.Err(err))
 	}

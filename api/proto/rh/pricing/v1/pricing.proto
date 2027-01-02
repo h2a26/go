@@ -123,6 +123,9 @@ message Quote {
   int64 voucher_minor = 33;
   // The refund the voucher pays, for the ledger's voucher liability.
   string voucher_refund_id = 34;
+  // The maps zones the pickup is in (airport, special zones): trip's waiting rules can name them
+  // (TRP-P-04, 05).
+  repeated string pickup_zone_ids = 35;
 }
 
 message RouteSummary {
@@ -298,6 +301,9 @@ message DriverLines {
 message GetFeeScheduleRequest {
   string city = 1;
   string tier = 2;
+  // The version a trip's quote was priced with (Quote.params_version), so a trip keeps the fees it
+  // was booked with. Empty: the version in use now.
+  string params_version = 3;
 }
 
 message GetFeeScheduleResponse {

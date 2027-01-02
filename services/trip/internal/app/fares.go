@@ -30,8 +30,11 @@ func (s *Service) FinalizeFare(ctx context.Context, tripID string) error {
 	if cur.State != domain.CompletedPendingFare {
 		return nil
 	}
-	p := s.params()
-	waiting := cur.BillableWaiting(p.WaitingGrace)
+	p, err := s.rules(ctx, cur)
+	if err != nil {
+		return err // the consumer retries
+	}
+	waiting := cur.BillableWaiting(p)
 	var actuals *pricingv1.Actuals
 	if s.Actuals != nil {
 		actuals, err = s.Actuals.Actuals(ctx, tripID, cur.FinalSeq, cur.StartedAt)
@@ -48,7 +51,7 @@ func (s *Service) FinalizeFare(ctx context.Context, tripID string) error {
 		// pricing refuses the snapshot (QUOTE_INVALID, e.g. signed by a retired key) and
 		// always will: fall back now rather than leave the trip for the sweeper.
 		slog.WarnContext(ctx, "pricing refused the quote; fare falls back to upfront", obs.TripID(tripID), obs.Err(err))
-		sched, serr := s.Fees.Schedule(ctx, cur.Quote.City, cur.Quote.Tier)
+		sched, serr := s.Fees.Schedule(ctx, cur.Quote)
 		if serr != nil {
 			return serr
 		}
@@ -73,8 +76,7 @@ type fareInputs struct {
 // upfront fare plus waiting, flagged FARE_FALLBACK (trip TSD §5.3 step 4). It returns how
 // many it settled.
 func (s *Service) SweepPendingFares(ctx context.Context) (int, error) {
-	p := s.params()
-	ids, err := s.Store.PendingFares(ctx, s.Clock.Now().Add(-p.FarePendingMax), 100)
+	ids, err := s.Store.PendingFares(ctx, s.Clock.Now().Add(-s.params().FarePendingMax), 100)
 	if err != nil {
 		return 0, err
 	}
@@ -84,7 +86,11 @@ func (s *Service) SweepPendingFares(ctx context.Context) (int, error) {
 		if err != nil {
 			return n, err
 		}
-		sched, err := s.Fees.Schedule(ctx, cur.Quote.City, cur.Quote.Tier)
+		p, err := s.rules(ctx, cur)
+		if err != nil {
+			return n, err
+		}
+		sched, err := s.Fees.Schedule(ctx, cur.Quote)
 		if apperr.KindOf(err) == apperr.Unavailable {
 			// pricing is down or not up yet: the next round tries again.
 			slog.WarnContext(ctx, "fare sweep deferred: fee schedule unavailable", obs.Err(err))
@@ -93,7 +99,7 @@ func (s *Service) SweepPendingFares(ctx context.Context) (int, error) {
 		if err != nil {
 			return n, err
 		}
-		waiting := cur.BillableWaiting(p.WaitingGrace)
+		waiting := cur.BillableWaiting(p)
 		b, err := Fallback(cur.Quote.Snapshot, waiting, sched)
 		if err != nil {
 			if err := s.unpriced(ctx, id, err); err != nil {
@@ -158,16 +164,25 @@ func (s *Service) settle(ctx context.Context, tripID string, b *pricingv1.FareBr
 	return err
 }
 
+// QuoteIn is the quote inside a stored snapshot (rh.pricing.v1.SignedQuote).
+func QuoteIn(snapshot []byte) (*pricingv1.Quote, error) {
+	var sq pricingv1.SignedQuote
+	if err := proto.Unmarshal(snapshot, &sq); err != nil {
+		return nil, err
+	}
+	var q pricingv1.Quote
+	if err := proto.Unmarshal(sq.GetQuote(), &q); err != nil {
+		return nil, err
+	}
+	return &q, nil
+}
+
 // Fallback is the final fare when pricing could not finalise in time: the quote's upfront
 // lines plus waiting at the fee schedule's rate, the commission from the schedule, flag
 // FARE_FALLBACK. snapshot is the stored rh.pricing.v1.SignedQuote.
 func Fallback(snapshot []byte, waiting time.Duration, f FeeSchedule) (*pricingv1.FareBreakdown, error) {
-	var sq pricingv1.SignedQuote
-	var q pricingv1.Quote
-	if err := proto.Unmarshal(snapshot, &sq); err != nil {
-		return nil, err
-	}
-	if err := proto.Unmarshal(sq.GetQuote(), &q); err != nil {
+	q, err := QuoteIn(snapshot)
+	if err != nil {
 		return nil, err
 	}
 	l := proto.Clone(q.GetFare()).(*pricingv1.FareLines)

@@ -24,15 +24,25 @@ type down struct {
 	pricingv1.PricingServiceClient
 	fees    int64
 	feesErr bool
+	byVer   map[string]int64 // fees by version, when set
+	asked   int
 }
 
 func (down) ClaimQuote(context.Context, *pricingv1.ClaimQuoteRequest, ...grpc.CallOption) (*pricingv1.ClaimQuoteResponse, error) {
 	return nil, status.Error(codes.Unavailable, "pricing down")
 }
 
-func (d *down) GetFeeSchedule(context.Context, *pricingv1.GetFeeScheduleRequest, ...grpc.CallOption) (*pricingv1.GetFeeScheduleResponse, error) {
+func (d *down) GetFeeSchedule(_ context.Context, r *pricingv1.GetFeeScheduleRequest, _ ...grpc.CallOption) (*pricingv1.GetFeeScheduleResponse, error) {
+	d.asked++
 	if d.feesErr {
 		return nil, status.Error(codes.Unavailable, "pricing down")
+	}
+	if v := r.GetParamsVersion(); v != "" {
+		fee, ok := d.byVer[v]
+		if !ok {
+			return nil, status.Error(codes.NotFound, "never active")
+		}
+		return &pricingv1.GetFeeScheduleResponse{CancellationFeeMinor: fee, NoShowFeeMinor: fee + 100}, nil
 	}
 	return &pricingv1.GetFeeScheduleResponse{CancellationFeeMinor: d.fees}, nil
 }
@@ -89,23 +99,24 @@ func TestFeesCachedAndStaleWhenDown(t *testing.T) {
 	p := &down{fees: 500}
 	c := &Client{C: p, Clock: clk, keys: map[string]ed25519.PublicKey{}, fees: map[string]feeEntry{}}
 	ctx := context.Background()
-	if f, err := c.Schedule(ctx, "KUL", "car"); err != nil || f.CancellationFeeSen != 500 {
+	car := domain.Quote{City: "KUL", Tier: "car"}
+	if f, err := c.Schedule(ctx, car); err != nil || f.CancellationFeeSen != 500 {
 		t.Fatal(f, err)
 	}
 	p.fees = 700
-	if f, _ := c.Schedule(ctx, "KUL", "car"); f.CancellationFeeSen != 500 {
+	if f, _ := c.Schedule(ctx, car); f.CancellationFeeSen != 500 {
 		t.Fatalf("within TTL: %d", f)
 	}
 	clk.Advance(FeesTTL + time.Second)
-	if f, _ := c.Schedule(ctx, "KUL", "car"); f.CancellationFeeSen != 700 {
+	if f, _ := c.Schedule(ctx, car); f.CancellationFeeSen != 700 {
 		t.Fatalf("after TTL: %d", f)
 	}
 	p.feesErr = true
 	clk.Advance(FeesTTL + time.Second)
-	if f, err := c.Schedule(ctx, "KUL", "car"); err != nil || f.CancellationFeeSen != 700 {
+	if f, err := c.Schedule(ctx, car); err != nil || f.CancellationFeeSen != 700 {
 		t.Fatalf("stale while down: %d %v", f, err)
 	}
-	if _, err := c.Schedule(ctx, "KUL", "car_xl"); apperr.KindOf(err) != apperr.Unavailable {
+	if _, err := c.Schedule(ctx, domain.Quote{City: "KUL", Tier: "car_xl"}); apperr.KindOf(err) != apperr.Unavailable {
 		t.Fatalf("never fetched, pricing down: %v", err)
 	}
 }
@@ -116,5 +127,33 @@ func TestParseKeys(t *testing.T) {
 	}
 	if m, err := ParseKeys(" "); err != nil || len(m) != 0 {
 		t.Fatal(m, err)
+	}
+}
+
+// A trip keeps the fees its quote was priced with, also when they change and when pricing is away.
+func TestFeesAreThoseOfTheQuote(t *testing.T) {
+	clk := clock.NewFake(time.Now())
+	p := &down{fees: 700, byVer: map[string]int64{"v1": 500, "v2": 700}}
+	c := &Client{C: p, Clock: clk, keys: map[string]ed25519.PublicKey{}, fees: map[string]feeEntry{}}
+	ctx := context.Background()
+	at := func(version string) domain.Quote {
+		return domain.Quote{City: "KUL", Tier: "car", PriceVersion: version}
+	}
+	for v, want := range map[string]int64{"v1": 500, "v2": 700} {
+		if f, err := c.Schedule(ctx, at(v)); err != nil || f.CancellationFeeSen != want || f.NoShowFeeSen != want+100 {
+			t.Fatalf("%s: %+v %v", v, f, err)
+		}
+	}
+	p.feesErr = true
+	clk.Advance(time.Hour)
+	if f, err := c.Schedule(ctx, at("v1")); err != nil || f.CancellationFeeSen != 500 || p.asked != 2 {
+		t.Fatalf("a version never changes, so it is read once: %+v %v, asked %d times", f, err, p.asked)
+	}
+	if f, err := c.Schedule(ctx, at("v3")); err != nil || f.CancellationFeeSen == 0 {
+		t.Fatalf("never read, pricing away: %+v %v", f, err)
+	}
+	p.feesErr, p.fees = false, 900
+	if f, err := c.Schedule(ctx, at("gone")); err != nil || f.CancellationFeeSen != 900 {
+		t.Fatalf("a version pricing cannot read: %+v %v", f, err)
 	}
 }

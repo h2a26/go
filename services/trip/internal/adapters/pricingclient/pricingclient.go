@@ -176,34 +176,46 @@ func toQuote(q *pricingv1.Quote, signed []byte) (domain.Quote, error) {
 		Dropoff: domain.LatLng{LatE7: q.GetDropoff().GetLatE7(), LngE7: q.GetDropoff().GetLngE7()},
 		FareSen: q.GetTotalMinor(), ExpiresAt: time.UnixMilli(q.GetExpiresAtMs()).UTC(), Snapshot: signed,
 		EstDriverNetSen: q.GetEstDriverNetMinor(), DistanceM: q.GetRoute().GetDistanceM(), DurationS: q.GetRoute().GetDurationS(),
-		SurgeX10: int32(math.Round(max(q.GetSurgeMultiplier(), 1) * 10))}, nil
+		SurgeX10:    int32(math.Round(max(q.GetSurgeMultiplier(), 1) * 10)),
+		PickupZones: q.GetPickupZoneIds(), PriceVersion: q.GetParamsVersion()}, nil
 }
 
-// Schedule implements app.Fees from pricing.GetFeeSchedule, reused for FeesTTL and beyond
-// it while pricing is unavailable.
-func (c *Client) Schedule(ctx context.Context, city, tier string) (app.FeeSchedule, error) {
-	key := city + "/" + tier
+// Schedule implements app.Fees from pricing.GetFeeSchedule. The fees of a version never change, so they
+// are kept; the fees of now (a quote without a version) are reused for FeesTTL. While pricing is
+// unavailable, a version that was never read has the fees last read for its city and tier.
+func (c *Client) Schedule(ctx context.Context, q domain.Quote) (app.FeeSchedule, error) {
+	latest := q.City + "/" + q.Tier + "/"
+	key := latest + q.PriceVersion
 	now := c.Clock.Now()
 	c.feesMu.Lock()
 	e, have := c.fees[key]
+	lastRead, haveLast := c.fees[latest]
 	c.feesMu.Unlock()
-	if have && now.Sub(e.at) < FeesTTL {
+	if have && (q.PriceVersion != "" || now.Sub(e.at) < FeesTTL) {
 		return e.sched, nil
 	}
 	fctx, cancel := context.WithTimeout(ctx, FeesTimeout)
-	r, err := c.C.GetFeeSchedule(fctx, &pricingv1.GetFeeScheduleRequest{City: city, Tier: tier})
+	r, err := c.C.GetFeeSchedule(fctx, &pricingv1.GetFeeScheduleRequest{City: q.City, Tier: q.Tier, ParamsVersion: q.PriceVersion})
 	cancel()
 	if err != nil {
 		err = grpcx.FromStatus(err)
-		if have && apperr.KindOf(err) == apperr.Unavailable {
-			return e.sched, nil
+		switch {
+		case apperr.KindOf(err) == apperr.Unavailable && haveLast:
+			return lastRead.sched, nil
+		case apperr.KindOf(err) != apperr.Unavailable && q.PriceVersion != "":
+			slog.WarnContext(ctx, "pricing cannot read the fees of the quote's version; the fees of now apply",
+				slog.String("params_version", q.PriceVersion), obs.Err(err))
+			return c.Schedule(ctx, domain.Quote{City: q.City, Tier: q.Tier})
 		}
 		return app.FeeSchedule{}, err
 	}
-	sched := app.FeeSchedule{CancellationFeeSen: r.GetCancellationFeeMinor(), WaitingPerMinSen: r.GetWaitingFeePerMinMinor(),
-		CommissionBP: r.GetCommissionBp()}
+	sched := app.FeeSchedule{CancellationFeeSen: r.GetCancellationFeeMinor(), NoShowFeeSen: r.GetNoShowFeeMinor(),
+		WaitingPerMinSen: r.GetWaitingFeePerMinMinor(), CommissionBP: r.GetCommissionBp()}
 	c.feesMu.Lock()
 	c.fees[key] = feeEntry{sched: sched, at: now}
+	if q.PriceVersion != "" {
+		c.fees[latest] = feeEntry{sched: sched} // no time: whoever asks for the fees of now still reads them
+	}
 	c.feesMu.Unlock()
 	return sched, nil
 }

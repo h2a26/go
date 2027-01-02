@@ -2,13 +2,15 @@ package domain
 
 import (
 	"errors"
+	"fmt"
+	"slices"
 	"time"
 
 	"github.com/h2a26/go/internal/apperr"
 )
 
-// Params are the TRP-P parameters a decision uses (FSD Trip Lifecycle §4). A decision
-// records the version it used.
+// Params are the TRP-P parameters a decision uses (FSD Trip Lifecycle §4). A trip keeps the
+// version it was booked with, and a decision records the version it used.
 type Params struct {
 	Version int
 	// Ref is the active version's reference (trip@/v3), filled in by the parameter
@@ -18,6 +20,8 @@ type Params struct {
 	ETAGrowthFree    time.Duration // TRP-P-03
 	WaitingGrace     time.Duration // TRP-P-04
 	NoShowWait       time.Duration // TRP-P-05
+	// WaitingRules are exceptions to these two times. The first that fits a trip counts.
+	WaitingRules []WaitingRule
 	// SearchLimit is TRP-P-06. Dispatch ends a search at its own SearchTimeout; trip ends one
 	// dispatch never answered at twice this. Change the two sets together.
 	SearchLimit    time.Duration
@@ -34,9 +38,34 @@ type Params struct {
 // DefaultParams are the FSD defaults, used until the parameter store exists.
 func DefaultParams() Params {
 	return Params{Version: 0, FreeCancelWindow: 2 * time.Minute, ETAGrowthFree: 5 * time.Minute,
-		WaitingGrace: 3 * time.Minute, NoShowWait: 5 * time.Minute, SearchLimit: 3 * time.Minute,
+		WaitingGrace: 3 * time.Minute, NoShowWait: 5 * time.Minute, WaitingRules: []WaitingRule{}, SearchLimit: 3 * time.Minute,
 		FarePendingMax: 15 * time.Minute, ArrivalRadiusM: 150, DriverAskedClaims: 3, DriverAskedWindow: 30 * 24 * time.Hour,
 		FareWait: 5 * time.Second}
+}
+
+// WaitingRule sets other waiting times for a city, a service type or pickup zones (maps zone IDs
+// like KUL-KLIA; any of them). What it leaves empty fits every trip.
+type WaitingRule struct {
+	City, Tier string
+	Zones      []string
+	Grace      time.Duration
+	NoShow     time.Duration
+}
+
+func (r WaitingRule) fits(q Quote) bool {
+	return (r.City == "" || r.City == q.City) && (r.Tier == "" || r.Tier == q.Tier) &&
+		(len(r.Zones) == 0 || slices.ContainsFunc(r.Zones, func(z string) bool { return slices.Contains(q.PickupZones, z) }))
+}
+
+// WaitingTimes are, for a trip booked with q, how long waiting at the pickup is free and after how
+// long the driver may leave.
+func (p Params) WaitingTimes(q Quote) (grace, noShow time.Duration) {
+	for _, r := range p.WaitingRules {
+		if r.fits(q) {
+			return r.Grace, r.NoShow
+		}
+	}
+	return p.WaitingGrace, p.NoShowWait
 }
 
 // RiderCancel is what the rider-cancel rules need beyond the trip.
@@ -144,7 +173,7 @@ func (t *Trip) CancelByDriver(driverID, reason string, feeSen int64, p Params, n
 		if t.State != DriverArrived {
 			return DriverCancelResult{}, illegal(t, "no-show")
 		}
-		if now.Sub(t.WaitingStartedAt) < p.NoShowWait {
+		if _, noShow := p.WaitingTimes(t.Quote); now.Sub(t.WaitingStartedAt) < noShow {
 			return DriverCancelResult{}, apperr.New(apperr.FailedPrecondition, ReasonIllegalTransition, "no-show wait has not passed")
 		}
 		t.ParamsVersion = p.Ref
@@ -187,6 +216,42 @@ func (p Params) Validate() error {
 	}
 	if p.DriverAskedClaims < 0 || p.DriverAskedWindow < 0 {
 		return errors.New("DriverAskedClaims and DriverAskedWindow must not be negative")
+	}
+	if err := errors.Join(minutes("FreeCancelWindow", p.FreeCancelWindow), minutes("ETAGrowthFree", p.ETAGrowthFree),
+		waiting("", p.WaitingGrace, p.NoShowWait)); err != nil {
+		return err
+	}
+	for i, r := range p.WaitingRules {
+		at := fmt.Sprintf("WaitingRules[%d]: ", i)
+		if r.City == "" && r.Tier == "" && len(r.Zones) == 0 {
+			return errors.New(at + "name a City, a Tier or Zones; for every trip change WaitingGrace and NoShowWait")
+		}
+		if err := waiting(at, r.Grace, r.NoShow); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// waiting refuses times that contradict each other: a driver who may leave while the rider still
+// waits for free.
+func waiting(at string, grace, noShow time.Duration) error {
+	if err := errors.Join(minutes(at+"free waiting", grace), minutes(at+"no-show time", noShow)); err != nil {
+		return err
+	}
+	if noShow == 0 {
+		return errors.New(at + "the no-show time must be more than 0")
+	}
+	if noShow < grace {
+		return fmt.Errorf("%sthe no-show time (%v) must not be before the free waiting ends (%v)", at, noShow, grace)
+	}
+	return nil
+}
+
+// minutes refuses a time nobody can mean: a plain 3 is 3 nanoseconds, so "3m" has to be written.
+func minutes(name string, d time.Duration) error {
+	if d < 0 || d > time.Hour || d%time.Second != 0 {
+		return fmt.Errorf("%s must be between 0 and 1 hour in whole seconds, written like \"3m\" (got %v)", name, d)
 	}
 	return nil
 }

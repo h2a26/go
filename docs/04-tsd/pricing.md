@@ -28,7 +28,7 @@ NFR §3 invariant 5 testable.
 | `ReviewFare(quote_snapshot, actuals, billable_waiting_s, params_version, correction, arrival_verified)` | payments (refund fare review) | Pure, writes nothing: the `FinalizeFare` computation at the recorded parameter version with one input corrected (§5.7). Returns the original and corrected fare lines |
 | `ListVouchers(rider_id)` | rider-bff | The rider's refund vouchers: amount left, expiry, state (PAY-BR-18) |
 | `CancelVoucher(refund_id, rider_id)` | payments | Cancels a refund's voucher, issued, unused and unexpired, so payments sends the refund by bank transfer (PAY-BR-31; `VOUCHER_NOT_CONVERTIBLE`); one already cancelled answers the same |
-| `GetFeeSchedule(city, tier)` | trip | Cancellation, no-show and waiting fees; cached by trip per parameter version |
+| `GetFeeSchedule(city, tier, params_version?)` | trip | Cancellation, no-show and waiting fees; §5.6 |
 | `GetSurgeMap(city, tier)` | driver-bff (DRV-FR-12), ops-bff (the live map) | Res-7 cells with multiplier ≥ 1.1; edge-cached 30 s |
 | `CheckPromo(rider_id, code, city)` | nobody yet: the app learns it from a new quote with the code | Eligibility check when a rider types a code |
 | `GetServiceTypeRegistry()` | driver-supply, location | The service type registry (`SVC-P-11`, ADR-0020 r2): every type's ID, mask bit, behaviour class, family and retired flag, with the set version. Read at start and every 30 s by each pod; the BFFs get families through `GetCatalog` |
@@ -60,6 +60,7 @@ message Quote {
   int64 est_driver_net_minor = 31;               // the offer's worth to the driver (DSP-FR-04)
   string voucher_id = 32;  int64 voucher_minor = 33;  // refund voucher applied (PAY-BR-18): after promo, at most this much
   string voucher_refund_id = 34;                 // the refund the voucher pays, for the ledger's voucher liability
+  repeated string pickup_zone_ids = 35;          // maps zones of the pickup: trip's waiting rules (TRP-P-04, 05)
 }
 message CarriedItem { string from_trip_id = 1; string kind = 2; int64 amount_minor = 3; }
 message SignedQuote { bytes quote = 1; bytes signature = 2; }   // Ed25519 over the serialised Quote bytes
@@ -291,8 +292,9 @@ rider total is unchanged.
 Output lines map 1:1 to ledger posting templates (payments-ledger TSD §5.6), so the ledger never re-derives prices.
 
 ### 5.6 Fee schedules
-`GetFeeSchedule` returns `PRC-P-10/11` plus commission rate for the city and tier at the **current** parameter version
-with that version ID; trip stores the version used in the cancellation decision.
+`GetFeeSchedule` returns `PRC-P-10/11` plus the commission rate for the city and tier, with the version they belong to. Trip asks
+with the version of the quote, so a trip keeps the fees it was booked with (TRP-BR-13). Without a version the answer is the
+fees of now.
 
 ### 5.7 ReviewFare (PAY-BR-14 fare review)
 Runs the §5.5 function at the quote's recorded parameter version with exactly one input replaced, then returns both

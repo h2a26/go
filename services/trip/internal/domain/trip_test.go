@@ -209,7 +209,7 @@ func TestWaitingClock(t *testing.T) {
 	}
 	started := *tr
 	_, _ = started.Start("d1", w.PaidFrom.Add(time.Minute))
-	if got := started.BillableWaiting(p.WaitingGrace); got != time.Minute {
+	if got := started.BillableWaiting(p); got != time.Minute {
 		t.Fatalf("billed %v for one minute after the free time", got)
 	}
 	if _, ok := started.Waiting(p); ok {

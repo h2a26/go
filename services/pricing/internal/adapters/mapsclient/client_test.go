@@ -40,6 +40,13 @@ func TestLookupZonesNeedsBothPointsInOneCity(t *testing.T) {
 	if err != nil || !z.InServiceArea || z.City != "KUL" || z.RegionID != 3 || len(z.ZoneIDs) != 1 || z.ZoneIDs[0] != "KUL-KLIA" {
 		t.Fatalf("%+v %v", z, err)
 	}
+	if len(z.PickupZoneIDs) != 0 {
+		t.Fatalf("the zone of the drop-off is not the pickup's: %v", z.PickupZoneIDs)
+	}
+	c = Client{stub{zones: []*mapsv1.PointZones{{City: "KUL", InServiceArea: true, Zones: klia}, {City: "KUL", InServiceArea: true}}}}
+	if z, err := c.LookupZones(context.Background(), b, a); err != nil || len(z.ZoneIDs) != 1 || len(z.PickupZoneIDs) != 1 {
+		t.Fatalf("from the airport: %+v %v", z, err)
+	}
 	c = Client{stub{zones: []*mapsv1.PointZones{{City: "KUL", InServiceArea: true}, {DispatchRegion: -1}}}}
 	if z, err := c.LookupZones(context.Background(), a, b); err != nil || z.InServiceArea {
 		t.Fatalf("dropoff outside: %+v %v", z, err)

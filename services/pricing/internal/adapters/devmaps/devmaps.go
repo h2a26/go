@@ -61,7 +61,11 @@ func (m Maps) LookupZones(_ context.Context, pickup, dropoff geo.Point) (app.Zon
 		}
 		z := app.Zones{City: c.Code, InServiceArea: true, RegionID: m.region(pickup)}
 		for _, a := range c.Zones {
-			if geo.DistanceM(a.Centre, pickup) <= a.RadiusM || geo.DistanceM(a.Centre, dropoff) <= a.RadiusM {
+			from := geo.DistanceM(a.Centre, pickup) <= a.RadiusM
+			if from {
+				z.PickupZoneIDs = append(z.PickupZoneIDs, a.ID)
+			}
+			if from || geo.DistanceM(a.Centre, dropoff) <= a.RadiusM {
 				z.ZoneIDs = append(z.ZoneIDs, a.ID)
 			}
 		}

@@ -124,6 +124,10 @@ type Quote struct {
 	// Carried are the earlier cash fees the quote collects (PAY-BR-13), for TripRequested;
 	// not stored (the snapshot has them).
 	Carried []Carried
+	// PickupZones are the maps zones the pickup is in, and PriceVersion is the version of pricing's
+	// parameters behind the quote. Read from the snapshot, like Carried.
+	PickupZones  []string
+	PriceVersion string
 }
 
 // Carried is an earlier trip's fee collected on this one.
@@ -170,9 +174,9 @@ type Trip struct {
 	CancelActor  string
 	CancelReason string
 	CancelFeeSen int64
-	// ParamsVersion is the parameter set version (trip@/v3) behind the trip's last
-	// parameter-dependent decision: a cancellation fee, a no-show or the billable waiting
-	// in the final fare (ADR-0018).
+	// ParamsVersion is the parameter set version (trip@/v3) the trip was booked with. Its
+	// cancellation fee, no-show and billable waiting follow that version, so a change never
+	// touches a trip that is under way (ADR-0018).
 	ParamsVersion string
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
@@ -333,16 +337,18 @@ func (t *Trip) Waiting(p Params) (Waiting, bool) {
 	if t.State != DriverArrived {
 		return Waiting{}, false
 	}
-	return Waiting{StartedAt: t.WaitingStartedAt, PaidFrom: t.WaitingStartedAt.Add(p.WaitingGrace),
-		NoShowFrom: t.WaitingStartedAt.Add(p.NoShowWait)}, true
+	grace, noShow := p.WaitingTimes(t.Quote)
+	return Waiting{StartedAt: t.WaitingStartedAt, PaidFrom: t.WaitingStartedAt.Add(grace),
+		NoShowFrom: t.WaitingStartedAt.Add(noShow)}, true
 }
 
 // BillableWaiting is the waiting time charged (PRC-BR-10): from arrival to start, after
 // the grace period (TRP-P-04).
-func (t *Trip) BillableWaiting(grace time.Duration) time.Duration {
+func (t *Trip) BillableWaiting(p Params) time.Duration {
 	if t.WaitingStartedAt.IsZero() || t.StartedAt.IsZero() {
 		return 0
 	}
+	grace, _ := p.WaitingTimes(t.Quote)
 	return max(t.StartedAt.Sub(t.WaitingStartedAt)-grace, 0)
 }
 

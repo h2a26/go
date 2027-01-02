@@ -10,16 +10,23 @@ import (
 	"github.com/h2a26/go/services/pricing/internal/domain"
 )
 
-// FeeSchedule is a city and tier's fees at the current parameter version (TSD §5.6).
+// FeeSchedule is a city and tier's fees at one parameter version (TSD §5.6).
 type FeeSchedule struct {
 	CancelFee, NoShowFee, WaitPerMin int64
 	CommissionBP                     int32
 	ParamsVersion                    string
 }
 
-// Fees returns the fee schedule; trip caches it per parameter version.
-func (s *Service) Fees(city, tier string) (FeeSchedule, error) {
+// Fees returns the fee schedule at a version, the one in use now when it is empty. A trip asks for
+// the version its quote was priced with, so a change of the fees leaves booked trips alone.
+func (s *Service) Fees(ctx context.Context, city, tier, version string) (FeeSchedule, error) {
 	p := s.params()
+	if version != "" {
+		var err error
+		if p, err = s.ParamsVersion(ctx, version); err != nil {
+			return FeeSchedule{}, err
+		}
+	}
 	r, ok := p.Rule(city, tier)
 	if !ok {
 		return FeeSchedule{}, apperr.New(apperr.NotFound, "", "no fees for "+city+"/"+tier)

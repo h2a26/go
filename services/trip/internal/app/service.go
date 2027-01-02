@@ -125,6 +125,7 @@ func (s *Service) CreateTrip(ctx context.Context, c CreateTrip) (*domain.Trip, e
 			return err
 		}
 		t.PickupPlace, t.DropoffPlace, t.Note = from, to, note
+		t.ParamsVersion = s.params().Ref
 		if err := tx.ClaimQuote(ctx, q.ID, t.ID); err != nil {
 			return err
 		}
@@ -345,22 +346,26 @@ func (s *Service) CancelPreview(ctx context.Context, tripID, riderID string) (Ca
 	if cur.RiderID != riderID {
 		return CancelPreview{}, apperr.New(apperr.NotFound, domain.ReasonTripNotFound, "trip not found")
 	}
-	sched, err := s.Fees.Schedule(ctx, cur.Quote.City, cur.Quote.Tier)
+	sched, err := s.Fees.Schedule(ctx, cur.Quote)
+	if err != nil {
+		return CancelPreview{}, err
+	}
+	p, err := s.rules(ctx, cur)
 	if err != nil {
 		return CancelPreview{}, err
 	}
 	c := domain.RiderCancel{FeeSen: sched.CancellationFeeSen}
-	s.whoIsLate(ctx, cur, &c)
+	s.whoIsLate(ctx, cur, p, &c)
 	now := s.Clock.Now()
 	t := *cur
 	t.ReviewFlags = slices.Clone(cur.ReviewFlags)
-	if _, err := t.CancelByRider(c, s.params(), now); err != nil {
+	if _, err := t.CancelByRider(c, p, now); err != nil {
 		return CancelPreview{}, err
 	}
 	out := CancelPreview{FeeSen: t.CancelFeeSen}
 	if cur.State == domain.DriverAssigned || cur.State == domain.DriverArrived {
 		out.FreeReasons = []string{domain.ReasonDriverAsked}
-		if end := cur.AssignedAt.Add(s.params().FreeCancelWindow); end.After(now) {
+		if end := cur.AssignedAt.Add(p.FreeCancelWindow); end.After(now) {
 			out.FreeUntil = end
 		}
 	}
@@ -375,17 +380,19 @@ func (s *Service) CancelTrip(ctx context.Context, tripID, actor, userID, reason 
 	if err != nil {
 		return nil, err
 	}
-	var fee int64
+	p, err := s.rules(ctx, cur)
+	if err != nil {
+		return nil, err
+	}
 	var sched FeeSchedule
 	if actor == domain.ActorRider || actor == domain.ActorDriver && reason == domain.ReasonNoShow {
-		if sched, err = s.Fees.Schedule(ctx, cur.Quote.City, cur.Quote.Tier); err != nil {
+		if sched, err = s.Fees.Schedule(ctx, cur.Quote); err != nil {
 			return nil, err
 		}
-		fee = sched.CancellationFeeSen
 	}
-	byRider := domain.RiderCancel{Reason: reason, FeeSen: fee, ShownFeeSen: shownFeeSen}
+	byRider := domain.RiderCancel{Reason: reason, FeeSen: sched.CancellationFeeSen, ShownFeeSen: shownFeeSen}
 	if actor == domain.ActorRider && userID == cur.RiderID {
-		s.whoIsLate(ctx, cur, &byRider)
+		s.whoIsLate(ctx, cur, p, &byRider)
 	}
 	return s.change(ctx, tripID, "TripCancelled", actor, func(tx Tx, t *domain.Trip, now time.Time) (bool, []Event, error) {
 		from, driver := t.State, t.DriverID
@@ -399,16 +406,16 @@ func (s *Service) CancelTrip(ctx context.Context, tripID, actor, userID, reason 
 			}
 			if reason == domain.ReasonDriverAsked {
 				var err error
-				if byRider.EarlierClaims, err = tx.RiderCancels(ctx, t.RiderID, reason, now.Add(-s.params().DriverAskedWindow)); err != nil {
+				if byRider.EarlierClaims, err = tx.RiderCancels(ctx, t.RiderID, reason, now.Add(-p.DriverAskedWindow)); err != nil {
 					return false, nil, err
 				}
 			}
-			changed, err := t.CancelByRider(byRider, s.params(), now)
+			changed, err := t.CancelByRider(byRider, p, now)
 			if err != nil || !changed {
 				return false, nil, err
 			}
 		case domain.ActorDriver:
-			r, err := t.CancelByDriver(userID, reason, fee, s.params(), now)
+			r, err := t.CancelByDriver(userID, reason, sched.NoShowFeeSen, p, now)
 			if err != nil || !r.Changed {
 				return false, nil, err
 			}
@@ -571,4 +578,25 @@ func (s *Service) params() domain.Params {
 		return s.ParamSet.Value()
 	}
 	return s.Params
+}
+
+// rules are the parameters trip t runs by: the version it was booked with, whatever is active now. A
+// change of the waiting or cancelling rules therefore never reaches a rider and a driver who
+// are already on their way (trip TSD §8). Ask before a transaction: it may read the store.
+func (s *Service) rules(ctx context.Context, t *domain.Trip) (domain.Params, error) {
+	now := s.params()
+	if s.ParamSet == nil || t.ParamsVersion == "" || t.ParamsVersion == now.Ref {
+		return now, nil // "": booked before trips kept their version
+	}
+	booked, err := s.ParamSet.AtRef(ctx, t.ParamsVersion)
+	switch {
+	case err == nil:
+		return booked, nil
+	case apperr.KindOf(err) == apperr.NotFound || apperr.KindOf(err) == apperr.Invalid:
+		// It will never be readable; the trip must still end.
+		slog.ErrorContext(ctx, "rules of the booking cannot be read; the rules of now apply", obs.TripID(t.ID),
+			slog.String("params_version", t.ParamsVersion), obs.Err(err))
+		return now, nil
+	}
+	return domain.Params{}, apperr.Wrap(apperr.Unavailable, "", err)
 }

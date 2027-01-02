@@ -43,11 +43,11 @@ func snapshot(quoteID string) []byte {
 	return b
 }
 
-var testSchedule = FeeSchedule{CancellationFeeSen: 500, WaitingPerMinSen: 30, CommissionBP: 2000}
+var testSchedule = FeeSchedule{CancellationFeeSen: 500, NoShowFeeSen: 600, WaitingPerMinSen: 30, CommissionBP: 2000}
 
 type fakeFees struct{}
 
-func (fakeFees) Schedule(context.Context, string, string) (FeeSchedule, error) {
+func (fakeFees) Schedule(context.Context, domain.Quote) (FeeSchedule, error) {
 	return testSchedule, nil
 }
 

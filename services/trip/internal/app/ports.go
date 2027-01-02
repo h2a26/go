@@ -94,9 +94,9 @@ type Quotes interface {
 	Claim(ctx context.Context, quoteID, riderID, requestID string, signed []byte) (domain.Quote, error)
 }
 
-// FeeSchedule is pricing's fee schedule for a city and tier (PRC-P-10).
+// FeeSchedule is pricing's fee schedule for a city and tier (PRC-P-10, 11).
 type FeeSchedule struct {
-	CancellationFeeSen, WaitingPerMinSen int64
+	CancellationFeeSen, NoShowFeeSen, WaitingPerMinSen int64
 	// CommissionBP is the platform's commission in basis points of the surged fare, also
 	// taken from cancellation fees (TRP-BR-03).
 	CommissionBP int32
@@ -107,9 +107,9 @@ func (f FeeSchedule) Commission(feeSen int64) int64 {
 	return (feeSen*int64(f.CommissionBP) + 5000) / 10000
 }
 
-// Fees returns the fee schedule for a city and tier.
+// Fees returns the fees a quote was priced with: of its city and tier, at its version.
 type Fees interface {
-	Schedule(ctx context.Context, city, tier string) (FeeSchedule, error)
+	Schedule(ctx context.Context, q domain.Quote) (FeeSchedule, error)
 }
 
 // Fares finalises a fare (pricing.FinalizeFare) from the stored quote snapshot and, when

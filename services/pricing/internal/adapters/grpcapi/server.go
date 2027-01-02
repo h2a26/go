@@ -102,8 +102,8 @@ func Breakdown(b domain.Breakdown, version string) *pricingv1.FareBreakdown {
 	return out
 }
 
-func (s *Server) GetFeeSchedule(_ context.Context, r *pricingv1.GetFeeScheduleRequest) (*pricingv1.GetFeeScheduleResponse, error) {
-	f, err := s.App.Fees(r.GetCity(), r.GetTier())
+func (s *Server) GetFeeSchedule(ctx context.Context, r *pricingv1.GetFeeScheduleRequest) (*pricingv1.GetFeeScheduleResponse, error) {
+	f, err := s.App.Fees(ctx, r.GetCity(), r.GetTier(), r.GetParamsVersion())
 	if err != nil {
 		return nil, err
 	}

@@ -39,7 +39,7 @@ The columns are in `services/trip/migrations/`. What matters about the tables:
 
 | Table | Holds | Rule it protects |
 |---|---|---|
-| `trips` | One row per trip: state, `version`, `search_round` (one more at every new search), the two points and their names, the note, the signed quote as it was booked, the offer's pickup time, the final fare with the inputs it was worked out from, the cancellation and its fee, `params_version` | Partitioned by month on the UUIDv7 `id` |
+| `trips` | One row per trip: state, `version`, `search_round` (one more at every new search), the two points and their names, the note, the signed quote as it was booked, the offer's pickup time, the final fare with the inputs it was worked out from, the cancellation and its fee, and `params_version`: the rules it was booked with (§8) | Partitioned by month on the UUIDv7 `id` |
 | `rider_active_trip` | rider → trip | One active trip per rider (RID-BR-01): primary key |
 | `driver_active_assignment` | driver → trip | One trip per driver (NFR §3 invariant 1): primary key |
 | `trip_quotes` | quote → trip | A quote books at most one trip, also when pricing is down |
@@ -116,8 +116,9 @@ excluded:[driver]}` + `TripUpdated`.
 
 ### 5.4 Cancellation fee
 Rules TRP-BR-01..06 and 12 are pure functions in `internal/domain` taking (state, timestamps, arrival time at assignment,
-how late the driver is, driver movement flag, reason, parameters version). Fee amounts come from pricing parameters
-(`PRC-P-10`) via `pricing.GetFeeSchedule(city, tier)`, cached per parameter version.
+how late the driver is, driver movement flag, reason, the parameters the trip was booked with (§8)). Fee amounts are
+pricing's (`PRC-P-10`), at the version of the trip's quote: `pricing.GetFeeSchedule(city, tier, params_version)`. The fees of a
+version never change, so they are kept once read. A no-show costs the no-show fee, a late cancel the cancellation fee.
 
 *The rest of this section: M3 part 1, designed and built 2027-01-01. The screens were approved on 2026-12-20.*
 
@@ -243,8 +244,8 @@ In `DRIVER_ARRIVED`, `GetTrip` and `GetActiveTrip` carry `waiting`:
 Times, not seconds left: an answer that is read late is still right. The apps count on the server's clock, which they
 know from the `Date` of its answers. The rider's API leaves `no_show_from_ms` out.
 
-The server still decides: the same parameters are checked at the no-show and in the fare. If one changes while
-somebody waits, the clock on the screen can be off until the trip is read again.
+The server still decides, by the same parameters: the version the trip was booked with (§8). A change while somebody waits
+moves neither the clock nor the price of a minute.
 
 ### 5.9 The names of the two points
 *M3 part 2, designed 2027-01-01 (gaps N1 and N16).*
@@ -341,7 +342,40 @@ rating of the rider after it.
   many routes in maps before its cache. The load test must show this fits the routing pool (maps TSD §7).
 
 ## 8. Parameters owned
-`TRP-P-01..09`, one value for the whole system. Values per city or zone (airports) are not built.
+`TRP-P-01..09`, in the parameter set `trip` ([ADR-0018](../adr/0018-parameter-store.md)). The times of waiting can have
+exceptions; every other value is one for the whole system.
+
+**A trip keeps the rules it was booked with (TRP-BR-13).** `CreateTrip` writes the active version into
+`trips.params_version`, for example `trip@/v3`. Everything that costs the rider or the driver money reads that version, whatever
+is active by then, and the fees at the version of the quote:
+
+| By the version of the booking | By the version of now |
+|---|---|
+| `TRP-P-02`, `03`, `09` cancelling | `TRP-P-01` arrival distance |
+| `TRP-P-04`, `05` waiting and no-show, with their exceptions | `TRP-P-06` search limit |
+| `PRC-P-10`, `11` the fees (from pricing, by the quote's version) | `TRP-P-08` how long a fare may be pending |
+
+A trip booked before this was built has no version and follows the rules of now. So does a trip whose version cannot be read;
+that is logged as an error.
+
+**Exceptions.** `WaitingRules` is a list, empty today. Each names a `City`, a `Tier`, `Zones` or several of them, and has
+both times. The first that fits the trip counts; without one, `WaitingGrace` and `NoShowWait` do. Zones are those of maps in which
+the pickup lies, as pricing found them for the quote (`Quote.pickup_zone_ids`). Trip cannot check that a city or zone with that
+name exists: an exception with a typing error fits no trip, which then has the normal times.
+
+**How the business changes it.** One member of staff proposes in ops-bff, another approves; `activate_at_ms` sets a later
+start, such as a date that was announced. For example, 4 minutes everywhere and 10 at the airport:
+
+```json
+POST /params/trip/trip/proposals
+{"patch": {"WaitingGrace": "4m",
+           "WaitingRules": [{"Zones": ["KUL-KLIA"], "Grace": "10m", "NoShow": "15m"}]},
+ "note": "Airport pickups take longer"}
+```
+
+A patch replaces the whole list. Refused as `PARAMS_INVALID`, before anybody can approve: a time without a unit (`3` would
+be 3 nanoseconds), below 0 or above 1 hour, a no-show time before the end of the free waiting, and an exception that names
+nothing. The apps have no times of their own, so they need no update.
 
 ## 9. Observability
 `rh_trip_transitions_total{from,to}` (a fare that waits is a trip in `COMPLETED_PENDING_FARE`),
@@ -356,6 +390,8 @@ are P1 data; ops reads go through ops-bff with audit. PIN stored hashed.
 - Property test: random interleavings of assign/cancel/arrive/start/complete/re-dispatch never violate one-driver-one-trip or
   one-active-trip-per-rider.
 - Concurrency test: 100 parallel `AssignDriver` for one trip → exactly one success; one driver across 50 trips → one success.
+- A change of the rules between booking and the end of the trip: clock, no-show and bill stay those of the booking; the next
+  trip has the new ones. On a real database, and in the end-to-end ride while a driver waits.
 - Finaliser chaos: kill pods mid-finalisation → every trip reaches `COMPLETED` exactly once.
 
 ## 12. Implementation status
@@ -368,8 +404,6 @@ are P1 data; ops reads go through ops-bff with audit. PIN stored hashed.
   cannot give now is asked for again. `CompleteTrip` itself answers within 5 s, with the fare or as pending.
 - A quote that pricing refuses (`QUOTE_INVALID`) falls back at once. A fare that cannot be worked out at all is flagged
   `FARE_UNPRICED` for ops and left out of the sweep.
-- `params_version` on the trip is the version behind its last decision by rule: the cancellation fee, the no-show or the paid
-  waiting.
 - `GetFareInputs` answers payments only. Trips from before 16 December 2026 have no inputs; their refunds go to an agent.
 - Without `TRIP_PRICING_ADDR` a stand-in prices every quote the same; without `TRIP_LOCATION_ADDR` or `TRIP_MAPS_ADDR` an
   arrival is `ARRIVAL_UNVERIFIED` and there is no live route.
@@ -383,7 +417,7 @@ are P1 data; ops reads go through ops-bff with audit. PIN stored hashed.
 | Change of destination (TRP-FR-06): `ProposeDestinationChange`, `ConfirmDestinationChange` | A second quote during the trip |
 | Another way to pay after a failed card hold (PAY-BR-02): `ChangePaymentMethod`, reading `ChargeFailed`, the 2 minutes | A decision how the rider is asked. Today the card is charged after the ride, and a failed charge blocks the next booking |
 | A list of trips for the driver (DRV-FR-10) | The earnings of each trip, from ledger |
-| Waiting, arrival distance and no-show time per zone (TRP-P-01, 04, 05: airports) | The owner's decision between 10 and 3 minutes |
+| Arrival distance per zone or pickup point (TRP-P-01) | Ops (TRP-2) |
 
 ## 13. Open questions
 1. Keep ratings in `trip` or move to a separate reputation context when incentives arrive?

@@ -144,6 +144,11 @@ func scanTrip(row pgx.Row) (*domain.Trip, error) {
 		return nil, err
 	}
 	t.State, t.Quote.RiderID = domain.State(state), t.RiderID
+	// A snapshot that cannot be read has no zones and no version: then the general rules apply, and
+	// the fare goes to ops (FARE_UNPRICED).
+	if q, err := app.QuoteIn(t.Quote.Snapshot); err == nil {
+		t.Quote.PickupZones, t.Quote.PriceVersion = q.GetPickupZoneIds(), q.GetParamsVersion()
+	}
 	if from != nil {
 		t.PickupPlace = *from
 	}
@@ -197,12 +202,12 @@ func (x txn) InsertTrip(ctx context.Context, t *domain.Trip) error {
 	_, err := x.tx.Exec(ctx, `INSERT INTO trips (id, code, rider_id, state, version, search_round, city, tier, region_id,
 		pickup_lat_e7, pickup_lng_e7, pickup_point_id, dropoff_lat_e7, dropoff_lng_e7, quote_snapshot, upfront_fare_minor,
 		payment_method, created_at, updated_at, est_driver_net_minor, route_distance_m, route_duration_s, surge_x10,
-		pickup_place, dropoff_place, note)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26)`,
+		pickup_place, dropoff_place, note, params_version)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27)`,
 		t.ID, t.Code, t.RiderID, string(t.State), t.Version, t.SearchRound, q.City, q.Tier, q.RegionID,
 		q.Pickup.LatE7, q.Pickup.LngE7, null(q.PickupPointID), q.Dropoff.LatE7, q.Dropoff.LngE7, q.Snapshot, q.FareSen,
 		t.PaymentMethod, t.CreatedAt, t.UpdatedAt, q.EstDriverNetSen, q.DistanceM, q.DurationS, max(q.SurgeX10, 10),
-		null(t.PickupPlace), null(t.DropoffPlace), null(t.Note))
+		null(t.PickupPlace), null(t.DropoffPlace), null(t.Note), null(t.ParamsVersion))
 	return err
 }
 

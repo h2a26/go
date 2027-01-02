@@ -74,6 +74,7 @@ policy decisions. They exist so that rules can be tested end to end. Product and
 | Plus before ratings | As Just Go, except its fare and its cars; refactored when ratings are built (owner, 2027-01-01) | [SVC S5](09-service-types.md) |
 | Service types are configuration | Names, rules, fares, model lists, the registry of types and the switch-off policy change without a release; only behaviour classes are code (owner, 2026-12-15) | [SVC](09-service-types.md) |
 | Switching off a service type | Drivers may switch off any type they hold, Just Go included, unless ops lock it per city (owner, 2026-12-15) | [SVC](09-service-types.md) |
+| Free waiting at the pickup | 3 minutes everywhere, airports included. The business can change it, also for one city, type or zone; trips already booked keep their rules (owner, 2027-01-02) | [TRP](01-trip-lifecycle.md) |
 | Re-dispatch after driver cancel | Trip goes back to searching with priority; rider is not charged | [TRP](01-trip-lifecycle.md) |
 
 ## Open questions for the owner (all FSDs)
@@ -83,7 +84,7 @@ Collected 2026-12-15 from each FSD's open-questions section; each FSD stays the 
 | # | Question | Decides | Doc |
 |---|---|---|---|
 | TRP-1 | Cancellation fees by service type, and any platform share | Finance | [TRP §7](01-trip-lifecycle.md) |
-| TRP-2 | Airports: 10 minutes of free waiting as in `TRP-P-04`, or the 3 minutes the code gives everywhere; a longer no-show wait; paid parking [REG-14] | Ops | [TRP §7](01-trip-lifecycle.md) |
+| TRP-2 | Airports: a longer no-show wait; paid parking [REG-14] | Ops | [TRP §7](01-trip-lifecycle.md) |
 | PRC-1 | Real fare tables, commission and booking fee per type and city | Finance, Product | [PRC §7](02-pricing.md) |
 | PRC-2 | Surge caps or fare disclosure required? [REG-10] | Legal | [PRC §7](02-pricing.md) |
 | PRC-3 | SST on booking fee and commission [REG-09] | Legal, Finance | [PRC §7](02-pricing.md) |

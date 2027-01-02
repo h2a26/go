@@ -332,8 +332,11 @@ type Quote struct {
 	VoucherMinor int64  `protobuf:"varint,33,opt,name=voucher_minor,json=voucherMinor,proto3" json:"voucher_minor,omitempty"`
 	// The refund the voucher pays, for the ledger's voucher liability.
 	VoucherRefundId string `protobuf:"bytes,34,opt,name=voucher_refund_id,json=voucherRefundId,proto3" json:"voucher_refund_id,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// The maps zones the pickup is in (airport, special zones): trip's waiting rules can name them
+	// (TRP-P-04, 05).
+	PickupZoneIds []string `protobuf:"bytes,35,rep,name=pickup_zone_ids,json=pickupZoneIds,proto3" json:"pickup_zone_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Quote) Reset() {
@@ -602,6 +605,13 @@ func (x *Quote) GetVoucherRefundId() string {
 		return x.VoucherRefundId
 	}
 	return ""
+}
+
+func (x *Quote) GetPickupZoneIds() []string {
+	if x != nil {
+		return x.PickupZoneIds
+	}
+	return nil
 }
 
 type RouteSummary struct {
@@ -1933,9 +1943,12 @@ func (x *DriverLines) GetUnreimbursedTollsMinor() int64 {
 }
 
 type GetFeeScheduleRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	City          string                 `protobuf:"bytes,1,opt,name=city,proto3" json:"city,omitempty"`
-	Tier          string                 `protobuf:"bytes,2,opt,name=tier,proto3" json:"tier,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	City  string                 `protobuf:"bytes,1,opt,name=city,proto3" json:"city,omitempty"`
+	Tier  string                 `protobuf:"bytes,2,opt,name=tier,proto3" json:"tier,omitempty"`
+	// The version a trip's quote was priced with (Quote.params_version), so a trip keeps the fees it
+	// was booked with. Empty: the version in use now.
+	ParamsVersion string `protobuf:"bytes,3,opt,name=params_version,json=paramsVersion,proto3" json:"params_version,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1980,6 +1993,13 @@ func (x *GetFeeScheduleRequest) GetCity() string {
 func (x *GetFeeScheduleRequest) GetTier() string {
 	if x != nil {
 		return x.Tier
+	}
+	return ""
+}
+
+func (x *GetFeeScheduleRequest) GetParamsVersion() string {
+	if x != nil {
+		return x.ParamsVersion
 	}
 	return ""
 }
@@ -3071,7 +3091,7 @@ const file_rh_pricing_v1_pricing_proto_rawDesc = "" +
 	"\fsigned_quote\x18\x02 \x01(\fR\vsignedQuote\"A\n" +
 	"\vSignedQuote\x12\x14\n" +
 	"\x05quote\x18\x01 \x01(\fR\x05quote\x12\x1c\n" +
-	"\tsignature\x18\x02 \x01(\fR\tsignature\"\x97\n" +
+	"\tsignature\x18\x02 \x01(\fR\tsignature\"\xbf\n" +
 	"\n" +
 	"\x05Quote\x12\x19\n" +
 	"\bquote_id\x18\x01 \x01(\tR\aquoteId\x12\x10\n" +
@@ -3111,7 +3131,8 @@ const file_rh_pricing_v1_pricing_proto_rawDesc = "" +
 	"\n" +
 	"voucher_id\x18  \x01(\tR\tvoucherId\x12#\n" +
 	"\rvoucher_minor\x18! \x01(\x03R\fvoucherMinor\x12*\n" +
-	"\x11voucher_refund_id\x18\" \x01(\tR\x0fvoucherRefundId\"\x82\x02\n" +
+	"\x11voucher_refund_id\x18\" \x01(\tR\x0fvoucherRefundId\x12&\n" +
+	"\x0fpickup_zone_ids\x18# \x03(\tR\rpickupZoneIds\"\x82\x02\n" +
 	"\fRouteSummary\x12\x1d\n" +
 	"\n" +
 	"distance_m\x18\x01 \x01(\x05R\tdistanceM\x12\x1d\n" +
@@ -3232,10 +3253,11 @@ const file_rh_pricing_v1_pricing_proto_rawDesc = "" +
 	"\vtopup_minor\x18\x04 \x01(\x03R\n" +
 	"topupMinor\x12)\n" +
 	"\x10commission_minor\x18\x05 \x01(\x03R\x0fcommissionMinor\x128\n" +
-	"\x18unreimbursed_tolls_minor\x18\x06 \x01(\x03R\x16unreimbursedTollsMinor\"?\n" +
+	"\x18unreimbursed_tolls_minor\x18\x06 \x01(\x03R\x16unreimbursedTollsMinor\"f\n" +
 	"\x15GetFeeScheduleRequest\x12\x12\n" +
 	"\x04city\x18\x01 \x01(\tR\x04city\x12\x12\n" +
-	"\x04tier\x18\x02 \x01(\tR\x04tier\"\xff\x01\n" +
+	"\x04tier\x18\x02 \x01(\tR\x04tier\x12%\n" +
+	"\x0eparams_version\x18\x03 \x01(\tR\rparamsVersion\"\xff\x01\n" +
 	"\x16GetFeeScheduleResponse\x124\n" +
 	"\x16cancellation_fee_minor\x18\x01 \x01(\x03R\x14cancellationFeeMinor\x12)\n" +
 	"\x11no_show_fee_minor\x18\x02 \x01(\x03R\x0enoShowFeeMinor\x128\n" +

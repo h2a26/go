@@ -16,6 +16,7 @@ type Zones struct {
 	InServiceArea bool
 	RegionID      int32    // dispatch region of the pickup
 	ZoneIDs       []string // surcharge zones the pickup or dropoff is in (airport, special zones)
+	PickupZoneIDs []string // those the pickup is in
 }
 
 // TollPlaza is a toll on a route: an open-system plaza, or a closed-system entry/exit pair.

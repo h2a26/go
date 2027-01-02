@@ -73,7 +73,7 @@ values stay code). Where each decision records its version:
 |---|---|---|
 | pricing | `quotes.params_version` | the quote's fare rules, surge and fees; replayed at final fare |
 | dispatch | `offers.params_version` | candidate search, scoring and countdowns |
-| trip | `trips.params_version` | the cancellation fee window, no-show wait or billable waiting |
+| trip | `trips.params_version` | written at the booking: free cancelling, free waiting and the no-show time of the whole trip (TRP-BR-13) |
 | payments | `charges.params_version`, `driver_debt_status.params_version` | the hold, the retry schedule, the debt limits |
 | driver-supply | `online_sessions.params_version`, `driver_actions.params_version` | eligibility and liveness, the appeal window |
 | identity | — (logs) | OTP limits and token lifetimes act on Valkey keys and tokens, not on rows; validation keeps revocation sound across changes (identity TSD §12) |

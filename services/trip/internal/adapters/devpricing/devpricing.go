@@ -48,10 +48,10 @@ func (p Pricing) Claim(_ context.Context, quoteID, riderID, _ string, _ []byte) 
 
 // schedule is the stand-in fee schedule: RM 5 to cancel, 30 sen a minute of waiting, 20%
 // commission.
-var schedule = app.FeeSchedule{CancellationFeeSen: 500, WaitingPerMinSen: 30, CommissionBP: 2000}
+var schedule = app.FeeSchedule{CancellationFeeSen: 500, NoShowFeeSen: 500, WaitingPerMinSen: 30, CommissionBP: 2000}
 
 // Schedule implements app.Fees.
-func (Pricing) Schedule(context.Context, string, string) (app.FeeSchedule, error) {
+func (Pricing) Schedule(context.Context, domain.Quote) (app.FeeSchedule, error) {
 	return schedule, nil
 }
 

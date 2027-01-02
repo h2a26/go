@@ -50,8 +50,8 @@ The owner confirms the order. Each starts at its FSD ([how to contribute](../REA
    email, reminders.
 4. Change of destination; trip PIN; pickup points and no-pickup zones (MAP-5); traffic (MAP-4).
 5. Consents and deleting an account (legal texts first).
-6. Zones: airport queue, waiting times and fees per zone. **Open:** free waiting at airports is 10 min in the FSD and 3 min
-   everywhere in code.
+6. Zones: airport queue, arrival distance and fees per zone. Free waiting and the no-show time can already differ by city,
+   type or zone ([trip TSD §8](../04-tsd/trip.md)); today they are 3 and 5 minutes everywhere (owner, 2027-01-02).
 7. A web app for the console; search, audit viewer, reports, messages to drivers.
 8. `ts-pay`: refunds and chargebacks as signals for the safety team.
 9. Real providers: cards, bank, payout rail (PAY open questions 1–2); e-invoices; statements as PDF.
@@ -73,7 +73,7 @@ The owner confirms the order. Each starts at its FSD ([how to contribute](../REA
 
 | Service | Left to build |
 |---|---|
-| trip | Ratings, change of destination, PIN, waiting per zone |
+| trip | Ratings, change of destination, PIN, arrival distance and no-show time per zone |
 | dispatch | Zone rules, airport queue, batching |
 | location | Archive of traces, reports of suspicious positions |
 | device-gateway, push-router | Limits per address for QUIC; a break-glass mode |

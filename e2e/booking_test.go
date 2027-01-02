@@ -563,6 +563,7 @@ func (r *run) driverAsks(t *testing.T) {
 		dw.StartedAtMs != rw.StartedAtMs || dw.PaidFromMs != rw.PaidFromMs || dw.NoShowFromMs <= dw.PaidFromMs {
 		t.Fatalf("waiting clock: rider %+v, driver %+v", rw, dw)
 	}
+	r.waitingRulesChange(t, b.TripId, *rw, *dw)
 	var p riderapi.CancelFee
 	r.rider.do(t, http.MethodGet, "/trips/"+b.TripId+"/cancel-preview", nil).expect(t, http.StatusOK, &p)
 	if p.FreeReasons == nil || !slices.Contains(*p.FreeReasons, "DRIVER_ASKED") {
@@ -578,6 +579,44 @@ func (r *run) driverAsks(t *testing.T) {
 	r.staff(t, "cs1").do(t, http.MethodGet, "/trips/"+b.TripId, nil).expect(t, http.StatusOK, &seen)
 	if f := seen.Trip.ReviewFlags; f == nil || !slices.Contains(*f, "DRIVER_ASKED_TO_CANCEL") {
 		t.Fatalf("staff do not see why the cancel was free: %+v", seen.Trip)
+	}
+}
+
+// waitingRulesChange is trip TSD §8: two admins shorten the free waiting and give the airport its own
+// while a driver waits. Both apps keep the clock the trip was booked with.
+func (r *run) waitingRulesChange(t *testing.T, tripID string, rw riderapi.Waiting, dw driverapi.Waiting) {
+	admin, admin2 := r.staff(t, "admin"), r.staff(t, "admin2")
+	change := func(patch map[string]any) {
+		t.Helper()
+		var proposed, approved opsapi.ParamResult
+		admin.do(t, http.MethodPost, "/params/trip/trip/proposals", opsapi.ParamProposal{Patch: patch, Note: "e2e: waiting rules"}).
+			expect(t, http.StatusOK, &proposed)
+		admin2.do(t, http.MethodPost, fmt.Sprintf("/params/trip/trip/versions/%d/approve", proposed.Set.Version),
+			opsapi.ParamDecision{Note: "e2e: second pair of eyes"}).expect(t, http.StatusOK, &approved)
+		r.audits = append(r.audits, proposed.AuditId, approved.AuditId)
+		if approved.Set.State != opsapi.ACTIVE {
+			t.Fatalf("approval: %+v", approved.Set)
+		}
+	}
+	admin.do(t, http.MethodPost, "/params/trip/trip/proposals", opsapi.ParamProposal{
+		Patch: map[string]any{"WaitingGrace": 3}, Note: "e2e: 3 without a unit"}).
+		refused(t, http.StatusUnprocessableEntity, "https://errors.trip.rh/PARAMS_INVALID")
+	// Whatever was set before is set again, also when a check below fails: a local stack has one database.
+	var was opsapi.ParamSet
+	admin.do(t, http.MethodGet, "/params/trip/trip/versions/0", nil).expect(t, http.StatusOK, &was)
+	if was.Body == nil {
+		t.Fatalf("active rules: %+v", was)
+	}
+	defer change(map[string]any{"WaitingGrace": (*was.Body)["WaitingGrace"], "WaitingRules": (*was.Body)["WaitingRules"]})
+	change(map[string]any{"WaitingGrace": "1m",
+		"WaitingRules": []any{map[string]any{"Zones": []string{"KUL-KLIA"}, "Grace": "10m", "NoShow": "15m"}}})
+	var v riderapi.TripView
+	r.rider.do(t, http.MethodGet, "/trips/"+tripID, nil).expect(t, http.StatusOK, &v)
+	var at driverapi.ActiveTrip
+	r.driver.do(t, http.MethodGet, "/trips/active", nil).expect(t, http.StatusOK, &at)
+	if v.Waiting == nil || at.Trip == nil || at.Trip.Waiting == nil || v.Waiting.PaidFromMs != rw.PaidFromMs ||
+		at.Trip.Waiting.PaidFromMs != dw.PaidFromMs || at.Trip.Waiting.NoShowFromMs != dw.NoShowFromMs {
+		t.Fatalf("the change reached a driver who waits: rider %+v, driver %+v", v.Waiting, at.Trip)
 	}
 }
 

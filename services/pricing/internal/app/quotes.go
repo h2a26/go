@@ -186,7 +186,7 @@ func (s *Service) CreateQuotes(ctx context.Context, q QuoteRequest) ([]Offer, st
 			SurgeMultiplier: float64(x10) / 10, SurgeVersion: surgeVer, ParamsVersion: p.Version,
 			TileVersion: route.TileVersion, SpeedVersion: route.SpeedVersion, EtaModelVersion: route.ETAModelVersion,
 			CreatedAtMs: now.UnixMilli(), ExpiresAtMs: now.Add(p.QuoteTTL).UnixMilli(),
-			DispatchRegionId: zones.RegionID, EstDriverNetMinor: u.DriverEstimate(rule),
+			DispatchRegionId: zones.RegionID, EstDriverNetMinor: u.DriverEstimate(rule), PickupZoneIds: zones.PickupZoneIDs,
 		}
 		if terms != nil {
 			pq.PromoCampaignId, pq.PromoDiscountMinor = terms.CampaignID, u.Lines.Promo

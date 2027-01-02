@@ -174,7 +174,7 @@ func TestShownFeeIsChecked(t *testing.T) {
 
 type brokenFees struct{}
 
-func (brokenFees) Schedule(context.Context, string, string) (FeeSchedule, error) {
+func (brokenFees) Schedule(context.Context, domain.Quote) (FeeSchedule, error) {
 	return FeeSchedule{}, apperr.New(apperr.Unavailable, "", "pricing down")
 }
 

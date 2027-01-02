@@ -3,6 +3,7 @@ package app_test
 import (
 	"context"
 	"fmt"
+	"maps"
 	"math/rand/v2"
 	"slices"
 	"strconv"
@@ -241,6 +242,22 @@ func TestQuoteClaimFinalize(t *testing.T) {
 	if err != nil || b.Rider.Total() != car.GetTotalMinor() || b.Driver.Topup != int64((r.DurationS*20+30)/60) {
 		t.Fatalf("top-up: %v total %d topup %d", err, b.Rider.Total(), b.Driver.Topup)
 	}
+
+	// A change of the fees leaves the trips that are booked alone: trip asks for its quote's version.
+	dearer := e.svc.Params
+	dearer.Version, dearer.Rules = "dearer", maps.Clone(dearer.Rules)
+	rc := dearer.Rules[e.city+"/car"]
+	rc.CancelFeeMinor, rc.NoShowFeeMinor, rc.WaitPerMinMinor = 900, 950, 99
+	dearer.Rules[e.city+"/car"] = rc
+	before := e.svc.Params
+	e.svc.Params = dearer
+	now, err := e.svc.Fees(ctx, e.city, "car", "")
+	booked, berr := e.svc.Fees(ctx, e.city, "car", q.GetParamsVersion())
+	if err != nil || berr != nil || now.CancelFee != 900 || now.NoShowFee != 950 || now.WaitPerMin != 99 ||
+		booked.CancelFee != 500 || booked.NoShowFee != 500 || booked.WaitPerMin != 30 || booked.ParamsVersion != q.GetParamsVersion() {
+		t.Fatalf("fees now %+v %v, of the booking %+v %v", now, err, booked, berr)
+	}
+	e.svc.Params = before
 
 	// A tampered snapshot is refused.
 	var sq pricingv1.SignedQuote

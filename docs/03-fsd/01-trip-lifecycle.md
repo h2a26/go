@@ -74,6 +74,7 @@ Payment status is a **separate** field (see [Payments](04-payments.md)) so payme
 | TRP-BR-09 | After `CompleteTrip`, the trip is `COMPLETED_PENDING_FARE`. Rider sees "Upfront fare RM X — finalising"; driver sees estimated earnings. |
 | TRP-BR-10 | If the fare cannot be finalised within `TRP-P-08` (e.g. map matching unavailable), finalise at the **upfront fare** plus waiting fee and quoted tolls, and flag the trip for later review. The rider is never charged more on review; the driver may be topped up. |
 | TRP-BR-11 | Trips caught in a **region failover** ([DR doc](../05-cross-cutting/dr-resilience.md) §5.3): not yet assigned or not started → cancelled with no fee for either side; on trip → completed at the upfront fare and flagged for review (as TRP-BR-10); fare pending → finalised from stored inputs, or the upfront fare if the trace was lost. |
+| TRP-BR-13 | **A trip keeps the rules it was booked with** (owner, 2027-01-02): free cancelling, free waiting, the no-show time, and the fees for cancelling, a no-show and a minute of waiting. A change of any of them counts for trips booked after it. Exceptions: the search limit, the arrival distance and the time a fare may be pending change no price, so they count at once. |
 
 ## 5. Parameters
 
@@ -82,24 +83,30 @@ Payment status is a **separate** field (see [Payments](04-payments.md)) so payme
 | TRP-P-01 | Arrival geofence radius | 150 m (airports and malls may override per pickup point) | per zone / pickup point |
 | TRP-P-02 | Free rider cancellation window after assignment | 2 min | per city |
 | TRP-P-03 | ETA growth that makes rider cancel free | 5 min | per city |
-| TRP-P-04 | Waiting grace at pickup | 3 min (airports 10 min) | per zone |
-| TRP-P-05 | No-show wait before driver may cancel | 5 min after arrival | per zone |
+| TRP-P-04 | Waiting grace at pickup | 3 min, also at airports (owner, 2027-01-02) | everywhere, with exceptions by city, service type or pickup zone; none set |
+| TRP-P-05 | No-show wait before driver may cancel | 5 min after arrival; never before the free waiting ends | as TRP-P-04 |
 | TRP-P-06 | Search time limit | 3 min | per city, tier |
 | TRP-P-07 | Rating window | 72 h | global |
 | TRP-P-08 | Maximum fare-pending time | 15 min | global |
 | TRP-P-09 | `DRIVER_ASKED` claims before the rider is reviewed (TRP-BR-12) | 3 in 30 days | global |
 
-Today each value is one for the whole system; "per city" and "per zone" are the goal (trip TSD §12). `TRP-P-06` is also in
-dispatch's parameters: change both together.
+**The business can change these values at any time, without a release** (owner, 2027-01-02): one member of staff proposes,
+another approves, at once or for a set time (trip TSD §8). A change counts for trips booked after it. A trip keeps the
+rules and the fees it was booked with (TRP-BR-13), so nobody's clock moves while they wait.
+
+Exceptions by city, type or zone exist for `TRP-P-04` and `TRP-P-05`. Every other value is one for the whole system today;
+"per city" and "per zone" are the goal (trip TSD §12). `TRP-P-06` is also in dispatch's parameters: change both together.
 
 ## 6. Acceptance criteria (examples)
 
 - **Given** a trip `DRIVER_ASSIGNED` for 90 s, **when** the rider cancels, **then** no fee is charged and the driver's lock is released.
 - **Given** a trip `DRIVER_ASSIGNED` for 5 min, **when** the rider cancels with the reason `DRIVER_ASKED`, **then** no fee is charged, the driver is not credited, and the trip is flagged for review (TRP-BR-12).
+- **Given** free waiting of 3 min and a driver who waits at the pickup, **when** the business changes it to 1 min, **then** this rider still waits free for 3 min, and the next booking has 1 min (TRP-BR-13).
 - **Given** a driver 400 m from pickup, **when** the driver taps *Arrived*, **then** the request is refused with "Not at pickup yet".
 - **Given** two concurrent `AssignDriver` calls for one trip, **then** exactly one succeeds (ADR-0009 L2).
 - **Given** map matching is down for 16 min after completion, **then** the trip completes at the upfront fare and is flagged.
 
 ## 7. Open questions
 1. Should cancellation fees differ by tier, and is any share kept by the platform? (Finance)
-2. Do airports need a longer no-show wait and a paid parking component? (Ops, REG-14)
+2. Do airports need a longer no-show wait (now a setting: an exception for the zone, trip TSD §8) and a paid parking component
+   (not built)? (Ops, REG-14)
