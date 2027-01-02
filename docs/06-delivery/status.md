@@ -35,7 +35,7 @@ This is the one page that says where the system stands. When it disagrees with a
 |---|---|
 | Third release of the apps (M3) | Backend and apps: fair waiting, names and note, saved places and default card, list of rides are built. Rest: §4 |
 | Maps of our own ([ADR-0022](../adr/0022-open-source-maps.md)) | Tiles, place search, route lines and navigation built. Test drives (S-05) open |
-| Contracts for the apps | Last tag `api/v1.6.0`. The next, `api/v1.7.0`, is not tagged: it holds everything since 2027-01-01 |
+| Contracts for the apps | Last tag `api/v1.7.0` (2027-01-02); both apps use it |
 
 ## 4. To do, in order
 
