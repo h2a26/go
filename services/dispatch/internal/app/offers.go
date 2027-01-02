@@ -81,7 +81,7 @@ func (s *Service) AcceptOffer(ctx context.Context, offerID, driverID, requestID 
 		slogWarn(ctx, "vehicle unknown at accept", o, verr)
 	}
 	actx, cancel := context.WithTimeout(ctx, AssignTimeout)
-	err = s.Trips.Assign(actx, o.JobID, o.Round, o.ID, driverID, vehicle)
+	err = s.Trips.Assign(actx, o.JobID, o.Round, o.ID, driverID, vehicle, o.PickupETAS)
 	cancel()
 	switch {
 	case err == nil:

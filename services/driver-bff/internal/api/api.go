@@ -318,6 +318,12 @@ func (a *API) GetActiveTrip(ctx context.Context, _ driverapi.GetActiveTripReques
 		if f := t.GetFinalFareSen(); f > 0 {
 			v.FinalFareMinor = &f
 		}
+		if w := t.GetWaiting(); w != nil {
+			v.Waiting = &driverapi.Waiting{StartedAtMs: w.GetStartedAtMs(), PaidFromMs: w.GetPaidFromMs(), NoShowFromMs: w.GetNoShowFromMs()}
+			if p := w.GetPerMinuteSen(); p > 0 {
+				v.Waiting.PerMinuteMinor = &p
+			}
+		}
 		out.Trip = &v
 	}
 	return out, nil

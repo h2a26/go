@@ -21,6 +21,10 @@ type Params struct {
 	SearchLimit      time.Duration // TRP-P-06
 	FarePendingMax   time.Duration // TRP-P-08
 	ArrivalRadiusM   float64       // TRP-P-01
+	// A rider with more than DriverAskedClaims cancels for DRIVER_ASKED in DriverAskedWindow is
+	// flagged (TRP-P-09).
+	DriverAskedClaims int
+	DriverAskedWindow time.Duration
 	// FareWait is how long CompleteTrip waits for the final fare (trip TSD §5.3 step 3).
 	FareWait time.Duration
 }
@@ -29,39 +33,84 @@ type Params struct {
 func DefaultParams() Params {
 	return Params{Version: 0, FreeCancelWindow: 2 * time.Minute, ETAGrowthFree: 5 * time.Minute,
 		WaitingGrace: 3 * time.Minute, NoShowWait: 5 * time.Minute, SearchLimit: 3 * time.Minute,
-		FarePendingMax: 15 * time.Minute, ArrivalRadiusM: 150, FareWait: 5 * time.Second}
+		FarePendingMax: 15 * time.Minute, ArrivalRadiusM: 150, DriverAskedClaims: 3, DriverAskedWindow: 30 * 24 * time.Hour,
+		FareWait: 5 * time.Second}
 }
 
 // RiderCancel is what the rider-cancel rules need beyond the trip.
 type RiderCancel struct {
 	Reason string
-	// ETAGrowth is the driver's latest pickup ETA minus the ETA shown at assignment;
-	// MovedAway is true when the driver drove away from pickup for over 2 minutes.
-	// Both are zero when location cannot tell (TRP-BR-04 then cannot apply).
-	ETAGrowth time.Duration
-	MovedAway bool
+	// Arriving is when a driver on the way will be at the pickup, and DroveAway that they have
+	// been driving away from it for 2 minutes. Both are zero when location and maps cannot tell;
+	// then only the clock says who is late (TRP-BR-04).
+	Arriving  time.Time
+	DroveAway bool
+	// EarlierClaims is how often this rider has cancelled for DRIVER_ASKED in the window of TRP-P-09.
+	EarlierClaims int
 	// FeeSen is the cancellation fee for the trip's city and tier (PRC-P-10).
 	FeeSen int64
+	// ShownFeeSen is the fee the rider saw; nil when the app did not say.
+	ShownFeeSen *int64
 }
 
-// CancelByRider applies TRP-BR-01..04. Retrying after the trip was cancelled returns no change.
+// ReasonDriverAsked is the CancelTrip reason a rider sends for TRP-BR-12.
+const ReasonDriverAsked = "DRIVER_ASKED"
+
+// LateBy is how far the driver is behind the arrival promised at assignment, negative when they
+// are early: at the pickup by when they came, on the way by arriving (zero: not known), and at
+// least by now. 0 when nothing was promised.
+func (t *Trip) LateBy(arriving, now time.Time) time.Duration {
+	if t.PickupETAS == 0 || t.AssignedAt.IsZero() {
+		return 0
+	}
+	there := now
+	if t.State == DriverArrived {
+		there = t.WaitingStartedAt
+	} else if arriving.After(now) {
+		there = arriving
+	}
+	return there.Sub(t.AssignedAt.Add(time.Duration(t.PickupETAS) * time.Second))
+}
+
+// riderFee is what a cancel costs the rider now, and the review flags it earns
+// (TRP-BR-01..04 and 12).
+func (t *Trip) riderFee(c RiderCancel, p Params, now time.Time) (int64, []string, error) {
+	switch t.State {
+	case Searching: // TRP-BR-01
+		return 0, nil, nil
+	case DriverAssigned, DriverArrived:
+	default:
+		return 0, nil, illegal(t, "rider cancel")
+	}
+	switch {
+	case c.Reason == ReasonDriverAsked: // TRP-BR-12
+		if c.EarlierClaims >= p.DriverAskedClaims {
+			return 0, []string{FlagDriverAsked, FlagRiderClaims}, nil
+		}
+		return 0, []string{FlagDriverAsked}, nil
+	case now.Sub(t.AssignedAt) <= p.FreeCancelWindow: // TRP-BR-02
+		return 0, nil, nil
+	case t.State == DriverAssigned && c.DroveAway, t.LateBy(c.Arriving, now) > p.ETAGrowthFree: // TRP-BR-04
+		return 0, []string{FlagDriverETAGrew}, nil
+	}
+	return c.FeeSen, nil, nil // TRP-BR-03
+}
+
+// CancelByRider applies TRP-BR-01..04 and 12, and charges no more than the rider was shown
+// (trip TSD §5.4). Retrying after the trip was cancelled returns no change.
 func (t *Trip) CancelByRider(c RiderCancel, p Params, now time.Time) (bool, error) {
 	if t.State == CancelledByRider {
 		return false, nil
 	}
-	var fee int64
-	switch t.State {
-	case Searching: // TRP-BR-01
-	case DriverAssigned, DriverArrived:
-		switch {
-		case c.ETAGrowth > p.ETAGrowthFree || c.MovedAway: // TRP-BR-04
-			t.flag(FlagDriverETAGrew)
-		case now.Sub(t.AssignedAt) <= p.FreeCancelWindow: // TRP-BR-02
-		default: // TRP-BR-03
-			fee = c.FeeSen
-		}
-	default:
-		return false, illegal(t, "rider cancel")
+	fee, flags, err := t.riderFee(c, p, now)
+	if err != nil {
+		return false, err
+	}
+	if c.ShownFeeSen != nil && fee > *c.ShownFeeSen {
+		return false, apperr.New(apperr.FailedPrecondition, ReasonCancelFeeChanged, "the fee is higher than the one shown")
+	}
+	for _, f := range flags {
+		t.flag(f)
 	}
 	t.ParamsVersion = p.Ref
 	t.cancelled(CancelledByRider, ActorRider, c.Reason, fee, now)
@@ -104,7 +153,7 @@ func (t *Trip) CancelByDriver(driverID, reason string, feeSen int64, p Params, n
 		return DriverCancelResult{}, illegal(t, "driver cancel")
 	}
 	left := t.DriverID
-	t.DriverID, t.VehicleID, t.AssignedAt, t.WaitingStartedAt = "", "", time.Time{}, time.Time{}
+	t.DriverID, t.VehicleID, t.AssignedAt, t.PickupETAS, t.WaitingStartedAt = "", "", time.Time{}, 0, time.Time{}
 	t.SearchRound++
 	t.changed(Searching, now)
 	return DriverCancelResult{Changed: true, Redispatch: true, LeftDriver: left}, nil
@@ -133,6 +182,9 @@ func (t *Trip) cancelled(s State, actor, reason string, fee int64, now time.Time
 func (p Params) Validate() error {
 	if p.ArrivalRadiusM <= 0 || p.SearchLimit <= 0 || p.FarePendingMax <= 0 || p.FareWait <= 0 {
 		return errors.New("ArrivalRadiusM, SearchLimit, FarePendingMax and FareWait must be positive")
+	}
+	if p.DriverAskedClaims < 0 || p.DriverAskedWindow < 0 {
+		return errors.New("DriverAskedClaims and DriverAskedWindow must not be negative")
 	}
 	return nil
 }

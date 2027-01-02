@@ -63,7 +63,7 @@ func TestHundredDriversRaceForOneTrip(t *testing.T) {
 	svc, pool := setup(t)
 	tr := book(t, svc)
 	errs := parallel(100, func(int) error {
-		_, err := svc.AssignDriver(context.Background(), tr.ID, 1, uuid.NewString(), uuid.NewString(), uuid.NewString())
+		_, err := svc.AssignDriver(context.Background(), tr.ID, 1, uuid.NewString(), uuid.NewString(), uuid.NewString(), 300)
 		return err
 	})
 	ok := 0
@@ -90,7 +90,7 @@ func TestOneDriverRacesFiftyTrips(t *testing.T) {
 	}
 	driver, vehicle := uuid.NewString(), uuid.NewString()
 	errs := parallel(50, func(i int) error {
-		_, err := svc.AssignDriver(context.Background(), trips[i].ID, 1, uuid.NewString(), driver, vehicle)
+		_, err := svc.AssignDriver(context.Background(), trips[i].ID, 1, uuid.NewString(), driver, vehicle, 300)
 		return err
 	})
 	ok := 0
@@ -158,8 +158,8 @@ func TestBookingPath(t *testing.T) {
 	tr := book(t, svc)
 	driver, vehicle := uuid.NewString(), uuid.NewString()
 	steps := []func() error{
-		func() error { _, err := svc.AssignDriver(ctx, tr.ID, 1, "offer-1", driver, vehicle); return err },
-		func() error { _, err := svc.AssignDriver(ctx, tr.ID, 1, "offer-1", driver, vehicle); return err }, // retry
+		func() error { _, err := svc.AssignDriver(ctx, tr.ID, 1, "offer-1", driver, vehicle, 300); return err },
+		func() error { _, err := svc.AssignDriver(ctx, tr.ID, 1, "offer-1", driver, vehicle, 300); return err }, // retry
 		func() error { _, err := svc.MarkArrived(ctx, tr.ID, driver); return err },
 		func() error { _, err := svc.StartTrip(ctx, tr.ID, driver); return err },
 		func() error {
@@ -209,6 +209,39 @@ func TestBookingPath(t *testing.T) {
 	}
 }
 
+// What the cancellation rules read survives the store: the promised pickup time, and how often
+// a rider said the driver asked them (TRP-BR-04, TRP-P-09).
+func TestCancelRulesReadTheStore(t *testing.T) {
+	svc, pool := setup(t)
+	ctx := context.Background()
+	rider, driver := uuid.NewString(), uuid.NewString()
+	for i, flags := range []int{1, 1, 1, 2} {
+		tr, err := svc.CreateTrip(ctx, app.CreateTrip{RequestID: uuid.NewString(), RiderID: rider, QuoteID: uuid.NewString(), PaymentMethod: "CASH"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := svc.AssignDriver(ctx, tr.ID, 1, uuid.NewString(), driver, uuid.NewString(), 240); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := svc.GetTrip(ctx, tr.ID); err != nil || got.PickupETAS != 240 {
+			t.Fatalf("promised %d s, %v", got.PickupETAS, err)
+		}
+		got, err := svc.CancelTrip(ctx, tr.ID, domain.ActorRider, rider, domain.ReasonDriverAsked, nil)
+		if err != nil || got.CancelFeeSen != 0 || len(got.ReviewFlags) != flags {
+			t.Fatalf("claim %d: %v %+v", i+1, err, got)
+		}
+	}
+	// A driver who leaves takes the promise along.
+	tr := book(t, svc)
+	_, _ = svc.AssignDriver(ctx, tr.ID, 1, uuid.NewString(), driver, uuid.NewString(), 240)
+	if _, err := svc.CancelTrip(ctx, tr.ID, domain.ActorDriver, driver, "flat tyre", nil); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(t, pool, "SELECT count(*) FROM trips WHERE id = $1 AND pickup_eta_s IS NULL", tr.ID); n != 1 {
+		t.Fatal("the next driver starts with the old promise")
+	}
+}
+
 // Trip TSD §5.3: CompleteTrip waits for the fare finalised from TripCompleted (here by
 // another goroutine, as the consumer would), woken by NOTIFY trip_fare; the final fare and
 // its breakdown are stored, and a second finalise changes nothing.
@@ -227,7 +260,7 @@ func TestCompleteTripWaitsForTheFare(t *testing.T) {
 	driver := uuid.NewString()
 	for _, step := range []func() error{
 		func() error {
-			_, err := svc.AssignDriver(ctx, tr.ID, 1, uuid.NewString(), driver, uuid.NewString())
+			_, err := svc.AssignDriver(ctx, tr.ID, 1, uuid.NewString(), driver, uuid.NewString(), 300)
 			return err
 		},
 		func() error { _, err := svc.MarkArrived(ctx, tr.ID, driver); return err },

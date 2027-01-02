@@ -49,7 +49,7 @@ func (s *Server) AssignDriver(ctx context.Context, r *tripv1.AssignDriverRequest
 	if err := ids("trip_id", r.GetTripId(), "driver_id", r.GetDriverId(), "vehicle_id", r.GetVehicleId()); err != nil {
 		return nil, err
 	}
-	t, err := s.App.AssignDriver(ctx, r.GetTripId(), int(r.GetSearchRound()), r.GetOfferId(), r.GetDriverId(), r.GetVehicleId())
+	t, err := s.App.AssignDriver(ctx, r.GetTripId(), int(r.GetSearchRound()), r.GetOfferId(), r.GetDriverId(), r.GetVehicleId(), int(r.GetPickupEtaS()))
 	if err != nil {
 		return nil, err
 	}
@@ -96,7 +96,7 @@ func (s *Server) CancelTrip(ctx context.Context, r *tripv1.CancelTripRequest) (*
 	if err := ids("trip_id", r.GetTripId()); err != nil {
 		return nil, err
 	}
-	t, err := s.App.CancelTrip(ctx, r.GetTripId(), r.GetActor(), r.GetUserId(), r.GetReason())
+	t, err := s.App.CancelTrip(ctx, r.GetTripId(), r.GetActor(), r.GetUserId(), r.GetReason(), r.ShownFeeSen)
 	if err != nil {
 		return nil, err
 	}
@@ -107,13 +107,13 @@ func (s *Server) CancelPreview(ctx context.Context, r *tripv1.CancelPreviewReque
 	if err := ids("trip_id", r.GetTripId(), "rider_id", r.GetRiderId()); err != nil {
 		return nil, err
 	}
-	fee, until, err := s.App.CancelPreview(ctx, r.GetTripId(), r.GetRiderId())
+	p, err := s.App.CancelPreview(ctx, r.GetTripId(), r.GetRiderId())
 	if err != nil {
 		return nil, err
 	}
-	resp := &tripv1.CancelPreviewResponse{FeeSen: fee}
-	if !until.IsZero() {
-		resp.FreeUntilMs = until.UnixMilli()
+	resp := &tripv1.CancelPreviewResponse{FeeSen: p.FeeSen, FreeReasons: p.FreeReasons}
+	if !p.FreeUntil.IsZero() {
+		resp.FreeUntilMs = p.FreeUntil.UnixMilli()
 	}
 	return resp, nil
 }
@@ -126,7 +126,7 @@ func (s *Server) GetTrip(ctx context.Context, r *tripv1.GetTripRequest) (*tripv1
 	if err != nil {
 		return nil, err
 	}
-	v := View(t)
+	v := s.view(ctx, t)
 	if r.GetIncludeRoute() {
 		v.PlannedPolyline = app.PlannedRoute(t.Quote.Snapshot)
 	}
@@ -152,7 +152,7 @@ func (s *Server) GetActiveTrip(ctx context.Context, r *tripv1.GetActiveTripReque
 	if err != nil || t == nil {
 		return &tripv1.GetActiveTripResponse{}, err
 	}
-	return &tripv1.GetActiveTripResponse{Trip: View(t)}, nil
+	return &tripv1.GetActiveTripResponse{Trip: s.view(ctx, t)}, nil
 }
 
 func (s *Server) GetLiveRoute(ctx context.Context, r *tripv1.GetLiveRouteRequest) (*tripv1.GetLiveRouteResponse, error) {
@@ -226,6 +226,16 @@ func (s *Server) GetFareInputs(ctx context.Context, r *tripv1.GetFareInputsReque
 		}
 	}
 	return out, nil
+}
+
+// view is View with the waiting clock (trip TSD §5.8).
+func (s *Server) view(ctx context.Context, t *domain.Trip) *tripv1.Trip {
+	v := View(t)
+	if w := s.App.Waiting(ctx, t); w != nil {
+		v.Waiting = &tripv1.Waiting{StartedAtMs: w.StartedAt.UnixMilli(), PaidFromMs: w.PaidFrom.UnixMilli(),
+			NoShowFromMs: w.NoShowFrom.UnixMilli(), PerMinuteSen: w.PerMinuteSen}
+	}
+	return v
 }
 
 // View maps a trip to its API shape.

@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -117,7 +118,7 @@ func TestInvariantsUnderRandomOperations(t *testing.T) {
 				if cur, e := st.Trip(ctx, id); e == nil {
 					round = cur.SearchRound - rapid.IntRange(0, 1).Draw(rt, "stale")
 				}
-				_, err = s.AssignDriver(ctx, id, round, "o", rapid.SampledFrom(drivers).Draw(rt, "driver"), "v")
+				_, err = s.AssignDriver(ctx, id, round, "o", rapid.SampledFrom(drivers).Draw(rt, "driver"), "v", 300)
 			case 2:
 				_, err = s.MarkArrived(ctx, pickTrip(), rapid.SampledFrom(drivers).Draw(rt, "driver"))
 			case 3:
@@ -127,8 +128,8 @@ func TestInvariantsUnderRandomOperations(t *testing.T) {
 			case 5:
 				actor := rapid.SampledFrom([]string{domain.ActorRider, domain.ActorDriver, domain.ActorOps}).Draw(rt, "actor")
 				user := rapid.SampledFrom(append(riders, drivers...)).Draw(rt, "user")
-				reason := rapid.SampledFrom([]string{domain.ReasonNoShow, "other"}).Draw(rt, "reason")
-				_, err = s.CancelTrip(ctx, pickTrip(), actor, user, reason)
+				reason := rapid.SampledFrom([]string{domain.ReasonNoShow, domain.ReasonDriverAsked, "other"}).Draw(rt, "reason")
+				_, err = s.CancelTrip(ctx, pickTrip(), actor, user, reason, nil)
 			case 6:
 				id := pickTrip()
 				if cur, e := st.Trip(ctx, id); e == nil {
@@ -139,7 +140,7 @@ func TestInvariantsUnderRandomOperations(t *testing.T) {
 				if id := pickTrip(); id != "none" {
 					cur, _ := st.Trip(ctx, id)
 					if cur.DriverID != "" && cur.State.HoldsDriver() {
-						if _, err := s.AssignDriver(ctx, id, cur.SearchRound, "o", cur.DriverID, "v"); err != nil {
+						if _, err := s.AssignDriver(ctx, id, cur.SearchRound, "o", cur.DriverID, "v", 300); err != nil {
 							rt.Fatalf("retried assignment refused: %v", err)
 						}
 					}
@@ -223,12 +224,12 @@ func TestDriverCancelRedispatchesWithPriority(t *testing.T) {
 	s, st, clk := newService()
 	ctx := context.Background()
 	tr, _ := s.CreateTrip(ctx, CreateTrip{RequestID: "k", RiderID: "r1", QuoteID: "q1", PaymentMethod: "CASH"})
-	if _, err := s.AssignDriver(ctx, tr.ID, 1, "o1", "d1", "v1"); err != nil {
+	if _, err := s.AssignDriver(ctx, tr.ID, 1, "o1", "d1", "v1", 300); err != nil {
 		t.Fatal(err)
 	}
 	clk.Advance(time.Minute)
 	n := len(st.st.events)
-	got, err := s.CancelTrip(ctx, tr.ID, domain.ActorDriver, "d1", "flat tyre")
+	got, err := s.CancelTrip(ctx, tr.ID, domain.ActorDriver, "d1", "flat tyre", nil)
 	if err != nil || got.State != domain.Searching || got.SearchRound != 2 {
 		t.Fatalf("%v %+v", err, got)
 	}
@@ -247,7 +248,7 @@ func TestDriverCancelRedispatchesWithPriority(t *testing.T) {
 	if a, _ := s.GetActiveAssignment(ctx, "d1"); a != "" {
 		t.Fatal("driver still held after cancelling")
 	}
-	if _, err := s.AssignDriver(ctx, tr.ID, 1, "o1", "d2", "v2"); apperr.ReasonOf(err) != domain.ReasonStaleSearchRound {
+	if _, err := s.AssignDriver(ctx, tr.ID, 1, "o1", "d2", "v2", 300); apperr.ReasonOf(err) != domain.ReasonStaleSearchRound {
 		t.Fatalf("stale offer accepted: %v", err)
 	}
 }
@@ -256,29 +257,30 @@ func TestCancelPreviewWritesNothing(t *testing.T) {
 	s, st, clk := newService()
 	ctx := context.Background()
 	tr, _ := s.CreateTrip(ctx, CreateTrip{RequestID: "k", RiderID: "r1", QuoteID: "q1", PaymentMethod: "CASH"})
-	if fee, until, err := s.CancelPreview(ctx, tr.ID, "r1"); err != nil || fee != 0 || !until.IsZero() {
-		t.Fatalf("searching: %d %v %v", fee, until, err)
+	if p, err := s.CancelPreview(ctx, tr.ID, "r1"); err != nil || p.FeeSen != 0 || !p.FreeUntil.IsZero() || p.FreeReasons != nil {
+		t.Fatalf("searching: %+v %v", p, err)
 	}
-	if _, _, err := s.CancelPreview(ctx, tr.ID, "r2"); apperr.KindOf(err) != apperr.NotFound {
+	if _, err := s.CancelPreview(ctx, tr.ID, "r2"); apperr.KindOf(err) != apperr.NotFound {
 		t.Fatalf("other rider: %v", err)
 	}
-	if _, err := s.AssignDriver(ctx, tr.ID, 1, "o1", "d1", "v1"); err != nil {
+	if _, err := s.AssignDriver(ctx, tr.ID, 1, "o1", "d1", "v1", 300); err != nil {
 		t.Fatal(err)
 	}
-	fee, until, err := s.CancelPreview(ctx, tr.ID, "r1")
-	if err != nil || fee != 0 || !until.Equal(clk.Now().Add(s.Params.FreeCancelWindow)) {
-		t.Fatalf("free window: %d %v %v", fee, until, err)
+	p, err := s.CancelPreview(ctx, tr.ID, "r1")
+	if err != nil || p.FeeSen != 0 || !p.FreeUntil.Equal(clk.Now().Add(s.Params.FreeCancelWindow)) {
+		t.Fatalf("free window: %+v %v", p, err)
 	}
 	clk.Advance(3 * time.Minute)
 	n := len(st.st.events)
-	if fee, until, err = s.CancelPreview(ctx, tr.ID, "r1"); err != nil || fee != 500 || !until.IsZero() {
-		t.Fatalf("after window: %d %v %v", fee, until, err)
+	if p, err = s.CancelPreview(ctx, tr.ID, "r1"); err != nil || p.FeeSen != 500 || !p.FreeUntil.IsZero() ||
+		!slices.Equal(p.FreeReasons, []string{domain.ReasonDriverAsked}) {
+		t.Fatalf("after window: %+v %v", p, err)
 	}
 	got, _ := s.GetTrip(ctx, tr.ID)
 	if got.State != domain.DriverAssigned || got.CancelFeeSen != 0 || len(st.st.events) != n {
 		t.Fatalf("preview changed the trip: %+v", got)
 	}
-	if c, err := s.CancelTrip(ctx, tr.ID, domain.ActorRider, "r1", "changed plans"); err != nil || c.CancelFeeSen != fee {
-		t.Fatalf("cancel charged %d, preview said %d (%v)", c.CancelFeeSen, fee, err)
+	if c, err := s.CancelTrip(ctx, tr.ID, domain.ActorRider, "r1", "changed plans", &p.FeeSen); err != nil || c.CancelFeeSen != p.FeeSen {
+		t.Fatalf("cancel charged %d, preview said %d (%v)", c.CancelFeeSen, p.FeeSen, err)
 	}
 }

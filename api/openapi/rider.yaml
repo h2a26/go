@@ -925,8 +925,17 @@ components:
         cancel_fee_minor: { type: integer, format: int64 }
         cancelled_by: { type: string }
         driver: { $ref: '#/components/schemas/DriverCard' }
+        waiting: { $ref: '#/components/schemas/Waiting' }
         created_at_ms: { type: integer, format: int64 }
         updated_at_ms: { type: integer, format: int64 }
+    Waiting:
+      type: object
+      description: The waiting clock at the pickup, only in DRIVER_ARRIVED. Count on the server's clock (the Date header)
+      required: [started_at_ms, paid_from_ms]
+      properties:
+        started_at_ms: { type: integer, format: int64, description: When the driver arrived }
+        paid_from_ms: { type: integer, format: int64, description: When the free waiting ends }
+        per_minute_minor: { type: integer, format: int64, description: 'What each minute costs after it; absent when not known' }
     LiveRouteAnswer:
       type: object
       description: Empty when there is no route to show; keep the line you have for up to 2 minutes
@@ -971,6 +980,11 @@ components:
       required: [reason]
       properties:
         reason: { type: string, enum: [CHANGED_MIND, DRIVER_TOO_FAR, DRIVER_ASKED, WRONG_PICKUP, OTHER] }
+        shown_fee_minor:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The fee the app showed for this reason. When it is higher by now, nothing is cancelled and the answer is CANCEL_FEE_CHANGED
     CancelFee:
       type: object
       required: [fee_minor]
@@ -980,6 +994,10 @@ components:
           type: integer
           format: int64
           description: When the free cancellation window ends (preview only); absent when it does not apply
+        free_reasons:
+          type: array
+          description: Reasons that cost nothing, whatever fee_minor is (preview only)
+          items: { type: string }
     TripPayment:
       type: object
       required: [trip_id, status, charges]

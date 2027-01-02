@@ -78,6 +78,7 @@ func (s *Service) Navigation(ctx context.Context, tripID, driverID string, car C
 const (
 	kindLive       = "live"
 	kindNavigation = "navigation"
+	kindCancel     = "cancel" // is the driver late? (TRP-BR-04)
 )
 
 // legOf says where the driver goes now; no leg while they go nowhere.

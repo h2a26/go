@@ -41,11 +41,12 @@ func (headerAuth) Authenticate(r *http.Request, _ bffkit.Policy) (*bffkit.Princi
 
 type fakeTrip struct {
 	tripv1.TripServiceClient
-	create *tripv1.CreateTripRequest
-	trip   *tripv1.Trip
-	cancel error
-	asked  *tripv1.GetLiveRouteRequest
-	route  *tripv1.LiveRoute
+	create   *tripv1.CreateTripRequest
+	trip     *tripv1.Trip
+	canceled *tripv1.CancelTripRequest
+	cancel   error
+	asked    *tripv1.GetLiveRouteRequest
+	route    *tripv1.LiveRoute
 }
 
 func (f *fakeTrip) GetLiveRoute(_ context.Context, r *tripv1.GetLiveRouteRequest, _ ...grpc.CallOption) (*tripv1.GetLiveRouteResponse, error) {
@@ -62,7 +63,12 @@ func (f *fakeTrip) GetTrip(context.Context, *tripv1.GetTripRequest, ...grpc.Call
 	return &tripv1.GetTripResponse{Trip: f.trip}, nil
 }
 
-func (f *fakeTrip) CancelTrip(context.Context, *tripv1.CancelTripRequest, ...grpc.CallOption) (*tripv1.CancelTripResponse, error) {
+func (f *fakeTrip) CancelPreview(context.Context, *tripv1.CancelPreviewRequest, ...grpc.CallOption) (*tripv1.CancelPreviewResponse, error) {
+	return &tripv1.CancelPreviewResponse{FeeSen: 500, FreeReasons: []string{"DRIVER_ASKED"}}, nil
+}
+
+func (f *fakeTrip) CancelTrip(_ context.Context, r *tripv1.CancelTripRequest, _ ...grpc.CallOption) (*tripv1.CancelTripResponse, error) {
+	f.canceled = r
 	return &tripv1.CancelTripResponse{FeeSen: 500}, f.cancel
 }
 
@@ -244,6 +250,40 @@ func TestTripViewIsTheRidersOwn(t *testing.T) {
 	e.supply.fail = true // the card is optional
 	if res, m = e.do(t, "GET", "/v1/trips/11111111-1111-1111-1111-111111111111", "r1", ""); res.Code != 200 || m["driver"] != nil {
 		t.Fatalf("without the card: %d %v", res.Code, m)
+	}
+}
+
+// The rider sees the clock and its price, not when the driver may leave (trip TSD §5.8).
+func TestWaitingClock(t *testing.T) {
+	e := newEnv(t)
+	e.trip.trip = &tripv1.Trip{TripId: "11111111-1111-1111-1111-111111111111", RiderId: "r1", State: "DRIVER_ARRIVED",
+		Waiting: &tripv1.Waiting{StartedAtMs: 1000, PaidFromMs: 181000, NoShowFromMs: 301000, PerMinuteSen: 30}}
+	res, m := e.do(t, "GET", "/v1/trips/11111111-1111-1111-1111-111111111111", "r1", "")
+	w, _ := m["waiting"].(map[string]any)
+	if res.Code != 200 || len(w) != 3 || w["started_at_ms"] != 1000.0 || w["paid_from_ms"] != 181000.0 || w["per_minute_minor"] != 30.0 {
+		t.Fatalf("%d %v", res.Code, w)
+	}
+	e.trip.trip.Waiting.PerMinuteSen = 0
+	_, m = e.do(t, "GET", "/v1/trips/11111111-1111-1111-1111-111111111111", "r1", "")
+	if w, _ = m["waiting"].(map[string]any); len(w) != 2 {
+		t.Fatalf("a price nobody knows: %v", w)
+	}
+}
+
+// The preview names what is free, and the fee the rider saw goes to trip, 0 included.
+func TestCancelWithTheShownFee(t *testing.T) {
+	e := newEnv(t)
+	const path = "/v1/trips/11111111-1111-1111-1111-111111111111/cancel"
+	_, m := e.do(t, "GET", path+"-preview", "r1", "")
+	if f, _ := m["free_reasons"].([]any); m["fee_minor"] != 500.0 || len(f) != 1 || f[0] != "DRIVER_ASKED" {
+		t.Fatalf("preview %v", m)
+	}
+	if e.do(t, "POST", path, "r1", `{"reason":"OTHER"}`); e.trip.canceled.ShownFeeSen != nil {
+		t.Fatalf("an app that shows nothing: %v", e.trip.canceled)
+	}
+	e.do(t, "POST", path, "r1", `{"reason":"DRIVER_ASKED","shown_fee_minor":0}`)
+	if c := e.trip.canceled; c.GetReason() != "DRIVER_ASKED" || c.ShownFeeSen == nil || *c.ShownFeeSen != 0 {
+		t.Fatalf("%v", c)
 	}
 }
 

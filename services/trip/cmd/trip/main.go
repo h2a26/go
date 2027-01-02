@@ -195,7 +195,8 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 			return err
 		}
 		defer conn.Close()
-		deps.Positions = locationclient.New(conn)
+		loc := locationclient.New(conn)
+		deps.Positions, deps.Paths = loc, loc
 		if s.mapsAddr != "" {
 			mconn, err := grpcx.Dial(s.mapsAddr, grpcx.ClientOptions{})
 			if err != nil {

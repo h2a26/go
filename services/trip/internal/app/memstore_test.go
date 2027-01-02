@@ -192,3 +192,13 @@ func (t *memTx) SetRiderBlock(_ context.Context, r string, blockingSen int64) er
 }
 
 func (t *memTx) NotifyFare(context.Context, string) error { return nil }
+
+func (t *memTx) RiderCancels(_ context.Context, r, reason string, since time.Time) (int, error) {
+	n := 0
+	for _, tr := range t.st.trips {
+		if tr.RiderID == r && tr.State == domain.CancelledByRider && tr.CancelReason == reason && !tr.UpdatedAt.Before(since) {
+			n++
+		}
+	}
+	return n, nil
+}

@@ -103,12 +103,13 @@ func (f *fakeTimeouts) Reset(_ context.Context, d string) error {
 type fakeTrips struct {
 	mu       sync.Mutex
 	assigned map[string]string
+	eta      int // of the last assignment
 	calls    int
 	err      error // returned instead of assigning
 	status   *app.TripStatus
 }
 
-func (f *fakeTrips) Assign(_ context.Context, job string, round int32, _, driver, _ string) error {
+func (f *fakeTrips) Assign(_ context.Context, job string, round int32, _, driver, _ string, etaS int) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls++
@@ -118,7 +119,7 @@ func (f *fakeTrips) Assign(_ context.Context, job string, round int32, _, driver
 	if d, ok := f.assigned[job]; ok && d != driver {
 		return apperr.New(apperr.FailedPrecondition, "TRIP_NOT_SEARCHING", "trip already has a driver")
 	}
-	f.assigned[job] = driver
+	f.assigned[job], f.eta = driver, etaS
 	return nil
 }
 
@@ -320,6 +321,9 @@ func TestOfferToBestDriverThenAccept(t *testing.T) {
 	tripID, err := e.svc.AcceptOffer(e.ctx, o.ID, near, "r1")
 	if err != nil || tripID != jobID || e.trips.assigned[jobID] != near {
 		t.Fatalf("accept: %s %v", tripID, err)
+	}
+	if e.trips.eta != o.PickupETAS || o.PickupETAS == 0 {
+		t.Fatalf("trip was promised %d s, the offer said %d", e.trips.eta, o.PickupETAS)
 	}
 	if s, _ := e.offerState(o.ID); s != domain.OfferAccepted || e.jobState(jobID) != domain.JobAssigned {
 		t.Fatalf("after accept: offer %s job %s", s, e.jobState(jobID))

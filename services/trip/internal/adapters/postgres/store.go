@@ -82,7 +82,7 @@ const selectTrip = `SELECT t.id::text, t.code, t.rider_id::text, coalesce(t.driv
 	a.assigned_at, t.waiting_started_at, t.started_at, t.completed_at, coalesce(t.final_seq, 0), coalesce(t.final_fare_minor, 0), t.final_fare,
 	coalesce(t.cancel_actor, ''), coalesce(t.cancel_reason, ''), coalesce(t.cancel_fee_minor, 0), t.created_at, t.updated_at,
 	t.est_driver_net_minor, t.route_distance_m, t.route_duration_s, t.surge_x10, coalesce(t.params_version, ''),
-	t.fare_actuals, coalesce(t.fare_waiting_s, 0), coalesce(t.fare_source, '')
+	t.fare_actuals, coalesce(t.fare_waiting_s, 0), coalesce(t.fare_source, ''), coalesce(t.pickup_eta_s, 0)
 	FROM trips t
 	LEFT JOIN trip_quotes q ON q.trip_id = t.id
 	LEFT JOIN driver_active_assignment a ON a.trip_id = t.id`
@@ -98,7 +98,7 @@ func scanTrip(row pgx.Row) (*domain.Trip, error) {
 		&assigned, &waiting, &started, &completed, &t.FinalSeq, &t.FinalFareSen, &t.FinalFare,
 		&t.CancelActor, &t.CancelReason, &t.CancelFeeSen, &t.CreatedAt, &t.UpdatedAt,
 		&t.Quote.EstDriverNetSen, &t.Quote.DistanceM, &t.Quote.DurationS, &t.Quote.SurgeX10, &t.ParamsVersion,
-		&t.FareActuals, &t.FareWaitingS, &t.FareSource)
+		&t.FareActuals, &t.FareWaitingS, &t.FareSource, &t.PickupETAS)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, apperr.New(apperr.NotFound, domain.ReasonTripNotFound, "trip not found")
 	}
@@ -165,12 +165,12 @@ func (x txn) UpdateTrip(ctx context.Context, t *domain.Trip) error {
 		review_flags = coalesce($8::text[], '{}'), waiting_started_at = $9, started_at = $10, completed_at = $11, final_seq = $12,
 		cancel_actor = $13, cancel_reason = $14, cancel_fee_minor = $15, updated_at = $16,
 		final_fare_minor = $17, final_fare = $18, params_version = $19,
-		fare_actuals = $20, fare_waiting_s = $21, fare_source = $22
+		fare_actuals = $20, fare_waiting_s = $21, fare_source = $22, pickup_eta_s = $23
 		WHERE id = $1 AND version = $2`,
 		t.ID, t.Version-1, null(t.DriverID), null(t.VehicleID), string(t.State), t.Version, t.SearchRound,
 		t.ReviewFlags, null(t.WaitingStartedAt), null(t.StartedAt), null(t.CompletedAt), null(t.FinalSeq),
 		null(t.CancelActor), null(t.CancelReason), null(t.CancelFeeSen), t.UpdatedAt,
-		finalFare(t), t.FinalFare, null(t.ParamsVersion), t.FareActuals, fareWaiting(t), null(t.FareSource))
+		finalFare(t), t.FinalFare, null(t.ParamsVersion), t.FareActuals, fareWaiting(t), null(t.FareSource), null(t.PickupETAS))
 	if err == nil && tag.RowsAffected() != 1 {
 		err = errors.New("trip changed under its row lock") // a bug, never a race
 	}
@@ -207,6 +207,13 @@ func (x txn) ClaimRider(ctx context.Context, riderID, tripID string) error {
 		err = apperr.New(apperr.FailedPrecondition, domain.ReasonActiveTripExists, "rider has an active trip")
 	}
 	return err
+}
+
+func (x txn) RiderCancels(ctx context.Context, riderID, reason string, since time.Time) (int, error) {
+	var n int
+	err := x.tx.QueryRow(ctx, `SELECT count(*) FROM trips
+		WHERE rider_id = $1 AND state = 'CANCELLED_BY_RIDER' AND cancel_reason = $2 AND updated_at >= $3`, riderID, reason, since).Scan(&n)
+	return n, err
 }
 
 func (x txn) ReleaseRider(ctx context.Context, riderID, tripID string) error {

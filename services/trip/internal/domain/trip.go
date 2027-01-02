@@ -67,9 +67,11 @@ const (
 // Review flags.
 const (
 	FlagArrivalUnverified = "ARRIVAL_UNVERIFIED"
-	FlagDriverETAGrew     = "DRIVER_ETA_GREW" // TRP-BR-04: rider cancel made free
-	FlagFareFallback      = "FARE_FALLBACK"   // trip TSD §5.3 step 4: upfront fare + waiting
-	FlagFareUnpriced      = "FARE_UNPRICED"   // the quote snapshot cannot be priced even by the fallback
+	FlagDriverETAGrew     = "DRIVER_ETA_GREW"        // TRP-BR-04: rider cancel made free
+	FlagDriverAsked       = "DRIVER_ASKED_TO_CANCEL" // TRP-BR-12: rider cancel made free
+	FlagRiderClaims       = "RIDER_CLAIMS_OFTEN"     // TRP-P-09: the rider says so often
+	FlagFareFallback      = "FARE_FALLBACK"          // trip TSD §5.3 step 4: upfront fare + waiting
+	FlagFareUnpriced      = "FARE_UNPRICED"          // the quote snapshot cannot be priced even by the fallback
 )
 
 // ErrorInfo reasons (trip TSD §2).
@@ -85,6 +87,7 @@ const (
 	ReasonNotAtPickup           = "NOT_AT_PICKUP"
 	ReasonPINMismatch           = "PIN_MISMATCH"
 	ReasonTripNotFound          = "TRIP_NOT_FOUND"
+	ReasonCancelFeeChanged      = "CANCEL_FEE_CHANGED"
 )
 
 // LatLng is a WGS84 point in degrees × 1e7.
@@ -129,6 +132,7 @@ type Trip struct {
 	PaymentMethod       string
 	ReviewFlags         []string
 	AssignedAt          time.Time // while the trip holds a driver
+	PickupETAS          int       // of the offer the driver accepted, in seconds; 0 when not known
 	WaitingStartedAt    time.Time // arrival
 	StartedAt           time.Time
 	CompletedAt         time.Time
@@ -209,8 +213,8 @@ func (t *Trip) flag(f string) {
 
 // Assign gives the trip to a driver who accepted an offer of search round round. An
 // offer from an earlier round is void after a re-dispatch (STALE_SEARCH_ROUND). A retry
-// for the same driver and round is a no-op.
-func (t *Trip) Assign(round int, driverID, vehicleID string, now time.Time) (bool, error) {
+// for the same driver and round is a no-op. pickupETAS is the pickup time of that offer.
+func (t *Trip) Assign(round int, driverID, vehicleID string, pickupETAS int, now time.Time) (bool, error) {
 	if driverID == "" {
 		return false, apperr.New(apperr.Invalid, "", "driver_id is required")
 	}
@@ -223,7 +227,7 @@ func (t *Trip) Assign(round int, driverID, vehicleID string, now time.Time) (boo
 	if round != t.SearchRound {
 		return false, apperr.New(apperr.FailedPrecondition, ReasonStaleSearchRound, "offer is from an earlier search round")
 	}
-	t.DriverID, t.VehicleID, t.AssignedAt = driverID, vehicleID, now
+	t.DriverID, t.VehicleID, t.AssignedAt, t.PickupETAS = driverID, vehicleID, now, max(pickupETAS, 0)
 	t.changed(DriverAssigned, now)
 	return true, nil
 }
@@ -290,6 +294,24 @@ func (t *Trip) Complete(driverID string, finalSeq int64, now time.Time) (bool, e
 	t.FinalSeq, t.CompletedAt = finalSeq, now
 	t.changed(CompletedPendingFare, now)
 	return true, nil
+}
+
+// Waiting is the clock at the pickup (trip TSD §5.8).
+type Waiting struct {
+	StartedAt  time.Time
+	PaidFrom   time.Time // TRP-BR-05
+	NoShowFrom time.Time // TRP-BR-06
+	// PerMinuteSen is 0 when it is not known.
+	PerMinuteSen int64
+}
+
+// Waiting returns the clock while the driver waits at the pickup.
+func (t *Trip) Waiting(p Params) (Waiting, bool) {
+	if t.State != DriverArrived {
+		return Waiting{}, false
+	}
+	return Waiting{StartedAt: t.WaitingStartedAt, PaidFrom: t.WaitingStartedAt.Add(p.WaitingGrace),
+		NoShowFrom: t.WaitingStartedAt.Add(p.NoShowWait)}, true
 }
 
 // BillableWaiting is the waiting time charged (PRC-BR-10): from arrival to start, after

@@ -19,12 +19,12 @@ cancellation and fee decisions; fare finalisation orchestration; ratings.
 | `CreateTrip(request_id, rider_id, quote_id, payment_method_id, note, signed_quote?)` | rider-bff | Idempotent by `request_id`; verifies the quote and reserves its promo via `pricing.ClaimQuote(quote_id, request_id)`, or verifies `signed_quote` (the app's copy from `CreateQuotes`) locally if pricing is down; single use via `trip_quotes` (`QUOTE_ALREADY_CLAIMED`) |
 | `GetTrip(trip_id, include_route?)` / `GetActiveTrip(user_id)` | BFFs, device-gateway `Sync()`, trust-safety (ride-check polyline), payments (refunds: rider, driver, method, `completed_at_ms`, `final_breakdown`) | Reads from writer for active trips, reader for history; `include_route` fills `planned_polyline` from the stored quote (trust-safety TSD §13.6) |
 | `GetFareInputs(trip_id)` | payments (refund fare review, PAY-BR-14) | What the fare was computed from: the quote snapshot, the actuals and billable waiting sent to `pricing.FinalizeFare`, the parameter version and source of the final fare (`PRICED`, `FALLBACK`), the final total, and whether the arrival was geofence-verified. Service callers only; `NOT_FOUND` before the fare is final |
-| `AssignDriver(trip_id, search_round, offer_id, driver_id, vehicle_id)` | dispatch | Authoritative assignment (§5.1); a retry for the same driver and round succeeds again |
+| `AssignDriver(trip_id, search_round, offer_id, driver_id, vehicle_id, pickup_eta_s)` | dispatch | Authoritative assignment (§5.1), with the pickup time of the offer (§5.4); a retry for the same driver and round succeeds again |
 | `MarkArrived(trip_id, driver_id)` | driver-bff | Geofence check via `location.GetPosition` |
 | `StartTrip(trip_id, driver_id, pin?)` | driver-bff | PIN check when required (SAF-FR-02) |
 | `CompleteTrip(trip_id, driver_id, final_seq, final_point)` | driver-bff | Returns within 5 s with final or pending fare (§5.3) |
-| `CancelTrip(trip_id, actor, reason, user_id)` | BFFs, ops-bff | Fee decided per TRP-BR-01..07; `user_id` is the cancelling rider or driver; a driver sends reason `NO_SHOW` for TRP-BR-06 |
-| `CancelPreview(trip_id, rider_id)` | rider-bff | The fee a rider cancellation would cost now and until when it is free; runs the TRP-BR-01..07 decision without writing |
+| `CancelTrip(trip_id, actor, reason, user_id, shown_fee_sen?)` | BFFs, ops-bff | Fee decided per TRP-BR-01..07 and 12, never above the fee the rider was shown (§5.4); `user_id` is the cancelling rider or driver; a driver sends reason `NO_SHOW` for TRP-BR-06 |
+| `CancelPreview(trip_id, rider_id)` | rider-bff | The fee a rider cancellation would cost now until when it is free, and the reasons that are always free; runs the same decision without writing (§5.4) |
 | `ProposeDestinationChange` / `ConfirmDestinationChange` | rider-bff | Two-step with new quote (TRP-FR-06) |
 | `RateTrip(trip_id, rater, stars, tags, comment)` | BFFs | Within TRP-P-07 |
 | `ChangePaymentMethod(trip_id, rider_id, method)` | rider-bff | After a failed pre-auth (PAY-BR-02); emits `PaymentMethodChanged` |
@@ -34,7 +34,7 @@ cancellation and fee decisions; fare finalisation orchestration; ratings.
 
 `ErrorInfo.reason` values: `QUOTE_EXPIRED`, `QUOTE_INVALID`, `QUOTE_ALREADY_CLAIMED`, `PROMO_NO_LONGER_VALID`, `ACTIVE_TRIP_EXISTS`, `UNPAID_BALANCE`,
 pricing's `QUOTE_RIDER_MISMATCH` and `PROMO_*` passed through,
-`ILLEGAL_TRANSITION`, `STALE_SEARCH_ROUND`, `DRIVER_ALREADY_ASSIGNED`, `NOT_AT_PICKUP`, `PIN_MISMATCH`.
+`ILLEGAL_TRANSITION`, `STALE_SEARCH_ROUND`, `DRIVER_ALREADY_ASSIGNED`, `NOT_AT_PICKUP`, `PIN_MISMATCH`, `CANCEL_FEE_CHANGED`.
 
 ## 3. Data model
 
@@ -69,6 +69,7 @@ CREATE TABLE trips (
   review_flags     text[] NOT NULL DEFAULT '{}',
   waiting_started_at timestamptz, started_at timestamptz, completed_at timestamptz,
   final_seq        bigint,
+  pickup_eta_s     int,                            -- of the accepted offer; with assigned_at the promised arrival (TRP-BR-04)
   cancel_actor     text, cancel_reason text, cancel_fee_minor bigint,
   created_at       timestamptz NOT NULL, updated_at timestamptz NOT NULL
 );
@@ -174,9 +175,39 @@ excluded:[driver]}` + `TripUpdated`.
    without a successful authorisation or a switch to cash (`CANCELLED_BY_OPS`, reason `PAYMENT_FAILED`, fee payer `PLATFORM`).
 
 ### 5.4 Cancellation fee
-Rules TRP-BR-01..06 are pure functions in `internal/domain` taking (state, timestamps, ETA at assignment, latest ETA,
-driver movement flag, parameters version). Fee amounts come from pricing parameters (`PRC-P-10`) via
-`pricing.GetFeeSchedule(city, tier)`, cached per parameter version.
+Rules TRP-BR-01..06 and 12 are pure functions in `internal/domain` taking (state, timestamps, arrival time at assignment,
+how late the driver is, driver movement flag, reason, parameters version). Fee amounts come from pricing parameters
+(`PRC-P-10`) via `pricing.GetFeeSchedule(city, tier)`, cached per parameter version.
+
+*The rest of this section: M3 part 1, designed and built 2027-01-01. The screens were approved on 2026-12-20.*
+
+**A late driver (TRP-BR-04).** `AssignDriver` carries `pickup_eta_s`, the pickup time of the offer the driver accepted;
+the trip keeps it. The **promised arrival** is `assigned_at + pickup_eta_s`. A cancel is free when the driver is more than
+`TRP-P-03` behind it:
+
+| State | The driver is late by |
+|---|---|
+| `DRIVER_ARRIVED` | `waiting_started_at` − promised arrival |
+| `DRIVER_ASSIGNED` | now + the time the live route of §5.6 needs − promised arrival |
+| `DRIVER_ASSIGNED`, no live route | now − promised arrival: they are at least that late, whatever maps would say |
+
+The live route is asked for only when a fee would be due otherwise, before the transaction. A trip without a promised
+arrival (assigned before this was built) has no late driver.
+
+**A driver who drives away (TRP-BR-04).** From `location.GetTrace`, without waiting, the last 2 minutes: every position is
+farther from the pickup in a straight line than the one before (30 m are allowed for GPS), and together they are at
+least 300 m. Less than 2 minutes of positions, or a last one older than 30 s, decides nothing. An error in location decides nothing either: the clock
+in the table above still protects the rider.
+
+**The driver asked (TRP-BR-12).** The reason `DRIVER_ASKED` costs nothing in `DRIVER_ASSIGNED` and `DRIVER_ARRIVED`. The
+trip is flagged `DRIVER_ASKED_TO_CANCEL`; when the rider has already cancelled `TRP-P-09` trips with this reason in the
+last 30 days, `RIDER_CLAIMS_OFTEN` too. Flags never change the fee.
+
+**The rider never pays more than they were shown.** `CancelPreview` answers the fee, when the free time ends, and the
+reasons that are free whatever the fee (`free_reasons`). The app sends the fee it showed with the cancel
+(`shown_fee_sen`).
+When the fee is higher by now, nothing is cancelled and the answer is `CANCEL_FEE_CHANGED`: the app asks again and shows
+the new fee. A lower fee is simply taken. Without `shown_fee_sen`, as from an older app, there is no check.
 
 ### 5.5 Arrival check
 `location.GetPosition(driver)` must be fresher than 15 s and within `TRP-P-01` of pickup (pickup point override wins).
@@ -217,8 +248,8 @@ position now go to `maps` (maps TSD §5.8). A ping has no "unknown": heading 0 c
 maps. In the BFFs the same rule would exist twice, and driver-bff would need the right to read exact positions
 (location TSD §10).
 
-**Nothing is stored,** and no fare uses it. The free cancel for a late driver (TRP-BR-04) still needs its own record
-of the arrival time shown at assignment; this call can feed it later. Position and line are P1 data: never logged.
+**Nothing is stored,** and no fare uses it. Only the free cancel for a late driver asks the same question (§5.4). Position
+and line are P1 data: never logged.
 
 ### 5.7 Navigation for the driver (DRV-FR-07)
 *MAP-3b of [ADR-0022](../adr/0022-open-source-maps.md) D5. Approved and built 2026-12-29.*
@@ -255,6 +286,27 @@ trace (§5.3).
 - No position, no road or a `degraded` route: the empty answer, as in §5.6.
 - 300 ms deadline for the trip, 1 s for `maps`. Counted in `rh_trip_live_routes_total` with `kind=navigation`.
 
+### 5.8 The waiting clock (TRP-BR-05, TRP-BR-06)
+*M3 part 1, designed and built 2027-01-01.*
+
+Both apps show when free waiting ends, and the driver also when they may leave. Until now no answer said when the server
+took the arrival, and a clock guessed on a phone is wrong where it costs money (gap N6).
+
+In `DRIVER_ARRIVED`, `GetTrip` and `GetActiveTrip` carry `waiting`:
+
+| Field | From |
+|---|---|
+| `started_at_ms` | `waiting_started_at` |
+| `paid_from_ms` | + `TRP-P-04`: from here each minute costs the rider |
+| `no_show_from_ms` | + `TRP-P-05`: from here the driver may cancel as a no-show |
+| `per_minute_sen` | `PRC-P-11` from the fee schedule of §5.4; 0 when pricing has never answered, and the apps then name no amount |
+
+Times, not seconds left: an answer that is read late is still right. The apps count on the server's clock, which they
+know from the `Date` of its answers. The rider's API leaves `no_show_from_ms` out.
+
+The server still decides: the same parameters are checked at the no-show and in the fare. If one changes while
+somebody waits, the clock on the screen can be off until the trip is read again.
+
 ## 6. Failure modes
 
 | Failure | Behaviour |
@@ -262,6 +314,7 @@ trace (§5.3).
 | pricing unavailable at CreateTrip | Quote signature (Ed25519, pricing holds the private key) verified locally with cached public keys (`pricing.GetQuoteKeys`, refreshed every 5 min; `TRIP_QUOTE_KEYS` as fallback), with its expiry, rider and quote ID; `trip_quotes` keeps it single-use; promo redemption reconciled later by pricing (pricing TSD §5.3); booking proceeds. Without `signed_quote` the booking fails `UNAVAILABLE` |
 | pricing unavailable at CancelTrip | Fee schedule from trip's 1-min cache, kept past its TTL while pricing is down; never fetched → `UNAVAILABLE` |
 | location/maps/pricing unavailable during finalisation | Finaliser retries with backoff; sweeper fallback at 15 min |
+| location or maps unavailable during CancelTrip or CancelPreview | The driver counts as late only by the clock (§5.4) |
 | location or maps unavailable during `GetLiveRoute` | An empty answer. The apps keep the line they have, or show the two ends without a time |
 | Writer failover | RPCs return `UNAVAILABLE`; BFF retries with same idempotency key |
 | Duplicate `TripCompleted` delivery | Finaliser no-ops on `COMPLETED` |
@@ -275,7 +328,7 @@ trace (§5.3).
   many routes in maps before its cache. The load test must show this fits the routing pool (maps TSD §7).
 
 ## 8. Parameters owned
-`TRP-P-01..08` (`internal/params`, per city/zone scope).
+`TRP-P-01..09` (`internal/params`, per city/zone scope).
 
 ## 9. Observability
 `rh_trip_transitions_total{from,to}`, `rh_trip_fare_pending_seconds`, `rh_trip_fare_fallback_total`,
@@ -317,9 +370,9 @@ once; one that cannot be priced at all (only a corrupt row: the quote is verifie
 A driver's cancel after accepting writes `DriverUnassigned` before the new `JobRequested` (§5.2, 2027-01-01).
 `GetLiveRoute` (§5.6) is `internal/app/liveroute.go`, over `adapters/locationclient` and `adapters/mapsclient`
 (`TRIP_MAPS_ADDR`; empty: never a route).
-Not built yet: TRP-BR-04 (it needs
-location history through `GetTrace`), TRP-BR-12 (the reason `DRIVER_ASKED` makes a rider cancel free and flags the
-trip; `CancelTripRequest.reason` already carries it), the PIN check, `PaymentMethodChanged` after a failed authorisation, ratings, destination change and ListTrips.
+Built on 2027-01-01: TRP-BR-04, TRP-BR-12 and the shown fee (§5.4, migration `0006_pickup_eta.sql`), and the waiting clock
+(§5.8).
+Not built yet: the PIN check, `PaymentMethodChanged` after a failed authorisation, ratings, destination change and ListTrips.
 
 Built in hardening round 1 (`docs/06-delivery/hardening.md`): caller allowlists by SPIFFE ID; object-level authorisation in trip
 itself (conventions §5.1: `GetTrip` answers `TRIP_NOT_FOUND` unless the token's subject is the trip's rider or

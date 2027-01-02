@@ -127,6 +127,7 @@ func TestBookingPath(t *testing.T) {
 	step(t, "rider signs up and sees the car", r.riderSeesCar)
 	step(t, "rider adds a card on the provider's page", r.riderAddsCard)
 	step(t, "a driver who cancels is free at once and the trip searches again", r.driverCancels)
+	step(t, "both apps get the waiting clock, and a cancel the driver asked for is free", r.driverAsks)
 	step(t, "rider books, replays and reuses the key", r.riderBooks)
 	step(t, "driver accepts the offer from the stream", r.driverAccepts)
 	step(t, "another rider cannot see the trip", r.otherRiderRefused)
@@ -471,6 +472,48 @@ func (r *run) driverCancels(t *testing.T) {
 		t.Fatalf("online again: %+v", on)
 	}
 	r.driverApp.report(r.pickup[0], r.pickup[1])
+}
+
+// driverAsks is trip TSD §5.8 and TRP-BR-12: the driver waits at the pickup, both apps get the same
+// clock with the price of a minute, and the rider whose driver asks them to cancel pays nothing.
+func (r *run) driverAsks(t *testing.T) {
+	var b riderapi.Booking
+	r.book(t, r.pickup, r.dropoff, "CASH").expect(t, http.StatusCreated, &b)
+	r.acceptOffer(t, b.TripId)
+	var v riderapi.TripView
+	r.rider.do(t, http.MethodGet, "/trips/"+b.TripId, nil).expect(t, http.StatusOK, &v)
+	if v.Waiting != nil {
+		t.Fatalf("a waiting clock on the way: %+v", v.Waiting)
+	}
+	r.driver.do(t, http.MethodPost, "/trips/"+b.TripId+"/arrived", nil).expect(t, http.StatusNoContent, nil)
+	r.rider.do(t, http.MethodGet, "/trips/"+b.TripId, nil).expect(t, http.StatusOK, &v)
+	var at driverapi.ActiveTrip
+	r.driver.do(t, http.MethodGet, "/trips/active", nil).expect(t, http.StatusOK, &at)
+	if v.Waiting == nil || at.Trip == nil || at.Trip.Waiting == nil {
+		t.Fatalf("no waiting clock: rider %+v, driver %+v", v.Waiting, at.Trip)
+	}
+	rw, dw := v.Waiting, at.Trip.Waiting
+	if age := time.Since(time.UnixMilli(rw.StartedAtMs)); age < -5*time.Second || age > time.Minute ||
+		rw.PaidFromMs <= rw.StartedAtMs || rw.PerMinuteMinor == nil || *rw.PerMinuteMinor <= 0 ||
+		dw.StartedAtMs != rw.StartedAtMs || dw.PaidFromMs != rw.PaidFromMs || dw.NoShowFromMs <= dw.PaidFromMs {
+		t.Fatalf("waiting clock: rider %+v, driver %+v", rw, dw)
+	}
+	var p riderapi.CancelFee
+	r.rider.do(t, http.MethodGet, "/trips/"+b.TripId+"/cancel-preview", nil).expect(t, http.StatusOK, &p)
+	if p.FreeReasons == nil || !slices.Contains(*p.FreeReasons, "DRIVER_ASKED") {
+		t.Fatalf("cancel preview %+v", p)
+	}
+	var fee riderapi.CancelFee
+	r.rider.do(t, http.MethodPost, "/trips/"+b.TripId+"/cancel", riderapi.CancelRequest{Reason: "DRIVER_ASKED", ShownFeeMinor: ptr(int64(0))},
+		withKey(uuid.NewString())).expect(t, http.StatusOK, &fee)
+	if fee.FeeMinor != 0 {
+		t.Fatalf("the driver asked and the rider pays %d", fee.FeeMinor)
+	}
+	var seen opsapi.TripCase
+	r.staff(t, "cs1").do(t, http.MethodGet, "/trips/"+b.TripId, nil).expect(t, http.StatusOK, &seen)
+	if f := seen.Trip.ReviewFlags; f == nil || !slices.Contains(*f, "DRIVER_ASKED_TO_CANCEL") {
+		t.Fatalf("staff do not see why the cancel was free: %+v", seen.Trip)
+	}
 }
 
 func (r *run) driverAccepts(t *testing.T) {

@@ -51,7 +51,7 @@ func TestStateMachineProperties(t *testing.T) {
 			redispatch := false
 			switch cmd := rapid.IntRange(0, 7).Draw(rt, "cmd"); cmd {
 			case 0:
-				changed, err = tr.Assign(round, drv, "v-"+drv, now)
+				changed, err = tr.Assign(round, drv, "v-"+drv, 240, now)
 			case 1:
 				changed, err = tr.Arrive(drv, rapid.Bool().Draw(rt, "unverified"), now)
 			case 2:
@@ -61,8 +61,8 @@ func TestStateMachineProperties(t *testing.T) {
 			case 4:
 				changed = tr.SearchExpired(round, now)
 			case 5:
-				changed, err = tr.CancelByRider(RiderCancel{Reason: "x", FeeSen: 500,
-					ETAGrowth: time.Duration(rapid.IntRange(0, 600).Draw(rt, "eta_growth_s")) * time.Second}, p, now)
+				changed, err = tr.CancelByRider(RiderCancel{Reason: rapid.SampledFrom([]string{"x", ReasonDriverAsked}).Draw(rt, "why"), FeeSen: 500,
+					Arriving: now.Add(time.Duration(rapid.IntRange(0, 600).Draw(rt, "eta_s")) * time.Second)}, p, now)
 			case 6:
 				reason := rapid.SampledFrom([]string{ReasonNoShow, "car broke down"}).Draw(rt, "reason")
 				var r DriverCancelResult
@@ -107,45 +107,123 @@ func TestStateMachineProperties(t *testing.T) {
 	})
 }
 
+// The driver accepted at t0 and promised to be there in 5 minutes.
 func TestRiderCancelFees(t *testing.T) {
 	p := DefaultParams()
 	p.Ref = "trip@/v4"
-	assigned := func() *Trip {
-		tr, _ := New("t1", "C", quote(), "CASH", t0)
-		_, _ = tr.Assign(1, "d1", "v1", t0)
-		return tr
-	}
+	m := func(min float64) time.Time { return t0.Add(time.Duration(min * float64(time.Minute))) }
 	cases := []struct {
-		name  string
-		after time.Duration
-		c     RiderCancel
-		fee   int64
-		flag  bool
+		name    string
+		arrived float64 // minutes after t0; 0: still on the way
+		after   float64
+		c       RiderCancel
+		fee     int64
+		flags   []string
 	}{
-		{"inside free window (TRP-BR-02)", 2 * time.Minute, RiderCancel{FeeSen: 500}, 0, false},
-		{"after free window (TRP-BR-03)", 2*time.Minute + time.Second, RiderCancel{FeeSen: 500}, 500, false},
-		{"driver ETA grew (TRP-BR-04)", 10 * time.Minute, RiderCancel{FeeSen: 500, ETAGrowth: 6 * time.Minute}, 0, true},
-		{"driver moved away (TRP-BR-04)", 10 * time.Minute, RiderCancel{FeeSen: 500, MovedAway: true}, 0, true},
+		{"inside free window (TRP-BR-02)", 0, 2, RiderCancel{}, 0, nil},
+		{"after free window (TRP-BR-03)", 0, 2.1, RiderCancel{}, 500, nil},
+		{"arrives 5 minutes late", 0, 3, RiderCancel{Arriving: m(10)}, 500, nil},
+		{"arrives more than 5 minutes late (TRP-BR-04)", 0, 3, RiderCancel{Arriving: m(10.1)}, 0, []string{FlagDriverETAGrew}},
+		{"not there 5 minutes after the promise, maps silent (TRP-BR-04)", 0, 10.1, RiderCancel{}, 0, []string{FlagDriverETAGrew}},
+		{"an old arrival time does not help a driver who is late by the clock", 0, 10.1, RiderCancel{Arriving: m(6)}, 0, []string{FlagDriverETAGrew}},
+		{"drove away (TRP-BR-04)", 0, 4, RiderCancel{DroveAway: true}, 0, []string{FlagDriverETAGrew}},
+		{"waits at the pickup, came in time", 5, 30, RiderCancel{}, 500, nil},
+		{"waits at the pickup, came too late (TRP-BR-04)", 10.1, 11, RiderCancel{}, 0, []string{FlagDriverETAGrew}},
+		{"the driver asked (TRP-BR-12)", 0, 5, RiderCancel{Reason: ReasonDriverAsked, EarlierClaims: 2}, 0, []string{FlagDriverAsked}},
+		{"the driver asked at the pickup", 5, 9, RiderCancel{Reason: ReasonDriverAsked}, 0, []string{FlagDriverAsked}},
+		{"the driver asked, for the 4th time in 30 days", 0, 5, RiderCancel{Reason: ReasonDriverAsked, EarlierClaims: 3}, 0, []string{FlagDriverAsked, FlagRiderClaims}},
 	}
 	for _, c := range cases {
-		tr := assigned()
-		if _, err := tr.CancelByRider(c.c, p, t0.Add(c.after)); err != nil {
+		tr, _ := New("t1", "C", quote(), "CASH", t0)
+		_, _ = tr.Assign(1, "d1", "v1", 300, t0)
+		if c.arrived > 0 {
+			_, _ = tr.Arrive("d1", false, m(c.arrived))
+		}
+		c.c.FeeSen = 500
+		if _, err := tr.CancelByRider(c.c, p, m(c.after)); err != nil {
 			t.Fatal(c.name, err)
 		}
-		if tr.CancelFeeSen != c.fee || slices.Contains(tr.ReviewFlags, FlagDriverETAGrew) != c.flag || tr.ParamsVersion != "trip@/v4" {
+		if tr.CancelFeeSen != c.fee || !slices.Equal(tr.ReviewFlags, c.flags) || tr.ParamsVersion != "trip@/v4" {
 			t.Errorf("%s: fee %d flags %v params %q", c.name, tr.CancelFeeSen, tr.ReviewFlags, tr.ParamsVersion)
 		}
 	}
 	tr, _ := New("t1", "C", quote(), "CASH", t0)
-	if _, _ = tr.CancelByRider(RiderCancel{FeeSen: 500}, p, t0.Add(time.Hour)); tr.CancelFeeSen != 0 {
-		t.Error("cancel while searching must be free (TRP-BR-01)")
+	if _, _ = tr.CancelByRider(RiderCancel{FeeSen: 500, Reason: ReasonDriverAsked}, p, t0.Add(time.Hour)); tr.CancelFeeSen != 0 || tr.ReviewFlags != nil {
+		t.Error("cancel while searching must be free (TRP-BR-01), and no driver can have asked")
+	}
+	// A trip assigned before the promise was kept: nobody is late.
+	tr, _ = New("t1", "C", quote(), "CASH", t0)
+	_, _ = tr.Assign(1, "d1", "v1", 0, t0)
+	if _, _ = tr.CancelByRider(RiderCancel{FeeSen: 500, Arriving: m(60)}, p, m(30)); tr.CancelFeeSen != 500 {
+		t.Error("late without a promise")
+	}
+}
+
+// The rider never pays more than the app showed (trip TSD §5.4).
+func TestRiderCancelShownFee(t *testing.T) {
+	sen := func(n int64) *int64 { return &n }
+	for _, c := range []struct {
+		name    string
+		shown   *int64
+		reason  string
+		refused bool
+		fee     int64
+	}{
+		{"an older app shows nothing", nil, "x", false, 500},
+		{"shown as free, a fee by now", sen(0), "x", true, 0},
+		{"shown lower", sen(499), "x", true, 0},
+		{"as shown", sen(500), "x", false, 500},
+		{"cheaper by now", sen(800), "x", false, 500},
+		{"free for its reason", sen(0), ReasonDriverAsked, false, 0},
+	} {
+		tr, _ := New("t1", "C", quote(), "CASH", t0)
+		_, _ = tr.Assign(1, "d1", "v1", 300, t0)
+		before := *tr
+		changed, err := tr.CancelByRider(RiderCancel{Reason: c.reason, FeeSen: 500, ShownFeeSen: c.shown}, DefaultParams(), t0.Add(3*time.Minute))
+		if c.refused {
+			if changed || apperr.ReasonOf(err) != ReasonCancelFeeChanged || !reflect.DeepEqual(before, *tr) {
+				t.Errorf("%s: %v %v %+v", c.name, changed, err, tr)
+			}
+		} else if err != nil || tr.CancelFeeSen != c.fee {
+			t.Errorf("%s: %v fee %d", c.name, err, tr.CancelFeeSen)
+		}
+	}
+}
+
+func TestWaitingClock(t *testing.T) {
+	p := DefaultParams()
+	tr, _ := New("t1", "C", quote(), "CASH", t0)
+	_, _ = tr.Assign(1, "d1", "v1", 300, t0)
+	if _, ok := tr.Waiting(p); ok {
+		t.Fatal("a clock before the arrival")
+	}
+	at := t0.Add(4 * time.Minute)
+	_, _ = tr.Arrive("d1", false, at)
+	w, ok := tr.Waiting(p)
+	if !ok || !w.StartedAt.Equal(at) || !w.PaidFrom.Equal(at.Add(p.WaitingGrace)) || !w.NoShowFrom.Equal(at.Add(p.NoShowWait)) {
+		t.Fatalf("%+v %v", w, ok)
+	}
+	// The clock and the rules agree to the millisecond.
+	if _, err := tr.CancelByDriver("d1", ReasonNoShow, 500, p, w.NoShowFrom.Add(-time.Millisecond)); err == nil {
+		t.Fatal("no-show before its time")
+	}
+	started := *tr
+	_, _ = started.Start("d1", w.PaidFrom.Add(time.Minute))
+	if got := started.BillableWaiting(p.WaitingGrace); got != time.Minute {
+		t.Fatalf("billed %v for one minute after the free time", got)
+	}
+	if _, ok := started.Waiting(p); ok {
+		t.Fatal("a clock on the trip")
+	}
+	if _, err := tr.CancelByDriver("d1", ReasonNoShow, 500, p, w.NoShowFrom); err != nil {
+		t.Fatalf("no-show at its time: %v", err)
 	}
 }
 
 func TestDriverCancel(t *testing.T) {
 	p := DefaultParams()
 	tr, _ := New("t1", "C", quote(), "CASH", t0)
-	_, _ = tr.Assign(1, "d1", "v1", t0)
+	_, _ = tr.Assign(1, "d1", "v1", 300, t0)
 	_, _ = tr.Arrive("d1", false, t0.Add(time.Minute))
 	if _, err := tr.CancelByDriver("d1", ReasonNoShow, 500, p, t0.Add(5*time.Minute)); apperr.ReasonOf(err) != ReasonIllegalTransition {
 		t.Fatalf("no-show before the wait: %v", err)
@@ -154,10 +232,10 @@ func TestDriverCancel(t *testing.T) {
 	if err != nil || !r.Redispatch || tr.State != Searching || tr.SearchRound != 2 || tr.DriverID != "" {
 		t.Fatalf("TRP-BR-07: %+v %v %+v", r, err, tr)
 	}
-	if _, err := tr.Assign(1, "d2", "v2", t0.Add(6*time.Minute)); apperr.ReasonOf(err) != ReasonStaleSearchRound {
+	if _, err := tr.Assign(1, "d2", "v2", 300, t0.Add(6*time.Minute)); apperr.ReasonOf(err) != ReasonStaleSearchRound {
 		t.Fatalf("offer from round 1 after re-dispatch: %v", err)
 	}
-	_, _ = tr.Assign(2, "d2", "v2", t0.Add(6*time.Minute))
+	_, _ = tr.Assign(2, "d2", "v2", 300, t0.Add(6*time.Minute))
 	_, _ = tr.Arrive("d2", false, t0.Add(7*time.Minute))
 	if _, err := tr.CancelByDriver("d2", ReasonNoShow, 500, p, t0.Add(12*time.Minute)); err != nil || tr.State != NoShow || tr.CancelFeeSen != 500 {
 		t.Fatalf("TRP-BR-06: %v %+v", err, tr)
@@ -166,7 +244,7 @@ func TestDriverCancel(t *testing.T) {
 
 func TestWrongDriverLooksLikeNotFound(t *testing.T) {
 	tr, _ := New("t1", "C", quote(), "CASH", t0)
-	_, _ = tr.Assign(1, "d1", "v1", t0)
+	_, _ = tr.Assign(1, "d1", "v1", 300, t0)
 	if _, err := tr.Arrive("d2", false, t0); apperr.KindOf(err) != apperr.NotFound {
 		t.Fatalf("%v", err)
 	}

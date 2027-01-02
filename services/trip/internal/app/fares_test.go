@@ -26,7 +26,7 @@ func completed(t *testing.T, s *Service, clk interface{ Advance(time.Duration) }
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.AssignDriver(ctx, tr.ID, 1, "o1", "d1", "v1"); err != nil {
+	if _, err := s.AssignDriver(ctx, tr.ID, 1, "o1", "d1", "v1", 300); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.MarkArrived(ctx, tr.ID, "d1"); err != nil {

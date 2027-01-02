@@ -32,7 +32,7 @@ generated from the same files (ADR-0006). All paths under `/v1`.
 | `POST /trips` | trip `CreateTrip(request_id = Idempotency-Key)` | §5.2 |
 | `GET /trips/active`, `/trips/{id}`, `/trips?cursor=` | trip, driver-supply `GetDriverCard`, payments `GetTripPayment` | Composite view §5.3 |
 | `GET /trips/{id}/route` | trip `GetLiveRoute` | The line and arrival time from the driver to the pickup or destination (trip TSD §5.6); `{}` when there is none. Marked `TripInProgress`. |
-| `POST /trips/{id}/cancel`, `/destination-change`, `/destination-change/confirm`, `/payment-method`, `/rating` | trip | Fee shown before cancel (`GET /trips/{id}/cancel-preview`) |
+| `POST /trips/{id}/cancel`, `/destination-change`, `/destination-change/confirm`, `/payment-method`, `/rating` | trip | Fee shown before cancel (`GET /trips/{id}/cancel-preview`), and sent back with it (`shown_fee_minor`): a higher one answers `CANCEL_FEE_CHANGED` (trip TSD §5.4) |
 | `GET /refund-reasons?lang=` | payments `ListRefundReasons(audience=rider)` | The active catalog `PAY-P-14`, names in `lang`; edge-cached per catalog version |
 | `POST /trips/{id}/refund-requests` | payments `RequestRefund(request_id = Idempotency-Key)` | PAY-BR-14; one open request per trip (`REFUND_ALREADY_OPEN`), window `PAY-P-09` (`REFUND_WINDOW_CLOSED`) |
 | `GET /refunds/{id}` | payments `GetRefund` | Own trips only; state, amount, destination, voucher when issued |

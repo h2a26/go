@@ -59,7 +59,7 @@ Payment status is a **separate** field (see [Payments](04-payments.md)) so payme
 | TRP-BR-01 | Rider cancels while `SEARCHING` | Free |
 | TRP-BR-02 | Rider cancels within `TRP-P-02` of assignment | Free |
 | TRP-BR-03 | Rider cancels after `TRP-P-02` | Cancellation fee `PRC-P-10` (to driver, minus commission); cash riders pay it on their next trip (PAY-BR-13) |
-| TRP-BR-04 | Rider cancel is **always free** if the driver's ETA grew by more than `TRP-P-03` versus the ETA shown at assignment, or the driver moved away from pickup for more than 2 min | Free, driver flagged for review |
+| TRP-BR-04 | Rider cancel is **always free** if the driver's arrival slipped by more than `TRP-P-03` against the arrival time at assignment, also when they have arrived by now, or the driver moved away from pickup for more than 2 min | Free, driver flagged for review |
 | TRP-BR-05 | Waiting fee starts after `TRP-P-04` grace at pickup | `PRC-P-11` per minute, shown live to the rider |
 | TRP-BR-06 | Driver may cancel as **no-show** after `TRP-P-05` from arrival if the rider has not started the trip; the app requires the driver to have called or messaged first | No-show fee = `PRC-P-10` to driver minus commission |
 | TRP-BR-07 | Driver cancels for any other reason after accepting | Rider not charged; trip goes back to `SEARCHING` with priority (DSP-BR-07); counts in driver cancellation rate (DRV-BR-06). The driver can take other jobs at once, and the rider stops seeing that driver's car |

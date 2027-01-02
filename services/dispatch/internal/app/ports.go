@@ -99,7 +99,7 @@ type Timeouts interface {
 
 // Trips is trip's assignment API (ADR-0009 L2).
 type Trips interface {
-	Assign(ctx context.Context, jobID string, round int32, offerID, driverID, vehicleID string) error
+	Assign(ctx context.Context, jobID string, round int32, offerID, driverID, vehicleID string, pickupETAS int) error
 	// Status is the trip's state, search round and driver.
 	Status(ctx context.Context, jobID string) (TripStatus, error)
 }

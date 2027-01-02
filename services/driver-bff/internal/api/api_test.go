@@ -103,6 +103,7 @@ func (f *fakeIdentity) Refresh(_ context.Context, r *identityv1.RefreshRequest, 
 
 type fakeTrip struct {
 	tripv1.TripServiceClient
+	trip  *tripv1.Trip
 	asked *tripv1.GetLiveRouteRequest
 	route *tripv1.LiveRoute
 	nav   *tripv1.GetNavigationRequest
@@ -226,6 +227,23 @@ func TestAttestationVerdictReachesIdentity(t *testing.T) {
 	e.do(t, "POST", "/v1/auth/refresh", "", `{"refresh_token":"r","device_id":"dev1"}`)
 	if e.identity.refresh.GetAttestation() != "" || e.identity.refresh.GetRequestId() != "key-0000001" {
 		t.Fatalf("refresh %v", e.identity.refresh)
+	}
+}
+
+func (f *fakeTrip) GetActiveTrip(context.Context, *tripv1.GetActiveTripRequest, ...grpc.CallOption) (*tripv1.GetActiveTripResponse, error) {
+	return &tripv1.GetActiveTripResponse{Trip: f.trip}, nil
+}
+
+// The driver's clock also says when they may leave (trip TSD §5.8).
+func TestWaitingClock(t *testing.T) {
+	e := newEnv(t)
+	e.trip.trip = &tripv1.Trip{TripId: "11111111-1111-1111-1111-111111111111", DriverId: "d1", State: "DRIVER_ARRIVED",
+		Waiting: &tripv1.Waiting{StartedAtMs: 1000, PaidFromMs: 181000, NoShowFromMs: 301000, PerMinuteSen: 30}}
+	res, m := e.do(t, "GET", "/v1/trips/active", "d1", "")
+	trip, _ := m["trip"].(map[string]any)
+	w, _ := trip["waiting"].(map[string]any)
+	if res.Code != 200 || w["started_at_ms"] != 1000.0 || w["paid_from_ms"] != 181000.0 || w["no_show_from_ms"] != 301000.0 || w["per_minute_minor"] != 30.0 {
+		t.Fatalf("%d %v", res.Code, m)
 	}
 }
 

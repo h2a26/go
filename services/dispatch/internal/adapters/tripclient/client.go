@@ -21,9 +21,9 @@ var _ app.Trips = Client{}
 func New(conn grpc.ClientConnInterface) Client { return Client{tripv1.NewTripServiceClient(conn)} }
 
 // Assign implements app.Trips.
-func (c Client) Assign(ctx context.Context, jobID string, round int32, offerID, driverID, vehicleID string) error {
+func (c Client) Assign(ctx context.Context, jobID string, round int32, offerID, driverID, vehicleID string, pickupETAS int) error {
 	_, err := c.C.AssignDriver(ctx, &tripv1.AssignDriverRequest{TripId: jobID, SearchRound: round, OfferId: offerID,
-		DriverId: driverID, VehicleId: vehicleID})
+		DriverId: driverID, VehicleId: vehicleID, PickupEtaS: int32(pickupETAS)})
 	return grpcx.FromStatus(err)
 }
 

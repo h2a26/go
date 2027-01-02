@@ -32,9 +32,9 @@ Endpoints are those of `api/openapi/rider.yaml` and `driver.yaml`. "Stream" is t
 | R09 | Searching for a driver | RID-FR-17 | Core | Stream, `GET /trips/{tripId}` | Ready |
 | R10 | No driver found | RID-FR-17 | | `POST /quotes` | Ready |
 | R11 | Driver on the way | RID-FR-18, SAF-FR-01, SVC-FR-08 | Core | Stream, `GET /trips/{tripId}` | Part: no driver photo or rating |
-| R12 | Driver arrived | RID-FR-18 | Core | Stream, `GET /trips/{tripId}` | Part: as R11, and no arrival time for the waiting clock |
+| R12 | Driver arrived | RID-FR-18 | Core | Stream, `GET /trips/{tripId}` | Part: as R11 |
 | R13 | On the trip | RID-FR-20 | Core | Stream, `GET /trips/{tripId}` | Ready |
-| R14 | Cancel, with the fee shown first (sheet) | RID-FR-22 | | `GET /trips/{tripId}/cancel-preview`, `POST /trips/{tripId}/cancel` | Part: the free cancel when the driver asked (TRP-BR-12) is not applied |
+| R14 | Cancel, with the fee shown first (sheet) | RID-FR-22 | | `GET /trips/{tripId}/cancel-preview`, `POST /trips/{tripId}/cancel` | Ready |
 | R15 | Safety: SOS, share trip, trip PIN (sheet) | RID-FR-20, SAF-FR-02, SAF-FR-03, SAF-FR-04 | | `POST /trips/{tripId}/sos`, `POST /trips/{tripId}/share-link`, `DELETE /trips/{tripId}/share-link` | Part: no trip PIN or emergency contacts |
 | R16 | Call and chat | RID-FR-19, SAF-FR-06 | | – | Gap: no masked calls or chat |
 | R17 | Change destination | RID-FR-21 | | – | Gap |
@@ -80,7 +80,7 @@ screens, and built the same day.
 | D16 | Decline reason (sheet) | DRV-FR-06 | | `POST /offers/{offerId}/decline` | Ready |
 | D17 | Offer as a notification, app behind another | DRV-FR-06 | Core | Stream | Part: no push to wake a frozen app |
 | D18 | To the pickup | DRV-FR-07 | Core | `GET /trips/active`, `POST /trips/{tripId}/arrived` | Part: no rider name, note or meeting place |
-| D19 | Arrived, waiting | DRV-FR-07 | Core | `POST /trips/{tripId}/start` | Part: no arrival time for the waiting clock |
+| D19 | Arrived, waiting | DRV-FR-07 | Core | `POST /trips/{tripId}/start` | Ready |
 | D20 | Trip PIN | SAF-FR-02 | | `POST /trips/{tripId}/start` | Gap: a PIN is accepted but never checked |
 | D21 | On the trip | DRV-FR-07 | Core | `POST /trips/{tripId}/complete` | Part: the destination comes as coordinates, without a name |
 | D22 | Cancel reason (sheet) | TRP-FR-10 | | `POST /trips/{tripId}/cancel` | Ready |
@@ -115,8 +115,8 @@ app uses the fallback.
 | N3 | Live arrival time to the pickup and the destination | R11, R13, D18, D21 | Built 2026-12-24 as MAP-3a ([trip TSD §5.6](../04-tsd/trip.md), [look](design-system.md#51-the-route)): the API and both apps |
 | N4 | Driver photo and rating on the trip | R11, R12 | Name, plate, model, colour and car picture |
 | N5 | The rider's first name and note on the driver's trip | D18, D19 | The trip code both people can read out |
-| N6 | The time the driver arrived | R12, D19 | The state, without a clock. `updated_at_ms` is the last change of any kind, so it is not safe for a time that affects a fee |
-| N7 | Free cancel when the driver asked (TRP-BR-12), or when their arrival slipped badly (TRP-BR-04) | R14 | **Do not show "this is free".** Show the fee from the cancel preview |
+| ~~N6~~ | **Done 2027-01-01:** `waiting` on the trip has the arrival, the start of paid waiting, and for the driver the no-show time ([trip TSD §5.8](../04-tsd/trip.md)) | R12, D19, D22 | – |
+| ~~N7~~ | **Done 2027-01-01:** cancelling is free when the driver asked (TRP-BR-12) or is very late (TRP-BR-04); the cancel preview names the free reasons ([trip TSD §5.4](../04-tsd/trip.md)) | R14 | – |
 | N8 | Masked call or chat | R11, D19 | None. TRP-BR-06 asks the driver to call or message before a no-show, which they cannot yet do |
 | N9 | Push notifications | R09, R11, D17 | Works only while the app is running |
 | ~~N10~~ | **Done 2026-12-30:** `device.proto` has it. The ride-check prompt is sent to phones, but defined in `safety/v1/events.proto`, not in the `device.proto` the apps copy. Not needed for the core flow | R29, D32 | The app cannot read the prompt, so the screen cannot appear |

@@ -91,6 +91,9 @@ message CancelTripRequest {
   string reason = 3;
   // The rider or driver cancelling; empty for OPS and SYSTEM.
   string user_id = 4;
+  // The fee the rider was shown. When it is higher by now, nothing is cancelled and the answer
+  // is CANCEL_FEE_CHANGED (trip TSD §5.4). Unset: no check.
+  optional int64 shown_fee_sen = 5;
 }
 
 message CancelTripResponse {
@@ -107,6 +110,8 @@ message CancelPreviewResponse {
   int64 fee_sen = 1;
   // When the free window ends (TRP-BR-02); 0 when it does not apply or has passed.
   int64 free_until_ms = 2;
+  // Reasons that cost nothing, whatever fee_sen is (TRP-BR-12).
+  repeated string free_reasons = 3;
 }
 
 // Payload of a `TripUpdated` envelope on device.outbound.v1.
@@ -254,6 +259,20 @@ message Trip {
   // The quote's planned route, encoded polyline precision 6; only with include_route, and
   // empty when the quote had none.
   string planned_polyline = 24;
+  // Only in DRIVER_ARRIVED.
+  Waiting waiting = 25;
+}
+
+// The waiting clock at the pickup (trip TSD §5.8), epoch ms on the server's clock.
+message Waiting {
+  // When the server took the arrival.
+  int64 started_at_ms = 1;
+  // From here each minute costs the rider (TRP-BR-05).
+  int64 paid_from_ms = 2;
+  // From here the driver may cancel as a no-show (TRP-BR-06).
+  int64 no_show_from_ms = 3;
+  // 0 when pricing has never answered: name no amount.
+  int64 per_minute_sen = 4;
 }
 
 message AssignDriverRequest {
@@ -262,6 +281,9 @@ message AssignDriverRequest {
   string offer_id = 3;
   string driver_id = 4;
   string vehicle_id = 5;
+  // The pickup time of the accepted offer: now + this is the arrival the rider is promised
+  // (TRP-BR-04). 0: not known.
+  int32 pickup_eta_s = 6;
 }
 
 message AssignDriverResponse {

@@ -24,7 +24,7 @@ import (
 	"github.com/h2a26/go/services/trip/internal/domain"
 )
 
-// Deps are the service's collaborators. Positions, Routes, Actuals and Waiter may be nil.
+// Deps are the service's collaborators. Positions, Paths, Routes, Actuals and Waiter may be nil.
 type Deps struct {
 	Store     Store
 	Quotes    Quotes
@@ -32,6 +32,7 @@ type Deps struct {
 	Fares     Fares
 	Actuals   Actuals
 	Positions Positions
+	Paths     Paths
 	Routes    Routes
 	Waiter    FareWaiter
 	Clock     clock.Clock
@@ -209,10 +210,10 @@ func (s *Service) logChange(ctx context.Context, t *domain.Trip, from domain.Sta
 
 // AssignDriver makes the assignment authoritative (trip TSD §5.1, NFR §3 invariant 1): the
 // trip must still be SEARCHING in the offer's round, and the driver must hold no other
-// trip. Either refusal rolls everything back.
-func (s *Service) AssignDriver(ctx context.Context, tripID string, round int, offerID, driverID, vehicleID string) (*domain.Trip, error) {
+// trip. Either refusal rolls everything back. pickupETAS is the pickup time of the offer.
+func (s *Service) AssignDriver(ctx context.Context, tripID string, round int, offerID, driverID, vehicleID string, pickupETAS int) (*domain.Trip, error) {
 	t, err := s.change(ctx, tripID, "DriverAssigned", domain.ActorDriver, func(tx Tx, t *domain.Trip, now time.Time) (bool, []Event, error) {
-		changed, err := t.Assign(round, driverID, vehicleID, now)
+		changed, err := t.Assign(round, driverID, vehicleID, pickupETAS, now)
 		if err != nil || !changed {
 			return false, nil, err
 		}
@@ -317,38 +318,50 @@ func (s *Service) complete(ctx context.Context, tripID, driverID string, finalSe
 	})
 }
 
-// CancelTrip applies the cancellation rules for the actor (TRP-BR-01..07). userID is the
-// rider or driver cancelling; a user who is not on the trip gets TRIP_NOT_FOUND.
-// CancelPreview is what a rider cancel would cost now: the rules of CancelByRider run on
-// a copy of the trip, nothing is written. It also returns when the free window ends.
-func (s *Service) CancelPreview(ctx context.Context, tripID, riderID string) (fee int64, freeUntil time.Time, err error) {
+// CancelPreview is what a rider cancel would cost now.
+type CancelPreview struct {
+	FeeSen int64
+	// FreeUntil is when the free window ends; zero when it does not apply.
+	FreeUntil time.Time
+	// FreeReasons cost nothing, whatever FeeSen is (TRP-BR-12).
+	FreeReasons []string
+}
+
+// CancelPreview runs the rules of CancelByRider on a copy of the trip; nothing is written.
+func (s *Service) CancelPreview(ctx context.Context, tripID, riderID string) (CancelPreview, error) {
 	cur, err := s.Store.Trip(ctx, tripID)
 	if err != nil {
-		return 0, time.Time{}, err
+		return CancelPreview{}, err
 	}
 	if cur.RiderID != riderID {
-		return 0, time.Time{}, apperr.New(apperr.NotFound, domain.ReasonTripNotFound, "trip not found")
+		return CancelPreview{}, apperr.New(apperr.NotFound, domain.ReasonTripNotFound, "trip not found")
 	}
 	sched, err := s.Fees.Schedule(ctx, cur.Quote.City, cur.Quote.Tier)
 	if err != nil {
-		return 0, time.Time{}, err
+		return CancelPreview{}, err
 	}
-	full := sched.CancellationFeeSen
+	c := domain.RiderCancel{FeeSen: sched.CancellationFeeSen}
+	s.whoIsLate(ctx, cur, &c)
 	now := s.Clock.Now()
 	t := *cur
 	t.ReviewFlags = slices.Clone(cur.ReviewFlags)
-	if _, err := t.CancelByRider(domain.RiderCancel{FeeSen: full}, s.params(), now); err != nil {
-		return 0, time.Time{}, err
+	if _, err := t.CancelByRider(c, s.params(), now); err != nil {
+		return CancelPreview{}, err
 	}
-	if t.CancelFeeSen == 0 && !cur.AssignedAt.IsZero() {
+	out := CancelPreview{FeeSen: t.CancelFeeSen}
+	if cur.State == domain.DriverAssigned || cur.State == domain.DriverArrived {
+		out.FreeReasons = []string{domain.ReasonDriverAsked}
 		if end := cur.AssignedAt.Add(s.params().FreeCancelWindow); end.After(now) {
-			freeUntil = end
+			out.FreeUntil = end
 		}
 	}
-	return t.CancelFeeSen, freeUntil, nil
+	return out, nil
 }
 
-func (s *Service) CancelTrip(ctx context.Context, tripID, actor, userID, reason string) (*domain.Trip, error) {
+// CancelTrip applies the cancellation rules for the actor (TRP-BR-01..07 and 12). userID is the
+// rider or driver cancelling; a user who is not on the trip gets TRIP_NOT_FOUND. shownFeeSen is
+// the fee a rider saw; nil when the app did not say.
+func (s *Service) CancelTrip(ctx context.Context, tripID, actor, userID, reason string, shownFeeSen *int64) (*domain.Trip, error) {
 	cur, err := s.Store.Trip(ctx, tripID)
 	if err != nil {
 		return nil, err
@@ -361,6 +374,10 @@ func (s *Service) CancelTrip(ctx context.Context, tripID, actor, userID, reason 
 		}
 		fee = sched.CancellationFeeSen
 	}
+	byRider := domain.RiderCancel{Reason: reason, FeeSen: fee, ShownFeeSen: shownFeeSen}
+	if actor == domain.ActorRider && userID == cur.RiderID {
+		s.whoIsLate(ctx, cur, &byRider)
+	}
 	return s.change(ctx, tripID, "TripCancelled", actor, func(tx Tx, t *domain.Trip, now time.Time) (bool, []Event, error) {
 		from, driver := t.State, t.DriverID
 		switch actor {
@@ -368,9 +385,16 @@ func (s *Service) CancelTrip(ctx context.Context, tripID, actor, userID, reason 
 			if userID != t.RiderID {
 				return false, nil, apperr.New(apperr.NotFound, domain.ReasonTripNotFound, "trip not found")
 			}
-			// ETA growth and movement need location history (TRP-BR-04); until location is
-			// wired in, they are unknown and the rule cannot make a cancel free.
-			changed, err := t.CancelByRider(domain.RiderCancel{Reason: reason, FeeSen: fee}, s.params(), now)
+			if t.DriverID != cur.DriverID { // another driver by now: what was found out is not about them
+				byRider.Arriving, byRider.DroveAway = time.Time{}, false
+			}
+			if reason == domain.ReasonDriverAsked {
+				var err error
+				if byRider.EarlierClaims, err = tx.RiderCancels(ctx, t.RiderID, reason, now.Add(-s.params().DriverAskedWindow)); err != nil {
+					return false, nil, err
+				}
+			}
+			changed, err := t.CancelByRider(byRider, s.params(), now)
 			if err != nil || !changed {
 				return false, nil, err
 			}

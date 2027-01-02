@@ -53,6 +53,8 @@ type Tx interface {
 	// ClaimDriver enforces one trip per driver (DRIVER_ALREADY_ASSIGNED).
 	ClaimDriver(ctx context.Context, driverID, tripID string, at time.Time) error
 	ReleaseDriver(ctx context.Context, driverID, tripID string) error
+	// RiderCancels counts the rider's trips they cancelled for reason since then (TRP-P-09).
+	RiderCancels(ctx context.Context, riderID, reason string, since time.Time) (int, error)
 
 	// Record appends to the trip's timeline; seq is the trip version after the change.
 	Record(ctx context.Context, tripID string, seq int, typ, actor string, at time.Time) error
@@ -130,6 +132,18 @@ type FareWaiter interface {
 // without it every arrival is recorded as ARRIVAL_UNVERIFIED.
 type Positions interface {
 	Position(ctx context.Context, driverID string) (Car, time.Time, error)
+}
+
+// Paths returns where a trip's drivers have been, oldest first (location.GetTrace, without
+// waiting). Optional: without it no driver is known to drive away (TRP-BR-04).
+type Paths interface {
+	Path(ctx context.Context, tripID string) ([]Seen, error)
+}
+
+// Seen is a place a driver was at.
+type Seen struct {
+	At   domain.LatLng
+	When time.Time
 }
 
 // Car is where a driver's car is and how it moves.

@@ -292,12 +292,15 @@ func (a *API) PreviewCancel(ctx context.Context, r riderapi.PreviewCancelRequest
 	if u := res.GetFreeUntilMs(); u > 0 {
 		out.FreeUntilMs = &u
 	}
+	if r := res.GetFreeReasons(); len(r) > 0 {
+		out.FreeReasons = &r
+	}
 	return out, nil
 }
 
 func (a *API) CancelTrip(ctx context.Context, r riderapi.CancelTripRequestObject) (riderapi.CancelTripResponseObject, error) {
 	res, err := a.Trip.CancelTrip(ctx, &tripv1.CancelTripRequest{TripId: r.TripId.String(), Actor: "RIDER",
-		Reason: string(r.Body.Reason), UserId: who(ctx).UserID})
+		Reason: string(r.Body.Reason), UserId: who(ctx).UserID, ShownFeeSen: r.Body.ShownFeeMinor})
 	if err != nil {
 		return nil, err
 	}
@@ -332,6 +335,9 @@ func (a *API) view(ctx context.Context, t *tripv1.Trip) riderapi.TripView {
 	if by := t.GetCancelActor(); by != "" {
 		fee := t.GetCancelFeeSen()
 		v.CancelledBy, v.CancelFeeMinor = &by, &fee
+	}
+	if w := t.GetWaiting(); w != nil { // without the no-show time: that is the driver's to know
+		v.Waiting = &riderapi.Waiting{StartedAtMs: w.GetStartedAtMs(), PaidFromMs: w.GetPaidFromMs(), PerMinuteMinor: optSen(w.GetPerMinuteSen())}
 	}
 	if d := t.GetDriverId(); d != "" {
 		cctx, cancel := context.WithTimeout(ctx, 300*time.Millisecond)
@@ -371,6 +377,13 @@ func deref(p *string) string {
 		return ""
 	}
 	return *p
+}
+
+func optSen(n int64) *int64 {
+	if n == 0 {
+		return nil
+	}
+	return &n
 }
 
 func optInt(n int) *int {

@@ -32,6 +32,7 @@ type fakeRoutes struct {
 	calls    int
 	none     bool
 	err      error
+	takesS   int32 // 0: 135
 }
 
 func (f *fakeRoutes) Route(_ context.Context, from Car, to domain.LatLng, turns bool) (Route, bool, error) {
@@ -40,6 +41,9 @@ func (f *fakeRoutes) Route(_ context.Context, from Car, to domain.LatLng, turns 
 		return Route{}, false, f.err
 	}
 	r := Route{Polyline: "abc", DistanceM: 900, DurationS: 135}
+	if f.takesS > 0 {
+		r.DurationS = f.takesS
+	}
 	if turns {
 		r.Turns = []Turn{{Kind: "ARRIVE"}}
 	}
@@ -87,7 +91,7 @@ func TestLiveRouteFollowsTheTrip(t *testing.T) {
 		}
 	}
 	want("searching", "", domain.LatLng{})
-	step(s.AssignDriver(ctx, tr.ID, 1, "o1", "d1", "v1"))
+	step(s.AssignDriver(ctx, tr.ID, 1, "o1", "d1", "v1", 300))
 	want("assigned", LegToPickup, tr.Quote.Pickup)
 	step(s.MarkArrived(ctx, tr.ID, "d1"))
 	want("arrived", "", domain.LatLng{})
@@ -111,13 +115,13 @@ func TestLiveRouteIsForTheTripsPeople(t *testing.T) {
 		}
 	}
 	refused("") // no driver yet: an empty caller must not match the empty driver
-	if _, err := s.AssignDriver(ctx, tr.ID, 1, "o1", "d1", "v1"); err != nil {
+	if _, err := s.AssignDriver(ctx, tr.ID, 1, "o1", "d1", "v1", 300); err != nil {
 		t.Fatal(err)
 	}
 	s.Positions = &fakePositions{at: clk.Now()}
 	refused("r2")
 	refused("d2")
-	if _, err := s.CancelTrip(ctx, tr.ID, domain.ActorDriver, "d1", "flat tyre"); err != nil {
+	if _, err := s.CancelTrip(ctx, tr.ID, domain.ActorDriver, "d1", "flat tyre", nil); err != nil {
 		t.Fatal(err)
 	}
 	refused("d1")
@@ -143,7 +147,7 @@ func TestLiveRouteWithoutAnAnswer(t *testing.T) {
 			s, _, clk := newService()
 			ctx := context.Background()
 			tr, _ := s.CreateTrip(ctx, CreateTrip{RequestID: "k", RiderID: "r1", QuoteID: "q1", PaymentMethod: "CASH"})
-			if _, err := s.AssignDriver(ctx, tr.ID, 1, "o1", "d1", "v1"); err != nil {
+			if _, err := s.AssignDriver(ctx, tr.ID, 1, "o1", "d1", "v1", 300); err != nil {
 				t.Fatal(err)
 			}
 			if l, err := s.LiveRoute(ctx, tr.ID, "r1"); l != nil || err != nil { // neither service configured
@@ -195,7 +199,7 @@ func TestNavigationIsFromThePhone(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	step(s.AssignDriver(ctx, tr.ID, 1, "o1", "d1", "v1"))
+	step(s.AssignDriver(ctx, tr.ID, 1, "o1", "d1", "v1", 300))
 	refused("r1") // the rider has the live route, not the turns
 	refused("d2")
 	want(LegToPickup, tr.Quote.Pickup)

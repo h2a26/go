@@ -1055,6 +1055,16 @@ components:
         final_fare_minor: { type: integer, format: int64 }
         payment_method: { type: string }
         updated_at_ms: { type: integer, format: int64 }
+        waiting: { $ref: '#/components/schemas/Waiting' }
+    Waiting:
+      type: object
+      description: The waiting clock at the pickup, only in DRIVER_ARRIVED. Count on the server's clock (the Date header)
+      required: [started_at_ms, paid_from_ms, no_show_from_ms]
+      properties:
+        started_at_ms: { type: integer, format: int64, description: When the server took the arrival }
+        paid_from_ms: { type: integer, format: int64, description: When the rider starts to pay for the waiting }
+        no_show_from_ms: { type: integer, format: int64, description: When the driver may cancel with NO_SHOW }
+        per_minute_minor: { type: integer, format: int64, description: 'What the rider pays for each minute; absent when not known' }
     LiveRouteAnswer:
       type: object
       description: Empty when there is no route to show; keep the line you have for up to 2 minutes
