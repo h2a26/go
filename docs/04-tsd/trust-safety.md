@@ -294,10 +294,9 @@ T1 and T2 are built (§13.3, §13.5); the list below was the readiness check bef
    last is not built in identity yet).
 4. **Parameters:** `SAF-P-01..08` as a `trust-safety` set with `internal/params` (its `param_sets` migration makes
    eight owners; `TestSchemaIsEveryServicesMigration` counts them). The risk rule set is a second, four-eyes set.
-5. **Dependencies not built elsewhere:** payments' `Refunded` and `ChargebackOpened` (consumed by `ts-pay`), the
-   driver-supply risk consumer that applies `RiskFlagged` (its table `risk_flags_local` exists), dispatch's call to
-   `GetBlocks`, and notification for SOS contacts. Today driver-supply calls a stand-in `CheckRisk` that allows
-   everyone.
+5. **Dependencies that were not built elsewhere** on 2026-12-15: driver-supply applying `RiskFlagged` and dispatch's call to
+   `GetBlocks` came with T1 and T4, payments' `Refunded` and `ChargebackOpened` with payments A1 and E4b. Still missing:
+   `ts-pay`, which reads those two, and notification for SOS contacts.
 
 ### 13.1 Build slices (approved 2026-12-16)
 Backend only: the apps' safety screens follow their Figma flows. Each slice is tested (unit, Postgres and Kafka
@@ -586,7 +585,7 @@ Built as §13.6 says:
   trip `TestPlannedRoute`; e2e step "a long stop asks both parties and NEED_HELP reaches the safety team" inside the
   first ride (SAF-P-03 lowered to 1 min through the ops parameter API, then set back).
 
-Not built in T3: the apps' "Are you OK?" screens (they wait for their Figma flow); SMS to emergency contacts on a ride
+Not built in T3: SMS to emergency contacts on a ride
 check (notification); maps' live traffic in place of cell speeds (traffic-builder stage 2).
 
 ### 13.9 Implementation status (T4, 2026-12-17)
@@ -652,7 +651,7 @@ Built as §13.12 says:
   of `TestFareReview` (payments); `TestPromoBlock` (pricing); e2e step "repeated card adds need 3-D Secure, then are
   refused".
 
-Not built in T5b: SAF-BR-03 and chargebacks (the lake, payments E4); payments applies `HOLD_PAYOUT` since its E3b; SAF-BR-05's nightly part
+Not built in T5b: SAF-BR-03 (the lake) and chargebacks as a risk signal (`ts-pay`); payments applies `HOLD_PAYOUT` since its E3b; SAF-BR-05's nightly part
 and payment-method counts (the lake); `LOCK_RIDER`; an e2e step for promo blocks and refund step-up (integration
 tests cover them).
 

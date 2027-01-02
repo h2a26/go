@@ -88,7 +88,7 @@ sequenceDiagram
 Fare finalisation after `CompleteTrip`: p50 1 s, p99 5 s (NFR §2) — dominated by map matching (S-02 measures it).
 Ledger, capture and invoices are asynchronous and never delay the driver's or rider's trip summary.
 
-## As built (2026-12-15)
+## As built (2027-01-01)
 `make e2e` covers the trip to the driver's earnings: "driver arrives, starts and completes", "the card is charged and
-the driver earns", "a failed capture blocks the rider until paid". Not built: payouts and bank accounts, refunds,
-reconciliation, e-invoices (payments-ledger TSD §12); the PSP is the local stand-in.
+the driver earns", "a failed capture blocks the rider until paid". Bank accounts, daily payouts, refunds and
+reconciliation are built too, on simulated rails (payments-ledger TSD §12). Not built: e-invoices, and a real PSP and bank.

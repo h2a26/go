@@ -112,6 +112,10 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	if err != nil {
 		return err
 	}
+	if s.env != "local" {
+		// Traces are not archived yet: they are gone 24 h after the last point (TSD §12).
+		return errors.New("location: only ENV=local is supported")
+	}
 	ingest, query := slices.Contains(s.roles, "ingest"), slices.Contains(s.roles, "query")
 	vk, err := valkeyx.Open(ctx, s.valkey)
 	if err != nil {

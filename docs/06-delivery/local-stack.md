@@ -82,7 +82,7 @@ make kafka-tail TOPIC=payment.charge.lifecycle.v1
 ```
 
 ```bash
-make kafka-tail TOPIC=trip.lifecycle.v1 ARGS="-from-start -n 20"
+make kafka-tail TOPIC=trip.trip.lifecycle.v1 ARGS="-from-start -n 20"
 ```
 
 - **How it decodes:** [tools/kafkatail](../../tools/kafkatail/main.go) reads every partition without a consumer

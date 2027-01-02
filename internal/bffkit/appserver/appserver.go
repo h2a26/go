@@ -67,6 +67,10 @@ type Server struct {
 // Load reads the configuration and connects to Valkey and the domain services.
 func Load(ctx context.Context, o Options) (*Server, error) {
 	e := config.FromOS()
+	if e.String("ENV", "local") != "local" {
+		// The phone's check (Play Integrity, App Attest) is a stand-in (bffs TSD §12).
+		return nil, errors.New(o.Service + ": only ENV=local is supported")
+	}
 	p := o.Prefix + "_"
 	s := &Server{Env: e, opts: o, Conns: map[string]*grpc.ClientConn{}, Life: run.New(0)}
 	s.addr = e.String(p+"ADDR", o.Addr)

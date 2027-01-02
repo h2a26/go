@@ -180,7 +180,8 @@ Built in `services/device-gateway` (`device-gateway serve`; apps on `:9700` UDP 
   the listener's). 0-RTT requests other than `ReportLocations` get `425 Too Early`. Over 200 handshakes/s new QUIC
   connections must answer a Retry; TCP connections are capped at 2,000 per source IP. The connection-ID generator
   puts `AWS_LBC_QUIC_SERVER_ID` (hex) first, then 8+ random bytes, 16 bytes in all (open question 1). Locally the
-  certificate is self-signed at start (`GATEWAY_TLS_CERT`/`_KEY` are required outside `ENV=local`).
+  certificate is self-signed at start (`GATEWAY_TLS_CERT`/`_KEY` are required outside `ENV=local`,
+  which both services refuse until the AWS phase).
 - **Device API:** all four RPCs as §3.2–§3.7, tokens checked with `internal/authn` (JWKS and the session deny-list);
   role claims are identity's `driver`/`rider`. Sync derives `DriverState`: `ON_TRIP` with an active trip, `OFFERED`
   with an open offer, `AVAILABLE` when driver-supply says online, else `OFFLINE`; trip's new `GetActiveTrip` answers

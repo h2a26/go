@@ -133,6 +133,10 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	if err != nil {
 		return err
 	}
+	if s.env != "local" {
+		// Break-glass mode and the per-address limits for QUIC are not built (TSD §10).
+		return errors.New("device-gateway: only ENV=local is supported")
+	}
 	tlsConf, err := tlsConfig(s)
 	if err != nil {
 		return err

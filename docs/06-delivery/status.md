@@ -4,7 +4,7 @@
 |---|---|
 | As of | 2027-01-01 |
 | Sources | Each TSD's implementation-status section (the detail lives there), [ADR index](../adr/README.md), [threat model §9](../05-cross-cutting/threat-model.md) |
-| Next | Backend: the owner picks from the queue (§3.2). Apps (§6): the Android apps have the core flows (M1, closed 2026-12-23), driver navigation, and safety, money and driver sign-up (M2, built 2026-12-30). The company is called **Radish** since 2026-12-31; its [logo](../design/logo-radish.md) and [colours](../design/colour.md) are in both apps, the names "Go" and "Go Driver" not changed yet. Local tooling to explore the stack: [local-stack.md](local-stack.md) (§7) |
+| Next | Backend: the owner picks from the queue (§3.2). Apps (§6): the Android apps have the core flows (M1, closed 2026-12-23), driver navigation, and safety, money and driver sign-up (M2, built 2026-12-30); of M3, parts 1 to 3 without deleting the account, and the list of rides, are built (2027-01-01). The company is called **Radish** since 2026-12-31; its [logo](../design/logo-radish.md) and [colours](../design/colour.md) are in both apps, the names "Go" and "Go Driver" not changed yet. Local tooling to explore the stack: [local-stack.md](local-stack.md) (§7) |
 
 This page is the one place that says where the system stands. It summarises; when it disagrees with a TSD's
 implementation-status section, the TSD is right and this page is stale.
@@ -29,6 +29,8 @@ implementation-status section, the TSD is right and this page is stale.
   the driver asked for it or is very late (trip TSD §5.4 and §5.8).
 - **Names instead of points** (2027-01-01): a trip keeps what its pickup and drop-off are called, an offer names the
   two parts of town, and the driver's API names the street for a call to 999 (trip TSD §5.9).
+- **The rider's own things** (2027-01-01): one default card at all times (payments-ledger TSD, PAY-BR-35), and the list of
+  rides (trip TSD §5.11).
 - **Who the driver meets** (2027-01-01): riders say what they want to be called (identity TSD §5.9) and can leave a note
   for the driver of one ride (trip TSD §5.10). Only the driver of the trip gets them, and never in an offer.
 - **The page behind a shared trip** has the Radish colours and mark (2027-01-01, trust-safety TSD §13.14).
@@ -45,21 +47,21 @@ Every service runs on mTLS with default-deny allowlists.
 
 ## 2. Built
 
-### 2.1 Services (14 deployables)
+### 2.1 Services (15 deployables)
 | Service | Built | Key gaps (TSD §12) |
 |---|---|---|
-| trip | Lifecycle, cancellations and fees, arrival geofence, fare finalisation from the map-matched trace, payment blocks, object-level authorisation, `trip` parameter set recorded on each trip | TRP-BR-04, TRP-BR-12, PIN, destination change, ratings, `ListTrips` |
+| trip | Lifecycle, cancellations and fees, arrival geofence, fare finalisation from the map-matched trace, payment blocks, object-level authorisation, `trip` parameter set recorded on each trip | PIN check, destination change, ratings, a list of trips for the driver, waiting times per zone |
 | identity | Phone OTP with phone, device and IP limits and a prefix alarm; tokens, refresh families, JWKS; device confirmation; the `identity` parameter set; OTP step-up for bank accounts (E3a) | `ResendOtp`, risk scoring, consents, deletion, key rotation |
-| driver-supply | Onboarding; documents (no upload); liveness (stand-in vendor); online and offline; enforcement; debt flags; the `driver-supply` parameter set; service types (model catalog, held types, weekly run, per-city switch-off); safety holds from trust-safety | Uploads to S3, OCR and KYC, appeals, quality and its feed into Plus |
+| driver-supply | Onboarding; documents with photos, the lesson and the terms, appeals; liveness (stand-in vendor); online and offline; enforcement; debt flags; the `driver-supply` parameter set; service types (model catalog, held types, weekly run, per-city switch-off); safety holds from trust-safety | The S3 store, OCR and KYC, quality and its feed into Plus (until then no driver can hold Plus), the notice before a type is taken away |
 | location | Ingest, geo index, traces, viewport, reconciler, supply sampler | Trace archive, suspect-ping reports, break-glass writes |
-| maps | Routes, ETA matrices, map matching over Valhalla, zones, the `maps` parameter set | Places and autocomplete, pickup points, ETA model, toll list |
+| maps | Routes, ETA matrices, map matching over Valhalla, place search with Photon, saved and recent places, zones, the `maps` parameter set | Pickup points, no-pickup zones (nothing checks them yet), ETA model, toll list |
 | pricing | Signed quotes and ranges; surge, promos, tolls; final fares by recorded version; refund fare review; refund vouchers; carried fees; promo blocks from trust-safety; the `pricing` parameter set; the service type registry and catalog (ADR-0020 r2) | Re-quote on change, promo campaign approval, emergency-cap API |
 | dispatch | Region actors, sequential offers, scoring, timeouts, auto-offline, explain, the `dispatch` parameter set, mutual blocks from trust-safety | Zone rules and airport queue, batching |
 | device-gateway, push-router | HTTP/3 and HTTP/2 streams, delivery with acks, drain, sync | Break-glass mode, QUIC per-IP limits |
 | ledger | Double-entry journals, insert-only by trigger and grants, earnings and positions. **E1:** the chart of accounts as a four-eyes parameter set, accounting dates, daily and month close, manual journals and reversals, trial balance, balance sheet, P&L, account history. **E2–E4:** journals for settlement, bank payouts, payouts and returns, bank-transfer refunds, debt payments and chargebacks | Hash chain |
 | payments | **Phase 1:** stand-in card provider, holds, captures with retries (Temporal), unpaid balances, debt. **Slice A:** refunds with agent review and fare review, vouchers, carried cash fees, write-offs with recovery, nightly ledger invariant checks. **E2:** payment instructions for every rail movement, simulated settlement and bank statement, three-way reconciliation with breaks and suspense. **E3:** payout bank accounts with OTP step-up, name check and cool-off; daily payouts with debt netting, two-person hold release, failures and returns; refunds by bank transfer; driver statements as data. **E4:** FPX/DuitNow checkout for riders' and drivers' debts; chargebacks from the stand-in's dispute feed with an automatic evidence pack (no locations), Finance submit or accept, won and lost cases settled and reconciled. Trust-safety's card-testing and refund checks | Real PSP, bank and payout rails; statement PDFs; e-invoices and tax (slice D) |
 | trust-safety | **T1:** SOS, P1 cases and the driver hold, share links, the case queue, SLA escalation, paging (logged locally). **T2:** evidence copied into cases, the retention purge, legal holds. **T3:** ride check (long stop, route deviation, "Are you OK?"). **T4:** reports with the P2 hold, lost items, rider and safety blocks honoured by dispatch, the disclosure log. **T5a:** mock location, impossible speed, odd trips, repeated cancels, the four-eyes risk rule set. **T5b:** card testing, refund abuse, accounts per device and number range. **For the apps' safety screens (2026-12-30, TSD §13.14):** an SOS keeps the sent link, only the rider answers for the rider at night or off the road, late calls for help become P1, reports without words, and the web page behind a shared link, with our map | `ts-pay` (chargebacks as risk signals; payments now emits them); the lake's nightly fraud jobs; the 1-star block (needs ratings); SMS to emergency contacts |
-| rider-bff, driver-bff, ops-bff | The apps' and console's HTTP APIs (OpenAPI 3.1); idempotency, rate classes, version gate; staff OIDC and audit; routes for every built domain above (refunds, vouchers, receipts, outstanding and checkout, bank accounts, payouts and statements, SOS, share links, reports, blocks, safety cases, Finance's ledger, reconciliation, payouts, holds and chargebacks) | Routes for unbuilt domains (places, history, profile) |
+| rider-bff, driver-bff, ops-bff | The apps' and console's HTTP APIs (OpenAPI 3.1); idempotency, rate classes, version gate; staff OIDC and audit; routes for every built domain above (refunds, vouchers, receipts, outstanding and checkout, bank accounts, payouts and statements, SOS, share links, reports, blocks, safety cases, Finance's ledger, reconciliation, payouts, holds and chargebacks) | Routes for what no service has yet (bffs TSD §12). **The ops console has no web app** |
 
 Not started: **notification** (TSD drafted; push-router and identity hold stand-ins).
 
@@ -101,7 +103,8 @@ inert outside `ENV=local`.
   `api/v1.1.1`: `off` quoted in `driver.yaml`, which YAML 1.1 tools read as false (no change on the wire); on 2026-12-23
   `api/v1.2.0`: place search and riders' own places; on 2026-12-24 `api/v1.3.0`: the live route and the quote's road;
   on 2026-12-29 `api/v1.4.0`: navigation for the driver; on 2026-12-30 `api/v1.5.0`: the ride-check prompt,
-  reports without words, and the arrival time on a shared trip.
+  reports without words, and the arrival time on a shared trip; on the same day `api/v1.6.0`: driver sign-up with photos, the
+  lesson, the terms and appeals. Next, not tagged yet: `api/v1.7.0` with the contracts of 2027-01-01.
 - The repository on GitHub, now **public**. On 2026-12-18 the 33 local commits were pushed, with tool state
   (`.omc/`) left out and the GitHub noreply address as author.
 - The nightly e2e has run on GitHub every night since 2026-12-05; the first 13 runs failed, and the first
@@ -142,8 +145,9 @@ Left, for the owner to order:
   central KL; the **rider and driver apps built 2026-12-24**), in-app navigation (MAP-3b, **built 2026-12-29**
   and checked on the local stack from KLCC to Sunway; its test drives, S-05, are open), traffic (MAP-4), pickup points and
   aliases (MAP-5).
-- **Smaller gaps per TSD §12**: ratings (and the 1-star block), trip history, re-quote on change, zones and the
-  airport queue.
+- **Smaller gaps per TSD §12**: ratings (and the 1-star block; rules proposed in trip TSD §5.12), re-quote on change, zones and
+  the airport queue, earnings per trip.
+- **A web app for the ops console**: its API has 69 operations and no screens; no document plans the app yet.
 - **Later, with real rails**: real PSP, bank and payout adapters; statement PDFs; e-invoices and tax (payments
   slice D). PAY-1 and PAY-2 choose the providers; they no longer block design (ADR-0021).
 
@@ -164,7 +168,8 @@ and payments' E4 choices on 2026-12-18 (PAY FSD).
 ## 4. Left — the AWS deployment phase
 Everything in [hardening.md §3](hardening.md): Istio ambient with the generated policies, IRSA, MSK IAM ACLs, KMS and
 Secrets Manager, WAF and CloudFront, backups and vault lock, Terraform, image signing and admission, ArgoCD, and the
-real attestation verifiers. Every service refuses `ENV` other than `local` until then.
+real attestation verifiers. Every service refuses `ENV` other than `local` until then (location, push-router, device-gateway and
+the three BFFs since 2027-01-01; each of the 15 was started with another value to see it).
 
 ## 5. Left — measurements
 The spikes (S-00 region and services check, S-01 connection plane, S-02 Valhalla, S-03 Valkey + H3, S-04 dispatch
@@ -260,10 +265,10 @@ free cancel of TRP-BR-12).
 vehicle age; owner decisions S1, S2, S4 taken 2026-12-15). Built locally and committed (`b39e30a`): the service type
 registry in pricing, read every 30 s by driver-supply and location; rules with per-city switch-off and the weekly
 schedule; the model catalog, held types and the weekly run in driver-supply; the catalog and `GetCatalog` in pricing;
-the BFF endpoints. Not yet: a ratings feed into Plus, ops editing of models, the notice on a rule change, a picture CDN. App code for the core flow starts once stage 2 of that plan is approved.
+the BFF endpoints. Not yet: a ratings feed into Plus, ops editing of models, the notice on a rule change, a picture CDN.
 
 ### 6.4 Backend gaps the apps will meet
-Places and autocomplete, pickup points, push notifications (notification service), in-app chat and masked calls,
+Pickup points, push notifications (notification service), in-app chat and masked calls,
 account deletion (Google Play requires it, in the app and on the web), and the real attestation verifiers. The first app milestones can use what exists
 (sign-in, nearby cars, quote, book, track, pay by card or cash, driver onboarding, online, offers, trip, earnings);
 each gap gets a backend task when an app screen needs it.

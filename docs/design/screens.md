@@ -45,7 +45,7 @@ Endpoints are those of `api/openapi/rider.yaml` and `driver.yaml`. "Stream" is t
 | R22 | Outstanding balance | RID-FR-27 | | `GET /outstanding`, `POST /outstanding/pay` | Ready |
 | R23 | Trip history and receipt | RID-FR-24, RID-FR-25 | | `GET /trips`, `GET /trips/{tripId}/receipt` | Part: no email receipt or e-invoice |
 | R24 | Trip help: refund, lost item | RID-FR-26, RID-FR-29, SAF-FR-09 | | `GET /refund-reasons`, `POST /trips/{tripId}/refund-requests`, `POST /trips/{tripId}/lost-item` | Part: no masked call to the driver |
-| R25 | Saved places | RID-FR-08 | | `GET`/`POST /me/places`, `DELETE /me/places/{id}` | Ready |
+| R25 | Saved places | RID-FR-08 | | `GET`/`POST /me/places`, `DELETE /me/places/{placeId}` | Ready |
 | R26 | Settings: profile, language, delete account | RID-FR-02, RID-FR-04, RID-FR-05 | | – | Gap, except language, which is on the phone |
 | R27 | Update required | ADR-0006 | | Any call answering 426, with no active trip | Ready |
 | R28 | About a service type (sheet) | SVC-FR-03 | | `GET /service-types` | Ready |
@@ -58,7 +58,7 @@ Endpoints are those of `api/openapi/rider.yaml` and `driver.yaml`. "Stream" is t
 The page a shared link opens (`/s/{token}`) is a web page, not an app screen. It was drawn on 2026-12-30 with the safety
 screens, and built the same day.
 
-## 2. Driver (Go Driver): 35 screens
+## 2. Driver (Go Driver): 36 screens
 
 | # | Screen | Requirement | Core | Endpoints | Backend |
 |---|---|---|---|---|---|
@@ -68,28 +68,28 @@ screens, and built the same day.
 | D04 | Onboarding tracker | DRV-FR-01, DRV-FR-02 | | `GET /me`, `POST /onboarding/submit` | Ready |
 | D05 | Profile | DRV-FR-01 | | `PUT /me/profile` | Ready |
 | D06 | Vehicle | DRV-FR-04, SVC-FR-04 | | `GET /vehicle-models`, `GET /colours`, `POST /vehicles` | Ready |
-| D07 | Document capture | DRV-FR-01 | | `POST /documents` | Part: details only, no photo upload |
-| D08 | Training, quiz and terms | DRV-FR-03 | | `POST /training`, `POST /terms` | Part: the content is not served |
-| D09 | Suspended or rejected: why, and how to appeal | DRV-BR-08 | | `GET /me` | Part: no appeal |
+| D07 | Document capture | DRV-FR-01 | | `POST /documents/uploads`, `POST /documents` | Ready; papers are checked by a person |
+| D08 | Training, quiz and terms | DRV-FR-03 | | `POST /training`, `POST /terms` | Ready; the terms are a draft until Legal has the text |
+| D09 | Suspended or rejected: why, and how to appeal | DRV-BR-08 | | `GET /me`, `POST /appeals` | Ready |
 | D10 | Home, offline | DRV-FR-05 | Core | `GET /me`, `POST /online` | Ready |
 | D11 | Home, online and waiting | DRV-FR-05 | Core | Stream, `POST /offline` | Ready |
 | D12 | Vehicle and cash preference (sheet) | DRV-FR-04, DRV-FR-05 | | `GET /vehicles`, `PUT /preferences` | Ready |
 | D13 | Cannot go online: why, and what to do | DRV-BR-01 | | `POST /online` | Ready |
 | D14 | Demand map | DRV-FR-12 | | `GET /surge-map` | Ready |
-| D15 | Offer with countdown | DRV-FR-06 | Core | Stream, `GET /offers/active`, `POST /offers/{offerId}/accept` | Part: areas come as coordinates, without names |
+| D15 | Offer with countdown | DRV-FR-06 | Core | Stream, `GET /offers/active`, `POST /offers/{offerId}/accept` | Ready |
 | D16 | Decline reason (sheet) | DRV-FR-06 | | `POST /offers/{offerId}/decline` | Ready |
 | D17 | Offer as a notification, app behind another | DRV-FR-06 | Core | Stream | Part: no push to wake a frozen app |
-| D18 | To the pickup | DRV-FR-07 | Core | `GET /trips/active`, `POST /trips/{tripId}/arrived` | Part: no rider name, note or meeting place |
+| D18 | To the pickup | DRV-FR-07 | Core | `GET /trips/active`, `POST /trips/{tripId}/arrived` | Part: no pickup points |
 | D19 | Arrived, waiting | DRV-FR-07 | Core | `POST /trips/{tripId}/start` | Ready |
 | D20 | Trip PIN | SAF-FR-02 | | `POST /trips/{tripId}/start` | Gap: a PIN is accepted but never checked |
-| D21 | On the trip | DRV-FR-07 | Core | `POST /trips/{tripId}/complete` | Part: the destination comes as coordinates, without a name |
+| D21 | On the trip | DRV-FR-07 | Core | `POST /trips/{tripId}/complete` | Ready |
 | D22 | Cancel reason (sheet) | TRP-FR-10 | | `POST /trips/{tripId}/cancel` | Ready |
 | D23 | Trip done: card fare, or cash to collect | DRV-FR-08 | Core | `POST /trips/{tripId}/complete`, `GET /earnings` | Part: no "rider didn't pay" |
 | D24 | Call, chat and SOS | DRV-FR-07, SAF-FR-03 | | `POST /trips/{tripId}/sos` | Part: SOS is ready; no calls or chat |
 | D25 | Earnings: day, week, per trip | DRV-FR-09 | | `GET /earnings` | Part: by day, not by trip |
 | D26 | Balance, payouts, refund recoveries | DRV-FR-09, DRV-FR-15 | | `GET /balance`, `GET /payouts` | Part: no recovery evidence or appeal |
 | D27 | Account menu | DRV-FR-04 | | `GET /me`, `GET /vehicles`, `POST /offline`, `POST /auth/logout` | Ready |
-| D28 | Documents and vehicles, renewal | DRV-FR-04, DRV-FR-10 | | `GET /me`, `POST /documents` | Part: no photo upload or reminders |
+| D28 | Documents and vehicles, renewal | DRV-FR-04, DRV-FR-10 | | `GET /me`, `POST /documents` | Part: no reminders by push |
 | D29 | Ratings and acceptance rate | DRV-FR-11, DRV-BR-05 | | – | Gap |
 | D30 | Update required, or signed in elsewhere | ADR-0006, DRV-BR-04 | | Any call answering 426, with no active trip; `SESSION_REVOKED` or `REFRESH_REUSED` | Ready |
 | D31 | Your service types | SVC-FR-05, SVC-FR-06 | | `GET /service-types`, `PUT /service-types/{tier}` | Ready |

@@ -231,7 +231,8 @@ Built in `services/location` (`location serve`; `LOCATION_ROLES=ingest,query`, b
   database-free leader election; `geo` wraps `uber/h3-go/v4` v4.6, which is pure Go (no cgo; ADR-0004).
 - **Trip** now calls `GetPosition` for the arrival geofence (`TRIP_LOCATION_ADDR`), so arrivals are verified locally.
 - **Contracts:** `rh.location.v1.LocationService`; `rh.device.v1.DriverPosition`; `OutboundMessage.collapse_key`.
-- **Local driving:** the gateway is not built, so `tools/pingsend` sends a driver's pings to Kafka as the gateway would.
+- **Local driving:** pings come from a phone through the device gateway, or from `tools/pingsend`, which writes them to Kafka
+  as the gateway does.
 
 Built on 2026-12-15 (ADR-0020 revision 2): tier bits from pricing's registry through `internal/svctypes.Reader`
 (`LOCATION_PRICING_ADDR`; read at start, polled every 30 s, launch registry as fallback), in both roles.
@@ -240,9 +241,9 @@ Built on 2027-01-01: a driver who cancels after accepting is free at once (`Driv
 next 5-min sweep, and the rider sees the next driver's car: assignments and trace points carry the search round (§5.3).
 
 Not built yet: the trace archive to S3 at trip end (§5.3; traces expire 24 h after their last point), the
-trust-safety report of suspect pings (no intake contract), gateway break-glass writes (§6, the gateway does not
-exist), trace replay for §5.8 rebuilds, and the `city` field. Caller allowlists by SPIFFE ID were built in hardening round 1
-(hardening round 1, `docs/06-delivery/hardening.md`); location has no database, so its parameters stay code (`domain.Params`). The load and
+trust-safety report of suspect pings (no intake contract), gateway break-glass writes (§6), trace replay for §5.8 rebuilds, and the `city` field. Caller allowlists by SPIFFE ID were built in hardening round 1
+(hardening round 1, `docs/06-delivery/hardening.md`); location has no database, so its parameters stay code (`domain.Params`). It
+refuses to start with an `ENV` other than `local` (2027-01-01). The load and
 latency SLOs (§7) are not measured: fleetsim's Kafka sink (`-sink kafka`) can drive the indexer for S-03.
 
 ## 13. Open questions

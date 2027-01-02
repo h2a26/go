@@ -105,7 +105,8 @@ func (s *Service) params() domain.Params {
 	return s.Params
 }
 
-func (s *Service) now() time.Time { return s.Clock.Now().UTC() }
+// now is the time as the database keeps it, so an answer and a later read of the same row agree.
+func (s *Service) now() time.Time { return s.Clock.Now().UTC().Truncate(time.Microsecond) }
 
 func notFound(reason, msg string) error { return apperr.New(apperr.NotFound, reason, msg) }
 

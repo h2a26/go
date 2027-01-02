@@ -57,6 +57,10 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 	}
 	kafkax.UseProducers(rpcpolicy.EventProducers)
 	e := config.FromOS()
+	if e.String("ENV", "local") != "local" {
+		// Pushes that wake a phone are only logged until the notification service exists.
+		return errors.New("push-router: only ENV=local is supported")
+	}
 	adminAddr := e.String("PUSH_ADMIN_ADDR", ":9801")
 	linger := e.Duration("PUSH_LINGER", 5*time.Millisecond)
 	kcfg := kafkax.ConfigFromEnv(e, service)

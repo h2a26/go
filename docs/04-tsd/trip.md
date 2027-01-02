@@ -360,22 +360,26 @@ driver. A row carries what a list shows: the names of the two points, when it wa
 cancellation fee. It has no coordinates, no driver and no quote. What the rider paid in the end, refunds and the driver are on
 the receipt.
 
-### 5.12 Ratings (RID-FR-23, DRV-FR-11): proposed 2027-01-01, not built
+### 5.12 Ratings (TRP-FR-09, RID-FR-23, DRV-FR-11): proposed 2027-01-01, not built
 
-The rider rates the driver first; the driver's rating of the rider comes later. The owner approves these rules before the code.
+Stars, reasons, a comment and the 72 hours are the FSD's (TRP-FR-09, `TRP-P-07`). The points marked **new** are
+proposals: the owner approves them before the code. The rider's rating of the driver is built first, the driver's
+rating of the rider after it.
 
-- **When:** a `COMPLETED` or `COMPLETED_PENDING_FARE` trip, by its rider, once, until 7 days after the end. No answer is no rating:
-  the app never fills one in, and never asks twice for the same trip.
-- **What:** 1 to 5 stars and up to three reasons from a fixed list, other ones for 5 stars than for fewer. No free text at first: it
-  would need someone to read it, and a safety problem must go through "Report a safety problem", where it is read.
-- **Who sees it:** the driver sees their average and how often each reason was given, never which rider or trip, and only from 10
-  rated trips on, so that a single rider cannot be recognised. Riders see the average on R11, from 10 rated trips on; before that
-  "New driver".
-- **What it does not do:** a rating never suspends anyone by itself. Below `DRV-P-07` the driver gets advice, below `DRV-P-08` a
-  person looks at it (DRV-BR-07). 1 star also keeps the two apart from then on, as "Don't ride with them again" does.
-- **How:** `RateTrip(trip_id, rider_id, stars, reasons)` writes the `ratings` row (§3) and `TripRated` to the outbox in one
-  transaction. driver-supply keeps the average (`driver_quality`), trust-safety the block. A second rating of the same trip with
-  the same stars is a repeat and changes nothing; with other stars it is refused (`ALREADY_RATED`).
+- **When:** a `COMPLETED` or `COMPLETED_PENDING_FARE` trip, once by each side, within `TRP-P-07` of the end. **New:**
+  no answer is no rating; the app never fills one in, and never asks twice for the same trip.
+- **What:** 1 to 5 stars, reasons from a list, and a comment. **New:** at most three reasons, other ones for 5 stars
+  than for fewer; at most 300 characters. Support reads a comment when it looks at the trip, not at once: the app says
+  so at the field, and a low rating leads to "Report a safety problem", which is read at once.
+- **Who sees it:** the driver sees their average and the reasons, never who gave them (DRV-FR-11). **New:** the
+  average and the reasons show only from 10 rated trips on, so that a single rider cannot be recognised, and the
+  driver never sees a comment. Riders see the average on R11, before 10 rated trips "New driver".
+- **What follows:** below `DRV-P-07` the driver gets advice, below `DRV-P-08` a person looks at it (DRV-BR-07); a
+  rating never suspends anyone by itself. 1 star keeps the two apart from then on (DSP-BR-06, SAF-FR-08).
+- **How:** `RateTrip(trip_id, rater, stars, tags, comment)` writes the `ratings` row (§3) and `TripRated`, without the
+  comment, to the outbox in one transaction. driver-supply keeps the average (`driver_quality`), which also opens Plus
+  (SVC-P-05, 06); trust-safety keeps the block. The same rating again changes nothing; another one is refused
+  (`ALREADY_RATED`).
 
 ## 6. Failure modes
 

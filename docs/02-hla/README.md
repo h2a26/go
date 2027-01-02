@@ -74,8 +74,8 @@ flowchart TB
 
 ## Service catalog
 
-As of 2026-12-15, 14 of the 16 deployables are built and run end to end on the local Docker stack (`make e2e`);
-notification and trust-safety are designed (TSDs) but not built. The stores below are the AWS targets: locally the
+As of 2027-01-01, 15 of the 16 deployables are built and run end to end on the local Docker stack (`make e2e`);
+notification is designed (TSD) but not built. The stores below are the AWS targets: locally the
 four Aurora clusters are four databases in one Postgres container with the same schemas, MSK is Kafka, ElastiCache is
 Valkey, and Istio's mesh certificates are files from `tools/devca` ([ADR-0015](../adr/0015-local-development-docker.md)).
 

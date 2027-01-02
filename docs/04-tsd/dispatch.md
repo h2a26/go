@@ -209,9 +209,8 @@ Built in hardening round 1 (`docs/06-delivery/hardening.md`): caller allowlists 
 only for the offered driver's own token, and the DSP-P parameters as the `dispatch` set in `internal/params`
 (four-eyes; offers record the set's version number in `params_version`).
 
-Not built yet: zone rules and the airport queue, the `SYNTHETIC` tier, batched matching,
-per-region queue depth metric, and the device gateway (locally, offers expire at the 20 s hard cap unless something
-produces `DeliveryAcked`). The SLOs (§7) are not measured under load; locally, booking to offer sent takes ~10 ms and
+Not built yet: zone rules and the airport queue, the `SYNTHETIC` tier, batched matching, and the per-region queue depth
+metric. An offer whose delivery nobody acknowledges expires at the 20 s hard cap. The SLOs (§7) are not measured under load; locally, booking to offer sent takes ~10 ms and
 `AcceptOffer` with trip's `AssignDriver` ~4 ms.
 
 ## 12. Open questions

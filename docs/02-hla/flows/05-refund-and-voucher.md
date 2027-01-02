@@ -76,7 +76,7 @@ sequenceDiagram
 - **Carried cash-cancellation fees** (PAY-BR-13): already designed across services. payments keeps the rider's
   carried items and publishes `RiderOutstandingChanged` on `payment.account.status.v1`; pricing caches them
   (`prc-carry`) and adds the "previous cancellation fee" line to the next quote; trip's `FareFinalized` carries the
-  collected items; ledger posts them; payments closes the items. Not built: payments' item list and the event.
+  collected items; ledger posts them; payments closes the items. Built 2026-12-16 (slice A3).
 - **Write-offs** (PAY-BR-17): a payments job, run nightly on one pod, writes off items older than `PAY-P-10` and
   publishes the change; ledger posts bad-debt expense. The rider stays blocked.
 - **In-app receipts** (PAY-FR-09, receipt part): rider-bff composes the receipt from `trip.GetTrip` (fare lines) and

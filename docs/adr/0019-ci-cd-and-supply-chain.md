@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Accepted** for CI (workflows built in hardening round 1, not yet run on GitHub); CD **Proposed** until the AWS deployment phase |
+| Status | **Accepted** for CI (workflows built in hardening round 1, run on GitHub since 2026-12-05); CD **Proposed** until the AWS deployment phase |
 | Date | 2026-12-05; revised 2026-12-19 (the 14-day minimum release age is removed) |
 | Deciders | Principal Architect |
 | Related | ADR-0016 (repositories, CI builds only affected services), ADR-0015, threat model TM-50..53, test strategy |

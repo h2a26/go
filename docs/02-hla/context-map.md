@@ -135,7 +135,5 @@ Naming per ADR-0003: `<domain>.<entity>.<event-or-stream>.v<major>`. Payloads ar
 
 The full schemas, field lists and compatibility rules belong to the TSDs and live in `api/proto/`.
 
-Built as of 2026-12-15: every topic in `internal/rpcpolicy.EventProducers` (pings, device outbound and acks, dispatch,
-trip, supply, identity, pricing, maps, payment charge and account status, ledger, ops audit, params). Not built:
-`payment.payout.lifecycle.v1`, the `safety.*` topics and `notify.delivery.v1` (no payouts, trust-safety or
-notification service yet).
+Built as of 2027-01-01: every topic in `internal/rpcpolicy.EventProducers`, which is all of the above but one. Not built:
+`notify.delivery.v1` (no notification service yet).
