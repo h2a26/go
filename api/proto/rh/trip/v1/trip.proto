@@ -261,6 +261,19 @@ message Trip {
   string planned_polyline = 24;
   // Only in DRIVER_ARRIVED.
   Waiting waiting = 25;
+  // What the two points are called (trip TSD §5.9); not set when that was not known at booking.
+  Place pickup_place = 26;
+  Place dropoff_place = 27;
+}
+
+// What a point is called, for people.
+message Place {
+  string name = 1;
+  string street = 2;
+  // The nearest suburb, or the town where there is none.
+  string area = 3;
+  // From the point to the place, in a straight line: far from it, the point is only near the place.
+  int32 distance_m = 4;
 }
 
 // The waiting clock at the pickup (trip TSD §5.8), epoch ms on the server's clock.

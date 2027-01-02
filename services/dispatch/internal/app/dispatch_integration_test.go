@@ -207,7 +207,8 @@ func (e *env) job() string {
 	id := uuid.NewString()
 	j := domain.Job{ID: id, Type: "RIDE", Round: 1, RegionID: 2, City: "KUL", Tier: "car", Pickup: pickup,
 		Dropoff: geo.FromDeg(3.1579, 101.7116), RiderID: uuid.NewString(), RequestedAt: e.clk.Now().UTC(),
-		EstEarningsSen: 1360, DistanceM: 3500, DurationS: 900, SurgeX10: 12}
+		EstEarningsSen: 1360, DistanceM: 3500, DurationS: 900, SurgeX10: 12,
+		PickupAreaName: "Kampung Cendana", DropoffAreaName: "Bangsar South"}
 	if changed, err := e.svc.JobRequested(e.ctx, j); err != nil || !changed {
 		e.t.Fatalf("job requested: %v %v", changed, err)
 	}
@@ -301,7 +302,7 @@ func TestOfferToBestDriverThenAccept(t *testing.T) {
 	}
 	area := geo.Area(pickup, geo.ResPickupArea)
 	if oc.GetPickupLatE7() != area.LatE7 || oc.GetPickupLatE7() == pickup.LatE7 || oc.GetEstEarningsSen() != 1360 ||
-		oc.GetSurgeMultiplier() != 1.2 || oc.GetCountdownS() != 15 || oc.GetHardCapAtMs() != o.HardCapAt.UnixMilli() {
+		oc.GetSurgeMultiplier() != 1.2 || oc.GetPickupAreaName() != "Kampung Cendana" || oc.GetDropoffAreaName() != "Bangsar South" || oc.GetCountdownS() != 15 || oc.GetHardCapAtMs() != o.HardCapAt.UnixMilli() {
 		t.Fatalf("offer payload: %v", &oc)
 	}
 	if got := e.events(); len(got) != 2 || got[0] != "dispatch.v1.OfferSent" || got[1] != "device.v1.OutboundMessage" {

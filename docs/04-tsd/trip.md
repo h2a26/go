@@ -307,6 +307,40 @@ know from the `Date` of its answers. The rider's API leaves `no_show_from_ms` ou
 The server still decides: the same parameters are checked at the no-show and in the fare. If one changes while
 somebody waits, the clock on the screen can be off until the trip is read again.
 
+### 5.9 The names of the two points
+*M3 part 2, designed 2027-01-01 (gaps N1 and N16).*
+
+People look for "Mid Valley Megamall", not for a point. A trip therefore keeps what its pickup and its drop-off are
+called, and both apps show the same words.
+
+**Where the names come from.** `CreateTrip` asks `maps.ReverseGeocode` for both points, after the quote is claimed and
+before the transaction, at the same time and with 300 ms for both. The name is never taken from the rider's app: a
+driver reads it while driving, so nobody may write a message there. The result is the same as on the rider's screen,
+which names a pin with the same call, and a place found by search lies on its own point.
+
+| Field of `Place` | Example | |
+|---|---|---|
+| `name` | The Sphere | The nearest known place within 200 m, in English where it has an English name |
+| `street` | Jalan Kerinchi | May be empty |
+| `area` | Bangsar South | The part of town that people know: the nearest suburb, or the town (maps TSD §5.7) |
+| `distance_m` | 30 | From the point to the place. Above 50 m both apps say "near The Sphere", as the rider's pin does |
+
+A slip road that OpenStreetMap knows only by its sign, such as "To Cititel", gives no name, only its area.
+
+`trips.pickup_place` and `dropoff_place` keep them as `jsonb`, as long as the points themselves. They are personal data
+like the points: never in a log or in an event, with one exception below. Without an answer from maps the trip has no
+names, the booking goes on, and the apps show what they showed before.
+
+**The offer says the area by name (DSP-FR-04).** `JobRequested` carries `pickup_area_name` and `dropoff_area_name`,
+only the `area` of each place, and dispatch copies them into `OfferCreated`. A suburb holds thousands of addresses, so
+a driver still learns no address before accepting.
+
+`GetTrip` and `GetActiveTrip` carry `pickup_place` and `dropoff_place`; both apps' APIs pass them on. The page behind a
+shared trip does not get the drop-off's name, as it does not get the point (trust-safety TSD §13.14).
+
+**Where the driver's car is (N16).** For the call to 999, driver-bff names a point with the same `maps.ReverseGeocode`:
+`POST /places/at`, with the same name, address, category and distance as the rider's API gives.
+
 ## 6. Failure modes
 
 | Failure | Behaviour |

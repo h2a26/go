@@ -1228,7 +1228,10 @@ type Place struct {
 	// WORSHIP, HOME, STREET, AREA or OTHER.
 	Category string `protobuf:"bytes,5,opt,name=category,proto3" json:"category,omitempty"`
 	// From near; 0 when near is not given.
-	DistanceM     int32 `protobuf:"varint,6,opt,name=distance_m,json=distanceM,proto3" json:"distance_m,omitempty"`
+	DistanceM int32  `protobuf:"varint,6,opt,name=distance_m,json=distanceM,proto3" json:"distance_m,omitempty"`
+	Street    string `protobuf:"bytes,7,opt,name=street,proto3" json:"street,omitempty"`
+	// The nearest suburb, or the town where there is none. May be empty.
+	Area          string `protobuf:"bytes,8,opt,name=area,proto3" json:"area,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1303,6 +1306,20 @@ func (x *Place) GetDistanceM() int32 {
 		return x.DistanceM
 	}
 	return 0
+}
+
+func (x *Place) GetStreet() string {
+	if x != nil {
+		return x.Street
+	}
+	return ""
+}
+
+func (x *Place) GetArea() string {
+	if x != nil {
+		return x.Area
+	}
+	return ""
 }
 
 // One of a rider's own places.
@@ -2032,7 +2049,7 @@ const file_rh_maps_v1_maps_proto_rawDesc = "" +
 	"resolution\x18\x02 \x01(\x05R\n" +
 	"resolution\"-\n" +
 	"\x15ListCityCellsResponse\x12\x14\n" +
-	"\x05cells\x18\x01 \x03(\tR\x05cells\"\xb7\x01\n" +
+	"\x05cells\x18\x01 \x03(\tR\x05cells\"\xe3\x01\n" +
 	"\x05Place\x12\x19\n" +
 	"\bplace_id\x18\x01 \x01(\tR\aplaceId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
@@ -2040,7 +2057,9 @@ const file_rh_maps_v1_maps_proto_rawDesc = "" +
 	"\x05point\x18\x04 \x01(\v2\x14.rh.common.v1.LatLngR\x05point\x12\x1a\n" +
 	"\bcategory\x18\x05 \x01(\tR\bcategory\x12\x1d\n" +
 	"\n" +
-	"distance_m\x18\x06 \x01(\x05R\tdistanceM\"\x96\x01\n" +
+	"distance_m\x18\x06 \x01(\x05R\tdistanceM\x12\x16\n" +
+	"\x06street\x18\a \x01(\tR\x06street\x12\x12\n" +
+	"\x04area\x18\b \x01(\tR\x04area\"\x96\x01\n" +
 	"\n" +
 	"RiderPlace\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +

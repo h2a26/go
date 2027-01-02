@@ -34,6 +34,7 @@ type Deps struct {
 	Positions Positions
 	Paths     Paths
 	Routes    Routes
+	Places    Places
 	Waiter    FareWaiter
 	Clock     clock.Clock
 	Params    domain.Params
@@ -89,6 +90,7 @@ func (s *Service) CreateTrip(ctx context.Context, c CreateTrip) (*domain.Trip, e
 	if q.RiderID != c.RiderID {
 		return nil, apperr.New(apperr.FailedPrecondition, domain.ReasonQuoteInvalid, "quote belongs to another rider")
 	}
+	from, to := s.names(ctx, q)
 	now := s.Clock.Now()
 
 	var t *domain.Trip
@@ -118,6 +120,7 @@ func (s *Service) CreateTrip(ctx context.Context, c CreateTrip) (*domain.Trip, e
 		if err != nil {
 			return err
 		}
+		t.PickupPlace, t.DropoffPlace = from, to
 		if err := tx.ClaimQuote(ctx, q.ID, t.ID); err != nil {
 			return err
 		}

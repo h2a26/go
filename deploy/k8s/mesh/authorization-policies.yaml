@@ -520,6 +520,13 @@ spec:
               - "/rh.maps.v1.MapsService/Matrix"
     - from:
         - source:
+            principals: ["cluster.local/ns/rh/sa/driver-bff"]
+      to:
+        - operation:
+            paths:
+              - "/rh.maps.v1.MapsService/ReverseGeocode"
+    - from:
+        - source:
             principals: ["cluster.local/ns/rh/sa/ops-bff"]
       to:
         - operation:
@@ -557,6 +564,7 @@ spec:
         - operation:
             paths:
               - "/rh.maps.v1.MapsService/MatchTrace"
+              - "/rh.maps.v1.MapsService/ReverseGeocode"
               - "/rh.maps.v1.MapsService/Route"
 ---
 apiVersion: security.istio.io/v1

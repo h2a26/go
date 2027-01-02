@@ -39,6 +39,8 @@ func jobRequested(t *domain.Trip, priority bool, excluded []string, now time.Tim
 		ExcludedDriverIds: excluded, RequestedAtMs: now.UnixMilli(),
 		EstDriverEarningsSen: t.Quote.EstDriverNetSen, TripDistanceM: t.Quote.DistanceM, TripDurationS: t.Quote.DurationS,
 		SurgeMultiplier: float64(max(t.Quote.SurgeX10, 10)) / 10,
+		// Only the parts of town: a driver sees them before accepting (DSP-FR-04).
+		PickupAreaName: t.PickupPlace.Area, DropoffAreaName: t.DropoffPlace.Area,
 	}}
 }
 

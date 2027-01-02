@@ -104,6 +104,9 @@ message OfferCreated {
   uint32 trip_duration_s = 15;
   // 1.0 when not surging.
   double surge_multiplier = 16;
+  // The names of the two parts of town, such as "Bangsar"; empty when not known.
+  string pickup_area_name = 17;
+  string dropoff_area_name = 18;
 }
 
 // Payload of a `DriverPosition` envelope to the rider of a trip (location TSD §5.3):

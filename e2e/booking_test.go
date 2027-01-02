@@ -58,6 +58,7 @@ type run struct {
 	cleanup         func(func()) // the whole test's, so a step's streams outlive the step
 	staffSessions   map[string]*staff
 	pickup, dropoff [2]float64
+	names           []string // of the two points, which no log may carry
 	start           time.Time
 
 	driver                *app
@@ -127,6 +128,7 @@ func TestBookingPath(t *testing.T) {
 	step(t, "rider signs up and sees the car", r.riderSeesCar)
 	step(t, "rider adds a card on the provider's page", r.riderAddsCard)
 	step(t, "a driver who cancels is free at once and the trip searches again", r.driverCancels)
+	step(t, "both apps name the two points alike, and the offer only the parts of town", r.placeNames)
 	step(t, "both apps get the waiting clock, and a cancel the driver asked for is free", r.driverAsks)
 	step(t, "rider books, replays and reuses the key", r.riderBooks)
 	step(t, "driver accepts the offer from the stream", r.driverAccepts)
@@ -472,6 +474,56 @@ func (r *run) driverCancels(t *testing.T) {
 		t.Fatalf("online again: %+v", on)
 	}
 	r.driverApp.report(r.pickup[0], r.pickup[1])
+}
+
+// placeNames is trip TSD §5.9: the rider and the driver read the same names, the offer says only the
+// parts of town, and the driver can name where the car is for a call to 999.
+func (r *run) placeNames(t *testing.T) {
+	at := driverapi.PlaceAtRequest{Point: driverapi.LatLng{Lat: r.pickup[0], Lng: r.pickup[1]}}
+	var near driverapi.PlaceAt
+	r.driver.do(t, http.MethodPost, "/places/at", at).expect(t, http.StatusOK, &near)
+	var b riderapi.Booking
+	r.book(t, r.pickup, r.dropoff, "CASH").expect(t, http.StatusCreated, &b)
+	e := r.driverApp.await(t, "OfferCreated", func(e *devicev1.DeviceEnvelope) bool {
+		var o devicev1.OfferCreated
+		return proto.Unmarshal(e.GetPayload(), &o) == nil && o.GetTripId() == b.TripId
+	}, 60*time.Second)
+	var o devicev1.OfferCreated
+	_ = proto.Unmarshal(e.GetPayload(), &o)
+	var acc driverapi.Accepted
+	r.driver.do(t, http.MethodPost, "/offers/"+o.GetOfferId()+"/accept", nil).expect(t, http.StatusOK, &acc)
+
+	var v riderapi.TripView
+	r.rider.do(t, http.MethodGet, "/trips/"+b.TripId, nil).expect(t, http.StatusOK, &v)
+	var active driverapi.ActiveTrip
+	r.driver.do(t, http.MethodGet, "/trips/active", nil).expect(t, http.StatusOK, &active)
+	if active.Trip == nil {
+		t.Fatal("the driver has no trip")
+	}
+	if near.Place == nil || v.PickupPlace == nil || active.Trip.PickupPlace == nil {
+		// Possible only where OpenStreetMap knows nothing within 200 m.
+		t.Fatalf("no name near the pickup: %v, rider %v, driver %v", near.Place, v.PickupPlace, active.Trip.PickupPlace)
+	}
+	if v.PickupPlace.Name != near.Place.Name || active.Trip.PickupPlace.Name != near.Place.Name {
+		t.Errorf("the apps name the pickup differently: rider %q, driver %q, maps %q", v.PickupPlace.Name, active.Trip.PickupPlace.Name, near.Place.Name)
+	}
+	area := func(p *riderapi.TripPlace) string {
+		if p == nil || p.Area == nil {
+			return ""
+		}
+		return *p.Area
+	}
+	if o.GetPickupAreaName() != area(v.PickupPlace) || o.GetDropoffAreaName() != area(v.DropoffPlace) {
+		t.Errorf("the offer says %q to %q, the trip %q to %q", o.GetPickupAreaName(), o.GetDropoffAreaName(), area(v.PickupPlace), area(v.DropoffPlace))
+	}
+	for _, p := range []*riderapi.TripPlace{v.PickupPlace, v.DropoffPlace} {
+		if p != nil && len(p.Name) >= 8 { // a short one may be part of any word
+			r.names = append(r.names, p.Name)
+		}
+	}
+	var fee riderapi.CancelFee
+	r.rider.do(t, http.MethodPost, "/trips/"+b.TripId+"/cancel", riderapi.CancelRequest{Reason: "CHANGED_MIND"},
+		withKey(uuid.NewString())).expect(t, http.StatusOK, &fee)
 }
 
 // driverAsks is trip TSD §5.8 and TRP-BR-12: the driver waits at the pickup, both apps get the same

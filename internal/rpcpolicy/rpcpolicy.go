@@ -153,7 +153,7 @@ var tables = map[string]grpcx.Policy{
 		mapsv1.MapsService_LookupZones_FullMethodName:    callers(Pricing),
 		mapsv1.MapsService_ListCityCells_FullMethodName:  callers(Pricing),
 		mapsv1.MapsService_Autocomplete_FullMethodName:   callers(RiderBFF),
-		mapsv1.MapsService_ReverseGeocode_FullMethodName: callers(RiderBFF),
+		mapsv1.MapsService_ReverseGeocode_FullMethodName: callers(RiderBFF, DriverBFF, Trip), // trip: the names of its points
 		mapsv1.MapsService_ListPlaces_FullMethodName:     callers(RiderBFF),
 		mapsv1.MapsService_SavePlace_FullMethodName:      callers(RiderBFF),
 		mapsv1.MapsService_DeletePlace_FullMethodName:    callers(RiderBFF),

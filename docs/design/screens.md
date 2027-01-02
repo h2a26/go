@@ -110,7 +110,7 @@ app uses the fallback.
 
 | # | Missing | Screens | Until then |
 |---|---|---|---|
-| N1 | Place search, and names for areas | R05, D15, D21 | Drop a pin; the offer shows areas on a small map, without names; the trip shows the map and Navigate |
+| ~~N1~~ | **Done:** place search (2026-12-23), and 2027-01-01 the names of a trip's two points and of the parts of town in an offer ([trip TSD §5.9](../04-tsd/trip.md)) | R05, D15, D21 | Without a name, such as in a forest: the area on the map |
 | N2 | Pickup points with instructions, sent to both people | R06, R11, D18 | A pin, and the rider's own note |
 | N3 | Live arrival time to the pickup and the destination | R11, R13, D18, D21 | Built 2026-12-24 as MAP-3a ([trip TSD §5.6](../04-tsd/trip.md), [look](design-system.md#51-the-route)): the API and both apps |
 | N4 | Driver photo and rating on the trip | R11, R12 | Name, plate, model, colour and car picture |
@@ -141,7 +141,7 @@ Two more, found on 2026-12-30 while building the driver's safety screens and des
 | # | Missing | Screens | Until then |
 |---|---|---|---|
 | N15 | The driver's debt limit, and whether cash jobs are stopped now (PAY-P-05) | D26, D10 | Words without a number: "If it grows too large, cash jobs stop until it is paid" |
-| N16 | The street the driver's car is on (`POST /places/at`, as the rider's API has) | D24 | Only the car to tell 999 |
+| ~~N16~~ | **Done 2027-01-01:** `POST /places/at` in the driver's API names the place and the street ([trip TSD §5.9](../04-tsd/trip.md)) | D24 | Without a name: only the car to tell 999 |
 | ~~N17~~ | **Done 2026-12-30** ([driver-supply TSD §5.8](../04-tsd/driver-supply.md)). Uploading the photos of a paper | D07, D28 | – |
 | ~~N18~~ | **Done 2026-12-30** (driver-supply TSD §5.9). Asking for a review after being stopped | D09 | – |
 | ~~N19~~ | **Done 2026-12-30** (driver-supply TSD §5.10). The lessons, the questions and the text of the terms. The texts are drafts: legal writes the terms | D08 | – |

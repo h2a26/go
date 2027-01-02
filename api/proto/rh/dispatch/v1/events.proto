@@ -32,6 +32,9 @@ message JobRequested {
   int32 trip_distance_m = 15;
   int32 trip_duration_s = 16;
   double surge_multiplier = 17;
+  // The names of the two parts of town, for the offer; empty when not known. Never a place or a street.
+  string pickup_area_name = 18;
+  string dropoff_area_name = 19;
 }
 
 // The trip no longer needs a driver (rider or ops cancelled).

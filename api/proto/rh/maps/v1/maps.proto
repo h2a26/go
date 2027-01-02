@@ -204,6 +204,9 @@ message Place {
   string category = 5;
   // From near; 0 when near is not given.
   int32 distance_m = 6;
+  string street = 7;
+  // The nearest suburb, or the town where there is none. May be empty.
+  string area = 8;
 }
 
 // One of a rider's own places.

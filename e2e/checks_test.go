@@ -139,7 +139,7 @@ func (r *run) oneTrace(t *testing.T) {
 var traceIDRe = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
 // logsClean reads every service's log and wants: no ERROR lines; neither phone number nor any
-// coordinate of the ride; a trace_id on every line that names the trip, and the booking's on
+// coordinate or place name of the ride; a trace_id on every line that names the trip, and the booking's on
 // those written between booking and acceptance; and lines in the booking's trace from every
 // booking-path service (ADR-0014 D8).
 func (r *run) logsClean(t *testing.T) {
@@ -155,6 +155,7 @@ func (r *run) logsClean(t *testing.T) {
 	}
 	pii = append(pii, strings.TrimPrefix(r.driverPhone, "+"), strings.TrimPrefix(r.riderPhone, "+"),
 		appealWords, "binti Ali", "signature=")
+	pii = append(pii, r.names...)
 	inTrace := map[string]bool{}
 	matched := 0.0 // the ride's match confidence
 	for _, sv := range append(slices.Clone(services), service{name: "devidp"}) {
@@ -182,7 +183,7 @@ func (r *run) logsClean(t *testing.T) {
 			}
 			for _, s := range pii {
 				if strings.Contains(line, s) {
-					t.Errorf("%s:%d carries the ride's phone or position (%s): %.300s", sv.name, n, s, line)
+					t.Errorf("%s:%d carries the ride's phone, position or place (%s): %.300s", sv.name, n, s, line)
 				}
 			}
 			if l.TraceID == r.bookingTrace {

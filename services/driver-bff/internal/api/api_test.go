@@ -18,6 +18,7 @@ import (
 	dispatchv1 "github.com/h2a26/go/gen/rh/dispatch/v1"
 	supplyv1 "github.com/h2a26/go/gen/rh/driversupply/v1"
 	identityv1 "github.com/h2a26/go/gen/rh/identity/v1"
+	mapsv1 "github.com/h2a26/go/gen/rh/maps/v1"
 	pricingv1 "github.com/h2a26/go/gen/rh/pricing/v1"
 	tripv1 "github.com/h2a26/go/gen/rh/trip/v1"
 	"github.com/h2a26/go/internal/bffkit"
@@ -127,6 +128,7 @@ type env struct {
 	dispatch *fakeDispatch
 	supply   *fakeSupply
 	pricing  *fakePricing
+	maps     *fakeMaps
 }
 
 func newEnv(t *testing.T) *env {
@@ -135,9 +137,9 @@ func newEnv(t *testing.T) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := &env{trip: &fakeTrip{}, dispatch: &fakeDispatch{}, supply: &fakeSupply{}, pricing: &fakePricing{}, identity: &fakeIdentity{}}
+	e := &env{trip: &fakeTrip{}, dispatch: &fakeDispatch{}, supply: &fakeSupply{}, pricing: &fakePricing{}, identity: &fakeIdentity{}, maps: &fakeMaps{}}
 	kit := bffkit.New(bffkit.Config{Name: "driver-bff", Spec: spec, Routes: Routes(), Auth: headerAuth{}})
-	e.h = Handler(kit, New(Clients{Trip: e.trip, Dispatch: e.dispatch, Supply: e.supply, Pricing: e.pricing, Identity: e.identity}, bffkit.DevAttestor{}))
+	e.h = Handler(kit, New(Clients{Trip: e.trip, Dispatch: e.dispatch, Supply: e.supply, Pricing: e.pricing, Identity: e.identity, Maps: e.maps}, bffkit.DevAttestor{}))
 	return e
 }
 
@@ -245,6 +247,40 @@ func TestWaitingClock(t *testing.T) {
 	if res.Code != 200 || w["started_at_ms"] != 1000.0 || w["paid_from_ms"] != 181000.0 || w["no_show_from_ms"] != 301000.0 || w["per_minute_minor"] != 30.0 {
 		t.Fatalf("%d %v", res.Code, m)
 	}
+}
+
+// What the two points are called, and what is near the car for a call to 999 (trip TSD §5.9).
+func TestPlaceNames(t *testing.T) {
+	e := newEnv(t)
+	e.trip.trip = &tripv1.Trip{TripId: "11111111-1111-1111-1111-111111111111", DriverId: "d1", State: "DRIVER_ASSIGNED",
+		PickupPlace: &tripv1.Place{Name: "Suria KLCC", Street: "Jalan Ampang", Area: "Kampung Cendana", DistanceM: 80}}
+	_, m := e.do(t, "GET", "/v1/trips/active", "d1", "")
+	trip, _ := m["trip"].(map[string]any)
+	p, _ := trip["pickup_place"].(map[string]any)
+	if len(p) != 4 || p["distance_m"] != 80.0 || p["name"] != "Suria KLCC" || p["street"] != "Jalan Ampang" || p["area"] != "Kampung Cendana" || trip["dropoff_place"] != nil {
+		t.Fatalf("%v", trip)
+	}
+	const at = `{"point":{"lat":3.1579,"lng":101.7116}}`
+	if res, m := e.do(t, "POST", "/v1/places/at", "d1", at); res.Code != 200 || len(m) != 0 {
+		t.Fatalf("nothing near: %d %v", res.Code, m)
+	}
+	e.maps.place = &mapsv1.Place{Name: "Ampang Park", Street: "Jalan Ampang", PlaceId: "osm:node:1", Address: "Jalan Ampang, Kuala Lumpur", Category: "STATION", DistanceM: 40}
+	res, m := e.do(t, "POST", "/v1/places/at", "d1", at)
+	p, _ = m["place"].(map[string]any)
+	if res.Code != 200 || len(p) != 4 || p["name"] != "Ampang Park" || p["address"] != "Jalan Ampang, Kuala Lumpur" || p["category"] != "STATION" || p["distance_m"] != 40.0 || e.maps.asked.GetPoint().GetLatE7() != 31579000 {
+		t.Fatalf("%d %v, asked %v", res.Code, m, e.maps.asked)
+	}
+}
+
+type fakeMaps struct {
+	mapsv1.MapsServiceClient
+	asked *mapsv1.ReverseGeocodeRequest
+	place *mapsv1.Place
+}
+
+func (f *fakeMaps) ReverseGeocode(_ context.Context, r *mapsv1.ReverseGeocodeRequest, _ ...grpc.CallOption) (*mapsv1.ReverseGeocodeResponse, error) {
+	f.asked = r
+	return &mapsv1.ReverseGeocodeResponse{Place: f.place}, nil
 }
 
 // The road ahead is the token's driver's; an unconfirmed device does not get it, and no route is

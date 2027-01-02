@@ -56,6 +56,7 @@ func Routes() bffkit.Routes {
 		"POST /v1/trips/{tripId}/arrived":    {Mutating: true, TripInProgress: true},
 		"POST /v1/trips/{tripId}/start":      {Mutating: true, TripInProgress: true},
 		// A safety route: no version gate, rate limit or idempotency (SAF-FR-03, trust-safety TSD §6).
+		"POST /v1/places/at":                    {Class: "places", Deadline: 700 * time.Millisecond},
 		"POST /v1/trips/{tripId}/sos":           {Safety: true, AllowUnconfirmedDevice: true, Deadline: 8 * time.Second},
 		"POST /v1/ride-checks/{checkId}/answer": {Safety: true, AllowUnconfirmedDevice: true, Deadline: 3 * time.Second},
 		"POST /v1/trips/{tripId}/safety-report": {Mutating: true},

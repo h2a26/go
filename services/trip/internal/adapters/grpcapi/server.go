@@ -238,6 +238,14 @@ func (s *Server) view(ctx context.Context, t *domain.Trip) *tripv1.Trip {
 	return v
 }
 
+// place is nil for a point without a name.
+func place(p domain.Place) *tripv1.Place {
+	if p.Name == "" {
+		return nil
+	}
+	return &tripv1.Place{Name: p.Name, Street: p.Street, Area: p.Area, DistanceM: int32(p.DistanceM)}
+}
+
 // View maps a trip to its API shape.
 func View(t *domain.Trip) *tripv1.Trip {
 	ll := func(p domain.LatLng) *commonv1.LatLng { return &commonv1.LatLng{LatE7: p.LatE7, LngE7: p.LngE7} }
@@ -246,7 +254,8 @@ func View(t *domain.Trip) *tripv1.Trip {
 		Tier: t.Quote.Tier, Pickup: ll(t.Quote.Pickup), Dropoff: ll(t.Quote.Dropoff), UpfrontFareSen: t.Quote.FareSen,
 		FinalFareSen: t.FinalFareSen, PaymentMethod: t.PaymentMethod, ReviewFlags: t.ReviewFlags,
 		CancelFeeSen: t.CancelFeeSen, CancelActor: t.CancelActor, CancelReason: t.CancelReason,
-		CreatedAtMs: t.CreatedAt.UnixMilli(), UpdatedAtMs: t.UpdatedAt.UnixMilli()}
+		CreatedAtMs: t.CreatedAt.UnixMilli(), UpdatedAtMs: t.UpdatedAt.UnixMilli(),
+		PickupPlace: place(t.PickupPlace), DropoffPlace: place(t.DropoffPlace)}
 	if !t.CompletedAt.IsZero() {
 		v.CompletedAtMs = t.CompletedAt.UnixMilli()
 	}

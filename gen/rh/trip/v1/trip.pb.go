@@ -1631,7 +1631,10 @@ type Trip struct {
 	// empty when the quote had none.
 	PlannedPolyline string `protobuf:"bytes,24,opt,name=planned_polyline,json=plannedPolyline,proto3" json:"planned_polyline,omitempty"`
 	// Only in DRIVER_ARRIVED.
-	Waiting       *Waiting `protobuf:"bytes,25,opt,name=waiting,proto3" json:"waiting,omitempty"`
+	Waiting *Waiting `protobuf:"bytes,25,opt,name=waiting,proto3" json:"waiting,omitempty"`
+	// What the two points are called (trip TSD §5.9); not set when that was not known at booking.
+	PickupPlace   *Place `protobuf:"bytes,26,opt,name=pickup_place,json=pickupPlace,proto3" json:"pickup_place,omitempty"`
+	DropoffPlace  *Place `protobuf:"bytes,27,opt,name=dropoff_place,json=dropoffPlace,proto3" json:"dropoff_place,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1841,6 +1844,91 @@ func (x *Trip) GetWaiting() *Waiting {
 	return nil
 }
 
+func (x *Trip) GetPickupPlace() *Place {
+	if x != nil {
+		return x.PickupPlace
+	}
+	return nil
+}
+
+func (x *Trip) GetDropoffPlace() *Place {
+	if x != nil {
+		return x.DropoffPlace
+	}
+	return nil
+}
+
+// What a point is called, for people.
+type Place struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Name   string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Street string                 `protobuf:"bytes,2,opt,name=street,proto3" json:"street,omitempty"`
+	// The nearest suburb, or the town where there is none.
+	Area string `protobuf:"bytes,3,opt,name=area,proto3" json:"area,omitempty"`
+	// From the point to the place, in a straight line: far from it, the point is only near the place.
+	DistanceM     int32 `protobuf:"varint,4,opt,name=distance_m,json=distanceM,proto3" json:"distance_m,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Place) Reset() {
+	*x = Place{}
+	mi := &file_rh_trip_v1_trip_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Place) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Place) ProtoMessage() {}
+
+func (x *Place) ProtoReflect() protoreflect.Message {
+	mi := &file_rh_trip_v1_trip_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Place.ProtoReflect.Descriptor instead.
+func (*Place) Descriptor() ([]byte, []int) {
+	return file_rh_trip_v1_trip_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *Place) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *Place) GetStreet() string {
+	if x != nil {
+		return x.Street
+	}
+	return ""
+}
+
+func (x *Place) GetArea() string {
+	if x != nil {
+		return x.Area
+	}
+	return ""
+}
+
+func (x *Place) GetDistanceM() int32 {
+	if x != nil {
+		return x.DistanceM
+	}
+	return 0
+}
+
 // The waiting clock at the pickup (trip TSD §5.8), epoch ms on the server's clock.
 type Waiting struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1858,7 +1946,7 @@ type Waiting struct {
 
 func (x *Waiting) Reset() {
 	*x = Waiting{}
-	mi := &file_rh_trip_v1_trip_proto_msgTypes[26]
+	mi := &file_rh_trip_v1_trip_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1870,7 +1958,7 @@ func (x *Waiting) String() string {
 func (*Waiting) ProtoMessage() {}
 
 func (x *Waiting) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_trip_v1_trip_proto_msgTypes[26]
+	mi := &file_rh_trip_v1_trip_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1883,7 +1971,7 @@ func (x *Waiting) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Waiting.ProtoReflect.Descriptor instead.
 func (*Waiting) Descriptor() ([]byte, []int) {
-	return file_rh_trip_v1_trip_proto_rawDescGZIP(), []int{26}
+	return file_rh_trip_v1_trip_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *Waiting) GetStartedAtMs() int64 {
@@ -1930,7 +2018,7 @@ type AssignDriverRequest struct {
 
 func (x *AssignDriverRequest) Reset() {
 	*x = AssignDriverRequest{}
-	mi := &file_rh_trip_v1_trip_proto_msgTypes[27]
+	mi := &file_rh_trip_v1_trip_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1942,7 +2030,7 @@ func (x *AssignDriverRequest) String() string {
 func (*AssignDriverRequest) ProtoMessage() {}
 
 func (x *AssignDriverRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_trip_v1_trip_proto_msgTypes[27]
+	mi := &file_rh_trip_v1_trip_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1955,7 +2043,7 @@ func (x *AssignDriverRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssignDriverRequest.ProtoReflect.Descriptor instead.
 func (*AssignDriverRequest) Descriptor() ([]byte, []int) {
-	return file_rh_trip_v1_trip_proto_rawDescGZIP(), []int{27}
+	return file_rh_trip_v1_trip_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *AssignDriverRequest) GetTripId() string {
@@ -2009,7 +2097,7 @@ type AssignDriverResponse struct {
 
 func (x *AssignDriverResponse) Reset() {
 	*x = AssignDriverResponse{}
-	mi := &file_rh_trip_v1_trip_proto_msgTypes[28]
+	mi := &file_rh_trip_v1_trip_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2021,7 +2109,7 @@ func (x *AssignDriverResponse) String() string {
 func (*AssignDriverResponse) ProtoMessage() {}
 
 func (x *AssignDriverResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_trip_v1_trip_proto_msgTypes[28]
+	mi := &file_rh_trip_v1_trip_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2034,7 +2122,7 @@ func (x *AssignDriverResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssignDriverResponse.ProtoReflect.Descriptor instead.
 func (*AssignDriverResponse) Descriptor() ([]byte, []int) {
-	return file_rh_trip_v1_trip_proto_rawDescGZIP(), []int{28}
+	return file_rh_trip_v1_trip_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *AssignDriverResponse) GetVersion() uint64 {
@@ -2053,7 +2141,7 @@ type GetActiveAssignmentRequest struct {
 
 func (x *GetActiveAssignmentRequest) Reset() {
 	*x = GetActiveAssignmentRequest{}
-	mi := &file_rh_trip_v1_trip_proto_msgTypes[29]
+	mi := &file_rh_trip_v1_trip_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2065,7 +2153,7 @@ func (x *GetActiveAssignmentRequest) String() string {
 func (*GetActiveAssignmentRequest) ProtoMessage() {}
 
 func (x *GetActiveAssignmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_trip_v1_trip_proto_msgTypes[29]
+	mi := &file_rh_trip_v1_trip_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2078,7 +2166,7 @@ func (x *GetActiveAssignmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetActiveAssignmentRequest.ProtoReflect.Descriptor instead.
 func (*GetActiveAssignmentRequest) Descriptor() ([]byte, []int) {
-	return file_rh_trip_v1_trip_proto_rawDescGZIP(), []int{29}
+	return file_rh_trip_v1_trip_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *GetActiveAssignmentRequest) GetDriverId() string {
@@ -2097,7 +2185,7 @@ type GetActiveTripRequest struct {
 
 func (x *GetActiveTripRequest) Reset() {
 	*x = GetActiveTripRequest{}
-	mi := &file_rh_trip_v1_trip_proto_msgTypes[30]
+	mi := &file_rh_trip_v1_trip_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2109,7 +2197,7 @@ func (x *GetActiveTripRequest) String() string {
 func (*GetActiveTripRequest) ProtoMessage() {}
 
 func (x *GetActiveTripRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_trip_v1_trip_proto_msgTypes[30]
+	mi := &file_rh_trip_v1_trip_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2122,7 +2210,7 @@ func (x *GetActiveTripRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetActiveTripRequest.ProtoReflect.Descriptor instead.
 func (*GetActiveTripRequest) Descriptor() ([]byte, []int) {
-	return file_rh_trip_v1_trip_proto_rawDescGZIP(), []int{30}
+	return file_rh_trip_v1_trip_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *GetActiveTripRequest) GetUserId() string {
@@ -2142,7 +2230,7 @@ type GetActiveTripResponse struct {
 
 func (x *GetActiveTripResponse) Reset() {
 	*x = GetActiveTripResponse{}
-	mi := &file_rh_trip_v1_trip_proto_msgTypes[31]
+	mi := &file_rh_trip_v1_trip_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2154,7 +2242,7 @@ func (x *GetActiveTripResponse) String() string {
 func (*GetActiveTripResponse) ProtoMessage() {}
 
 func (x *GetActiveTripResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_trip_v1_trip_proto_msgTypes[31]
+	mi := &file_rh_trip_v1_trip_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2167,7 +2255,7 @@ func (x *GetActiveTripResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetActiveTripResponse.ProtoReflect.Descriptor instead.
 func (*GetActiveTripResponse) Descriptor() ([]byte, []int) {
-	return file_rh_trip_v1_trip_proto_rawDescGZIP(), []int{31}
+	return file_rh_trip_v1_trip_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *GetActiveTripResponse) GetTrip() *Trip {
@@ -2187,7 +2275,7 @@ type GetActiveAssignmentResponse struct {
 
 func (x *GetActiveAssignmentResponse) Reset() {
 	*x = GetActiveAssignmentResponse{}
-	mi := &file_rh_trip_v1_trip_proto_msgTypes[32]
+	mi := &file_rh_trip_v1_trip_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2199,7 +2287,7 @@ func (x *GetActiveAssignmentResponse) String() string {
 func (*GetActiveAssignmentResponse) ProtoMessage() {}
 
 func (x *GetActiveAssignmentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_rh_trip_v1_trip_proto_msgTypes[32]
+	mi := &file_rh_trip_v1_trip_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2212,7 +2300,7 @@ func (x *GetActiveAssignmentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetActiveAssignmentResponse.ProtoReflect.Descriptor instead.
 func (*GetActiveAssignmentResponse) Descriptor() ([]byte, []int) {
-	return file_rh_trip_v1_trip_proto_rawDescGZIP(), []int{32}
+	return file_rh_trip_v1_trip_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *GetActiveAssignmentResponse) GetTripId() string {
@@ -2342,7 +2430,7 @@ const file_rh_trip_v1_trip_proto_rawDesc = "" +
 	"\x0eparams_version\x18\x04 \x01(\tR\rparamsVersion\x12\x16\n" +
 	"\x06source\x18\x05 \x01(\tR\x06source\x12$\n" +
 	"\x0efinal_fare_sen\x18\x06 \x01(\x03R\ffinalFareSen\x12)\n" +
-	"\x10arrival_verified\x18\a \x01(\bR\x0farrivalVerified\"\xfc\x06\n" +
+	"\x10arrival_verified\x18\a \x01(\bR\x0farrivalVerified\"\xea\a\n" +
 	"\x04Trip\x12\x17\n" +
 	"\atrip_id\x18\x01 \x01(\tR\x06tripId\x12\x12\n" +
 	"\x04code\x18\x02 \x01(\tR\x04code\x12\x19\n" +
@@ -2370,7 +2458,15 @@ const file_rh_trip_v1_trip_proto_rawDesc = "" +
 	"\x0fcompleted_at_ms\x18\x16 \x01(\x03R\rcompletedAtMs\x12E\n" +
 	"\x0ffinal_breakdown\x18\x17 \x01(\v2\x1c.rh.pricing.v1.FareBreakdownR\x0efinalBreakdown\x12)\n" +
 	"\x10planned_polyline\x18\x18 \x01(\tR\x0fplannedPolyline\x12-\n" +
-	"\awaiting\x18\x19 \x01(\v2\x13.rh.trip.v1.WaitingR\awaiting\"\x9c\x01\n" +
+	"\awaiting\x18\x19 \x01(\v2\x13.rh.trip.v1.WaitingR\awaiting\x124\n" +
+	"\fpickup_place\x18\x1a \x01(\v2\x11.rh.trip.v1.PlaceR\vpickupPlace\x126\n" +
+	"\rdropoff_place\x18\x1b \x01(\v2\x11.rh.trip.v1.PlaceR\fdropoffPlace\"f\n" +
+	"\x05Place\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
+	"\x06street\x18\x02 \x01(\tR\x06street\x12\x12\n" +
+	"\x04area\x18\x03 \x01(\tR\x04area\x12\x1d\n" +
+	"\n" +
+	"distance_m\x18\x04 \x01(\x05R\tdistanceM\"\x9c\x01\n" +
 	"\aWaiting\x12\"\n" +
 	"\rstarted_at_ms\x18\x01 \x01(\x03R\vstartedAtMs\x12 \n" +
 	"\fpaid_from_ms\x18\x02 \x01(\x03R\n" +
@@ -2428,7 +2524,7 @@ func file_rh_trip_v1_trip_proto_rawDescGZIP() []byte {
 	return file_rh_trip_v1_trip_proto_rawDescData
 }
 
-var file_rh_trip_v1_trip_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
+var file_rh_trip_v1_trip_proto_msgTypes = make([]protoimpl.MessageInfo, 34)
 var file_rh_trip_v1_trip_proto_goTypes = []any{
 	(*CreateTripRequest)(nil),           // 0: rh.trip.v1.CreateTripRequest
 	(*CreateTripResponse)(nil),          // 1: rh.trip.v1.CreateTripResponse
@@ -2456,63 +2552,66 @@ var file_rh_trip_v1_trip_proto_goTypes = []any{
 	(*GetFareInputsRequest)(nil),        // 23: rh.trip.v1.GetFareInputsRequest
 	(*GetFareInputsResponse)(nil),       // 24: rh.trip.v1.GetFareInputsResponse
 	(*Trip)(nil),                        // 25: rh.trip.v1.Trip
-	(*Waiting)(nil),                     // 26: rh.trip.v1.Waiting
-	(*AssignDriverRequest)(nil),         // 27: rh.trip.v1.AssignDriverRequest
-	(*AssignDriverResponse)(nil),        // 28: rh.trip.v1.AssignDriverResponse
-	(*GetActiveAssignmentRequest)(nil),  // 29: rh.trip.v1.GetActiveAssignmentRequest
-	(*GetActiveTripRequest)(nil),        // 30: rh.trip.v1.GetActiveTripRequest
-	(*GetActiveTripResponse)(nil),       // 31: rh.trip.v1.GetActiveTripResponse
-	(*GetActiveAssignmentResponse)(nil), // 32: rh.trip.v1.GetActiveAssignmentResponse
-	(*v1.LatLng)(nil),                   // 33: rh.common.v1.LatLng
-	(*v11.Actuals)(nil),                 // 34: rh.pricing.v1.Actuals
-	(*v11.FareBreakdown)(nil),           // 35: rh.pricing.v1.FareBreakdown
+	(*Place)(nil),                       // 26: rh.trip.v1.Place
+	(*Waiting)(nil),                     // 27: rh.trip.v1.Waiting
+	(*AssignDriverRequest)(nil),         // 28: rh.trip.v1.AssignDriverRequest
+	(*AssignDriverResponse)(nil),        // 29: rh.trip.v1.AssignDriverResponse
+	(*GetActiveAssignmentRequest)(nil),  // 30: rh.trip.v1.GetActiveAssignmentRequest
+	(*GetActiveTripRequest)(nil),        // 31: rh.trip.v1.GetActiveTripRequest
+	(*GetActiveTripResponse)(nil),       // 32: rh.trip.v1.GetActiveTripResponse
+	(*GetActiveAssignmentResponse)(nil), // 33: rh.trip.v1.GetActiveAssignmentResponse
+	(*v1.LatLng)(nil),                   // 34: rh.common.v1.LatLng
+	(*v11.Actuals)(nil),                 // 35: rh.pricing.v1.Actuals
+	(*v11.FareBreakdown)(nil),           // 36: rh.pricing.v1.FareBreakdown
 }
 var file_rh_trip_v1_trip_proto_depIdxs = []int32{
-	33, // 0: rh.trip.v1.CompleteTripRequest.final_point:type_name -> rh.common.v1.LatLng
+	34, // 0: rh.trip.v1.CompleteTripRequest.final_point:type_name -> rh.common.v1.LatLng
 	15, // 1: rh.trip.v1.GetLiveRouteResponse.route:type_name -> rh.trip.v1.LiveRoute
 	16, // 2: rh.trip.v1.LiveRoute.traffic:type_name -> rh.trip.v1.RouteTraffic
-	33, // 3: rh.trip.v1.GetNavigationRequest.position:type_name -> rh.common.v1.LatLng
+	34, // 3: rh.trip.v1.GetNavigationRequest.position:type_name -> rh.common.v1.LatLng
 	15, // 4: rh.trip.v1.GetNavigationResponse.route:type_name -> rh.trip.v1.LiveRoute
 	19, // 5: rh.trip.v1.GetNavigationResponse.turns:type_name -> rh.trip.v1.Turn
 	20, // 6: rh.trip.v1.Turn.lanes:type_name -> rh.trip.v1.Lane
 	25, // 7: rh.trip.v1.GetTripResponse.trip:type_name -> rh.trip.v1.Trip
-	34, // 8: rh.trip.v1.GetFareInputsResponse.actuals:type_name -> rh.pricing.v1.Actuals
-	33, // 9: rh.trip.v1.Trip.pickup:type_name -> rh.common.v1.LatLng
-	33, // 10: rh.trip.v1.Trip.dropoff:type_name -> rh.common.v1.LatLng
-	35, // 11: rh.trip.v1.Trip.final_breakdown:type_name -> rh.pricing.v1.FareBreakdown
-	26, // 12: rh.trip.v1.Trip.waiting:type_name -> rh.trip.v1.Waiting
-	25, // 13: rh.trip.v1.GetActiveTripResponse.trip:type_name -> rh.trip.v1.Trip
-	0,  // 14: rh.trip.v1.TripService.CreateTrip:input_type -> rh.trip.v1.CreateTripRequest
-	2,  // 15: rh.trip.v1.TripService.MarkArrived:input_type -> rh.trip.v1.MarkArrivedRequest
-	4,  // 16: rh.trip.v1.TripService.StartTrip:input_type -> rh.trip.v1.StartTripRequest
-	6,  // 17: rh.trip.v1.TripService.CompleteTrip:input_type -> rh.trip.v1.CompleteTripRequest
-	8,  // 18: rh.trip.v1.TripService.CancelTrip:input_type -> rh.trip.v1.CancelTripRequest
-	10, // 19: rh.trip.v1.TripService.CancelPreview:input_type -> rh.trip.v1.CancelPreviewRequest
-	21, // 20: rh.trip.v1.TripService.GetTrip:input_type -> rh.trip.v1.GetTripRequest
-	23, // 21: rh.trip.v1.TripService.GetFareInputs:input_type -> rh.trip.v1.GetFareInputsRequest
-	27, // 22: rh.trip.v1.TripService.AssignDriver:input_type -> rh.trip.v1.AssignDriverRequest
-	29, // 23: rh.trip.v1.TripService.GetActiveAssignment:input_type -> rh.trip.v1.GetActiveAssignmentRequest
-	30, // 24: rh.trip.v1.TripService.GetActiveTrip:input_type -> rh.trip.v1.GetActiveTripRequest
-	13, // 25: rh.trip.v1.TripService.GetLiveRoute:input_type -> rh.trip.v1.GetLiveRouteRequest
-	17, // 26: rh.trip.v1.TripService.GetNavigation:input_type -> rh.trip.v1.GetNavigationRequest
-	1,  // 27: rh.trip.v1.TripService.CreateTrip:output_type -> rh.trip.v1.CreateTripResponse
-	3,  // 28: rh.trip.v1.TripService.MarkArrived:output_type -> rh.trip.v1.MarkArrivedResponse
-	5,  // 29: rh.trip.v1.TripService.StartTrip:output_type -> rh.trip.v1.StartTripResponse
-	7,  // 30: rh.trip.v1.TripService.CompleteTrip:output_type -> rh.trip.v1.CompleteTripResponse
-	9,  // 31: rh.trip.v1.TripService.CancelTrip:output_type -> rh.trip.v1.CancelTripResponse
-	11, // 32: rh.trip.v1.TripService.CancelPreview:output_type -> rh.trip.v1.CancelPreviewResponse
-	22, // 33: rh.trip.v1.TripService.GetTrip:output_type -> rh.trip.v1.GetTripResponse
-	24, // 34: rh.trip.v1.TripService.GetFareInputs:output_type -> rh.trip.v1.GetFareInputsResponse
-	28, // 35: rh.trip.v1.TripService.AssignDriver:output_type -> rh.trip.v1.AssignDriverResponse
-	32, // 36: rh.trip.v1.TripService.GetActiveAssignment:output_type -> rh.trip.v1.GetActiveAssignmentResponse
-	31, // 37: rh.trip.v1.TripService.GetActiveTrip:output_type -> rh.trip.v1.GetActiveTripResponse
-	14, // 38: rh.trip.v1.TripService.GetLiveRoute:output_type -> rh.trip.v1.GetLiveRouteResponse
-	18, // 39: rh.trip.v1.TripService.GetNavigation:output_type -> rh.trip.v1.GetNavigationResponse
-	27, // [27:40] is the sub-list for method output_type
-	14, // [14:27] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	35, // 8: rh.trip.v1.GetFareInputsResponse.actuals:type_name -> rh.pricing.v1.Actuals
+	34, // 9: rh.trip.v1.Trip.pickup:type_name -> rh.common.v1.LatLng
+	34, // 10: rh.trip.v1.Trip.dropoff:type_name -> rh.common.v1.LatLng
+	36, // 11: rh.trip.v1.Trip.final_breakdown:type_name -> rh.pricing.v1.FareBreakdown
+	27, // 12: rh.trip.v1.Trip.waiting:type_name -> rh.trip.v1.Waiting
+	26, // 13: rh.trip.v1.Trip.pickup_place:type_name -> rh.trip.v1.Place
+	26, // 14: rh.trip.v1.Trip.dropoff_place:type_name -> rh.trip.v1.Place
+	25, // 15: rh.trip.v1.GetActiveTripResponse.trip:type_name -> rh.trip.v1.Trip
+	0,  // 16: rh.trip.v1.TripService.CreateTrip:input_type -> rh.trip.v1.CreateTripRequest
+	2,  // 17: rh.trip.v1.TripService.MarkArrived:input_type -> rh.trip.v1.MarkArrivedRequest
+	4,  // 18: rh.trip.v1.TripService.StartTrip:input_type -> rh.trip.v1.StartTripRequest
+	6,  // 19: rh.trip.v1.TripService.CompleteTrip:input_type -> rh.trip.v1.CompleteTripRequest
+	8,  // 20: rh.trip.v1.TripService.CancelTrip:input_type -> rh.trip.v1.CancelTripRequest
+	10, // 21: rh.trip.v1.TripService.CancelPreview:input_type -> rh.trip.v1.CancelPreviewRequest
+	21, // 22: rh.trip.v1.TripService.GetTrip:input_type -> rh.trip.v1.GetTripRequest
+	23, // 23: rh.trip.v1.TripService.GetFareInputs:input_type -> rh.trip.v1.GetFareInputsRequest
+	28, // 24: rh.trip.v1.TripService.AssignDriver:input_type -> rh.trip.v1.AssignDriverRequest
+	30, // 25: rh.trip.v1.TripService.GetActiveAssignment:input_type -> rh.trip.v1.GetActiveAssignmentRequest
+	31, // 26: rh.trip.v1.TripService.GetActiveTrip:input_type -> rh.trip.v1.GetActiveTripRequest
+	13, // 27: rh.trip.v1.TripService.GetLiveRoute:input_type -> rh.trip.v1.GetLiveRouteRequest
+	17, // 28: rh.trip.v1.TripService.GetNavigation:input_type -> rh.trip.v1.GetNavigationRequest
+	1,  // 29: rh.trip.v1.TripService.CreateTrip:output_type -> rh.trip.v1.CreateTripResponse
+	3,  // 30: rh.trip.v1.TripService.MarkArrived:output_type -> rh.trip.v1.MarkArrivedResponse
+	5,  // 31: rh.trip.v1.TripService.StartTrip:output_type -> rh.trip.v1.StartTripResponse
+	7,  // 32: rh.trip.v1.TripService.CompleteTrip:output_type -> rh.trip.v1.CompleteTripResponse
+	9,  // 33: rh.trip.v1.TripService.CancelTrip:output_type -> rh.trip.v1.CancelTripResponse
+	11, // 34: rh.trip.v1.TripService.CancelPreview:output_type -> rh.trip.v1.CancelPreviewResponse
+	22, // 35: rh.trip.v1.TripService.GetTrip:output_type -> rh.trip.v1.GetTripResponse
+	24, // 36: rh.trip.v1.TripService.GetFareInputs:output_type -> rh.trip.v1.GetFareInputsResponse
+	29, // 37: rh.trip.v1.TripService.AssignDriver:output_type -> rh.trip.v1.AssignDriverResponse
+	33, // 38: rh.trip.v1.TripService.GetActiveAssignment:output_type -> rh.trip.v1.GetActiveAssignmentResponse
+	32, // 39: rh.trip.v1.TripService.GetActiveTrip:output_type -> rh.trip.v1.GetActiveTripResponse
+	14, // 40: rh.trip.v1.TripService.GetLiveRoute:output_type -> rh.trip.v1.GetLiveRouteResponse
+	18, // 41: rh.trip.v1.TripService.GetNavigation:output_type -> rh.trip.v1.GetNavigationResponse
+	29, // [29:42] is the sub-list for method output_type
+	16, // [16:29] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_rh_trip_v1_trip_proto_init() }
@@ -2528,7 +2627,7 @@ func file_rh_trip_v1_trip_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_rh_trip_v1_trip_proto_rawDesc), len(file_rh_trip_v1_trip_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   33,
+			NumMessages:   34,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

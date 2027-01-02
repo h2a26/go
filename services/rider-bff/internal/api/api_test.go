@@ -270,6 +270,17 @@ func TestWaitingClock(t *testing.T) {
 	}
 }
 
+// What the two points are called, as the driver reads it too (trip TSD §5.9).
+func TestTripPlaceNames(t *testing.T) {
+	e := newEnv(t)
+	e.trip.trip = &tripv1.Trip{TripId: "11111111-1111-1111-1111-111111111111", RiderId: "r1", State: "SEARCHING",
+		DropoffPlace: &tripv1.Place{Name: "The Sphere", Area: "Bangsar South"}}
+	_, m := e.do(t, "GET", "/v1/trips/11111111-1111-1111-1111-111111111111", "r1", "")
+	if p, _ := m["dropoff_place"].(map[string]any); len(p) != 2 || p["name"] != "The Sphere" || p["area"] != "Bangsar South" || m["pickup_place"] != nil {
+		t.Fatalf("%v", m)
+	}
+}
+
 // The preview names what is free, and the fee the rider saw goes to trip, 0 included.
 func TestCancelWithTheShownFee(t *testing.T) {
 	e := newEnv(t)

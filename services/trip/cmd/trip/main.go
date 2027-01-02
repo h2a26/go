@@ -207,7 +207,8 @@ func serve(ctx context.Context, tel *obs.Telemetry) error {
 			defer mconn.Close()
 			// Fares from the map-matched trace; needs location for the trace.
 			deps.Actuals = actuals.New(conn, mconn)
-			deps.Routes = mapsclient.New(mconn)
+			mc := mapsclient.New(mconn)
+			deps.Routes, deps.Places = mc, mc
 		}
 	}
 	svc := app.New(deps)

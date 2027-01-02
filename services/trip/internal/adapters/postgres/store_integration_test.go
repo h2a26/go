@@ -211,6 +211,30 @@ func TestBookingPath(t *testing.T) {
 
 // What the cancellation rules read survives the store: the promised pickup time, and how often
 // a rider said the driver asked them (TRP-BR-04, TRP-P-09).
+// places names every point; the zero value knows nothing.
+type places struct{ p domain.Place }
+
+func (f places) PlaceAt(context.Context, domain.LatLng) (domain.Place, error) { return f.p, nil }
+
+// The names survive the store, and a later update of the trip keeps them (trip TSD §5.9).
+func TestPlaceNamesAreStored(t *testing.T) {
+	svc, _ := setup(t)
+	ctx := context.Background()
+	for _, want := range []domain.Place{{Name: "The Sphere", Street: "Jalan Kerinchi", Area: "Bangsar South", DistanceM: 80}, {Name: "KLCC"}, {Area: "Seputeh"}, {}} {
+		svc.Places = places{want}
+		tr, err := svc.CreateTrip(ctx, app.CreateTrip{RequestID: uuid.NewString(), RiderID: uuid.NewString(), QuoteID: uuid.NewString(), PaymentMethod: "CASH"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := svc.AssignDriver(ctx, tr.ID, 1, uuid.NewString(), uuid.NewString(), uuid.NewString(), 240); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := svc.GetTrip(ctx, tr.ID); err != nil || got.PickupPlace != want || got.DropoffPlace != want {
+			t.Fatalf("%+v %v", got, err)
+		}
+	}
+}
+
 func TestCancelRulesReadTheStore(t *testing.T) {
 	svc, pool := setup(t)
 	ctx := context.Background()

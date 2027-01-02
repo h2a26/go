@@ -320,6 +320,18 @@ func (a *API) ownTrip(ctx context.Context, id string) (*tripv1.Trip, error) {
 	return res.GetTrip(), nil
 }
 
+// tripPlace is nil when the point has no name.
+func tripPlace(p *tripv1.Place) *riderapi.TripPlace {
+	if p.GetName() == "" {
+		return nil
+	}
+	out := &riderapi.TripPlace{Name: p.GetName(), Street: opt(p.GetStreet()), Area: opt(p.GetArea())}
+	if d := int(p.GetDistanceM()); d > 0 {
+		out.DistanceM = &d
+	}
+	return out
+}
+
 // view composes the trip with the driver's card; the card is optional and left out when
 // driver-supply cannot answer in time.
 func (a *API) view(ctx context.Context, t *tripv1.Trip) riderapi.TripView {
@@ -339,6 +351,7 @@ func (a *API) view(ctx context.Context, t *tripv1.Trip) riderapi.TripView {
 	if w := t.GetWaiting(); w != nil { // without the no-show time: that is the driver's to know
 		v.Waiting = &riderapi.Waiting{StartedAtMs: w.GetStartedAtMs(), PaidFromMs: w.GetPaidFromMs(), PerMinuteMinor: optSen(w.GetPerMinuteSen())}
 	}
+	v.PickupPlace, v.DropoffPlace = tripPlace(t.GetPickupPlace()), tripPlace(t.GetDropoffPlace())
 	if d := t.GetDriverId(); d != "" {
 		cctx, cancel := context.WithTimeout(ctx, 300*time.Millisecond)
 		defer cancel()

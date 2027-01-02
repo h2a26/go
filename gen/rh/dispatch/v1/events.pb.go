@@ -52,8 +52,11 @@ type JobRequested struct {
 	TripDistanceM        int32   `protobuf:"varint,15,opt,name=trip_distance_m,json=tripDistanceM,proto3" json:"trip_distance_m,omitempty"`
 	TripDurationS        int32   `protobuf:"varint,16,opt,name=trip_duration_s,json=tripDurationS,proto3" json:"trip_duration_s,omitempty"`
 	SurgeMultiplier      float64 `protobuf:"fixed64,17,opt,name=surge_multiplier,json=surgeMultiplier,proto3" json:"surge_multiplier,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// The names of the two parts of town, for the offer; empty when not known. Never a place or a street.
+	PickupAreaName  string `protobuf:"bytes,18,opt,name=pickup_area_name,json=pickupAreaName,proto3" json:"pickup_area_name,omitempty"`
+	DropoffAreaName string `protobuf:"bytes,19,opt,name=dropoff_area_name,json=dropoffAreaName,proto3" json:"dropoff_area_name,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *JobRequested) Reset() {
@@ -203,6 +206,20 @@ func (x *JobRequested) GetSurgeMultiplier() float64 {
 		return x.SurgeMultiplier
 	}
 	return 0
+}
+
+func (x *JobRequested) GetPickupAreaName() string {
+	if x != nil {
+		return x.PickupAreaName
+	}
+	return ""
+}
+
+func (x *JobRequested) GetDropoffAreaName() string {
+	if x != nil {
+		return x.DropoffAreaName
+	}
+	return ""
 }
 
 // The trip no longer needs a driver (rider or ops cancelled).
@@ -1146,7 +1163,7 @@ var File_rh_dispatch_v1_events_proto protoreflect.FileDescriptor
 
 const file_rh_dispatch_v1_events_proto_rawDesc = "" +
 	"\n" +
-	"\x1brh/dispatch/v1/events.proto\x12\x0erh.dispatch.v1\x1a\x16rh/common/v1/geo.proto\"\xef\x04\n" +
+	"\x1brh/dispatch/v1/events.proto\x12\x0erh.dispatch.v1\x1a\x16rh/common/v1/geo.proto\"\xc5\x05\n" +
 	"\fJobRequested\x12\x15\n" +
 	"\x06job_id\x18\x01 \x01(\tR\x05jobId\x12\x19\n" +
 	"\bjob_type\x18\x02 \x01(\tR\ajobType\x12!\n" +
@@ -1165,7 +1182,9 @@ const file_rh_dispatch_v1_events_proto_rawDesc = "" +
 	"\x17est_driver_earnings_sen\x18\x0e \x01(\x03R\x14estDriverEarningsSen\x12&\n" +
 	"\x0ftrip_distance_m\x18\x0f \x01(\x05R\rtripDistanceM\x12&\n" +
 	"\x0ftrip_duration_s\x18\x10 \x01(\x05R\rtripDurationS\x12)\n" +
-	"\x10surge_multiplier\x18\x11 \x01(\x01R\x0fsurgeMultiplier\"}\n" +
+	"\x10surge_multiplier\x18\x11 \x01(\x01R\x0fsurgeMultiplier\x12(\n" +
+	"\x10pickup_area_name\x18\x12 \x01(\tR\x0epickupAreaName\x12*\n" +
+	"\x11dropoff_area_name\x18\x13 \x01(\tR\x0fdropoffAreaName\"}\n" +
 	"\fJobCancelled\x12\x15\n" +
 	"\x06job_id\x18\x01 \x01(\tR\x05jobId\x12!\n" +
 	"\fsearch_round\x18\x02 \x01(\x05R\vsearchRound\x12\x16\n" +

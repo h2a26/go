@@ -122,6 +122,16 @@ type Carried struct {
 }
 
 // Trip is one ride.
+// Place is what a point is called, for people (trip TSD §5.9); empty when that was not known at booking.
+type Place struct {
+	Name   string `json:"name"`
+	Street string `json:"street,omitempty"`
+	Area   string `json:"area,omitempty"` // the nearest suburb, or the town where there is none
+	// DistanceM is from the point to the place: far from it, the point is only near the place.
+	DistanceM int `json:"distance_m,omitempty"`
+}
+
+// Trip is the aggregate.
 type Trip struct {
 	ID, Code, RiderID   string
 	DriverID, VehicleID string
@@ -130,6 +140,8 @@ type Trip struct {
 	SearchRound         int
 	Quote               Quote
 	PaymentMethod       string
+	PickupPlace         Place // personal data, like the points
+	DropoffPlace        Place
 	ReviewFlags         []string
 	AssignedAt          time.Time // while the trip holds a driver
 	PickupETAS          int       // of the offer the driver accepted, in seconds; 0 when not known

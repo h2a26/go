@@ -137,14 +137,14 @@ func (s Store) Purge(ctx context.Context) error {
 const selectJob = `SELECT job_id::text, job_type, region_id, search_round, state, priority, tier, city,
 	pickup_lat_e7, pickup_lng_e7, dropoff_lat_e7, dropoff_lng_e7, payment_is_cash, rider_id::text,
 	excluded_driver_ids::text[], requested_at, deadline_at, est_earnings_sen, trip_distance_m, trip_duration_s,
-	surge_x10, created_at FROM jobs`
+	surge_x10, created_at, pickup_area_name, dropoff_area_name FROM jobs`
 
 func scanJob(row pgx.Row) (domain.Job, bool, error) {
 	var j domain.Job
 	err := row.Scan(&j.ID, &j.Type, &j.RegionID, &j.Round, &j.State, &j.Priority, &j.Tier, &j.City,
 		&j.Pickup.LatE7, &j.Pickup.LngE7, &j.Dropoff.LatE7, &j.Dropoff.LngE7, &j.PaymentIsCash, &j.RiderID,
 		&j.Excluded, &j.RequestedAt, &j.DeadlineAt, &j.EstEarningsSen, &j.DistanceM, &j.DurationS,
-		&j.SurgeX10, &j.CreatedAt)
+		&j.SurgeX10, &j.CreatedAt, &j.PickupAreaName, &j.DropoffAreaName)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Job{}, false, nil
 	}
@@ -208,11 +208,13 @@ func excluded(ids []string) []string {
 func (x txn) InsertJob(ctx context.Context, j domain.Job) error {
 	_, err := x.tx.Exec(ctx, `INSERT INTO jobs (job_id, job_type, region_id, search_round, state, priority, tier, city,
 		pickup_lat_e7, pickup_lng_e7, dropoff_lat_e7, dropoff_lng_e7, payment_is_cash, rider_id, excluded_driver_ids,
-		requested_at, deadline_at, est_earnings_sen, trip_distance_m, trip_duration_s, surge_x10, created_at, updated_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15::uuid[],$16,$17,$18,$19,$20,$21,$22,$22)`,
+		requested_at, deadline_at, est_earnings_sen, trip_distance_m, trip_duration_s, surge_x10, created_at, updated_at,
+		pickup_area_name, dropoff_area_name)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15::uuid[],$16,$17,$18,$19,$20,$21,$22,$22,$23,$24)`,
 		j.ID, j.Type, j.RegionID, j.Round, j.State, j.Priority, j.Tier, j.City,
 		j.Pickup.LatE7, j.Pickup.LngE7, j.Dropoff.LatE7, j.Dropoff.LngE7, j.PaymentIsCash, j.RiderID, excluded(j.Excluded),
-		j.RequestedAt, j.DeadlineAt, j.EstEarningsSen, j.DistanceM, j.DurationS, max(j.SurgeX10, 10), j.CreatedAt)
+		j.RequestedAt, j.DeadlineAt, j.EstEarningsSen, j.DistanceM, j.DurationS, max(j.SurgeX10, 10), j.CreatedAt,
+		j.PickupAreaName, j.DropoffAreaName)
 	return err
 }
 
@@ -220,11 +222,13 @@ func (x txn) UpdateJob(ctx context.Context, j domain.Job) error {
 	tag, err := x.tx.Exec(ctx, `UPDATE jobs SET job_type = $2, region_id = $3, search_round = $4, state = $5, priority = $6,
 		tier = $7, city = $8, pickup_lat_e7 = $9, pickup_lng_e7 = $10, dropoff_lat_e7 = $11, dropoff_lng_e7 = $12,
 		payment_is_cash = $13, rider_id = $14, excluded_driver_ids = $15::uuid[], requested_at = $16, deadline_at = $17,
-		est_earnings_sen = $18, trip_distance_m = $19, trip_duration_s = $20, surge_x10 = $21, updated_at = now()
+		est_earnings_sen = $18, trip_distance_m = $19, trip_duration_s = $20, surge_x10 = $21,
+		pickup_area_name = $22, dropoff_area_name = $23, updated_at = now()
 		WHERE job_id = $1`,
 		j.ID, j.Type, j.RegionID, j.Round, j.State, j.Priority, j.Tier, j.City,
 		j.Pickup.LatE7, j.Pickup.LngE7, j.Dropoff.LatE7, j.Dropoff.LngE7, j.PaymentIsCash, j.RiderID, excluded(j.Excluded),
-		j.RequestedAt, j.DeadlineAt, j.EstEarningsSen, j.DistanceM, j.DurationS, max(j.SurgeX10, 10))
+		j.RequestedAt, j.DeadlineAt, j.EstEarningsSen, j.DistanceM, j.DurationS, max(j.SurgeX10, 10),
+		j.PickupAreaName, j.DropoffAreaName)
 	if err == nil && tag.RowsAffected() != 1 {
 		err = errors.New("job vanished under its row lock")
 	}

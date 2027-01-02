@@ -926,8 +926,19 @@ components:
         cancelled_by: { type: string }
         driver: { $ref: '#/components/schemas/DriverCard' }
         waiting: { $ref: '#/components/schemas/Waiting' }
+        pickup_place: { $ref: '#/components/schemas/TripPlace' }
+        dropoff_place: { $ref: '#/components/schemas/TripPlace' }
         created_at_ms: { type: integer, format: int64 }
         updated_at_ms: { type: integer, format: int64 }
+    TripPlace:
+      type: object
+      description: What a point is called. Show the point on the map as well; the name is the nearest known place
+      required: [name]
+      properties:
+        name: { type: string, description: 'Such as The Sphere' }
+        street: { type: string }
+        area: { type: string, description: 'The nearest suburb, or the town where there is none' }
+        distance_m: { type: integer, description: 'From the point to the place, in a straight line. Above 50, say "near"' }
     Waiting:
       type: object
       description: The waiting clock at the pickup, only in DRIVER_ARRIVED. Count on the server's clock (the Date header)

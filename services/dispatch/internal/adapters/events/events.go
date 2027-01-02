@@ -57,7 +57,8 @@ func Job(e *dispatchv1.JobRequested) domain.Job {
 		Pickup:      geo.Point{LatE7: e.GetPickup().GetLatE7(), LngE7: e.GetPickup().GetLngE7()},
 		Dropoff:     geo.Point{LatE7: e.GetDropoff().GetLatE7(), LngE7: e.GetDropoff().GetLngE7()},
 		RequestedAt: time.UnixMilli(e.GetRequestedAtMs()).UTC(), EstEarningsSen: e.GetEstDriverEarningsSen(),
-		DistanceM: e.GetTripDistanceM(), DurationS: e.GetTripDurationS(), SurgeX10: int32(e.GetSurgeMultiplier()*10 + 0.5)}
+		DistanceM: e.GetTripDistanceM(), DurationS: e.GetTripDurationS(), SurgeX10: int32(e.GetSurgeMultiplier()*10 + 0.5),
+		PickupAreaName: e.GetPickupAreaName(), DropoffAreaName: e.GetDropoffAreaName()}
 	if j.Type == "" {
 		j.Type = "RIDE"
 	}

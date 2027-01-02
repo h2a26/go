@@ -179,6 +179,12 @@ type Lane struct {
 	Use    bool
 }
 
+// Places names a point (maps.ReverseGeocode); the zero Place when nothing is known near it. Optional:
+// without it trips have no names.
+type Places interface {
+	PlaceAt(ctx context.Context, p domain.LatLng) (domain.Place, error)
+}
+
 // Routes finds the road from a car to a point (maps.Route). Optional: without it there is no live
 // route. false and no error means there is no route worth drawing: no road, or only the
 // straight-line fallback.

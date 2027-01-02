@@ -356,7 +356,8 @@ func (r *Region) offerCreated(j domain.Job, o domain.Offer, now time.Time) *devi
 		PickupEtaS: uint32(o.PickupETAS), EstEarningsSen: j.EstEarningsSen, HardCapAtMs: o.HardCapAt.UnixMilli(),
 		CountdownS: uint32(r.s.params().Countdown.Seconds()), ServerTimeMs: now.UnixMilli(), Tier: j.Tier,
 		PaymentIsCash: j.PaymentIsCash, DropoffAreaLatE7: drop.LatE7, DropoffAreaLngE7: drop.LngE7,
-		TripDistanceM: uint32(max(j.DistanceM, 0)), TripDurationS: uint32(max(j.DurationS, 0)), SurgeMultiplier: surge}
+		TripDistanceM: uint32(max(j.DistanceM, 0)), TripDurationS: uint32(max(j.DurationS, 0)), SurgeMultiplier: surge,
+		PickupAreaName: j.PickupAreaName, DropoffAreaName: j.DropoffAreaName}
 }
 
 // expire closes an offer whose time ran out (DSP-BR-03) and counts the driver's timeout;

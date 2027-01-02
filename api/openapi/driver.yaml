@@ -302,6 +302,15 @@ paths:
       responses:
         '200': { description: 'The trip in progress, or an empty object', content: { application/json: { schema: { $ref: '#/components/schemas/ActiveTrip' } } } }
         default: { $ref: '#/components/responses/Problem' }
+  /places/at:
+    post:
+      operationId: getPlaceAt
+      summary: Name a point, such as where the driver's car is now, for a call to 999 (trip TSD §5.9)
+      description: Changes nothing; a POST so that the point is not in a URL.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PlaceAtRequest' } } } }
+      responses:
+        '200': { description: The nearest known place, content: { application/json: { schema: { $ref: '#/components/schemas/PlaceAt' } } } }
+        default: { $ref: '#/components/responses/Problem' }
   /trips/{tripId}/sos:
     post:
       operationId: raiseSos
@@ -1018,6 +1027,8 @@ components:
         tier: { type: string }
         pickup_area: { $ref: '#/components/schemas/LatLng' }
         dropoff_area: { $ref: '#/components/schemas/LatLng' }
+        pickup_area_name: { type: string, description: 'Such as Bangsar; absent when not known' }
+        dropoff_area_name: { type: string }
         pickup_eta_s: { type: integer }
         est_earnings_minor: { type: integer, format: int64 }
         trip_distance_m: { type: integer }
@@ -1056,6 +1067,34 @@ components:
         payment_method: { type: string }
         updated_at_ms: { type: integer, format: int64 }
         waiting: { $ref: '#/components/schemas/Waiting' }
+        pickup_place: { $ref: '#/components/schemas/TripPlace' }
+        dropoff_place: { $ref: '#/components/schemas/TripPlace' }
+    PlaceAtRequest:
+      type: object
+      required: [point]
+      properties:
+        point: { $ref: '#/components/schemas/LatLng' }
+    PlaceAt:
+      type: object
+      properties:
+        place: { $ref: '#/components/schemas/NearestPlace' }
+    NearestPlace:
+      type: object
+      required: [name, address, category]
+      properties:
+        name: { type: string }
+        address: { type: string, description: 'Street, area, city and state, without the name; may be empty' }
+        category: { type: string, description: 'As in the rider API; STREET when the place is the street itself' }
+        distance_m: { type: integer, description: Straight line from the point }
+    TripPlace:
+      type: object
+      description: What a point is called. Show the point on the map as well; the name is the nearest known place
+      required: [name]
+      properties:
+        name: { type: string, description: 'Such as The Sphere' }
+        street: { type: string }
+        area: { type: string, description: 'The nearest suburb, or the town where there is none' }
+        distance_m: { type: integer, description: 'From the point to the place, in a straight line. Above 50, say "near"' }
     Waiting:
       type: object
       description: The waiting clock at the pickup, only in DRIVER_ARRIVED. Count on the server's clock (the Date header)

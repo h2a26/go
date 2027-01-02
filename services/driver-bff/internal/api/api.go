@@ -17,6 +17,7 @@ import (
 	supplyv1 "github.com/h2a26/go/gen/rh/driversupply/v1"
 	identityv1 "github.com/h2a26/go/gen/rh/identity/v1"
 	ledgerv1 "github.com/h2a26/go/gen/rh/ledger/v1"
+	mapsv1 "github.com/h2a26/go/gen/rh/maps/v1"
 	paymentsv1 "github.com/h2a26/go/gen/rh/payments/v1"
 	pricingv1 "github.com/h2a26/go/gen/rh/pricing/v1"
 	safetyv1 "github.com/h2a26/go/gen/rh/safety/v1"
@@ -38,6 +39,8 @@ type Clients struct {
 	Ledger   ledgerv1.LedgerServiceClient
 	// Payments holds the driver's payout account (payments TSD §5.14).
 	Payments paymentsv1.PaymentsServiceClient
+	// Maps names a point.
+	Maps mapsv1.MapsServiceClient
 	// SOS raises an SOS with its fallback (trust-safety TSD §6).
 	SOS sos.Raiser
 	// Safety takes the driver's ride-check answers (trust-safety TSD §13.6).
@@ -269,6 +272,7 @@ func (a *API) GetActiveOffer(ctx context.Context, _ driverapi.GetActiveOfferRequ
 		if o.GetDropoffAreaLatE7() != 0 || o.GetDropoffAreaLngE7() != 0 {
 			v.DropoffArea = &driverapi.LatLng{Lat: bffkit.Deg(o.GetDropoffAreaLatE7()), Lng: bffkit.Deg(o.GetDropoffAreaLngE7())}
 		}
+		v.PickupAreaName, v.DropoffAreaName = opt(o.GetPickupAreaName()), opt(o.GetDropoffAreaName())
 		cash, surge := o.GetPaymentIsCash(), o.GetSurgeMultiplier()
 		v.PaymentIsCash, v.SurgeMultiplier = &cash, &surge
 		v.PickupEtaS = optInt(int(o.GetPickupEtaS()))
@@ -324,7 +328,29 @@ func (a *API) GetActiveTrip(ctx context.Context, _ driverapi.GetActiveTripReques
 				v.Waiting.PerMinuteMinor = &p
 			}
 		}
+		v.PickupPlace, v.DropoffPlace = tripPlace(t.GetPickupPlace()), tripPlace(t.GetDropoffPlace())
 		out.Trip = &v
+	}
+	return out, nil
+}
+
+// tripPlace is nil when the point has no name.
+func tripPlace(p *tripv1.Place) *driverapi.TripPlace {
+	if p.GetName() == "" {
+		return nil
+	}
+	return &driverapi.TripPlace{Name: p.GetName(), Street: opt(p.GetStreet()), Area: opt(p.GetArea()), DistanceM: optInt(int(p.GetDistanceM()))}
+}
+
+// GetPlaceAt names where the driver's car is, for a call to 999 (trip TSD §5.9).
+func (a *API) GetPlaceAt(ctx context.Context, r driverapi.GetPlaceAtRequestObject) (driverapi.GetPlaceAtResponseObject, error) {
+	res, err := a.Maps.ReverseGeocode(ctx, &mapsv1.ReverseGeocodeRequest{Point: bffkit.LatLng(r.Body.Point.Lat, r.Body.Point.Lng), Lang: "en"})
+	if err != nil {
+		return nil, err
+	}
+	out := driverapi.GetPlaceAt200JSONResponse{}
+	if p := res.GetPlace(); p.GetName() != "" {
+		out.Place = &driverapi.NearestPlace{Name: p.GetName(), Address: p.GetAddress(), Category: p.GetCategory(), DistanceM: optInt(int(p.GetDistanceM()))}
 	}
 	return out, nil
 }

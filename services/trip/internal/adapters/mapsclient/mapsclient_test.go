@@ -3,6 +3,7 @@ package mapsclient
 import (
 	"context"
 	"reflect"
+	"strings"
 	"testing"
 
 	"google.golang.org/grpc"
@@ -19,11 +20,41 @@ type fake struct {
 	res *mapsv1.RouteResponse
 	err error
 	got *mapsv1.RouteRequest
+
+	at    *mapsv1.ReverseGeocodeRequest
+	place *mapsv1.Place
 }
 
 func (f *fake) Route(_ context.Context, r *mapsv1.RouteRequest, _ ...grpc.CallOption) (*mapsv1.RouteResponse, error) {
 	f.got = r
 	return f.res, f.err
+}
+
+func (f *fake) ReverseGeocode(_ context.Context, r *mapsv1.ReverseGeocodeRequest, _ ...grpc.CallOption) (*mapsv1.ReverseGeocodeResponse, error) {
+	f.at = r
+	return &mapsv1.ReverseGeocodeResponse{Place: f.place}, f.err
+}
+
+func TestPlaceAt(t *testing.T) {
+	f := &fake{place: &mapsv1.Place{Name: " The Sphere ", Street: "Jalan Kerinchi", Area: strings.Repeat("长", 200), Address: "x", DistanceM: 80}}
+	p, err := Client{C: f}.PlaceAt(context.Background(), domain.LatLng{LatE7: 3, LngE7: 4})
+	if err != nil || p.Name != "The Sphere" || p.Street != "Jalan Kerinchi" || p.Area != strings.Repeat("长", 120) || p.DistanceM != 80 || f.at.GetPoint().GetLngE7() != 4 || f.at.GetLang() != "en" {
+		t.Fatalf("%+v %v, asked %v", p, err, f.at)
+	}
+	sign := &fake{place: &mapsv1.Place{Name: "To Cititel", Street: "x", Area: "Seputeh", DistanceM: 9}}
+	if p, err := (Client{C: sign}).PlaceAt(context.Background(), domain.LatLng{}); err != nil || p != (domain.Place{Area: "Seputeh"}) {
+		t.Fatalf("a slip road: %+v %v", p, err)
+	}
+	sign.place = &mapsv1.Place{Name: "Cititel", Street: "To Cititel"}
+	if p, err := (Client{C: sign}).PlaceAt(context.Background(), domain.LatLng{}); err != nil || p != (domain.Place{Name: "Cititel"}) {
+		t.Fatalf("on a slip road: %+v %v", p, err)
+	}
+	if p, err := (Client{C: &fake{}}).PlaceAt(context.Background(), domain.LatLng{}); err != nil || p != (domain.Place{}) {
+		t.Fatalf("nothing near: %+v %v", p, err)
+	}
+	if _, err := (Client{C: &fake{err: grpcx.ToStatus("maps.rh", apperr.New(apperr.Unavailable, "", "down"))}}).PlaceAt(context.Background(), domain.LatLng{}); apperr.KindOf(err) != apperr.Unavailable {
+		t.Fatal(err)
+	}
 }
 
 func TestRoute(t *testing.T) {

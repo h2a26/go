@@ -589,6 +589,9 @@ type OfferCreated struct {
 	TripDurationS    uint32 `protobuf:"varint,15,opt,name=trip_duration_s,json=tripDurationS,proto3" json:"trip_duration_s,omitempty"`
 	// 1.0 when not surging.
 	SurgeMultiplier float64 `protobuf:"fixed64,16,opt,name=surge_multiplier,json=surgeMultiplier,proto3" json:"surge_multiplier,omitempty"`
+	// The names of the two parts of town, such as "Bangsar"; empty when not known.
+	PickupAreaName  string `protobuf:"bytes,17,opt,name=pickup_area_name,json=pickupAreaName,proto3" json:"pickup_area_name,omitempty"`
+	DropoffAreaName string `protobuf:"bytes,18,opt,name=dropoff_area_name,json=dropoffAreaName,proto3" json:"dropoff_area_name,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -733,6 +736,20 @@ func (x *OfferCreated) GetSurgeMultiplier() float64 {
 		return x.SurgeMultiplier
 	}
 	return 0
+}
+
+func (x *OfferCreated) GetPickupAreaName() string {
+	if x != nil {
+		return x.PickupAreaName
+	}
+	return ""
+}
+
+func (x *OfferCreated) GetDropoffAreaName() string {
+	if x != nil {
+		return x.DropoffAreaName
+	}
+	return ""
 }
 
 // Payload of a `DriverPosition` envelope to the rider of a trip (location TSD §5.3):
@@ -1220,7 +1237,7 @@ const file_rh_device_v1_device_proto_rawDesc = "" +
 	"\n" +
 	"AckRequest\x12\x17\n" +
 	"\amsg_ids\x18\x01 \x03(\tR\x06msgIds\"\r\n" +
-	"\vAckResponse\"\xd7\x04\n" +
+	"\vAckResponse\"\xad\x05\n" +
 	"\fOfferCreated\x12\x19\n" +
 	"\boffer_id\x18\x01 \x01(\tR\aofferId\x12\x17\n" +
 	"\atrip_id\x18\x02 \x01(\tR\x06tripId\x12\"\n" +
@@ -1240,7 +1257,9 @@ const file_rh_device_v1_device_proto_rawDesc = "" +
 	"\x13dropoff_area_lng_e7\x18\r \x01(\x11R\x10dropoffAreaLngE7\x12&\n" +
 	"\x0ftrip_distance_m\x18\x0e \x01(\rR\rtripDistanceM\x12&\n" +
 	"\x0ftrip_duration_s\x18\x0f \x01(\rR\rtripDurationS\x12)\n" +
-	"\x10surge_multiplier\x18\x10 \x01(\x01R\x0fsurgeMultiplier\"\x8d\x01\n" +
+	"\x10surge_multiplier\x18\x10 \x01(\x01R\x0fsurgeMultiplier\x12(\n" +
+	"\x10pickup_area_name\x18\x11 \x01(\tR\x0epickupAreaName\x12*\n" +
+	"\x11dropoff_area_name\x18\x12 \x01(\tR\x0fdropoffAreaName\"\x8d\x01\n" +
 	"\x0eDriverPosition\x12\x17\n" +
 	"\atrip_id\x18\x01 \x01(\tR\x06tripId\x12\x15\n" +
 	"\x06lat_e7\x18\x02 \x01(\x11R\x05latE7\x12\x15\n" +

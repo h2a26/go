@@ -290,7 +290,7 @@ func (p RiderPlace) proto(near *geo.Point) *mapsv1.RiderPlace {
 }
 
 func placeProto(p photon.Place, near *geo.Point) *mapsv1.Place {
-	out := &mapsv1.Place{PlaceId: p.ID, Name: p.Name, Address: p.Address, Category: p.Category,
+	out := &mapsv1.Place{PlaceId: p.ID, Name: p.Name, Address: p.Address, Category: p.Category, Street: p.Street, Area: p.Area,
 		Point: &commonv1.LatLng{LatE7: geo.E7(p.Point.Lat), LngE7: geo.E7(p.Point.Lng)}}
 	if near != nil {
 		out.DistanceM = int32(math.Round(geo.Distance(*near, p.Point)))

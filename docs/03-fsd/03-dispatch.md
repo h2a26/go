@@ -46,9 +46,9 @@
 
 | Field | Shown | Why |
 |---|---|---|
-| Pickup area and pickup ETA | Yes | Decide whether to accept |
+| Pickup area, by name and on a map, and pickup ETA | Yes | Decide whether to accept |
 | Trip distance and estimated duration | Yes | Transparency |
-| Destination area (not exact address) | Yes | Transparency without exposing rider address before accept |
+| Destination area, by name and on a map (not exact address) | Yes | Transparency without exposing rider address before accept |
 | Estimated earnings (driver net) and surge | Yes | Transparency, REG-06 |
 | Payment type (cash / cashless) | Yes | Driver preference |
 | Rider name, phone, exact pickup | After accept only | Privacy |

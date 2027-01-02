@@ -12,9 +12,11 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/h2a26/go/internal/geo"
@@ -39,6 +41,8 @@ type Place struct {
 	ID       string // osm:way:123
 	Name     string
 	Address  string // street, area, city and state, without the name
+	Street   string // empty when the place is the street
+	Area     string // the part of town people know it by, such as "Brickfields", or the town
 	Point    geo.Point
 	Category string
 }
@@ -62,8 +66,9 @@ func (c *Client) Search(ctx context.Context, text string, near *geo.Point, lang 
 		return nil, err
 	}
 	out := make([]Place, 0, limit)
-	for _, p := range found {
-		if len(out) < limit && !slices.ContainsFunc(out, func(o Place) bool {
+	for _, f := range found {
+		p, ok := f.place()
+		if ok && len(out) < limit && !slices.ContainsFunc(out, func(o Place) bool {
 			return strings.EqualFold(o.Name, p.Name) && geo.Distance(o.Point, p.Point) < sameSpot
 		}) {
 			out = append(out, p)
@@ -72,15 +77,53 @@ func (c *Client) Search(ctx context.Context, text string, near *geo.Point, lang 
 	return out, nil
 }
 
-// At returns what is nearest to p within 200 m, if anything.
+// At returns what is nearest to p within 200 m, if anything, with the part of town p is in.
 func (c *Client) At(ctx context.Context, p geo.Point, lang string) (*Place, error) {
+	var area string
+	var wg sync.WaitGroup
+	wg.Go(func() { area = c.areaAt(ctx, p, lang) })
 	q := url.Values{"lang": {lang}, "limit": {"1"}, "radius": {"0.2"}}
 	setPoint(q, p)
-	ps, err := c.get(ctx, "/reverse", q)
-	if err != nil || len(ps) == 0 {
+	fs, err := c.get(ctx, "/reverse", q)
+	wg.Wait()
+	if err != nil {
 		return nil, err
 	}
-	return &ps[0], nil
+	for _, f := range fs {
+		// Photon's own district is one it ranks high, not one that is near: for Masjid Negara it says
+		// Bukit Bintang, 2 km away, and not Brickfields.
+		f.Properties.District = area
+		if v, ok := f.place(); ok {
+			return &v, nil
+		}
+	}
+	return nil, nil
+}
+
+// areaRadius is how far the middle of a suburb may be: suburbs are 2 to 3 km apart in Kuala Lumpur, and
+// farther than this it may be over a river or a border.
+const areaRadius = 1.6 // km
+
+// shortForm is the name that people use, where OpenStreetMap has it in brackets.
+var shortForm = regexp.MustCompile(`\(([A-Z]{2,6})\)$`)
+
+// areaAt is the nearest suburb or quarter; empty when there is none, or no answer: the town is still known.
+func (c *Client) areaAt(ctx context.Context, p geo.Point, lang string) string {
+	q := url.Values{"lang": {lang}, "limit": {"1"}, "radius": {strconv.FormatFloat(areaRadius, 'f', -1, 64)}, "osm_tag": {"place:suburb", "place:quarter"}}
+	setPoint(q, p)
+	fs, err := c.get(ctx, "/reverse", q)
+	if err != nil || len(fs) == 0 {
+		return ""
+	}
+	g := fs[0].Geometry.Coordinates
+	if len(g) != 2 || geo.Distance(p, geo.Point{Lat: g[1], Lng: g[0]}) > areaRadius*1000 {
+		return ""
+	}
+	name := fs[0].Properties.Name
+	if m := shortForm.FindStringSubmatch(name); m != nil {
+		return m[1]
+	}
+	return name
 }
 
 func setPoint(q url.Values, p geo.Point) {
@@ -108,7 +151,7 @@ type feature struct {
 	} `json:"geometry"`
 }
 
-func (c *Client) get(ctx context.Context, path string, q url.Values) ([]Place, error) {
+func (c *Client) get(ctx context.Context, path string, q url.Values) ([]feature, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.BaseURL+path+"?"+q.Encode(), nil)
 	if err != nil {
 		return nil, errors.New("photon: bad base URL")
@@ -132,13 +175,7 @@ func (c *Client) get(ctx context.Context, path string, q url.Values) ([]Place, e
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&fc); err != nil {
 		return nil, fmt.Errorf("photon %s: unreadable answer", path)
 	}
-	out := make([]Place, 0, len(fc.Features))
-	for _, f := range fc.Features {
-		if p, ok := f.place(); ok {
-			out = append(out, p)
-		}
-	}
-	return out, nil
+	return fc.Features, nil
 }
 
 func (f feature) place() (Place, bool) {
@@ -151,7 +188,8 @@ func (f feature) place() (Place, bool) {
 	if p.Street == "" {
 		road = ""
 	}
-	name := p.Name
+	name, _, _ := strings.Cut(p.Name, ";") // OSM's way to give several names
+	name = strings.TrimSpace(name)
 	if name == "" {
 		name = road
 	}
@@ -168,7 +206,16 @@ func (f feature) place() (Place, bool) {
 			parts = append(parts, s)
 		}
 	}
-	return Place{ID: fmt.Sprintf("osm:%s:%d", kind, p.OsmID), Name: name, Address: strings.Join(parts, ", "),
+	street, area := p.Street, ""
+	if name == p.Street || name == road {
+		street = ""
+	}
+	for _, s := range []string{p.District, city} {
+		if area == "" && s != name {
+			area = s
+		}
+	}
+	return Place{ID: fmt.Sprintf("osm:%s:%d", kind, p.OsmID), Name: name, Address: strings.Join(parts, ", "), Street: street, Area: area,
 		Point: geo.Point{Lat: g[1], Lng: g[0]}, Category: category(p.Key, p.Value)}, true
 }
 

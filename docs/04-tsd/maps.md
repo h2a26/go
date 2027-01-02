@@ -32,7 +32,7 @@ static tiles on the CDN), decide dispatch (dispatch). No service calls Valhalla 
 | `LookupZones(point)` | pricing, trip, dispatch, rider-bff | City, service area, dispatch region, zone IDs (airport, restricted, surcharge, holding area) — in-memory, p99 < 2 ms |
 | `SuggestPickupPoints(point, radius)` | rider-bff | Curated pickup points with names and instructions (RID-FR-09/10) |
 | `Autocomplete(rider_id, session_token, text, near, lang)` | rider-bff | The rider's own places that match, then Photon's (§5.7). Every result carries its point, so there is no `PlaceDetails` call; pickup points join with MAP-5 |
-| `ReverseGeocode(point, lang)` | rider-bff | The nearest known place within 200 m; pickup points first, once they exist |
+| `ReverseGeocode(point, lang)` | rider-bff, driver-bff, trip (trip TSD §5.9) | The nearest known place within 200 m, with its street and area; pickup points first, once they exist |
 | `ListPlaces` / `SavePlace` / `DeletePlace` | rider-bff | Rider's own places (RID-FR-08). A place just used is saved with kind `RECENT` |
 | Admin: zones, pickup points, toll plazas, map overrides | ops-bff | Versioned like parameters; four-eyes for restricted zones and toll plazas |
 
@@ -190,6 +190,11 @@ drivers on primary/trunk roads and cap at a CPU budget.
   searches a minute per rider.
 - Search text and points travel in request bodies from the app, never in a URL. Photon takes them in its URL, inside
   our network; the client removes the URL from its errors, so neither reaches a log.
+- OpenStreetMap sometimes joins several names with ";". The first one is used.
+- `area` is the nearest suburb or quarter whose middle is within 1.6 km, by its short form if it has one ("KLCC"), or
+  else the town. It takes the place of Photon's own district in the address of a pin: that is a suburb Photon ranks
+  high, not one that is near. For Masjid Negara it says Bukit Bintang, 2 km away, and not Brickfields (checked at 26
+  places, 2027-01-01).
 - Merge order: saved places → recent places → pickup points matching the text → provider predictions.
 - Provider timeouts at 400 ms; on error return our own entries only with a `provider_unavailable` flag (F9).
 - `PlacesProvider` hides Photon. Indexes: OSM first, with Malay, English and Chinese names; then Overture Places for what

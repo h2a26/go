@@ -37,6 +37,8 @@ type Job struct {
 	DistanceM      int32
 	DurationS      int32
 	SurgeX10       int32
+	// The parts of town of the two points, such as "Bangsar"; empty when not known.
+	PickupAreaName, DropoffAreaName string
 }
 
 // Deadline is when a round requested at t gives up (TRP-BR-08).
